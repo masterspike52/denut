@@ -1,0 +1,38 @@
+# The decomp's repo: only the game's decompiled code. Everything that isn't listed is ignored,
+# so nothing of the game or the port gets in by accident.
+
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/LICENSE.txt
+!/LICENSE.md
+
+# The decompiled code, and the declarations of the library functions it calls
+!/src/
+/src/*
+!/src/core/
+!/src/game/
+!/src/libraries/
+
+# Never in, wherever they are
+*.xex
+*.xexp
+*.i64
+*.idb
+*.id0
+*.id1
+*.id2
+*.nam
+*.til
+*.rdc
+*.exe
+*.pdb
+*.obj
+*.dmp
+*.log
+__pycache__/
+*.pyc
+.vs/
+.vscode/
