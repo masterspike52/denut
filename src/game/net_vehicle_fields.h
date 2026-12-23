@@ -9,7 +9,7 @@ class VehicleBlockWeaponNetObjControls; // 0x821616C0
 
 // The fields of the vehicles', their blocks' and the block controls' net objects, with their descriptions.
 
-// vtable 0x82143090, 2400 bytes on the Xbox: a vehicle's descriptions, made into VehicleNetFields.
+// vtable 0x82143090, 2400 bytes in the game: a vehicle's descriptions, made into VehicleNetFields.
 struct VehicleNetFieldDescs : AvatarNetFieldDescs
 {
     VehicleNetFieldDescs();           // 0x824B9E28
@@ -56,7 +56,7 @@ public:
 };
 void FnTable82143054_3_helper(VehicleInvulnerableSignalField* field); // 0x824C0000
 
-// vtable 0x82143048, 1676 bytes on the Xbox: a vehicle's fields.
+// vtable 0x82143048, 1676 bytes in the game: a vehicle's fields.
 class VehicleNetFields : public AvatarNetFields
 {
 public:
@@ -80,7 +80,7 @@ inline VehicleNetFields* VehicleFields(const MultiplayerObject* vehicle)
     return static_cast<VehicleNetFields*>(vehicle->fields);
 }
 
-// vtable 0x821431A0, 652 bytes on the Xbox: a vehicle block's descriptions, made into VehicleBlockNetFields.
+// vtable 0x821431A0, 652 bytes in the game: a vehicle block's descriptions, made into VehicleBlockNetFields.
 struct VehicleBlockNetFieldDescs : ObjNetFieldDescs
 {
     ~VehicleBlockNetFieldDescs() override; // 0x824BA528; 0x824BA720 deletes
@@ -105,7 +105,7 @@ public:
 };
 void FnTable82143164_3_helper(BlockActivationField* field); // 0x824C00F0
 
-// vtable 0x82143158, 524 bytes on the Xbox: a vehicle block's fields.
+// vtable 0x82143158, 524 bytes in the game: a vehicle block's fields.
 class VehicleBlockNetFields : public ObjNetFields
 {
 public:
@@ -118,14 +118,14 @@ public:
     NetWordField blockState{4};      // 0x1D4, "Block State"
 };
 
-// vtable 0x821431B4, 652 bytes on the Xbox: a weapon block's descriptions, no more than those.
+// vtable 0x821431B4, 652 bytes in the game: a weapon block's descriptions, no more than those.
 struct WeaponBlockNetFieldDescs : VehicleBlockNetFieldDescs
 {
     ~WeaponBlockNetFieldDescs() override; // 0x824BA7D0 deletes
     void vf1() override;                  // 0x826284E8
 };
 
-// vtable 0x821431A8, 524 bytes on the Xbox: a weapon block's fields, likewise.
+// vtable 0x821431A8, 524 bytes in the game: a weapon block's fields, likewise.
 class WeaponBlockNetFields : public VehicleBlockNetFields
 {
 public:
@@ -134,7 +134,7 @@ public:
     void vf2() override;              // 0x826284F0
 };
 
-// vtable 0x82143204, 244 bytes on the Xbox: a weapon block's controls' descriptions, made into WeaponControlsNetFields.
+// vtable 0x82143204, 244 bytes in the game: a weapon block's controls' descriptions, made into WeaponControlsNetFields.
 struct WeaponControlsNetFieldDescs : LiveNetFieldDescs
 {
     ~WeaponControlsNetFieldDescs() override; // 0x824BA880; 0x824BAA18 deletes
@@ -160,7 +160,7 @@ void FnTable821431C8_3_helper(WeaponFireSignalField* field); // 0x824C01D0
 // Has the controls' block fire count times on the machines that don't own the controls.
 void FnTable821431C8_3_helper_82628BF8(VehicleBlockWeaponNetObjControls* controls, uint32_t count); // 0x82628BF8
 
-// vtable 0x821431BC, 300 bytes on the Xbox: a weapon block's controls' fields.
+// vtable 0x821431BC, 300 bytes in the game: a weapon block's controls' fields.
 class WeaponControlsNetFields : public NetObjectFields
 {
 public:

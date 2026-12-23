@@ -4,7 +4,6 @@
 #include <cfloat>
 #include <cmath>
 
-#include "core/caff.h"
 #include "game/display.h"
 #include "game/entity_math.h"
 #include "game/global_shaders.h"
@@ -25,7 +24,7 @@ constexpr uint32_t kStateFormat = 0x1A22AB60;  // A16B16G16R16F
 constexpr uint32_t kScratchFormat = 0x2D22AB9F; // G16R16F
 constexpr uint32_t kNormalFormat = 0x2D20014A;  // G8R8
 constexpr uint32_t kAverageFormat = 0x2DA2AB5E; // R16F
-constexpr uint32_t kExportFormat = 0x4B072402; // the Xbox also keeps bits 0xC0F8 of an uninitialised stack word
+constexpr uint32_t kExportFormat = 0x4B072402; // the game also keeps bits 0xC0F8 of an uninitialised stack word
 
 uint64_t SamplerBit(uint32_t sampler)
 {
@@ -119,11 +118,11 @@ LevelWater3C* World_StepState_helper_82389160(LevelWater3C* surface, GameWorld* 
     surface->unk6C = D3DDevice_CreateSurface(side, side, kStateFormat, 0, nullptr);
     D3DVertexBuffer* const buffer = D3DDevice_CreateVertexBuffer(16, 0x200, 0);
     surface->densityBuffer = buffer;
-    const uint32_t base = Caff_Address(buffer->data);
-    surface->averageDensity =
-        static_cast<float*>(D3DResource_Lock(buffer, 10, 0, base, 0, base, buffer->size, 0, kLockFlags));
+    const uint32_t base = D3DVertexBuffer_Address(buffer);
+    surface->averageDensity = static_cast<float*>(
+        D3DResource_Lock(buffer, 10, 0, base, 0, base, D3DVertexBuffer_Size(buffer), 0, kLockFlags));
     surface->averageDensity[0] = 0.5f;
-    D3DResource_Unlock(surface->densityBuffer, Caff_Address(surface->densityBuffer->data), 0);
+    D3DResource_Unlock(surface->densityBuffer, D3DVertexBuffer_Address(surface->densityBuffer), 0);
     World_util_8238A148(surface, g_device);
     return surface;
 }
@@ -272,7 +271,7 @@ void DataRef_helper_823896F8(LevelWater3C* surface, D3DDevice* device, const Vec
 }
 
 // 0x82389340. Averages the density down into densityTexture by halves to 8 texels, corrects the state by it, and
-// exports the average for next time. The Xbox hands the last size to the correction as raw float bits.
+// exports the average for next time. The last size goes to the correction as raw float bits.
 void DataRef_helper_82389340(LevelWater3C* surface, D3DDevice* device)
 {
     D3DDevice_SetVertexShader(device, g_textureVertexShader);
@@ -334,7 +333,6 @@ void DataRef_helper_82389540(LevelWater3C* surface, D3DDevice* device)
     D3DDevice_SetStreamSource(device, 0, nullptr, 0, 0, 1);
     D3DDevice_DrawVertices(device, kPointList, 0, 1);
     D3DDevice_EndExport(device, 0, surface->densityBuffer, 0);
-    D3DDevice_ReadBackExport(device, surface->densityBuffer);
     D3DDevice_SetTexture(device, 0, nullptr, SamplerBit(0));
 }
 

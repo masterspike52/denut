@@ -2,8 +2,8 @@
 
 #include <atomic>
 
-#include "assets/content.h"
 #include "core/asset_id.h"
+#include "core/io/asset_database.h"
 #include "core/io/async_core.h"
 #include "core/io/async_file_system.h"
 #include "core/io/bundle_database.h"
@@ -23,19 +23,19 @@
 #include "libraries/d3d.h"
 #include "libraries/xam.h"
 #include "libraries/xmedia.h"
-#include "platform/platform.h"
 
-void* g_introMovieThread;                  // 0x82E180F0
-platform::Event* g_introSkipAllowedEvent;  // 0x82E180F8
-platform::Event* g_introMusicStartedEvent; // 0x82E180FC
-platform::Event* g_logoMovieDoneEvent;     // 0x82E18100
-void* g_logoMovie;                         // 0x82E18104
-void* g_bootUpMovie;                       // 0x82E18108
-uint32_t g_logoMovieSize;                  // 0x82E1810C
-uint32_t g_bootUpMovieSize;                // 0x82E18110
+void* g_introMovieThread;       // 0x82E180F0
+void* g_introSkipAllowedEvent;  // 0x82E180F8
+void* g_introMusicStartedEvent; // 0x82E180FC
+void* g_logoMovieDoneEvent;     // 0x82E18100
+void* g_logoMovie;              // 0x82E18104
+void* g_bootUpMovie;            // 0x82E18108
+uint32_t g_logoMovieSize;       // 0x82E1810C
+uint32_t g_bootUpMovieSize;     // 0x82E18110
 
 namespace
 {
+constexpr uint32_t kIntroMovieStackSize = 0x4000;
 constexpr uint32_t kIntroMovieProcessor = 2;
 constexpr int32_t kPlayerCallAgain = 0x166600E8; // Game_util_82A67B00 is called again at once
 constexpr int32_t kPlayerEnded = 0x16660026;     // ends playback without presenting the frame
@@ -78,7 +78,7 @@ bool StartMovie(Movie* movie, void* data, uint32_t size)
 // 0x82284378. Once g_introSkipAllowedEvent is set, stops the movie when a pad's latest sample has a 0x1010 button down.
 void IntroMovie_CheckForSkip(void* context)
 {
-    if (!platform::TryWaitEvent(*static_cast<platform::Event**>(context)))
+    if (WaitForSingleObject(*static_cast<void**>(context), 0) != kWaitObject0)
         return;
     Input_Update();
     for (ControllerPad* pad : g_controllerPads)
@@ -91,28 +91,30 @@ void IntroMovie_CheckForSkip(void* context)
 // 0x82284078
 void IntroMovie_SignalEvent(IoResult*, void* userData)
 {
-    platform::SetEvent(*static_cast<platform::Event**>(userData));
+    SetEvent(*static_cast<void**>(userData));
 }
 
-// 0x82283F78. Reads the installed movie, waiting for it; the Xbox reads GAME:\debug\'s copy.
+// 0x82283F78. Reads GAME:\debug\'s copy of the movie, waiting for it.
 void IntroMovie_LoadMovie(const char* name, void** data, uint32_t* size)
 {
-    const std::string path = assets::Content_GamePath(AssetId_FromName(name, 0));
-    platform::Event* event = platform::CreateManualResetEvent();
+    const AssetId id = AssetId_FromName(name, 0);
+    char path[kIoPathSize];
+    AssetDatabase_BuildAssetPath(path, &id, g_gameRootPath, "debug\\");
+    void* event = CreateEventW(nullptr, 1, 0, nullptr);
     IoFileDesc desc;
-    desc.path = path.c_str();
+    desc.path = path;
     IoFile* file = AsyncCore_OpenFile(g_asyncCore, desc, 0);
     File_ReadAll(file, data, size, IntroMovie_SignalEvent, &event, nullptr, nullptr, nullptr);
-    platform::WaitEvent(event);
-    platform::DestroyEvent(event);
+    WaitForSingleObject(event, kInfinite);
+    CloseHandle(event);
 }
 
 // 0x82284080. Plays the logo movie, signals g_logoMovieDoneEvent and waits on g_introMusicStartedEvent.
 // Then plays the boot-up movie, which IntroMovie_CheckForSkip can stop.
 uint32_t IntroMovieThread(void*)
 {
-    // The Xbox also reads the thread id once more when ownerThreadId is already set, and drops it.
-    g_device->ownerThreadId = platform::CurrentThreadId();
+    // The game also reads the thread id once more when ownerThreadId is already set, and drops it.
+    g_device->ownerThreadId = GetCurrentThreadId();
     XMPOverrideBackgroundMusic();
 
     Movie* movie = Movie_Create(0);
@@ -125,8 +127,8 @@ uint32_t IntroMovieThread(void*)
     }
     Movie_Destroy(movie);
     g_introMovie = nullptr;
-    platform::SetEvent(g_logoMovieDoneEvent);
-    platform::WaitEvent(g_introMusicStartedEvent);
+    SetEvent(g_logoMovieDoneEvent);
+    WaitForSingleObject(g_introMusicStartedEvent, kInfinite);
 
     movie = Movie_Create(0);
     g_introMovie = movie;
@@ -160,16 +162,17 @@ void IntroMovie_Start()
     std::atomic_thread_fence(std::memory_order_seq_cst); // eieio
     g_device->ownerThreadId = 0;
 
-    g_introSkipAllowedEvent = platform::CreateManualResetEvent();
-    g_introMusicStartedEvent = platform::CreateManualResetEvent();
-    g_logoMovieDoneEvent = platform::CreateManualResetEvent();
-    g_introMovieThread = platform::CreateGameThread(IntroMovieThread, nullptr, nullptr);
+    g_introSkipAllowedEvent = CreateEventW(nullptr, 1, 0, nullptr);
+    g_introMusicStartedEvent = CreateEventW(nullptr, 1, 0, nullptr);
+    g_logoMovieDoneEvent = CreateEventW(nullptr, 1, 0, nullptr);
+    g_introMovieThread =
+        CreateThread(nullptr, kIntroMovieStackSize, IntroMovieThread, nullptr, kCreateSuspended, nullptr);
     IntroMovie_LoadMovie("aid_xmv_banjox_attractsequence_mgslogo", &g_logoMovie, &g_logoMovieSize);
     if (g_introMovieThread)
     {
-        platform::SetThreadPriority(g_introMovieThread, 0);
-        platform::SetThreadProcessor(g_introMovieThread, kIntroMovieProcessor);
-        platform::ResumeGameThread(g_introMovieThread);
+        SetThreadPriority(g_introMovieThread, 0);
+        XSetThreadProcessor(g_introMovieThread, kIntroMovieProcessor);
+        ResumeThread(g_introMovieThread);
     }
     IntroMovie_LoadMovie("aid_xmv_banjox_bootupsequence_1", &g_bootUpMovie, &g_bootUpMovieSize);
 }
@@ -186,13 +189,13 @@ void Frontend_FinishIntro()
     if (g_loadingScreenReady)
         return;
 
-    platform::SetEvent(g_introSkipAllowedEvent);
-    platform::WaitGameThread(g_introMovieThread);
-    platform::DestroyEvent(g_introSkipAllowedEvent);
+    SetEvent(g_introSkipAllowedEvent);
+    WaitForSingleObject(g_introMovieThread, kInfinite);
+    CloseHandle(g_introSkipAllowedEvent);
     g_introSkipAllowedEvent = nullptr;
-    platform::CloseGameThread(g_introMovieThread);
+    CloseHandle(g_introMovieThread);
     g_introMovieThread = nullptr;
-    platform::DestroyEvent(g_introMusicStartedEvent);
+    CloseHandle(g_introMusicStartedEvent);
     g_introMusicStartedEvent = nullptr;
     if (g_logoMovie)
     {
@@ -205,8 +208,8 @@ void Frontend_FinishIntro()
         g_bootUpMovie = nullptr;
     }
 
-    // The Xbox also reads the thread id once more when ownerThreadId is already set, and drops it.
-    g_device->ownerThreadId = platform::CurrentThreadId();
+    // The game also reads the thread id once more when ownerThreadId is already set, and drops it.
+    g_device->ownerThreadId = GetCurrentThreadId();
     D3DDevice_AcquireThread(g_device);
     g_mainThreadOwnsDevice = 1;
 

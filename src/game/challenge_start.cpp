@@ -149,7 +149,7 @@ constexpr uint32_t kKeySize = 64;
 constexpr uint32_t kTextSize = 2048;
 constexpr const char* kSection = "challengestart"; // off_82D8BFD0[0]
 
-// The Xbox prints "<section>_<text>" into 64 bytes with "%s_%ls"; the texts are ASCII, narrowed one by one here.
+// The original prints "<section>_<text>" into 64 bytes with "%s_%ls"; the texts are ASCII.
 void LookUpText(const char16_t* text, char16_t* out)
 {
     std::string key = std::string(kSection) + "_";
@@ -941,12 +941,12 @@ bool entityMindPlayer_util_82547F10(GameWorld* world, Entity* entity, Profile* p
     return true;
 }
 
-// 0x825AE7C0. The Xbox leaves the reserved slot's id unset for a player past slot 1.
+// 0x825AE7C0. The reserved slot's id stays unset for a player past slot 1.
 int32_t ChallengeStartDisplay_c_OnVehicleChosen(void* data, const uint32_t* blueprint, uint32_t, int32_t)
 {
     auto* const display = static_cast<ChallengeStartDisplay*>(data);
     const AssetId* chosen = blueprint;
-    AssetId reserved = 0;
+    AssetId reserved;
     if (*blueprint)
     {
         Profile* const player = ScenePlayer(display);

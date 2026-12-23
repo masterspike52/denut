@@ -39,7 +39,7 @@ public:
     float steeringAngle = 0.0f; // 0x0C, the boat's
     float stickPitch = 0.0f;    // 0x10, likewise
     float throttle = 0.0f;      // 0x14, its throttle
-    float sticks[2] = {};       // 0x18, the driver's sticks from Common_util_825DC418; the Xbox leaves them unset
+    float sticks[2];            // 0x18, the driver's sticks from Common_util_825DC418, unset until then
     float strength = 0.0f;      // 0x20, the boat's activity; it does little under 0.5
     int32_t propulsion = 3;     // 0x24, the boat's
     float pushThrottle = 0.0f;  // 0x28, its throttle again

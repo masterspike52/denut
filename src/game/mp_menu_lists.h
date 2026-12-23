@@ -59,7 +59,7 @@ extern void* g_vehicleTypeMenuBaseClass;       // 0x82E10418
 // The multiplayer menu scene behind the XUI object; the classes are looked up on first use.
 UIManager_B4* MultiPlayerMenu_c_FromHandle(void* object); // 0x82570E48
 
-// The multiplayer menu's list controls on "XuiList", 36 bytes on the Xbox; offsets in comments are the Xbox's. The
+// The multiplayer menu's list controls on "XuiList", 36 bytes in the game; offsets in comments are the Xbox's. The
 // base's own vtable didn't survive: each list's holds the defaults below.
 class UIManager_B4_List : public XuiClassList
 {
@@ -89,7 +89,7 @@ public:
     int32_t itemCount = 0;        // 0x20, the items
 };
 
-// The "MultiPlayerMenu_NetworkMenu_c" list (vtable 0x82152570), UIManager_B4::networkMenu, 40 bytes on the Xbox: Live
+// The "MultiPlayerMenu_NetworkMenu_c" list (vtable 0x82152570), UIManager_B4::networkMenu, 40 bytes in the game: Live
 // or system link.
 class UIManager_B4_2FC : public UIManager_B4_List
 {
@@ -132,7 +132,7 @@ int32_t MultiPlayerMenu_ComponentOptionsMenu_c_CreateInstance(void* object, void
 // Puts the options back to the defaults, refills the list and sends them.
 void MultiPlayerMenu_ComponentOptionsMenu_c_vf25_helper(UIManager_B4_324* list); // 0x82571A68
 
-// The "MultiPlayerMenu_AdvancedOptionsMenu_c" list (vtable 0x82150348), 44 bytes on the Xbox: the vehicle type, team
+// The "MultiPlayerMenu_AdvancedOptionsMenu_c" list (vtable 0x82150348), 44 bytes in the game: the vehicle type, team
 // play, challenge type and component options menus, which ones by the match type.
 class MultiPlayerMenu_AdvancedOptionsMenu_c : public UIManager_B4_List
 {
@@ -150,7 +150,7 @@ public:
 
 int32_t MultiPlayerMenu_AdvancedOptionsMenu_c_CreateInstance(void* object, void** instance); // 0x8256A408
 
-// The "MultiPlayerMenu_ChallengeTypeMenu_c" list (vtable 0x821505B0), 40 bytes on the Xbox: any, tasks or races. It
+// The "MultiPlayerMenu_ChallengeTypeMenu_c" list (vtable 0x821505B0), 40 bytes in the game: any, tasks or races. It
 // takes the option manager's kind 3, which no option has.
 class MultiPlayerMenu_ChallengeTypeMenu_c : public UIManager_B4_List
 {
@@ -168,7 +168,7 @@ public:
 
 int32_t MultiPlayerMenu_ChallengeTypeMenu_c_CreateInstance(void* object, void** instance); // 0x8256A490
 
-// The "MultiPlayerMenu_MatchTypeMenu_c" list (vtable 0x82152468), UIManager_B4::matchTypeMenu, 64 bytes on the Xbox:
+// The "MultiPlayerMenu_MatchTypeMenu_c" list (vtable 0x82152468), UIManager_B4::matchTypeMenu, 64 bytes in the game:
 // ranked, social, private match, private series or co-op (4), which is never listed.
 class UIManager_B4_300 : public UIManager_B4_List
 {
@@ -245,7 +245,7 @@ public:
     AssetId choiceImages[3];     // 0x2C, the choices' images
 };
 
-// The "MultiPlayerMenu_TeamPlayMenu_c" list (vtable 0x82153C10), UIManager_B4::teamPlayMenu, 56 bytes on the Xbox:
+// The "MultiPlayerMenu_TeamPlayMenu_c" list (vtable 0x82153C10), UIManager_B4::teamPlayMenu, 56 bytes in the game:
 // either, no teams or teams. The option manager's kind 2 copies choice in and out.
 class UIManager_B4_314 : public UIManager_B4_List
 {
@@ -269,7 +269,7 @@ public:
 int32_t MultiPlayerMenu_TeamPlayMenu_c_CreateInstance(void* object, void** instance);    // 0x8256AC40
 int32_t MultiPlayerMenu_VehicleTypeMenu_c_CreateInstance(void* object, void** instance); // 0x8256ACC0
 
-// One row of the friends list, 160 bytes on the Xbox; offsets in comments are the Xbox's. Its copy is
+// One row of the friends list, 160 bytes in the game; offsets in comments are the Xbox's. Its copy is
 // 0x824D8678, its comparison 0x824D6E88.
 struct UIManager_B4_330_F8
 {
@@ -298,7 +298,7 @@ struct UIManager_B4_330_F8
     uint8_t wasInvited = 0; // 0x98, set once the friend was sent an invite
 };
 
-// The "MultiPlayerMenu_FriendsList_c" list (vtable 0x821508E8), UIManager_B4::friends, 272 bytes on the Xbox: the
+// The "MultiPlayerMenu_FriendsList_c" list (vtable 0x821508E8), UIManager_B4::friends, 272 bytes in the game: the
 // Live friends playing, by session, then the rest, or on system link the matches found.
 class UIManager_B4_330 : public XuiClassList
 {
@@ -367,14 +367,14 @@ public:
 
 int32_t MultiPlayerMenu_PrivateSeriesTypeMenu_c_CreateInstance(void* object, void** instance); // 0x8256AAC0
 
-// A row of the debug match list, 32 bytes on the Xbox.
+// A row of the debug match list, 32 bytes in the game.
 struct MultiPlayerMenu_MatchList_c_24
 {
     uint32_t matchNumber = 0; // 0x00, the match's
     std::u16string text;      // 0x04, its debug string
 };
 
-// The "MultiPlayerMenu_MatchList_c" list (vtable 0x82151D30), 60 bytes on the Xbox: a debug list of the matches the
+// The "MultiPlayerMenu_MatchList_c" list (vtable 0x82151D30), 60 bytes in the game: a debug list of the matches the
 // party's first Live session holds.
 class MultiPlayerMenu_MatchList_c : public UIManager_B4_List
 {
@@ -392,7 +392,7 @@ public:
 int32_t MultiPlayerMenu_MatchList_c_CreateInstance(void* object, void** instance); // 0x8256A678
 
 // The "MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c" list (vtable 0x82152C88),
-// UIManager_B4::customSeriesOptionsMenu, 60 bytes on the Xbox: add a race or task game, load, save or clear the series.
+// UIManager_B4::customSeriesOptionsMenu, 60 bytes in the game: add a race or task game, load, save or clear the series.
 class MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c : public UIManager_B4_List
 {
 public:
@@ -412,7 +412,7 @@ public:
 
 int32_t MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c_CreateInstance(void* object, void** instance); // 0x8256A8C8
 
-// A main menu item kind's visual size, measured once, 12 bytes on the Xbox.
+// A main menu item kind's visual size, measured once, 12 bytes in the game.
 struct MultiPlayerMenu_MainMenu_c_24
 {
     float height = 0.0f;    // 0x00, the height
@@ -420,7 +420,7 @@ struct MultiPlayerMenu_MainMenu_c_24
     uint8_t isMeasured = 0; // 0x08, set once measured
 };
 
-// The "MultiPlayerMenu_MainMenu_c" list (vtable 0x82151C98), UIManager_B4::mainMenu, 160 bytes on the Xbox. Its items
+// The "MultiPlayerMenu_MainMenu_c" list (vtable 0x82151C98), UIManager_B4::mainMenu, 160 bytes in the game. Its items
 // are kinds (g_mainMenuItemKinds): find a co-op buddy, network, start, match type, series, challenge, rules, playlist.
 class MultiPlayerMenu_MainMenu_c : public UIManager_B4_List
 {
@@ -457,7 +457,7 @@ int32_t MultiPlayerMenu_MainMenu_c_CreateInstance(void* object, void** instance)
 bool MultiPlayerMenu_MainMenu_c_OnStartMatchConfirmed(void* unk, Profile* owner); // 0x825762A0
 bool MultiPlayerMenu_MainMenu_c_OnStartMatchDeclined(void* unk, Profile* owner);  // 0x825763A8
 
-// One entry of the specific challenge menu's lists, 16 bytes on the Xbox.
+// One entry of the specific challenge menu's lists, 16 bytes in the game.
 struct MultiPlayerMenu_SpecificChallengeMenu_c_24
 {
     uint32_t challengeId; // 0x00, the challenge's id
@@ -467,7 +467,7 @@ struct MultiPlayerMenu_SpecificChallengeMenu_c_24
     void* challenge;    // 0x0C, the challenge
 };
 
-// The game entry info panel (vtable 0x82150E40), UIManager_B4::entryInfo, 128 bytes on the Xbox: a challenge's names,
+// The game entry info panel (vtable 0x82150E40), UIManager_B4::entryInfo, 128 bytes in the game: a challenge's names,
 // blurb and image, brought in and taken out by its timeline.
 class UIManager_B4_34C
 {
@@ -509,7 +509,7 @@ void UsesStr_GameInfoEntryTransOutDone(UIManager_B4_34C* info, const char16_t* f
 // Lets go of the image's resources, texture and asset.
 void Class82150178_util_825736A0(UIManager_B4_34C* info); // 0x825736A0
 
-// One row of the party list, 64 bytes on the Xbox; offsets in comments are the Xbox's.
+// One row of the party list, 64 bytes in the game; offsets in comments are the Xbox's.
 struct UIManager_B4_32C_44
 {
     std::string name;              // 0x00, the player's name
@@ -526,7 +526,7 @@ struct UIManager_B4_32C_44
     int32_t voiceIcon = 3; // 0x38
 };
 
-// The "MultiPlayerMenu_PartyList_c" list (vtable 0x82152810), UIManager_B4::party, 92 bytes on the Xbox: the
+// The "MultiPlayerMenu_PartyList_c" list (vtable 0x82152810), UIManager_B4::party, 92 bytes in the game: the
 // connected party's players.
 class UIManager_B4_32C : public XuiClassList
 {

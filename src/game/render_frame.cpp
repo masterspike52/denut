@@ -30,7 +30,6 @@
 #include "game/render_passes.h"
 #include "game/session.h"
 #include "game/tone_mapping.h"
-#include "game/transitions.h"
 #include "game/water_render.h"
 #include "game/world_part_fe8.h"
 #include "game/worlds.h"

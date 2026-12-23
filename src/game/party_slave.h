@@ -10,7 +10,7 @@
 class PartyMessage;
 struct WorldLevel;
 
-// vtable 0x821165B4, 492 bytes on the Xbox: the "Slave" party's machine field descriptions.
+// vtable 0x821165B4, 492 bytes in the game: the "Slave" party's machine field descriptions.
 struct SlaveMachineDescs : MachineNetFieldDescs
 {
     SlaveMachineDescs(); // 0x8235E7B0
@@ -22,7 +22,7 @@ struct SlaveMachineDescs : MachineNetFieldDescs
     NetDefPackedBitsOneToAll_c<30> partyUpTime;        // 0x194, "Partyup time", vtable 0x821165BC
 };
 
-// vtable 0x821165DC, 472 bytes on the Xbox: the "Slave" party's machine fields.
+// vtable 0x821165DC, 472 bytes in the game: the "Slave" party's machine fields.
 struct SlaveMachineFields : NetMachineFields
 {
     explicit SlaveMachineFields(MultiplayerSession* party); // inlined in 0x8235D0A0
@@ -35,7 +35,7 @@ struct SlaveMachineFields : NetMachineFields
     NetBytesFieldOf<4> partyUpTime;     // 0x1A0, "Partyup time", vtable 0x821165F0
 };
 
-// vtable 0x82142BE0, 244 bytes on the Xbox: the "Slave" party's "Global" descriptions.
+// vtable 0x82142BE0, 244 bytes in the game: the "Slave" party's "Global" descriptions.
 struct SlaveGlobalDescs : LiveNetFieldDescs
 {
     SlaveGlobalDescs();            // 0x824BAC28
@@ -46,7 +46,7 @@ struct SlaveGlobalDescs : LiveNetFieldDescs
     NetDefU32_c matchmakingRetryInfo{2};              // 0x8C, "Matchmaking Retry Info", 0 to 4
 };
 
-// vtable 0x82142BD4, 292 bytes on the Xbox: the "Slave" party's "Global" fields.
+// vtable 0x82142BD4, 292 bytes in the game: the "Slave" party's "Global" fields.
 class SlaveGlobalFields : public NetObjectFields
 {
 public:
@@ -65,7 +65,7 @@ inline SlaveGlobalFields* SlaveFields(const MultiplayerSession* slave)
 // The "Slave" party's "Global" class's 0x24.
 NetFieldBlock* SlaveNetParty_vf20_callback(MultiplayerObject* object); // 0x824C02A0
 
-// vtable 0x821433FC, 104 bytes on the Xbox: the "Slave" party's "Global" object, its globalObject.
+// vtable 0x821433FC, 104 bytes in the game: the "Slave" party's "Global" object, its globalObject.
 class SlaveGlobalObject : public PartyGlobalObject
 {
 public:
@@ -79,14 +79,14 @@ public:
 // The "Slave" party's "Global" class's 0x28.
 void SlaveGlobalObject_Create(RemoteObjectParams* params); // 0x824C02F0
 
-// vtable 0x82142F00, 852 bytes on the Xbox: the world's own class for a player's descriptions, which adds nothing.
+// vtable 0x82142F00, 852 bytes in the game: the world's own class for a player's descriptions, which adds nothing.
 struct WorldPlayerDescs : StatsPlayerDescs
 {
     ~WorldPlayerDescs() override; // 0x824B9370 deletes
     void vf1() override;          // 0x823584B0
 };
 
-// vtable 0x82142FF4, 1948 bytes on the Xbox: the "Slave" party's "Player" descriptions.
+// vtable 0x82142FF4, 1948 bytes in the game: the "Slave" party's "Player" descriptions.
 struct SlavePlayerDescs : WorldPlayerDescs
 {
     SlavePlayerDescs(); // 0x824B9628
@@ -153,7 +153,7 @@ void FnTable82142FFC_3_helper(SlavePlayerObject* player, NetField* field); // 0x
 // Notes the group the player value is ready for, and when. The Xbox builds a debug line nothing reads.
 void UsesStr_font_color_green_824FE710(WorldLevel* level, Profile* player, uint8_t group); // 0x824FE710
 
-// vtable 0x82142EF4, 684 bytes on the Xbox: the world's own class for a player's fields, which adds nothing.
+// vtable 0x82142EF4, 684 bytes in the game: the world's own class for a player's fields, which adds nothing.
 class WorldPlayerFields : public StatsPlayerFields
 {
 public:
@@ -162,7 +162,7 @@ public:
     void vf2() override;           // 0x823584B8
 };
 
-// vtable 0x82142F1C, 1392 bytes on the Xbox: the "Slave" party's player fields.
+// vtable 0x82142F1C, 1392 bytes in the game: the "Slave" party's player fields.
 class SlavePlayerFieldBlock : public WorldPlayerFields
 {
 public:
@@ -192,7 +192,7 @@ inline SlavePlayerFieldBlock* SlavePlayerFields(const MultiplayerObject* player)
 NetFieldBlock* SlaveNetParty_vf20_callback_824C0360(MultiplayerObject* object); // 0x824C0360
 void SlaveNetParty_vf20_callback_824C03B0(RemoteObjectParams* params);            // 0x824C03B0
 
-// vtable 0x82116238, 120 bytes on the Xbox: a player object over PlayerNetObject that numbers its AI players, and
+// vtable 0x82116238, 120 bytes in the game: a player object over PlayerNetObject that numbers its AI players, and
 // tells the world when a player that had a slot leaves.
 class GamePlayerObject : public PlayerNetObject
 {
@@ -219,7 +219,7 @@ public:
     NetUpdatePriority vf1(NetPriorityOrigin* origin) override; // 0x824B2A68
 };
 
-// vtable 0x82142028, 152 bytes on the Xbox: the "Slave" party's player object. Its fields' state, score and ready
+// vtable 0x82142028, 152 bytes in the game: the "Slave" party's player object. Its fields' state, score and ready
 // fields have it as their watcher.
 class SlavePlayerObject : public GamePlayerObject
 {
@@ -274,7 +274,7 @@ extern uint32_t g_aiPlayerCount; // the AI players GamePlayerObject has counted
 // Takes the lobby as g_matchSettings: a local one gets the menu's settings, a remote one gives them.
 void SlaveNetParty_util_824B1970(SlaveLobby* lobby); // 0x824B1970
 
-// A net object class the "Slave" party adds in its vf20, 56 bytes on the Xbox.
+// A net object class the "Slave" party adds in its vf20, 56 bytes in the game.
 struct NetObjectClassInfo // 0x82E289B0
 {
     std::string name;                                        // 0x00, its name
@@ -286,10 +286,9 @@ struct NetObjectClassInfo // 0x82E289B0
     uint16_t maxObjects;                                     // 0x30, how many object ids it hands out
     uint8_t handsOverObjects;                                // 0x34, NetObjectClass's
 };
-// The world's object classes, 2 to 7, that UsesStr_objNetObj_c (0x82CEF4F0) fills in at startup.
+// The world's object classes, 2 to 7, made by a static initialiser (0x82CEF4F0).
 extern NetObjectClassInfo g_baseNetObjectClasses[6];
-// The game's, 8 to 18, from "banjoactorNetObj_c" to "challengeManNetObj_c", that UsesStr_banjoactorNetObj_c
-// (0x82CF06C8) fills in.
+// The game's, 8 to 18, from "banjoactorNetObj_c" to "challengeManNetObj_c", made by another (0x82CF06C8).
 extern NetObjectClassInfo g_gameNetObjectClasses[11];
 // Adds the world's object classes to the party.
 void SlaveNetParty_vf20_helper(MultiplayerSession* party); // 0x8235B7A8

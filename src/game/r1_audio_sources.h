@@ -15,7 +15,7 @@ struct Entity;
 using AudioCueCallback = void (*)(uint32_t cue, void* handle, void* context);
 using AudioCueMarkerCallback = void (*)(uint32_t cue, void* handle, void* context, uint32_t marker);
 
-// A marker XACT reported for a cue; vtable 0x820B8B34, 48 bytes on the Xbox.
+// A marker XACT reported for a cue; vtable 0x820B8B34, 48 bytes in the game.
 class AudioCueMarker_c
 {
 public:
@@ -42,7 +42,7 @@ struct AudioCueInstance_c_1E4
     float fadeStart = 0.0f;   // 0x10, the setting the fade started at
 };
 
-// A secondary DSP effect value AudioSystem_c::getCueEffects hands UpdateSecondaryDSPEffect; 0x2C bytes on the Xbox.
+// A secondary DSP effect value AudioSystem_c::getCueEffects hands UpdateSecondaryDSPEffect; 0x2C bytes in the game.
 struct AudioCueInstance_c_Effect
 {
     uint32_t effectIndex;     // 0x00, the effect
@@ -244,7 +244,7 @@ inline void* const kNoSound = reinterpret_cast<void*>(intptr_t{-1});
 class AudioPath_c;
 
 // A sound source: the cues it plays by handle, and the sources it hands its loud cues to; vtable 0x820B4CB0,
-// 0x180 bytes on the Xbox. Slots 2 to 6, 8 to 18, 22, 23 and 25 to 30 are pure on the Xbox.
+// 0x180 bytes in the game. Slots 2 to 6, 8 to 18, 22, 23 and 25 to 30 are pure on the Xbox.
 class AudioSoundSource_c
 {
 public:
@@ -371,7 +371,7 @@ void R1_Audio_AudioSoundSource_c_ConnectAllCuesToSubmixVoices(AudioSoundSource_c
 void SharedVf23_util_82B5A3E0(AudioCueInstance_c* cue, const float* position); // 0x82B5A3E0, the cue's debug spheres
 void SharedVf5_821ED9F0(AudioSoundSource_c* source);                // 0x821ED9F0, Multi, Centre and LFE's update
 
-// A sound at a point; vtable 0x82005668, 0x21C bytes on the Xbox.
+// A sound at a point; vtable 0x82005668, 0x21C bytes in the game.
 class AudioSoundSource3DPoint_c : public AudioSoundSource_c
 {
 public:
@@ -464,7 +464,7 @@ public:
     AudioPath_c* audioPath = nullptr; // 0x21C, the path
 };
 
-// The port's base for Multi, Centre and LFE: the slots the Xbox repeats in each of their vtables.
+// A base for Multi, Centre and LFE, with the slots each of their vtables repeats; the game derives them directly.
 class AudioSoundSourceShared_c : public AudioSoundSource_c
 {
 public:
@@ -527,21 +527,21 @@ public:
     void* PrepareSound(uint32_t cue, uint16_t flags, float delay, int32_t angle, bool* created) override; // 0x82B68560
 };
 
-// A sound a priority list keeps; 8 bytes on the Xbox.
+// A sound a priority list keeps; 8 bytes in the game.
 struct AudioPrioritySound
 {
     int32_t source; // 0x00, the sound source
     void* handle;   // 0x04, the sound handle
 };
 
-// A registered listener and the sound source made for it; 8 bytes on the Xbox.
+// A registered listener and the sound source made for it; 8 bytes in the game.
 struct AudioListenerSource
 {
     int32_t listener; // 0x00, the listener
     int32_t source;   // 0x04, its sound source
 };
 
-// A workspace's sound sources by id; vtable 0x82005D28, 0x370 bytes on the Xbox. Source -2 is whichever multi
+// A workspace's sound sources by id; vtable 0x82005D28, 0x370 bytes in the game. Source -2 is whichever multi
 // channel source plays the handle.
 class AudioSoundSourceManager_c : public AudioSoundSourceManagerInterface
 {

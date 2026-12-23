@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-// 24 bytes on the Xbox. Bits fill each byte from the low end.
+// 24 bytes in the game. Bits fill each byte from the low end.
 struct BitStream
 {
     uint32_t bitOffset;  // 0x00, the bit within the current byte

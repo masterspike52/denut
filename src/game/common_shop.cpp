@@ -942,7 +942,7 @@ void CommonShop_MenuList_ShowMenu(CommonShop_MenuList* list, const CommonShopMen
 // 0x825CF340. The item's name in column 0 and its value or price in column 1.
 int32_t CommonShop_MenuList::vf10(int32_t index, GameListItem* item)
 {
-    char16_t name[kTextSize] = {};
+    char16_t name[kTextSize];
     char16_t value[kTextSize] = {};
     const CommonShopRecord* const record = items[index];
     switch (record->type)
@@ -988,8 +988,7 @@ int32_t CommonShop_MenuList::vf10(int32_t index, GameListItem* item)
         LocTextReader_Get(&locText, As<CommonShopValueItem>(record)->textKey, name, kTextSize, 1);
         break;
     default:
-        // The Xbox leaves the name unset here.
-        break;
+        break; // the name stays unset
     }
     ListItem_SetText(item, 0, name);
     ListItem_SetText(item, 1, value);

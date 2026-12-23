@@ -513,7 +513,7 @@ int32_t Qsort_CompareFloat24Desc(const void* a, const void* b); // 0x825341B0, t
 int32_t Qsort_CompareFloat28Desc(const void* a, const void* b); // 0x825341E0, the wings by forceShares[0]
 int32_t Qsort_CompareFloat56Desc(const void* a, const void* b); // 0x82534490, the engines by topSpeed
 void Vehicle_util_helper_82533B08(VehiclePhysicsLists* lists, VehicleBoat1068* boat); // 0x82533B08
-// The Xbox passes &params->flightFixedParams; 0x825338E8.
+// The game passes &params->flightFixedParams; 0x825338E8.
 void Vehicle_util_helper_825338E8(const LevelTubes* params, VehiclePhysicsLists* lists,
                                   Entity* vehicle);
 void Vehicle_util_helper_82533ED0(VehiclePhysicsLists* lists, VehicleFlight1064* flight,

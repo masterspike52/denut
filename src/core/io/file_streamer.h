@@ -2,12 +2,12 @@
 
 #include <atomic>
 #include <cstdint>
-#include <mutex>
 #include <unordered_map>
 #include <vector>
 
 #include "core/asset_id.h"
 #include "core/io/io_command.h"
+#include "libraries/xam.h"
 
 class AssetKey;
 class AssetState;
@@ -15,7 +15,7 @@ class FileManager;
 class FileStreamer;
 class LoadAssetRequest;
 
-// 44 bytes on the Xbox, followed in the same block by the copy of its key.
+// 44 bytes in the game, followed in the same block by the copy of its key.
 struct StreamerEntry
 {
     StreamerEntry(AssetKey* key_, uint8_t database_, uint8_t freeWhenUnused_, FileStreamer* streamer_)
@@ -34,17 +34,19 @@ struct StreamerEntry
     FileStreamer* streamer;
 };
 
-// 0x826D0038 constructs it: 280 bytes on the Xbox, at FileManager+108.
+// 0x826D0038 constructs it: 280 bytes in the game, at FileManager+108.
 // Tracks every loaded or loading asset by key and by data.
 class FileStreamer
 {
 public:
+    FileStreamer() { RtlInitializeCriticalSection(&lock); }
+
     uint32_t unk00 = 88;
     std::unordered_map<AssetId, StreamerEntry*> entries;
     std::unordered_multimap<AssetId, StreamerEntry*> reloading; // replaced by a newer load of the same key
     std::unordered_map<void*, StreamerEntry*> byData;
     std::vector<StreamerEntry*> released; // freed by the pump once no request still uses them
-    std::recursive_mutex lock;
+    XCriticalSection lock;
     int32_t loadsInFlight = 0;
     int32_t entryCount = 0;
 };

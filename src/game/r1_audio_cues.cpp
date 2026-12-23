@@ -677,7 +677,7 @@ void R1_Audio_AudioCueInstance_c_ProcessNotification(AudioCueInstance_c* cue, co
     {
         if (cue->onMarker)
             cue->onMarker(info->id, cue->handle, cue->onMarkerContext, notification->marker);
-        void* memory = R1_Audio_Alloc(sizeof(AudioCueMarker_c)); // 48 bytes on the Xbox
+        void* memory = R1_Audio_Alloc(sizeof(AudioCueMarker_c)); // 48 bytes in the game
         const uint32_t frame = R1_Audio_shared_82B490C0(system);
         cue->markers.push_back(memory ? new (memory) AudioCueMarker_c(GetTickCount(), frame, notification->marker,
                                                                     *GetPtr_28(info))
@@ -1107,7 +1107,7 @@ void R1_Audio_AudioSubmixVoiceManager_c_SetSubmixVoiceReverbVolume_flt_820B2650(
                                                                       cue->sendsReverb ? volume : 0.0f);
 }
 
-// 0x821CCC10. A volume voice (0x6A8 bytes on the Xbox); -1 when Create fails, which the Xbox warns on.
+// 0x821CCC10. A volume voice (0x6A8 bytes in the game); -1 when Create fails, which the Xbox warns on.
 int32_t R1_Audio_AudioSubmixVoiceManager_c_CreateSubmixVoice(AudioSubmixVoiceManager_c* manager, const int32_t* ids,
                                                              const int32_t* idsEnd, int32_t listener, uint32_t reverb,
                                                              int32_t channels, uint8_t stage, int32_t chain,
@@ -1118,7 +1118,7 @@ int32_t R1_Audio_AudioSubmixVoiceManager_c_CreateSubmixVoice(AudioSubmixVoiceMan
                                                     sends, levels, effect);
 }
 
-// 0x82B5BE00. The same with a multi voice (0x68C bytes on the Xbox).
+// 0x82B5BE00. The same with a multi voice (0x68C bytes in the game).
 int32_t R1_Audio_AudioSubmixVoiceManager_c_CreateSubmixVoice_2(AudioSubmixVoiceManager_c* manager, const int32_t* ids,
                                                                const int32_t* idsEnd, int32_t listener,
                                                                uint32_t reverb, int32_t channels, uint8_t stage,

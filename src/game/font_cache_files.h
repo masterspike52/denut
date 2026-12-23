@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 // The font cache's memory and file access (fontcache_resource_interface.cpp), which XtlFontCache calls.
 
@@ -19,6 +19,6 @@ void FontCache_Free(void* block);     // 0x822F3270
 
 void FontCacheFiles_Load();  // 0x822F30A0, opens every font file
 void FontCacheFiles_Close(); // inlined in 0x822F40A8
-// Starts a sector-aligned read of the file; done runs in an alertable sleep and frees the FileOp.
+// Starts a sector-aligned read of the file; done runs in an alertable sleep and frees the OVERLAPPED.
 bool FontCache_ReadResourceAsync(const char* path, void* buffer, int32_t unk, uint32_t offset,
-                                 platform::FileReadDone done); // 0x822F32C0
+                                 XFileReadDone done); // 0x822F32C0

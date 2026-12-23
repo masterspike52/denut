@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-// vtable 0x821639B4, only a destructor, 24 bytes on the Xbox: the slots LiveCreateMatch asks for. The party keeps a
+// vtable 0x821639B4, only a destructor, 24 bytes in the game: the slots LiveCreateMatch asks for. The party keeps a
 // copy at 0xF8.
 class MatchSlots
 {

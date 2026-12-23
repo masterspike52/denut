@@ -3,7 +3,6 @@
 #include <cstring>
 #include <new>
 
-#include "assets/content.h"
 #include "core/asset_id_list.h"
 #include "core/asset_key.h"
 #include "core/asset_name_filter.h"
@@ -13,7 +12,6 @@
 #include "core/io/async_file_system.h"
 #include "core/io/file_manager.h"
 #include "core/io/file_streamer.h"
-#include "core/io/io_alloc.h"
 #include "core/io/io_file.h"
 #include "core/memory.h"
 #include "core/string_util.h"
@@ -23,15 +21,13 @@
 #include "game/model_instance.h"
 #include "game/model_textures.h"
 #include "game/resource_sections.h"
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 namespace
 {
 constexpr const char* kBundleDirectory = "bundle\\";
 constexpr uint32_t kErrorFileNotFound = 2; // ERROR_FILE_NOT_FOUND
 constexpr uint32_t kErrorBadFormat = 11;   // ERROR_BAD_FORMAT, a stale version
-constexpr uint32_t kErrorOutOfMemory = 14; // ERROR_OUTOFMEMORY
-constexpr uint32_t kErrorReadFault = 30;   // ERROR_READ_FAULT
 
 // The window around 281.41 each Poll also accepts; the two differ by one float step.
 constexpr float kBundleOldMin = 0x1.1968B4p+8f; // 281.40897
@@ -46,6 +42,12 @@ bool IsLoadableVersion(float version, const char* typeName, float oldMin, float 
     if (version >= current - 0.001f && version <= current + 0.001f)
         return true;
     return version >= oldMin && version <= oldMax;
+}
+
+void FreeResult(IoResult* result)
+{
+    if (result)
+        IoResult_Free_82294618(result);
 }
 
 // Inlined into both Polls: mounts a dependency from the I/O thread, as FileManager_AddDatabase does.
@@ -73,7 +75,7 @@ const AssetId* DependenciesOf(const BundleHeader* header)
 BundleDatabase::BundleDatabase(const char* directory_, IoFile* file_, uint8_t id_, uint32_t deviceIndex_,
                                uint32_t sortKey_, int32_t priority_, const AssetId* bundleId_, AsyncCore* core_,
                                BundleOwner* owner_, void* storageData_)
-    : file(file_), event(platform::CreateManualResetEvent()), owner(owner_), bundleId(*bundleId_),
+    : file(file_), event(CreateEventW(nullptr, 1, 0, nullptr)), owner(owner_), bundleId(*bundleId_),
       storageData(storageData_), fromStorage(storageData_ != nullptr)
 {
     id = id_;
@@ -84,12 +86,11 @@ BundleDatabase::BundleDatabase(const char* directory_, IoFile* file_, uint8_t id
     String_CopyTruncated(directory, sizeof(directory), directory_);
 }
 
-// 0x8228FF40. The Xbox never closes the event; the port does, as every clone makes a new one.
+// 0x8228FF40. The event is never closed, though every clone makes a new one.
 BundleDatabase::~BundleDatabase()
 {
     if (assets)
         Mem_Free(assets);
-    platform::DestroyEvent(event);
 }
 
 // 0x8228FFB8
@@ -99,12 +100,27 @@ AssetDatabase* BundleDatabase::Clone()
                               storageData);
 }
 
-// 0x82290020. The Xbox reads the whole bundle as a Caff here; one from storage is parsed by Poll.
+// 0x82290020. Reads the whole bundle as a Caff; one from storage is parsed by Poll instead.
 uint32_t BundleDatabase::Start()
 {
-    if (!fromStorage)
-        load = assets::Content_Load(bundleId, {});
-    return kIoPending;
+    if (fromStorage)
+        return kIoPending;
+
+    context = {};
+    uint32_t status = AsyncCore_PostOpen(core, file, priority, nullptr, &context, &openResult);
+    if (!status)
+    {
+        status = AsyncCore_PostRead(core, file, file->bufferOwner, 0, 0, nullptr, nullptr, nullptr, priority,
+                                    nullptr, &context, &readResult);
+        if (!status)
+            status = AsyncCore_PostClose(core, file, priority, nullptr, &context, &closeResult);
+    }
+    IoThread_Kick();
+    if (!status)
+        return kIoPending;
+    if (status != kIoPending && status != kIoIncomplete)
+        SetEvent(event);
+    return status;
 }
 
 // 0x82290118. Waits for the streamer to let go of every asset before the Caff goes.
@@ -124,13 +140,17 @@ void BundleDatabase::Stop()
     }
 
     if (caff)
-        Caff_Free(caff);
-    load.reset();
+    {
+        if (fromStorage)
+            Caff_Free(caff);
+        else
+            AsyncCore_ReleaseBuffer(core, caff, file->bufferOwner);
+    }
     if (file)
         AsyncCore_CloseFile(core, file);
 }
 
-// 0x82290508. Takes the header, then mounts each dependency and waits for all of them before setting the event.
+// 0x82290508. Parses the Caff, then mounts each dependency and waits for all of them before setting the event.
 // A dependency that fails to load is never counted, so the bundle stays pending.
 uint32_t BundleDatabase::Poll(FileManager* manager)
 {
@@ -138,11 +158,12 @@ uint32_t BundleDatabase::Poll(FileManager* manager)
     {
         if (dependenciesPosted != dependenciesLoaded)
             return kIoPending;
-        platform::SetEvent(event);
+        SetEvent(event);
         return kIoSuccess;
     }
 
     uint32_t status = kIoSuccess;
+    bool loaded = false;
     if (fromStorage)
     {
         void* data = storageData;
@@ -154,30 +175,32 @@ uint32_t BundleDatabase::Poll(FileManager* manager)
                    : nullptr;
         Asset_Release(data);
         storageData = nullptr;
-
-        // The Xbox goes on without a Caff (storage data that isn't one, or a failed load) and crashes.
-        if (caff)
-        {
-            void* address = nullptr;
-            Caff_SymbolAddress(caff, Caff_SymbolCount(caff), &address);
-            header = static_cast<BundleHeader*>(address);
-        }
-        else
-        {
-            status = kErrorBadFormat;
-        }
+        loaded = true;
     }
     else
     {
-        status = load->Status();
-        if (status == kIoPending)
+        // The open's failure wins over the read's; the close's counts only when the read succeeded.
+        status = closeResult->status;
+        if (status == kIoPending || status == kIoIncomplete)
             return status;
-        if (!status)
-            header = static_cast<BundleHeader*>(load->Asset().address); // load keeps it until Stop
+        if (const uint32_t readStatus = readResult->status)
+        {
+            const uint32_t openStatus = openResult->status;
+            status = openStatus ? openStatus : readStatus;
+        }
+        else if (!status)
+        {
+            caff = static_cast<Caff*>(readResult->buffer.load());
+            loaded = true;
+        }
     }
 
-    if (!status)
+    // Reads through null when there's no Caff: storage data that isn't one, or a failed load.
+    if (loaded)
     {
+        void* address = nullptr;
+        Caff_SymbolAddress(caff, Caff_SymbolCount(caff), &address);
+        header = static_cast<BundleHeader*>(address);
         if (IsLoadableVersion(header->version, "bundle", kBundleOldMin, kBundleOldMax))
         {
             const BundleEntry* bundleEntries = EntriesOf(header);
@@ -190,9 +213,18 @@ uint32_t BundleDatabase::Poll(FileManager* manager)
         }
     }
 
+    if (!fromStorage)
+    {
+        FreeResult(openResult);
+        FreeResult(readResult);
+        FreeResult(closeResult);
+    }
+
+    if (status == kIoPending || status == kIoIncomplete)
+        return status;
     if (status)
     {
-        platform::SetEvent(event);
+        SetEvent(event);
         return status;
     }
 
@@ -223,7 +255,7 @@ uint32_t BundleDatabase::Poll(FileManager* manager)
 
     if (dependenciesPosted)
         return kIoPending;
-    platform::SetEvent(event);
+    SetEvent(event);
     return kIoSuccess;
 }
 
@@ -231,7 +263,7 @@ uint32_t BundleDatabase::Poll(FileManager* manager)
 void BundleDatabase::Resolve(const AssetKey* key, IoFile* currentFile, AssetDatabase* currentDatabase,
                              IoFile** outFile, AssetDatabase** outDatabase, uintptr_t)
 {
-    platform::WaitEvent(event);
+    WaitForSingleObject(event, kInfinite);
     if (currentDatabase && (currentDatabase->id == kAssetDatabaseDlc || currentDatabase->id == kAssetDatabaseUpdate))
     {
         *outDatabase = currentDatabase;
@@ -270,7 +302,7 @@ void BundleDatabase::vf7()
 // 0x82290E68. Only assets with a known name are listed, even with an empty filter.
 uint32_t BundleDatabase::CollectMatching(const AssetNameFilter* filter, AssetIdList** list)
 {
-    platform::WaitEvent(event);
+    WaitForSingleObject(event, kInfinite);
     AssetIdList* const out = *list;
     const BundleEntry* bundleEntries = EntriesOf(header);
     for (uint32_t i = 0; i < header->entryCount; ++i)
@@ -287,7 +319,7 @@ uint32_t BundleDatabase::CollectMatching(const AssetNameFilter* filter, AssetIdL
 // 0x82290F20
 uint32_t BundleDatabase::CollectByType(uint32_t type, AssetIdList** list)
 {
-    platform::WaitEvent(event);
+    WaitForSingleObject(event, kInfinite);
     AssetIdList* const out = *list;
     const BundleEntry* bundleEntries = EntriesOf(header);
     for (uint32_t i = 0; i < header->entryCount; ++i)
@@ -313,7 +345,7 @@ bool BundleDatabase::DependsOn(const BundleDatabase* other)
 // 0x821DDD18
 bool BundleDatabase::Contains(const AssetKey* key)
 {
-    platform::WaitEvent(event);
+    WaitForSingleObject(event, kInfinite);
     return entries.count(key->id) != 0;
 }
 
@@ -551,7 +583,6 @@ BundleAssetState::~BundleAssetState()
 // 0x82291620
 void BundleAssetState::ReleaseData()
 {
-    FreeContent();
     --database->liveAssets;
 }
 
@@ -570,10 +601,7 @@ void BundleAssetState::CloseFile()
 // 0x822942D0
 uint32_t BundleAssetLoader::Start(int32_t, void*)
 {
-    auto* bundle = static_cast<BundleDatabase*>(database);
-    ++bundle->liveAssets;
-    if (!bundle->caff)
-        StartContent(static_cast<EntryFile*>(file)->assetId, AssetLoader_BundleContainer(bundle->bundleId));
+    ++static_cast<BundleDatabase*>(database)->liveAssets;
     return kIoSuccess;
 }
 
@@ -581,14 +609,6 @@ uint32_t BundleAssetLoader::Start(int32_t, void*)
 uint32_t BundleAssetLoader::Poll(FileManager*, IoResult* out)
 {
     auto* bundle = static_cast<BundleDatabase*>(database);
-    if (load)
-    {
-        const uint32_t status = PollContent(out);
-        if (status && status != kIoPending)
-            --bundle->liveAssets;
-        return status;
-    }
-
     const uint32_t symbol = static_cast<EntryFile*>(file)->entry;
     if (Caff* bundleCaff = bundle->caff)
     {
@@ -611,11 +631,11 @@ uint32_t BundleAssetLoader::Poll(FileManager*, IoResult* out)
 }
 
 // 0x822943E0
-AssetState* BundleAssetLoader::CreateState(const AssetKey* key, uint32_t unk, void* memory)
+AssetState* BundleAssetLoader::CreateState(const AssetKey* key, uintptr_t allocHint, void* memory)
 {
     if (!memory)
         return nullptr;
-    return new (memory) BundleAssetState(static_cast<BundleDatabase*>(database), key->Clone(unk));
+    return new (memory) BundleAssetState(static_cast<BundleDatabase*>(database), key->Clone(allocHint));
 }
 
 // 0x826C21E8
@@ -630,9 +650,9 @@ void BundleAssetLoader::vf5()
 
 // 0x82294858
 StreamBundleDatabase::StreamBundleDatabase(const char* directory_, IoFile* file_, uint8_t id_, uint32_t deviceIndex_,
-                                           uint32_t sortKey_, int32_t priority_, const AssetId* bundleId_,
-                                           AsyncCore* core_, BundleOwner* owner_)
-    : file(file_), event(platform::CreateManualResetEvent()), owner(owner_), bundleId(*bundleId_)
+                                           uint32_t sortKey_, int32_t priority_, AsyncCore* core_,
+                                           BundleOwner* owner_)
+    : file(file_), event(CreateEventW(nullptr, 1, 0, nullptr)), owner(owner_)
 {
     id = id_;
     sortKey = sortKey_;
@@ -642,26 +662,35 @@ StreamBundleDatabase::StreamBundleDatabase(const char* directory_, IoFile* file_
     String_CopyTruncated(directory, sizeof(directory), directory_);
 }
 
-// 0x822949B8. As with BundleDatabase, only the port closes the event.
+// 0x822949B8. As with BundleDatabase, the event is never closed.
 StreamBundleDatabase::~StreamBundleDatabase()
 {
-    platform::DestroyEvent(event);
 }
 
 // 0x82294A20
 AssetDatabase* StreamBundleDatabase::Clone()
 {
-    return new StreamBundleDatabase(directory, file, id, deviceIndex, sortKey, priority, &bundleId, core, owner);
+    return new StreamBundleDatabase(directory, file, id, deviceIndex, sortKey, priority, core, owner);
 }
 
-// 0x82294A88. The Xbox opens the file and reads its 20-byte header; Poll then reads the table.
+// 0x82294A88. Opens the file and reads its 20-byte header; Poll then reads the table.
 uint32_t StreamBundleDatabase::Start()
 {
-    load = assets::Content_Load(bundleId, {});
-    return kIoPending;
+    context = {};
+    uint32_t status = AsyncCore_PostOpen(core, file, priority, nullptr, &context, &openResult);
+    if (!status)
+        status = AsyncCore_PostRead(core, file, 0, 0, sizeof(StreamBundleHeader), nullptr,
+                                    reinterpret_cast<void**>(&header), nullptr, priority, nullptr, &context,
+                                    &readResult);
+    IoThread_Kick();
+    if (!status)
+        return kIoPending;
+    if (status != kIoPending && status != kIoIncomplete)
+        SetEvent(event);
+    return status;
 }
 
-// 0x82294B48
+// 0x82294B48. The buffers were read with owner 0 but go back through deviceIndex.
 void StreamBundleDatabase::Stop()
 {
     if (header)
@@ -671,29 +700,49 @@ void StreamBundleDatabase::Stop()
             if (table[i])
                 BundleSlots_Release(&table[i]);
         }
+        AsyncCore_ReleaseBuffer(core, header, deviceIndex);
         header = nullptr;
+    }
+    if (table)
+    {
+        AsyncCore_ReleaseBuffer(core, table, deviceIndex);
         table = nullptr;
     }
-    load.reset();
+    AsyncCore_PostClose(core, file, priority, nullptr, &context, nullptr);
+    IoThread_Kick();
     if (file)
         AsyncCore_CloseFile(core, file);
 }
 
-// 0x82294C18. Checks the version, then mounts each dependency. Unlike BundleDatabase it doesn't wait for them:
-// the event is set as soon as they are posted.
+// 0x82294C18. Reads the table after the header, checks the version, then mounts each dependency.
+// Unlike BundleDatabase it doesn't wait for them: the event is set as soon as they are posted.
 uint32_t StreamBundleDatabase::Poll(FileManager* manager)
 {
-    uint32_t status = load->Status();
-    if (status == kIoPending)
+    uint32_t status = readResult->status;
+    if (status == kIoPending || status == kIoIncomplete)
         return status;
 
-    if (!status)
+    if (!tableRequested && !status)
     {
-        header = static_cast<StreamBundleHeader*>(load->Asset().address); // load keeps it until Stop
-        table = reinterpret_cast<AssetId*>(header + 1);
-        if (!IsLoadableVersion(header->version, "streambundle", kStreamOldMin, kStreamOldMax))
-            status = kErrorBadFormat;
+        FreeResult(readResult);
+        readResult = nullptr;
+        AsyncCore_PostRead(core, file, 0, sizeof(StreamBundleHeader),
+                           header->entryCount * header->entrySize + sizeof(AssetId) * header->dependencyCount,
+                           nullptr, reinterpret_cast<void**>(&table), nullptr, priority, nullptr, &context,
+                           &readResult);
+        tableRequested = 1;
+        return kIoPending;
     }
+
+    // A failed read reports the open's status, even when that is 0.
+    if (status)
+        status = openResult->status;
+    else if (!IsLoadableVersion(header->version, "streambundle", kStreamOldMin, kStreamOldMax))
+        status = kErrorBadFormat;
+    FreeResult(openResult);
+    FreeResult(readResult);
+    if (status == kIoPending || status == kIoIncomplete)
+        return status;
 
     if (!status)
     {
@@ -716,19 +765,18 @@ uint32_t StreamBundleDatabase::Poll(FileManager* manager)
             IoFile* dependencyFile =
                 AsyncCore_OpenFile(g_asyncCore, desc, reinterpret_cast<uintptr_t>(&dependencyContext));
             auto* dependency =
-                new StreamBundleDatabase(kBundleDirectory, dependencyFile, slot, 0, 0, 2, &table[i], g_asyncCore,
-                                         owner);
+                new StreamBundleDatabase(kBundleDirectory, dependencyFile, slot, 0, 0, 2, g_asyncCore, owner);
             PostDependency(manager, dependency, nullptr, nullptr);
         }
     }
-    platform::SetEvent(event);
+    SetEvent(event);
     return status;
 }
 
 // Inlined at every use: a zero wait on the manual-reset event.
 bool StreamBundleDatabase::IsLoaded() const
 {
-    return platform::TryWaitEvent(event);
+    return WaitForSingleObject(event, 0) == kWaitObject0;
 }
 
 // 0x822950C0. Unlike BundleDatabase it never waits; a debug-directory file is replaced only by a newer revision.
@@ -816,14 +864,16 @@ bool StreamBundleDatabase::Contains(const AssetKey* key)
     return entries.count(key->id) != 0;
 }
 
-// 0x822952E8. The resolved file is done with.
+// 0x822952E8. The loader reads the entry's range of the open stream file; the resolved file is done with.
 AssetLoader* StreamBundleDatabase::CreateLoader(IoFile* resolved)
 {
     auto* loader = new StreamedAssetLoader;
     loader->database = this;
     loader->file = file;
     loader->core = core;
-    loader->bundleId = bundleId;
+    loader->bufferOwner = static_cast<int32_t>(deviceIndex);
+    loader->offset = resolved->baseOffset;
+    loader->readSize = static_cast<EntryFile*>(resolved)->entry;
     delete resolved;
     return loader;
 }
@@ -862,7 +912,7 @@ bool StreamBundleDatabase::vf17()
 // 0x822955C8. A priority of -1 uses the database's own.
 AssetFileReader* StreamBundleDatabase::vf18(IoFile* file_, void*, int32_t priority_)
 {
-    return new StreamBundleReader(this, file_, priority_ == -1 ? priority : priority_);
+    return new StreamBundleReader(this, file_, priority_ == -1 ? priority : priority_, file);
 }
 
 // 0x82295678
@@ -892,98 +942,38 @@ void StreamBundleDatabase::vf23(AssetDatabaseTask*)
 {
 }
 
-// 0x82296298. The callback runs at once, as on the Xbox, where the stream file is already open.
+// 0x82296298. Nothing to open: the stream file already is, so the callback runs at once with a zeroed result.
 void StreamBundleReader::Open(IoCallback callback, void* userData)
 {
-    IoResult result = {};
     if (!opened)
-    {
         opened = 1;
-        const AssetId assetId = static_cast<EntryFile*>(file)->assetId;
-        bool found;
-        if (assets::Content_IsType(assetId, "xwavebank"))
-        {
-            waveBank = std::make_unique<assets::WaveBankFile>();
-            found = waveBank->Open(assetId);
-            if (!found)
-                waveBank.reset();
-        }
-        else
-        {
-            found = assets::Content_ReadFile(assetId, &bytes);
-            if (!found)
-                bytes.clear();
-        }
-        if (!found)
-            result.status = kErrorFileNotFound;
-    }
+    IoResult result = {};
     callback(&result, userData);
 }
 
-// 0x821B2580. A size of 0 reads the rest; without a buffer it makes one, freed with AsyncCore_ReleaseBuffer and
-// no owner. The callback runs at once, or for a wave bank on the thread that read it.
+// 0x821B2580. Wave banks and movies are read straight into the caller's buffer, without a buffer owner.
 void StreamBundleReader::Read(uint32_t offset, uint32_t size, void* buffer, void** outBuffer, uint32_t* outSize,
                               IoCallback callback, void* userData)
 {
     if (!opened)
         return;
-    const uint32_t fileSize = FileSize();
-    const uint32_t left = offset < fileSize ? fileSize - offset : 0;
-    const uint32_t count = size && size < left ? size : left;
-    if (!buffer)
-        buffer = IoAlloc(count);
-
-    if (buffer && waveBank)
-    {
-        waveBank->ReadAsync(offset < fileSize ? offset : 0, count, static_cast<uint8_t*>(buffer),
-                            [buffer, count, outBuffer, outSize, callback, userData](bool succeeded) {
-                                IoResult read = {};
-                                read.buffer = buffer;
-                                read.size = succeeded ? count : 0;
-                                read.status = succeeded ? kIoSuccess : kErrorReadFault;
-                                if (outBuffer)
-                                    *outBuffer = buffer;
-                                if (outSize)
-                                    *outSize = read.size;
-                                if (callback)
-                                    callback(&read, userData);
-                            });
-        return;
-    }
-
-    IoResult result = {};
-    result.buffer = buffer;
-    if (!buffer)
-    {
-        result.status = kErrorOutOfMemory;
-    }
-    else
-    {
-        if (count)
-            std::memcpy(buffer, bytes.data() + offset, count);
-        result.size = count;
-        if (outBuffer)
-            *outBuffer = buffer;
-        if (outSize)
-            *outSize = count;
-    }
-    if (callback)
-        callback(&result, userData);
+    const uint32_t type = AssetId_GetType(static_cast<EntryFile*>(file)->assetId);
+    const int32_t owner = (type == AssetType_XWaveBank || type == AssetType_Xmv) ? 0 : 1;
+    AsyncCore_PostRead(g_asyncCore, streamFile, owner, file->baseOffset + offset, size, buffer, outBuffer, outSize,
+                       priority, callback, userData, nullptr);
 }
 
-// 0x82296318. A wave bank's unfinished reads fail first.
+// 0x82296318
 void StreamBundleReader::Close(IoCallback callback, void* userData)
 {
-    waveBank.reset();
-    opened = 0;
-    bytes = {};
+    if (opened)
+        opened = 0;
     IoResult result = {};
-    if (callback)
-        callback(&result, userData);
+    callback(&result, userData);
 }
 
 // 0x82296398
 uint32_t StreamBundleReader::FileSize()
 {
-    return waveBank ? waveBank->Size() : static_cast<uint32_t>(bytes.size());
+    return opened ? static_cast<EntryFile*>(file)->entry : 0;
 }

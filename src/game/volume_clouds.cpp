@@ -4,7 +4,6 @@
 #include <cstring>
 #include <initializer_list>
 
-#include "core/caff.h"
 #include "core/io/file_requests.h"
 #include "core/io/file_streamer.h"
 #include "core/memory.h"
@@ -86,7 +85,7 @@ D3DPixelShader* LoadPixelShader(const AssetId* id)
     return shader;
 }
 
-// Inlined on the Xbox: a command buffer header and its 128 KB, or null if either allocation fails.
+// Inlined in the game: a command buffer header and its 128 KB, or null if either allocation fails.
 VolumeClouds_C0* CreateCommandBuffer()
 {
     auto* const buffer = static_cast<VolumeClouds_C0*>(XMemAlloc(sizeof(VolumeClouds_C0), 0x64800000));
@@ -106,7 +105,7 @@ VolumeClouds_C0* CreateCommandBuffer()
     return buffer;
 }
 
-// Sets VolumeClouds up the first time, then takes its lock. The Xbox prints a warning each time it has to wait.
+// Sets VolumeClouds up the first time, then takes its lock. The game prints a warning each time it has to wait.
 void Lock(VolumeClouds* clouds)
 {
     if (!clouds->isReady)
@@ -155,13 +154,13 @@ D3DTexture* CachedD3DXTexture(VolumeClouds_12C** list, const AssetId* id)
 
 void* LockBuffer(D3DVertexBuffer* buffer)
 {
-    const uint32_t base = Caff_Address(buffer->data);
-    return D3DResource_Lock(buffer, 10, 0, base, 0, base, buffer->size, 0, kLockFlags);
+    const uint32_t base = D3DVertexBuffer_Address(buffer);
+    return D3DResource_Lock(buffer, 10, 0, base, 0, base, D3DVertexBuffer_Size(buffer), 0, kLockFlags);
 }
 
 void UnlockBuffer(D3DVertexBuffer* buffer)
 {
-    D3DResource_Unlock(buffer, Caff_Address(buffer->data), 0);
+    D3DResource_Unlock(buffer, D3DVertexBuffer_Address(buffer), 0);
 }
 
 constexpr uint32_t kRectList = 8;
@@ -516,7 +515,7 @@ void VolumeClouds_Render(D3DDevice* device, VolumeClouds* clouds, const Matrix44
 }
 
 // 0x8232F7C8. Under the clouds' lock, the flat clouds drift and fade in and out over their first and last 10 seconds,
-// starting over once their life is up; then the shadows are recorded. The Xbox prints a warning while it waits.
+// starting over once their life is up; then the shadows are recorded. The game prints a warning while it waits.
 void VolumeClouds_UpdateAndRender(D3DDevice* device, GameWorld* world, const Matrix44* view,
                                   const Matrix44* projection)
 {
@@ -576,7 +575,7 @@ void FreeTextureList(VolumeClouds_12C* entry, bool clear)
 }
 } // namespace
 
-// 0x823306A8. Waits while isLocked is held; the Xbox prints a warning on each pass.
+// 0x823306A8. Waits while isLocked is held; the game prints a warning on each pass.
 void VolumeClouds_Shutdown(VolumeClouds* clouds)
 {
     while (*static_cast<volatile uint8_t*>(&clouds->isLocked))

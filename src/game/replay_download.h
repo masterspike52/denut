@@ -7,7 +7,7 @@
 #include "game/achievements.h"
 #include "game/stats_read.h"
 
-// One leaderboard replay download, 96 bytes on the Xbox.
+// One leaderboard replay download, 96 bytes in the game.
 struct ReplayTransfer
 {
     uint32_t transferredSize; // 0x00, the bytes the download got
@@ -47,7 +47,7 @@ void ReplaySaving_shared_826C5E38(ReplayTransfer* download); // 0x826C5E38
 void ReplaySaving_util_helper_826C6028(ReplayTransfer* download); // 0x826C6028
 int32_t Group826C60D8(ReplayTransfer* download); // 0x826C60D8, its percentage, 100 once it isn't running
 
-// A stats property, 24 bytes on the Xbox.
+// A stats property, 24 bytes in the game.
 struct XUserProperty
 {
     uint32_t propertyId; // 0x00, the property id, 0 for an unused slot
@@ -55,7 +55,7 @@ struct XUserProperty
     XUserData propertyValue; // 0x08
 };
 
-// An entry of a stats upload's list, 12 bytes on the Xbox: a view and its properties.
+// An entry of a stats upload's list, 12 bytes in the game: a view and its properties.
 struct StatsWriteEntry
 {
     uint32_t viewId;           // 0x00, the view id
@@ -63,7 +63,7 @@ struct StatsWriteEntry
     XUserProperty* properties; // 0x08, freed through the upload's deallocate
 };
 
-// A stats upload through XSessionWriteStats, 72 bytes on the Xbox.
+// A stats upload through XSessionWriteStats, 72 bytes in the game.
 struct StatsUpload
 {
     XOverlapped overlapped;           // 0x00
@@ -133,7 +133,7 @@ void UsesStr_leaderboard_upload_replay_helper(LeaderboardUpload* upload, void* b
                                               void* blueprint, uint32_t blueprintSize); // 0x823D5100
 void UsesStr_leaderboard_upload_replay_helper_826C5EF0(ReplayTransfer* upload); // 0x826C5EF0
 
-// A queued stats read, 92 bytes on the Xbox; MultiplayerPrompts_Update_helper_824E6218 queues a kind 3.
+// A queued stats read, 92 bytes in the game; MultiplayerPrompts_Update_helper_824E6218 queues a kind 3.
 struct StatsReadRequest // 0x824E6048
 {
     int32_t id = 0;                  // 0x00, its id

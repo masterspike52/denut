@@ -5,7 +5,6 @@
 #include <cstdio>
 #include <new>
 
-#include "core/frame_timer.h"
 #include "core/thread_context.h"
 #include "game/actor_drone.h"
 #include "game/actor_mind.h"
@@ -35,6 +34,7 @@ using namespace nutty_acres;
 namespace
 {
 constexpr int32_t kActionMemoryClass = 41;
+constexpr int32_t kArrayMemoryClass = 23;
 
 constexpr int32_t kStateStand = 1;
 constexpr int32_t kStateLookAround = 2;
@@ -339,9 +339,8 @@ void StepBanjolandRagdoll(EntityAvatarNuttyAcresMrPatch* self)
         first = 4.0f;
         second = 24.0f;
     }
-    const float closed = Frame_ShareOver(0.2f, self->frameTime);
-    self->linearDamping += (first - self->linearDamping) * closed;
-    self->angularDamping += (second - self->angularDamping) * closed;
+    self->linearDamping += (first - self->linearDamping) * 0.2f;
+    self->angularDamping += (second - self->angularDamping) * 0.2f;
     self->ragdoll->linearDamping = self->linearDamping;
     self->ragdoll->angularDamping = self->angularDamping;
 }
@@ -526,32 +525,41 @@ void MrPatchAction::operator delete(void* p, std::size_t size)
     hkThreadMemory_deallocateChunk(t_havokThreadMemory, p, static_cast<int32_t>(size), kActionMemoryClass);
 }
 
-// 0x8240CB20. The Xbox copies the entities out first through its slot 4.
+// 0x8240CB20. Goes over a copy of the entities, which its slot 4 makes.
 void MrPatchAction::ApplyAction(const HavokStepInfo* step)
 {
     const float dt = step->deltaTime;
     time += dt;
+    HavokArray copy{nullptr, 0, kHavokArrayDontDeallocate};
+    HavokAction_Entities(this, &copy);
+    void** const bodies = static_cast<void**>(copy.data);
     if (carriesWeight)
     {
         const Vec4 gravity = HavokWorld_Gravity(t_threadContext.world);
-        for (int32_t i = 0; i < entityCount; ++i)
+        for (int32_t i = 0; i < copy.size; ++i)
         {
-            const float mass = hkpRigidBody_getMass(HavokEntity_Motion(entities[i]));
+            const float mass = hkpRigidBody_getMass(HavokEntity_Motion(bodies[i]));
             const Vec4 force = Vec4_Add(Vec4_AddScaled(pushForce, gravity, -mass), hitForce);
-            Common_util_82256130(entities[i], dt, &force);
+            Common_util_82256130(bodies[i], dt, &force);
         }
-        return;
     }
-    const float angle = time * 0.25f;
-    const Vec4 lift = {0.0f, kLift, 0.0f, 0.0f};
-    const Vec4 bob = {0.0f, std::sin(angle) * 300.0f, 0.0f, 0.0f};
-    const Vec4 sway = {std::cos(angle) * 200.0f, 0.0f, 0.0f, 0.0f};
-    for (int32_t i = 0; i < entityCount; ++i)
+    else
     {
-        Common_util_82256130(entities[i], dt, &lift);
-        Common_util_82256130(entities[i], dt, &bob);
-        Common_util_82256130(entities[i], dt, &sway);
+        const float angle = time * 0.25f;
+        const Vec4 lift = {0.0f, kLift, 0.0f, 0.0f};
+        const Vec4 bob = {0.0f, std::sin(angle) * 300.0f, 0.0f, 0.0f};
+        const Vec4 sway = {std::cos(angle) * 200.0f, 0.0f, 0.0f, 0.0f};
+        for (int32_t i = 0; i < copy.size; ++i)
+        {
+            Common_util_82256130(bodies[i], dt, &lift);
+            Common_util_82256130(bodies[i], dt, &bob);
+            Common_util_82256130(bodies[i], dt, &sway);
+        }
     }
+    if (copy.capacityAndFlags >= 0)
+        hkThreadMemory_deallocateChunk(
+            t_havokThreadMemory, copy.data,
+            static_cast<int32_t>(sizeof(void*)) * (copy.capacityAndFlags & kHavokArrayCapacityMask), kArrayMemoryClass);
 }
 
 // 0x8240A730
@@ -719,7 +727,7 @@ void EntityAvatarNuttyAcresMrPatch_HandleMessage(Object* object, void* message)
     }
     case kObjMsgObjectGetHealth:
     {
-        // Whole numbers divided, as on the Xbox.
+        // Whole numbers divided, so it's 0 until the part is the whole.
         const uint32_t part = self->isBanjolands ? self->hitCount : self->patchesLeft;
         const uint32_t whole = self->isBanjolands ? self->maxHits : self->patchCount;
         static_cast<WorldMessageHealth*>(message)->health = whole ? static_cast<float>(part / whole) : 0.0f;

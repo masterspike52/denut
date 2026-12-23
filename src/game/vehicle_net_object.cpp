@@ -165,7 +165,7 @@ MultiplayerObject_vf8 VehicleNetObj::vf8()
     return {1, 0};
 }
 
-// 0x825F10C0. For a block's object that's gone the Xbox reads from address 0x78; the port passes it by.
+// 0x825F10C0. Reads from address 0x78 for a block's object that's gone.
 void VehicleNetObj::vf9(NetMachine* oldOwner)
 {
     AvatarNetObj::vf9(oldOwner);
@@ -197,7 +197,7 @@ void VehicleNetObj::vf9(NetMachine* oldOwner)
         {
             const MultiplayerObject* const owner = entry.link.Owner();
             const Object* const block = owner ? owner->linkedObject : nullptr;
-            if (block && block->netObject)
+            if (block->netObject)
                 Common_util_8267F340(block->netObject, machine, false);
         }
     }
@@ -237,15 +237,15 @@ uint16_t VehicleNetObj::vf14()
     return kVehicleObjectClass;
 }
 
-// 0x825F1030. The Xbox doesn't check that it has its vehicle.
+// 0x825F1030. Doesn't check that it has its vehicle.
 bool VehicleNetObj::vf16()
 {
     const Entity* const vehicle = VehicleOf(this);
-    return vehicle && vehicle->world && (Online() || vehicleFlags[1]);
+    return vehicle->world && (Online() || vehicleFlags[1]);
 }
 
 // 0x825F0368. A bare vehicle, which a second one made of the blocks is then merged into.
-// The Xbox doesn't check that either was made.
+// Doesn't check that either was made.
 bool VehicleNetObj::vf17()
 {
     constexpr int32_t kUnloading = 2;
@@ -277,8 +277,6 @@ bool VehicleNetObj::vf17()
     bare.staysAfterGame = static_cast<uint8_t>(fields->isGlobal.vf14());
     bare.gameRef = fields->gameRef.vf14();
     Entity* const vehicle = UsesStr_vehicle_params_8254D498(&bare);
-    if (!vehicle)
-        return false;
     vehicle->isHeldPlaceNew = 1;
     vehicle->heldPosition = position;
     vehicle->heldRotation = rotation;
@@ -314,8 +312,7 @@ bool VehicleNetObj::vf17()
     Entity* const other = VehicleNetObj_util_8254CCE8(&holder);
     Mem_Free(blocks);
     const uint32_t offset = 0;
-    if (other)
-        FnTable821007C8_util_825ECD28(vehicle, other, &offset, 0, nullptr, 0, 0);
+    FnTable821007C8_util_825ECD28(vehicle, other, &offset, 0, nullptr, 0, 0);
     return true;
 }
 
@@ -334,7 +331,7 @@ void VehicleNetObj::vf22()
     struct Sent
     {
         VehicleBlockListEntry entry;
-        VehicleBlock* block; // the Xbox keeps it in the entry's unk18 meanwhile
+        VehicleBlock* block; // the game keeps it in the entry's unk18 meanwhile
     };
     const Entity* const vehicle = VehicleOf(this);
     auto* const list = new VehicleBlockList;
@@ -426,7 +423,7 @@ void VehicleNetObj_ResetState(VehicleNetObj* net)
     fields->invulnerableSignal.watcher = net;
 }
 
-// 0x825F2B08. The Xbox writes through null for an index past blocks; the port leaves that object without a block.
+// 0x825F2B08. Writes through null for an index past blocks.
 void VehicleNetObj_shared(VehicleNetObj* net)
 {
     auto it = net->pendingBlocks.begin();
@@ -447,13 +444,10 @@ void VehicleNetObj_shared(VehicleNetObj* net)
         {
             Object* const block = index < net->blocks.size() ? net->blocks[index] : nullptr;
             NetObj_SetLinkedObject(object, block);
-            if (block)
-            {
-                block->netObject = object;
-                block->isNetworked = 1;
-                object->ObjNetObj::vf19();
-                object->vf19();
-            }
+            block->netObject = object;
+            block->isNetworked = 1;
+            object->ObjNetObj::vf19();
+            object->vf19();
         }
         it = net->pendingBlocks.erase(it);
     }

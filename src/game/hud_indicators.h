@@ -102,7 +102,7 @@ struct MapScene : UIScene // 0x822289D8
     void* vf21() override;                     // 0x825C89E0
 
     uint8_t unkB1[0xF];
-    Vec4 speedoCentre{}; // 0xC0, the speedo's centre: OnInit adds its half size to what the Xbox left here, zero here
+    Vec4 speedoCentre; // 0xC0, the speedo's centre: OnInit adds its half size to it, though nothing sets it first
     void* mapImage = nullptr;             // 0xD0, the "Map" image
     void* playerArrow = nullptr;          // 0xD4, the player's "Arrow"
     void* northMarker = nullptr;          // 0xD8, the "NorthMarker"

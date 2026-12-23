@@ -44,7 +44,7 @@ struct MultiPlayerMenu_StartLobby_c : XuiClassList
     int32_t vf12() override;                                  // the shared Get32_50, rowCount
     // Rebuilds the rows; whether the list was refilled rather than updated in place.
     virtual bool vf23(); // 0x82581510
-    // The button bar's labels; the Xbox's callers pass a 7 it never reads.
+    // The button bar's labels; its callers also pass a 7 it never reads.
     virtual void vf24(ButtonBarLabels* labels); // 0x82581B30
 
     int32_t groupState = 3;      // 0x1C, the status group: 0 coming in, 1 shown, 2 going out, 3 hidden

@@ -9,7 +9,7 @@
 #include "game/mp_options.h"
 #include "game/multiplayer.h"
 
-// "gameLiveSeriesVDT_c", vtable 0x82145E40, 44 bytes on the Xbox: the series the host sends in the party's 0x2C4
+// "gameLiveSeriesVDT_c", vtable 0x82145E40, 44 bytes in the game: the series the host sends in the party's 0x2C4
 // field. Its base vtable is 0x8210D5B0.
 class GameLiveSeriesVDT : public NetFieldCounted
 {

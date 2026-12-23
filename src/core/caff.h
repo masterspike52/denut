@@ -3,7 +3,7 @@
 #include <cstdint>
 
 // Caff is Rare's container: an info stream (sections, names, symbols), a fixup stream, then the sections.
-// The format's pointers are 32 bits wide, so the section allocators keep Caff memory below 4 GB.
+// Files are swapped, fixed up and used in place; the format's pointers are 32 bits wide.
 
 struct Caff;
 
@@ -30,6 +30,7 @@ struct CaffPtr
 
 // Caff::flags bits.
 constexpr uint32_t kCaffLoaded = 1;
+constexpr uint32_t kCaffAsync = 2;            // the load goes through a CaffAsyncHost
 constexpr uint32_t kCaffHeaderRead = 4;
 constexpr uint32_t kCaffHeaderChecked = 8;
 constexpr uint32_t kCaffOwnsSelf = 0x10;      // freed with the .data allocator
@@ -46,7 +47,6 @@ constexpr uint32_t kCaffFreeDelta = 0x4000;    // Caff_ReleaseDelta frees the de
 constexpr uint32_t kCaffDeltaHeaderChecked = 0x8000;
 constexpr uint32_t kCaffDeltaInfoRead = 0x10000;
 constexpr uint32_t kCaffDeltaParsed = 0x20000;
-constexpr uint32_t kCaffHostEnded = 0x80000000; // port only: the host's close has run for the current file
 
 // Caff::errors bits.
 constexpr uint32_t kCaffErrorBadHeader = 1;
@@ -67,7 +67,7 @@ constexpr uint32_t kCaffErrorBadDelta = 0x4000;
 constexpr uint32_t kCaffErrorDeltaInfoRead = 0x8000;
 constexpr uint32_t kCaffErrorDeltaExpand = 0x10000;
 
-// CaffHeader::flags bit: the file's data is big-endian.
+// CaffHeader::flags bit: the file's data is big-endian, as the Xbox reads it.
 constexpr uint8_t kCaffBigEndian = 1;
 
 constexpr int kCaffStreamCount = 2;
@@ -200,7 +200,7 @@ struct CaffFixups
     uint32_t* swapOffsets;
 };
 
-// The Xbox object is 392 bytes followed by the header, read to the Caff's alignment.
+// The object is 392 bytes in the game, followed by the header, read to the Caff's alignment.
 // A delta Caff is the same object: deltaHeader replaces header, and the delta fields unk28 to symbolNameOffsets.
 struct Caff
 {
@@ -217,7 +217,7 @@ struct Caff
         CaffDeltaHeader* deltaHeader;
     };
     Caff* deltaBase;     // the delta patching this Caff; a delta's is the Caff it patches
-    uint32_t hostSource; // 0x24, the host source when set; never set, as its hook (0x82DA8BE4) is never written
+    uint32_t hostSource; // 0x24, the host source when set; never set, as nothing sets g_caffHostSourceHook
     uint32_t unk28; // bytes at unk2C
     uint8_t* unk2C;
     CaffSection* sections;
@@ -253,7 +253,7 @@ struct Caff
     alignas(4) uint8_t headerStorage[sizeof(CaffHeader)]; // more past the end when the alignment pads the read
 };
 
-// 24 bytes on the Xbox. How sections of one name are allocated; ".data" also allocates the Caff itself.
+// 24 bytes in the game. How sections of one name are allocated; ".data" also allocates the Caff itself.
 struct CaffSectionType
 {
     char name[12];
@@ -268,7 +268,7 @@ extern CaffSectionType g_caffSectionTypes[kCaffSectionTypeCount]; // 0x82DA8AF0
 extern CaffSectionType g_caffDataSectionType;                     // 0x82DA8BB0, a copy of ".data"
 extern uint8_t g_caffSectionTypeCount;                            // 0x82DA8BC8
 
-// 40 bytes on the Xbox. Builds a Caff from a file fed in pieces.
+// 40 bytes in the game. Builds a Caff from a file fed in pieces.
 struct CaffStream
 {
     uint32_t status; // kCaffStream*
@@ -335,34 +335,50 @@ struct CaffSymbolInfo
 
 uint32_t Caff_SymbolCount(const Caff* caff);                              // 0x829FF0B0
 void Caff_SymbolInfo(const Caff* caff, uint32_t id, CaffSymbolInfo* out); // 0x829FF1F8
-bool Caff_HasCaffMagic(const void* data);                                 // 0x82A00EB0
+bool Caff_HasCaffMagic(void* data);                                       // 0x82A00EB0
 void Caff_util_829FF4D8(void* context, void* block);     // 0x829FF4D8
 void Caff_ReleaseDelta(Caff* caff);                      // 0x82A010C0
 void Caff_Free(Caff* caff);                              // 0x829FFCA8
 
-// The whole-file load: each step reads through g_caffHost and hands the status to the next.
-// The Xbox steps also take an async loader whose table (0x821989A0) is never referenced; the port drops it.
+struct CaffAsyncHost;
+using CaffStep = uint32_t (*)(CaffAsyncHost* host, Caff* caff, uint32_t status);
+
+// What a whole-file load with kCaffAsync reads through: like CaffHost, but each call runs the step once it's done.
+// Every load passes null and leaves the flag clear, so nothing makes one.
+struct CaffAsyncHost
+{
+    void (*open)(uintptr_t source, const char* name, CaffStep step, Caff* caff);
+    void (*read)(uintptr_t source, uint32_t offset, uint32_t size, void* dest, CaffStep step, Caff* caff);
+    void (*readAndExpand)(uintptr_t source, uint32_t offset, uint32_t size, void* dest, uint32_t fileSize,
+                          CaffStep step, Caff* caff);
+    void (*expand)(uintptr_t source, uint32_t from, uint32_t size, uint32_t to, uint32_t fileSize, CaffStep step,
+                   Caff* caff);
+    void (*close)(uintptr_t source);
+    int32_t loadsInFlight; // 0x14
+};
+
+// The whole-file load: each step reads through g_caffHost, or the async host, and hands the status to the next.
 uint32_t Caff_Load(const char* name, CaffCallback callback, void* allocContext, Caff** out,
                    uint32_t alignment); // 0x82A00E50
-uint32_t Caff_LoadBegin(const char* name, CaffCallback callback, void* allocContext, Caff** out, uint32_t flags,
-                        uint32_t alignment, bool reuse); // 0x82A00CF0
-uint32_t Group829FFF50(Caff* caff, CaffCallback callback); // 0x829FFF50, frees a failed load
-uint32_t Caff_LoadReadHeader(Caff* caff, uint32_t status);     // 0x82A00C18
-uint32_t Caff_LoadOnHeaderRead(Caff* caff, uint32_t status);   // 0x82A00B30
-uint32_t Caff_LoadReadStreams(Caff* caff);                     // 0x82A008D8
-uint32_t Caff_LoadOnStreamsRead(Caff* caff, uint32_t status);  // 0x82A006C8
-void UsesStr_CAFF_helper_829FF758(Caff* caff);                 // 0x829FF758
-uint32_t Caff_LoadReadSections(Caff* caff, uint32_t status);   // 0x82A00420
-uint32_t Caff_LoadOnSectionsRead(Caff* caff, uint32_t status); // 0x82A001D8
-void UsesStr_CAFF_helper_829FF888(Caff* caff);                 // 0x829FF888
-uint32_t Caff_LoadFinish(Caff* caff, uint32_t status);         // 0x82A00048
+uint32_t Caff_LoadBegin(CaffAsyncHost* host, const char* name, CaffCallback callback, void* allocContext, Caff** out,
+                        uint32_t flags, uint32_t alignment, bool reuse); // 0x82A00CF0
+uint32_t Group829FFF50(CaffAsyncHost* host, Caff* caff, CaffCallback callback); // 0x829FFF50, frees a failed load
+uint32_t Caff_LoadReadHeader(CaffAsyncHost* host, Caff* caff, uint32_t status);     // 0x82A00C18
+uint32_t Caff_LoadOnHeaderRead(CaffAsyncHost* host, Caff* caff, uint32_t status);   // 0x82A00B30
+uint32_t Caff_LoadReadStreams(CaffAsyncHost* host, Caff* caff);                     // 0x82A008D8
+uint32_t Caff_LoadOnStreamsRead(CaffAsyncHost* host, Caff* caff, uint32_t status);  // 0x82A006C8
+void UsesStr_CAFF_helper_829FF758(Caff* caff);                                      // 0x829FF758
+uint32_t Caff_LoadReadSections(CaffAsyncHost* host, Caff* caff, uint32_t status);   // 0x82A00420
+uint32_t Caff_LoadOnSectionsRead(CaffAsyncHost* host, Caff* caff, uint32_t status); // 0x82A001D8
+void UsesStr_CAFF_helper_829FF888(Caff* caff);                                      // 0x829FF888
+uint32_t Caff_LoadFinish(CaffAsyncHost* host, Caff* caff, uint32_t status);         // 0x82A00048
 
 // Delta ("CAFD") files: the delta's info loads into a delta Caff, then the Caff it patches loads and is patched.
 // No load in this game meets one, as BundleDatabase_LoadFromMemory only gets "CAFF" files.
-uint32_t Caff_LoadOnDeltaHeader(Caff* caff);                                       // 0x82A01A90
+uint32_t Caff_LoadOnDeltaHeader(CaffAsyncHost* host, Caff* caff);                  // 0x82A01A90
 uint32_t Caff_CreateForDelta(Caff* caff, uint32_t size, Caff* base, Caff** out);   // 0x82A00FD0
-uint32_t Caff_LoadOnDeltaInfoRead(Caff* delta, uint32_t status);                   // 0x82A01990
-uint32_t Caff_LoadDeltaBase(Caff* delta, uint32_t status);                         // 0x82A01850
+uint32_t Caff_LoadOnDeltaInfoRead(CaffAsyncHost* host, Caff* delta, uint32_t status); // 0x82A01990
+uint32_t Caff_LoadDeltaBase(CaffAsyncHost* host, Caff* delta, uint32_t status);    // 0x82A01850
 void CaffDelta_ParseInfo(Caff* delta);                                             // 0x82A01740
 void Caff_shared(const Caff* delta, uint32_t index, uint32_t* out);                // 0x82A01118
 void Caff_util_82A01180(const Caff* delta, uint32_t index, uint32_t* out);         // 0x82A01180
@@ -387,6 +403,7 @@ struct CaffHost
 
 extern CaffHost g_caffHost;
 extern int32_t g_caffLoadsInFlight; // whole-file loads in flight; the host can't change meanwhile
+extern void (*g_caffHostSourceHook)(void* allocContext, uint32_t* hostSource); // 0x82DA8BE4, never set
 
 void Bundle_SetHostCallbacks(uint32_t (*open)(uintptr_t, const char*),
                              uint32_t (*read)(uintptr_t, uint32_t, uint32_t, void*),

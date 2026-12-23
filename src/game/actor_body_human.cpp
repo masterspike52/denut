@@ -1,6 +1,5 @@
 #include "game/actor_body_human.h"
 
-#include "core/frame_timer.h"
 #include "game/actor_body_physics.h"
 #include "game/actor_parts.h"
 #include "game/entity.h"

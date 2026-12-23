@@ -291,7 +291,7 @@ void EntityAvatarNuttyAcresFireball_HandleMessage(Object* object, void* message)
     case kMsgBanjoChallengeNotifyFinish:
         if (self->unkB24)
         {
-            int32_t index; // the Xbox does nothing with it either
+            int32_t index; // never used
             Common_util_824A2270(&self->world->assetId, &index, nullptr);
         }
         break;

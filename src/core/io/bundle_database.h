@@ -2,11 +2,8 @@
 
 #include <atomic>
 #include <cstdint>
-#include <memory>
 #include <unordered_map>
-#include <vector>
 
-#include "assets/wave_bank.h"
 #include "core/asset_id.h"
 #include "core/io/asset_database.h"
 #include "core/io/asset_loader.h"
@@ -14,11 +11,6 @@
 
 struct BundleOwner;
 struct Caff;
-
-namespace platform
-{
-struct Event;
-}
 
 // One asset of a bundle: its id and the Caff symbol holding it.
 struct BundleEntry
@@ -38,8 +30,8 @@ struct BundleHeader
     uint32_t dependencyCount;
 };
 
-// vtable 0x820046E8; 752 bytes on the Xbox. A bundle mounted as a database; the content folder lists its assets,
-// or a Caff from storage holds them. Poll mounts what it depends on; BundleDatabase_Activate requests every asset.
+// vtable 0x820046E8; 752 bytes in the game. A bundle file mounted as a database: one Caff holding its assets.
+// Poll mounts the bundles it depends on; BundleDatabase_Activate requests every asset in it.
 class BundleDatabase : public AssetDatabase
 {
 public:
@@ -74,14 +66,17 @@ public:
     void vf23(AssetDatabaseTask* task) override;                                          // 0x824E3AD0
     virtual bool DependsOn(const BundleDatabase* other);                                  // 0x82290FB8
 
-    std::shared_ptr<assets::ContentLoad> load; // port only: the header's, from the content folder
+    IoResult* openResult = nullptr;
+    IoResult* readResult = nullptr;
+    IoResult* closeResult = nullptr;
     IoFile* file;
     std::unordered_map<AssetId, const BundleEntry*> entries;
-    Caff* caff = nullptr; // only from storage
+    Caff* caff = nullptr;
     BundleHeader* header = nullptr;
+    AssetRequestData context = {}; // the reads' userData
     char directory[260];
-    platform::Event* event;               // manual reset, set once Poll has finished
-    std::atomic<int32_t> liveAssets = 0;  // its loaders and states
+    void* event;                          // manual reset, set once Poll has finished
+    std::atomic<int32_t> liveAssets = 0;  // loaders and states reading the Caff
     BundleOwner* owner;
     void** assets = nullptr;              // what BundleDatabase_Activate's requests load into
     uint32_t dependenciesPosted = 0;
@@ -91,7 +86,7 @@ public:
     uint8_t fromStorage;
 };
 
-// vtable 0x8210F05C; 20 bytes on the Xbox. Keeps the bundle's Caff counted while the asset is loaded.
+// vtable 0x8210F05C; 20 bytes in the game. Keeps the bundle's Caff counted while the asset is loaded.
 class BundleAssetState : public AssetState
 {
 public:
@@ -99,26 +94,25 @@ public:
     ~BundleAssetState() override; // 0x822915A0
 
     void ReleaseData() override; // 0x82291620
-    uint32_t Size() override;    // 0x826C21E8, 20 on the Xbox
+    uint32_t Size() override;    // 0x826C21E8, 20 in the game
     void CloseFile() override;   // 0x82299328
 
     BundleDatabase* database;
     AssetKey* key;
 };
 
-// vtable 0x8210F1EC; 16 bytes on the Xbox. Hands out an asset that is already in the bundle's Caff, or loads it
-// from the content folder.
+// vtable 0x8210F1EC; 16 bytes in the game. Hands out an asset that is already in the bundle's Caff.
 class BundleAssetLoader : public AssetLoader
 {
 public:
     uint32_t Start(int32_t priority, void* userData) override;                        // 0x822942D0
     uint32_t Poll(FileManager* manager, IoResult* out) override;                       // 0x82294300
-    AssetState* CreateState(const AssetKey* key, uint32_t unk, void* memory) override; // 0x822943E0
+    AssetState* CreateState(const AssetKey* key, uintptr_t allocHint, void* memory) override; // 0x822943E0
     uint32_t StateSize() override;                                                     // 0x826C21E8
     void vf5() override;                                                               // 0x824E3AD0
 };
 
-// One asset of a stream bundle; the port leaves its range of the stream bundle file at 0.
+// One asset of a stream bundle: a range of the stream bundle file.
 struct StreamBundleEntry
 {
     AssetId id;
@@ -136,15 +130,14 @@ struct StreamBundleHeader
     uint32_t dependencyCount;
 };
 
-// vtable 0x8210F258; 732 bytes on the Xbox. A stream bundle mounted as a database, whose assets the Xbox reads
-// from its open file one range at a time.
+// vtable 0x8210F258; 732 bytes in the game. A stream bundle file mounted as a database.
+// Its assets are read from the open file one range at a time.
 class StreamBundleDatabase : public AssetDatabase
 {
 public:
     StreamBundleDatabase(const char* directory, IoFile* file, uint8_t id, uint32_t deviceIndex, uint32_t sortKey,
-                         int32_t priority, const AssetId* bundleId, AsyncCore* core,
-                         BundleOwner* owner); // 0x82294858
-    ~StreamBundleDatabase() override;         // deleting 0x822949B8
+                         int32_t priority, AsyncCore* core, BundleOwner* owner); // 0x82294858
+    ~StreamBundleDatabase() override;                                           // deleting 0x822949B8
 
     AssetDatabase* Clone() override;              // 0x82294A20
     uint32_t Start() override;                    // 0x82294A88
@@ -173,25 +166,26 @@ public:
 
     bool IsLoaded() const; // inlined: the event is set once Poll has finished
 
-    std::shared_ptr<assets::ContentLoad> load; // port only: the header's and the table's, in one block
+    IoResult* openResult = nullptr;
+    IoResult* readResult = nullptr;
     IoFile* file;
     StreamBundleHeader* header = nullptr;
     AssetId* table = nullptr;              // the dependencies, then the entries
     StreamBundleEntry* tableEntries = nullptr;
+    AssetRequestData context = {}; // the reads' userData
+    uint32_t tableRequested = 0;
     char directory[260];
-    platform::Event* event; // manual reset, set once Poll has finished
+    void* event; // manual reset, set once Poll has finished
     BundleOwner* owner;
-    AssetId bundleId; // port only
     std::unordered_map<AssetId, const StreamBundleEntry*> entries;
 };
 
-// vtable 0x82001504; 24 bytes on the Xbox. Direct reads of one asset: the Xbox reads its range of the stream
-// bundle file, the port its installed file; a wave bank's reads complete later, on another thread.
+// vtable 0x82001504; 24 bytes in the game. Direct reads of one asset's range of the stream bundle file.
 class StreamBundleReader : public AssetFileReader
 {
 public:
-    StreamBundleReader(AssetDatabase* database_, IoFile* file_, int32_t priority_)
-        : AssetFileReader(database_, file_, priority_)
+    StreamBundleReader(AssetDatabase* database_, IoFile* file_, int32_t priority_, IoFile* streamFile_)
+        : AssetFileReader(database_, file_, priority_), streamFile(streamFile_)
     {
     }
 
@@ -201,8 +195,7 @@ public:
     void Close(IoCallback callback, void* userData) override; // 0x82296318
     uint32_t FileSize() override;                             // 0x82296398
 
-    std::vector<uint8_t> bytes; // port only: the installed file, while it's open
-    std::unique_ptr<assets::WaveBankFile> waveBank; // port only: instead of bytes for a wave bank
+    IoFile* streamFile;
 };
 
 void BundleDependency_OnLoaded(IoResult* result, void* userData); // 0x822904E0

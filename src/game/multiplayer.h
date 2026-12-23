@@ -93,7 +93,7 @@ public:
     virtual bool vf15() = 0;
     virtual bool vf16() = 0;
     virtual bool vf17() = 0;    // WorldHook4_shared_824FE7C8 only asks vf18 while it's true
-    virtual intptr_t vf18() = 0; // a "Slave" player's gives its ride's linked object, so it's pointer wide here
+    virtual intptr_t vf18() = 0; // a "Slave" player's gives its ride's linked object, so it's pointer wide
     virtual bool vf19() = 0;
     virtual void vf20() = 0;
     virtual void vf21() = 0;
@@ -207,7 +207,7 @@ struct NetFieldValue
 
 struct NetFieldBlockDesc;
 
-// vtable 0x82116B80, 88 bytes on the Xbox: a net field's description; siblings share a root through parent and
+// vtable 0x82116B80, 88 bytes in the game: a net field's description; siblings share a root through parent and
 // chain through next.
 class NetFieldDesc
 {
@@ -324,7 +324,7 @@ public:
     uint32_t updateCounts[kNetPeers] = {}; // 0x18
 };
 
-// vtable 0x82163568, 164 bytes on the Xbox: owner kind 1 with each peer's value, the default to start.
+// vtable 0x82163568, 164 bytes in the game: owner kind 1 with each peer's value, the default to start.
 class NetFieldPeersWithValues : public NetFieldPeers
 {
 public:
@@ -349,7 +349,7 @@ public:
     NetFieldPeerValues peerValues; // 0x58
 };
 
-// vtable 0x82163400, 96 bytes on the Xbox: owner kind 2 on the machine that owns the field, values waiting for
+// vtable 0x82163400, 96 bytes in the game: owner kind 2 on the machine that owns the field, values waiting for
 // each peer. Slot 4 is 0x824E3AD0.
 struct NetFieldPending : NetFieldOwner
 {
@@ -360,7 +360,7 @@ struct NetFieldPending : NetFieldOwner
     NetFieldPeerValues peerValues;       // 0x14
 };
 
-// vtable 0x821633C4, 12 bytes on the Xbox: owner kind 1 elsewhere, the machine that owns it. Slot 2 is 0x824E3AD0.
+// vtable 0x821633C4, 12 bytes in the game: owner kind 1 elsewhere, the machine that owns it. Slot 2 is 0x824E3AD0.
 class NetFieldPeersSource : public NetFieldOwner
 {
 public:
@@ -370,7 +370,7 @@ public:
     uint8_t lastSync = 0;          // 0x08
 };
 
-// vtable 0x8216343C, 12 bytes on the Xbox: owner kind 3 elsewhere, likewise. Slot 6 is 0x824E3AD0.
+// vtable 0x8216343C, 12 bytes in the game: owner kind 3 elsewhere, likewise. Slot 6 is 0x824E3AD0.
 class NetFieldOwnerValuesSource : public NetFieldOwner
 {
 public:
@@ -411,7 +411,7 @@ bool Class82116C18_EqualsArrayElement(const NetFieldValue* value, const NetField
 // Points the slot at the source's counted object, dropping the old one's count first.
 void RefPtr_Assign(uint32_t* slot, const uint32_t* source); // 0x8268BB18
 
-// vtable 0x821634D8, 36 bytes on the Xbox: a net field's value as a create message carries it.
+// vtable 0x821634D8, 36 bytes in the game: a net field's value as a create message carries it.
 // It derives from vtable 0x821634E0, whose destructor is 0x82678318.
 class NetFieldState
 {
@@ -433,7 +433,7 @@ public:
     int32_t peer;                         // 0x20, the peer it came from, -1 for one taken here
 };
 
-// vtable 0x82163458, type 12, 128 bytes on the Xbox: a net field's new value for one machine.
+// vtable 0x82163458, type 12, 128 bytes in the game: a net field's new value for one machine.
 class NetVarMsg_c : public PartyMessage
 {
 public:
@@ -456,7 +456,7 @@ public:
     int32_t targetPeer = 0; // 0x78, the peer slot it goes to
 };
 
-// A field update FWNetObjSpamMessage_shared reads back, 32 bytes on the Xbox.
+// A field update FWNetObjSpamMessage_shared reads back, 32 bytes in the game.
 struct FWNetObjSpamMessage_Var
 {
     FWNetObjSpamMessage_Var(const NetObjKey& key, uint32_t index, const NetFieldValue* value, uint32_t bits);
@@ -470,7 +470,7 @@ struct FWNetObjSpamMessage_Var
     uint32_t bitCount;                    // 0x1C, the bits it took
 };
 
-// vtable 0x82163930, type 14, 1152 bytes on the Xbox: the updates of a link's local objects' every-peer fields,
+// vtable 0x82163930, type 14, 1152 bytes in the game: the updates of a link's local objects' every-peer fields,
 // packed into updates. Each object's root fields go on Fibonacci counts of their changes, or every period'th.
 class FWNetObjSpamMessage_c : public PartyMessage
 {
@@ -529,7 +529,7 @@ void ObjectFieldCodec_shared_8224C6C0(NetPeerMessageCursor* cursor); // 0x8224C6
 // the description's leftOutOfCreate set. Without, it sends the machine a NetVarMsg_c when its value there differs.
 NetFieldState* SharedVf0_util_82678D40(NetField* field, NetMachine* machine, bool create, bool includesAll); // 0x82678D40
 
-// vtable 0x8216341C, 176 bytes on the Xbox: owner kind 3 on the machine that owns the field, a value for each
+// vtable 0x8216341C, 176 bytes in the game: owner kind 3 on the machine that owns the field, a value for each
 // peer. Slot 5 is 0x824E3AD0.
 class NetFieldOwnerValues : public NetFieldOwner
 {
@@ -545,7 +545,7 @@ public:
     NetFieldPeerValues sentValues; // 0x64, WorldHook4_util_82679468 compares it with peerValues for the peer
 };
 
-// vtable 0x821633E0, 28 bytes on the Xbox: owner kind 2 elsewhere, the machine that owns the field and the value
+// vtable 0x821633E0, 28 bytes in the game: owner kind 2 elsewhere, the machine that owns the field and the value
 // it last got. Slot 3 is 0x824E3AD0.
 class NetFieldDirect : public NetFieldOwner
 {
@@ -595,7 +595,7 @@ void ObjectFieldCodec_util_826797F0(NetField* field, NetMachine* machine); // 0x
 bool FWNetObjSpamMessage_util_82679CF8(NetField* field, NetMachine* machine, bool checkSync, uint8_t sync,
                                        const NetFieldValue* value); // 0x82679CF8
 
-// vtable 0x82164A00, 52 bytes on the Xbox: the descriptions of a class's net fields, which its vf1 adds.
+// vtable 0x82164A00, 52 bytes in the game: the descriptions of a class's net fields, which its vf1 adds.
 struct NetFieldBlockDesc
 {
     static void* operator new(size_t size) noexcept;
@@ -646,7 +646,7 @@ public:
     int32_t ownerKey = 0;                    // 0xAC, its key
 };
 
-// vtable 0x82116634, 180 bytes on the Xbox: a net object's fields, the base of each class's block. A class
+// vtable 0x82116634, 180 bytes in the game: a net object's fields, the base of each class's block. A class
 // without fields, like the Stats party's "Global", makes just this.
 class NetObjectFields : public NetFieldBlock
 {
@@ -663,7 +663,7 @@ NetFieldBlock* NetObjectFields_Create(MultiplayerObject* object); // 0x8235F328
 // Inlined in each block's vf2, for each field: its place by the description's index, and its links.
 void InstallField(NetFieldBlock* block, NetField* field, NetFieldDesc* desc);
 
-// vtable 0x82163390: a replicated field of a net object or machine, 56 bytes on the Xbox. Its slots 1 to 12 are
+// vtable 0x82163390: a replicated field of a net object or machine, 56 bytes in the game. Its slots 1 to 12 are
 // 0x824E3AD0, and each kind of field adds its own from slot 13.
 class NetField
 {
@@ -687,8 +687,8 @@ public:
     virtual void vf10() {}
     virtual void vf11() {} // after it changed
     virtual void vf12() {}
-    // The port's callers reach two of the kinds' own slots here: a scalar's 14, its value as the local machine has
-    // it, which Common_util_82357230 asks for, and a byte array's 15, which copies its bytes out.
+    // Two of the kinds' own slots, declared here for callers: a scalar's 14, its value as the local machine has it,
+    // which Common_util_82357230 asks for, and a byte array's 15, which copies its bytes out.
     virtual int32_t vf14() { return 0; }
     virtual void vf15(void*) {}
 
@@ -789,7 +789,7 @@ public:
 
 struct StatsUpload; // 0x823D4E10
 
-// A level's multiplayer game object, vtable 0x82122170, 0xB8 bytes on the Xbox. Its fields at 0x68, 0x78, 0x80,
+// A level's multiplayer game object, vtable 0x82122170, 0xB8 bytes in the game. Its fields at 0x68, 0x78, 0x80,
 // 0x88 and 0x94 differ from the other objects', so they're its own here.
 class LevelGameObject : public MultiplayerObject
 {
@@ -841,7 +841,7 @@ protected:
     using MultiplayerObject::MultiplayerObject;
 };
 
-// The lobby object, vtable 0x82116168, 0x70 bytes on the Xbox; g_lobby holds it. Its state runs 0 to 5 on
+// The lobby object, vtable 0x82116168, 0x70 bytes in the game; g_lobby holds it. Its state runs 0 to 5 on
 // the local side of its LobbyNetFields, and on the remote side for a machine that didn't make it.
 class LobbyNetObject : public MultiplayerByteSourceOwner
 {
@@ -949,7 +949,7 @@ void UsesStr_dlc_upsell_dialog_helper_823D6670(LevelGameObject* game); // 0x823D
 // state 3, then hands every player the state.
 void UsesStr_dlc_upsell_dialog(LevelGameObject* game); // 0x823D5808
 
-// vtable 0x82116D80, 628 bytes on the Xbox: a player's fields, the block its MultiplayerObject's vf1 returns. The
+// vtable 0x82116D80, 628 bytes in the game: a player's fields, the block its MultiplayerObject's vf1 returns. The
 // Stats party's "Player" description, PlayerNetFieldDescs, names them.
 class PlayerNetFields : public NetObjectFields
 {
@@ -984,7 +984,7 @@ inline PlayerNetFields* PlayerFields(const MultiplayerObject* player)
 // The Stats party's "Player" class's 0x24.
 NetFieldBlock* StatsNetParty_vf20_callback_8235F440(MultiplayerObject* object); // 0x8235F440
 
-// vtable 0x821647C8, 112 bytes on the Xbox: a player's net object, class 1, with PlayerNetFields fields and its
+// vtable 0x821647C8, 112 bytes in the game: a player's net object, class 1, with PlayerNetFields fields and its
 // profile in profile. A human one holds a voice and a session slot, and sits in its machine's players.
 class PlayerNetObject : public MultiplayerObject
 {
@@ -1057,7 +1057,7 @@ struct RemoteObjectParams
     std::vector<NetFieldState*>* fieldStates; // 0x10, its fields' states
 };
 
-// An entry of PartyNetObjects's 0x10C list, 56 bytes on the Xbox: a net object class.
+// An entry of PartyNetObjects's 0x10C list, 56 bytes in the game: a net object class.
 struct NetObjectClass
 {
     std::string name;    // 0x00, its name
@@ -1079,7 +1079,7 @@ void SlaveNetParty_util_8267C018(const std::string& name, uint16_t classId, uint
                                  void (*destroy)(MultiplayerObject* object), NetFieldBlockDesc* desc,
                                  MultiplayerSession* party, bool flag); // 0x8267C018
 
-// vtable 0x821638AC, 296 bytes on the Xbox: the party's net objects and their classes.
+// vtable 0x821638AC, 296 bytes in the game: the party's net objects and their classes.
 struct PartyNetObjects
 {
     static void* operator new(size_t size) noexcept;
@@ -1134,7 +1134,7 @@ uint32_t Common_util_helper_8268EFB8(BitStream* stream);                        
 extern uint32_t g_netValueBits;  // the bits 0x8268EF30 has written
 extern uint32_t g_netValueCount; // how many values it has written
 
-// What a machine's 0x4C points at: its field block, vtable 0x82116AF0 in the base party (304 bytes on the Xbox).
+// What a machine's 0x4C points at: its field block, vtable 0x82116AF0 in the base party (304 bytes in the game).
 // The block base ends at 0xA4 here, so NetFieldBlock's owner to ownerKey go unused.
 struct NetMachineFields : NetFieldBlock
 {
@@ -1151,7 +1151,7 @@ struct NetMachineFields : NetFieldBlock
     NetBytesMember<25> migrationSessionField; // 0xE8
     NetMachine* machine = nullptr;            // 0x12C, the machine
     // The "Party" and "Slave" blocks add fields of their own kinds at 0x130 to 0x1D8. Their constructors point
-    // these at them, standing in for the Xbox offsets the shared code reads.
+    // these at them, for the offsets the shared code reads.
     // 0x130: 62 bytes of the "Slave" match the machine is in, as MultiplayerPrompts_util_824CFB18 writes them:
     // whether it's in one, the XSessionInfo and the public and private slots.
     NetField* sessionField = nullptr; // 0x130
@@ -1172,7 +1172,7 @@ struct NetMachineFields : NetFieldBlock
 
 struct HostMigration;
 
-// An entry of a link's 0xAC vector, 12 bytes on the Xbox.
+// An entry of a link's 0xAC vector, 12 bytes in the game.
 struct MachineLinkStatus
 {
     int32_t machineKey; // 0x00, a machine's key
@@ -1231,7 +1231,7 @@ public:
     int32_t linkState; // 0x98, 1 for one in the 0x11C4 map that gets the party's objects; at 2, left, and only
                    // messages with bit 0x10 may go to its peer
     float linkStateTime;   // 0x9C, SystemClock seconds when linkState last changed, as when it left
-    // The rest belongs to a link (vtable 0x821646A0, 232 bytes on the Xbox).
+    // The rest belongs to a link (vtable 0x821646A0, 232 bytes in the game).
     float fieldsSentTime;       // 0xA0, SystemClock seconds when its net fields were last sent
     uint8_t isConnectionOk;     // 0xA4, set once it reported its connections ok, for the host to activate it
     uint8_t wasQueried;         // 0xA5, set once a ConnectionQueryMsg_c went to it
@@ -1250,7 +1250,7 @@ public:
     float lastQueryReplyTime; // 0xE0, SystemClock seconds of its last ConnectionQueryMsg_c reply, 0 for none
 };
 
-// vtable 0x821646A0, 232 bytes on the Xbox: a remote machine, its own link.
+// vtable 0x821646A0, 232 bytes in the game: a remote machine, its own link.
 class RemoteNetMachine : public NetMachine
 {
 public:
@@ -1272,7 +1272,7 @@ public:
     bool vf9(NetMachine* other) override; // 0x82691460, whether it reaches the other
 };
 
-// vtable 0x821644CC, 120 bytes on the Xbox: the local machine, the party's localMachine while it lives, with its host
+// vtable 0x821644CC, 120 bytes in the game: the local machine, the party's localMachine while it lives, with its host
 // migration at hostMigration.
 class LocalNetMachine : public NetMachine
 {
@@ -1379,7 +1379,7 @@ void NetField25_WriteBytes(NetField* field, uint32_t index, const void* data, in
 void SharedVf0_util_helper_826BBC10(NetField* field, uint32_t index, void* out, int32_t count);    // 0x826BBC10
 void NetField_SetBytes25(NetField* field, const uint8_t* bytes);                                  // 0x82696210
 
-// An entry of the arbitration's 0x18 vector, 8 bytes on the Xbox: a machine the host asked to register.
+// An entry of the arbitration's 0x18 vector, 8 bytes in the game: a machine the host asked to register.
 struct ArbitrationMachine
 {
     int32_t machineKey;   // 0x00, the machine's key
@@ -1388,7 +1388,7 @@ struct ArbitrationMachine
     uint8_t unk06[2];
 };
 
-// The party's 0xF0 object, its arbitration (vtable 0x821661B8, 48 bytes on the Xbox). The host's states run 3 to 8,
+// The party's 0xF0 object, its arbitration (vtable 0x821661B8, 48 bytes in the game). The host's states run 3 to 8,
 // anyone else's 0 to 2 then 9; 10 failed.
 struct SessionArbitration
 {
@@ -1419,7 +1419,7 @@ void Arbitration_Msg_c_vf27_helper(SessionArbitration* arbitration, const NetMac
 // The machines of the 0x11A4 map that are local or haven't left.
 int32_t Class821554F8_util_8268CEA0(MultiplayerSession* party); // 0x8268CEA0
 
-// vtable 0x8216529C, 104 bytes on the Xbox: a party's "Global" net object, class 0, kept in its globalObject. Its
+// vtable 0x8216529C, 104 bytes in the game: a party's "Global" net object, class 0, kept in its globalObject. Its
 // slots end at 13, as the base's do.
 class PartyGlobalObject : public MultiplayerByteSourceOwner
 {
@@ -1461,7 +1461,7 @@ void PartyGlobalObject_Create(RemoteObjectParams* params); // 0x8235F3D0
 
 class NetVarMsg_c;
 
-// The party's net field codecs, vtable 0x82165E4C, 12 bytes on the Xbox: machineCodec for a field scope's kind 0,
+// The party's net field codecs, vtable 0x82165E4C, 12 bytes in the game: machineCodec for a field scope's kind 0,
 // the machines' blocks, and objectCodec for kind 1, the net objects'.
 class NetFieldCodec
 {
@@ -1549,28 +1549,28 @@ void ObjectFieldCodec_util_helper_82679A50(NetField* field, NetMachine* machine)
 void ObjectFieldCodec_vf7_helper(PartyNetObjects* objects, MultiplayerObject* object); // 0x82680DB8
 bool ObjectFieldCodec_vf7_helper_8268BC28(MultiplayerSession* party); // 0x8268BC28, its state is 6 or 7
 
-// An entry of the party's 0x12CC list, 12 bytes on the Xbox.
+// An entry of the party's 0x12CC list, 12 bytes in the game.
 struct DeletedNetObject
 {
     float time;    // 0x00, SystemClock seconds when it was added
     NetObjKey key; // 0x04
 };
 
-// A voice packet queued for a machine, 20 bytes on the Xbox with vtable 0x821639B4.
+// A voice packet queued for a machine, 20 bytes in the game with vtable 0x821639B4.
 struct PartyVoicePacket
 {
     uint32_t userIndex = 0; // 0x04, the sending player's user index
     uint8_t bytes[10] = {}; // 0x08, the packet
 };
 
-// An entry of VoiceRouteMachine's 0x0C, 36 bytes on the Xbox.
+// An entry of VoiceRouteMachine's 0x0C, 36 bytes in the game.
 struct VoiceTarget
 {
     NetMachine* machine = nullptr;          // 0x00, a machine it's given
     std::deque<PartyVoicePacket> packets;  // 0x04, the voice packets to send it
 };
 
-// vtable 0x82165E8C, 36 bytes on the Xbox: a machine's entry in a NetVoiceRoute.
+// vtable 0x82165E8C, 36 bytes in the game: a machine's entry in a NetVoiceRoute.
 struct VoiceRouteMachine
 {
     NetMachine* machine;              // 0x04, the machine
@@ -1578,7 +1578,7 @@ struct VoiceRouteMachine
     std::vector<VoiceTarget> targets; // 0x0C
 };
 
-// vtable 0x82165E88, 64 bytes on the Xbox: an entry of the party's 0x12B0 list.
+// vtable 0x82165E88, 64 bytes in the game: an entry of the party's 0x12B0 list.
 struct NetVoiceRoute
 {
     NetVoiceRoute(MultiplayerSession* party, const std::string& name); // inlined in 0x826968A0
@@ -1608,7 +1608,7 @@ MultiplayerObject* VoiceMsg_util_helper(MultiplayerSession* party, NetMachine* m
 void VoiceMsg_util(NetVoiceRoute* route, NetMachine* machine, uint8_t user, const uint8_t* data,
                    uint32_t count); // 0x826B18C8
 
-// vtable 0x82166998, type 20 "VoiceMsg_c", 112 bytes on the Xbox: up to 10 voice packets from a machine.
+// vtable 0x82166998, type 20 "VoiceMsg_c", 112 bytes in the game: up to 10 voice packets from a machine.
 class VoiceMsg_c : public PartyMessage
 {
 public:
@@ -1629,7 +1629,7 @@ NetMessage* VoiceMsg_c_Create(); // 0x826BF6D0
 // Sends the route's queued voice packets, 10 to a VoiceMsg_c, to each machine they're for.
 void SharedVf0_util_helper(NetVoiceRoute* route); // 0x821C9FC0
 
-// vtable 0x82166918, type 23 "SyncTimeMsg_c", 128 bytes on the Xbox: a request for the host's party clock, or the
+// vtable 0x82166918, type 23 "SyncTimeMsg_c", 128 bytes in the game: a request for the host's party clock, or the
 // reply. Times are milliseconds; the requester's send time goes out plus 100000.
 class SyncTimeMsg_c : public PartyMessage
 {
@@ -1650,7 +1650,7 @@ public:
 };
 NetMessage* SyncTimeMsg_c_Create(); // 0x826BF920
 
-// vtable 0x82165F78, type 8 "SyncMachinesMsg_c", 168 bytes on the Xbox: tells a machine of another in the party.
+// vtable 0x82165F78, type 8 "SyncMachinesMsg_c", 168 bytes in the game: tells a machine of another in the party.
 // Its types: 0 SMM_REPLY_SINGLE_REMOTE, 1 SMM_REPLY_SINGLE_REMOTE_DOESNT_EXIST, 2 SMM_CONNECTION_OK, 3 SMM_ACTIVATE_MACHINE.
 class SyncMachinesMsg_c : public PartyMessage
 {
@@ -1674,7 +1674,7 @@ public:
 };
 NetMessage* Class82165F78_Create(); // 0x826BEDE8
 
-// vtable 0x82163CB0, type 4, 152 bytes on the Xbox: a joiner asks the host to let it in. One of another protocol
+// vtable 0x82163CB0, type 4, 152 bytes in the game: a joiner asks the host to let it in. One of another protocol
 // version is read no further and left clear.
 class JoinMsg_c : public PartyMessage
 {
@@ -1699,7 +1699,7 @@ public:
     uint8_t variableFlags = 0;    // 0x95, its variable flags
     uint8_t isForced = 0;         // 0x96, the joiner's isJoinForced
 };
-// The party at the index of g_parties; out of range throws, as the Xbox's does.
+// The party at the index of g_parties; out of range throws.
 MultiplayerSession* Common_util_826885D0(uint32_t index); // 0x826885D0
 // The party's next free peer slot, taken off the front of freePeerSlots.
 uint32_t JoinMsg_util_826883D0(MultiplayerSession* party); // 0x826883D0
@@ -1720,7 +1720,7 @@ void JoinMsg_c_vf27_helper(MultiplayerSession* party, int32_t peer, int32_t loca
                            int32_t slotId, uint64_t joinNumber, uint8_t constantFlags, uint8_t variableFlags,
                            const std::string* name, uint8_t isForced); // 0x82694E80
 
-// vtable 0x821645F8, 32 bytes on the Xbox: the net objects keyed to a joiner's peer slot, by class and id.
+// vtable 0x821645F8, 32 bytes in the game: the net objects keyed to a joiner's peer slot, by class and id.
 class JoinerObjectList
 {
 public:
@@ -1741,7 +1741,7 @@ public:
 void JoinReplyMsg_c_vf20_helper(const JoinerObjectList* objects, MultiplayerSession* party, BitStream* stream); // 0x8268F1A8
 void JoinReplyMsg_c_vf21_helper(JoinerObjectList* objects, MultiplayerSession* party, BitStream* stream); // 0x8268F010
 
-// vtable 0x821665A0, type 5, 176 bytes on the Xbox: the host's answer to a JoinMsg_c, with the host's and the
+// vtable 0x821665A0, type 5, 176 bytes in the game: the host's answer to a JoinMsg_c, with the host's and the
 // joiner's machine slots and keys when it's let in.
 class JoinReplyMsg_c : public PartyMessage
 {
@@ -1776,7 +1776,7 @@ void JoinReplyMsg_c_vf27_helper(MultiplayerSession* party, uint64_t joinNumber, 
 // Moves the machine to the key in the party's 0x1164 and 0x11A4 maps, and its link in 0x1184 and 0x11C4.
 void JoinReplyMsg_c_vf27_helper_8268CBD8(MultiplayerSession* party, NetMachine* machine, int32_t key); // 0x8268CBD8
 
-// vtable 0x82166658, type 9, 112 bytes on the Xbox: a joiner asks the host for every machine's key (type 0) or for
+// vtable 0x82166658, type 9, 112 bytes in the game: a joiner asks the host for every machine's key (type 0) or for
 // one machine (type 2); type 1 is the host's reply with the keys.
 class MachineKeysMsg : public PartyMessage
 {
@@ -1804,7 +1804,7 @@ bool BitStream_ReadCString(BitStream* stream, char* out); // 0x826B5F30
 // "0x" then the 36 bytes as two hex digits each.
 std::string XnAddr_ToHexString(const uint8_t* address); // 0x826B5FD8
 
-// vtable 0x821663D8, type 11, 112 bytes on the Xbox: asks a link how it reaches the other machines (type 0), or
+// vtable 0x821663D8, type 11, 112 bytes in the game: asks a link how it reaches the other machines (type 0), or
 // answers with its load and the machines it reaches (type 1).
 class ConnectionQueryMsg_c : public PartyMessage
 {
@@ -1825,7 +1825,7 @@ public:
 void Common_util_helper_826BA240(ConnectionQueryMsg_c* message, MultiplayerSession* party); // 0x826BA240
 MachineLinkStatus ConnectionQueryMsg_c_ReadEntry(BitStream* stream); // 0x826BA130
 
-// vtable 0x82166488, type 7, 88 bytes on the Xbox: tells the host a machine was lost.
+// vtable 0x82166488, type 7, 88 bytes in the game: tells the host a machine was lost.
 class ConnectionErrorMsg_c : public PartyMessage
 {
 public:
@@ -1842,7 +1842,7 @@ public:
     int32_t machineKey = 0; // 0x54, the lost machine's key, 16 bits
 };
 
-// vtable 0x82164620, type 6, 80 bytes on the Xbox: keeps a link's connection up.
+// vtable 0x82164620, type 6, 80 bytes in the game: keeps a link's connection up.
 class PingMsg_c : public PartyMessage
 {
 public:
@@ -1862,7 +1862,7 @@ struct HeldJoinSlot
     float takenTime; // 0x04, SystemClock seconds when it was taken
 };
 
-// A player to join to or leave the party's session, 16 bytes on the Xbox.
+// A player to join to or leave the party's session, 16 bytes in the game.
 struct PendingSessionPlayer
 {
     uint64_t xuid;         // 0x00, a remote player's XUID
@@ -1873,7 +1873,7 @@ struct PendingSessionPlayer
     uint8_t unk0F;
 };
 
-// One value of a Live context, vtable 0x821654B0, 36 bytes on the Xbox.
+// One value of a Live context, vtable 0x821654B0, 36 bytes in the game.
 struct LiveContextValue
 {
     LiveContextValue() = default;
@@ -1885,7 +1885,7 @@ struct LiveContextValue
     std::string name; // 0x08, its name
 };
 
-// A Live context the party can set, vtable 0x821654AC, 60 bytes on the Xbox.
+// A Live context the party can set, vtable 0x821654AC, 60 bytes in the game.
 struct LiveContext
 {
     LiveContext() = default;
@@ -1902,7 +1902,7 @@ struct MatchSearchRef;
 class InviteSendCall;
 class LiveQosProbe;
 
-// A match a search found, vtable 0x821657EC, 0xC8 bytes on the Xbox.
+// A match a search found, vtable 0x821657EC, 0xC8 bytes in the game.
 class FoundMatch
 {
 public:
@@ -1943,7 +1943,7 @@ public:
 // Adds a Live context and its value to the match.
 void SysLinkFindResponseMsg_util_826AA790(FoundMatch* match, uint32_t context, uint32_t value); // 0x826AA790
 
-// A Live session or search, vtable 0x821656CC, 100 bytes on the Xbox. It files itself in its party's allSearches, and
+// A Live session or search, vtable 0x821656CC, 100 bytes in the game. It files itself in its party's allSearches, and
 // clears the references still pointing at it when it goes.
 class MatchSearch
 {
@@ -1982,8 +1982,8 @@ public:
     uint64_t checkValue; // 0x60, the check value its answers carry
 };
 
-// A pointer to a Live session that the session lists, 4 bytes on the Xbox. Copies and destruction go through
-// MatchSearch_util_826A6BB8, as the Xbox's do, so the session's list follows the reference.
+// A pointer to a Live session that the session lists, 4 bytes in the game. Copies and destruction go through
+// MatchSearch_util_826A6BB8, so the session's list follows the reference.
 struct MatchSearchRef
 {
     MatchSearchRef() = default;
@@ -2006,7 +2006,7 @@ std::vector<std::shared_ptr<FoundMatch>>::iterator MatchSearch_vf24_helper_826A7
                                                                                         uint32_t id); // 0x826A7DC0
 std::shared_ptr<FoundMatch> MatchSearch_vf24_helper_826A7EC0(MatchSearch* session, uint32_t id); // 0x826A7EC0
 
-// What the "Party" party keeps at 0x12F0, 64 bytes on the Xbox: it takes the "Slave" party into the match the
+// What the "Party" party keeps at 0x12F0, 64 bytes in the game: it takes the "Slave" party into the match the
 // party's host moves to. The "Party" party's is PartyPartyMover, over vtable 0x821650C4.
 class PartyMover
 {
@@ -2048,7 +2048,7 @@ void SharedVf0_util_helper_826C0520(PartyMover* block); // 0x826C0520, step 4
 void SharedVf0_util_helper_826C0908(PartyMover* block); // 0x826C0908, step 6
 bool SharedVf0_util_helper_8269EAC8(MultiplayerSession* party); // 0x8269EAC8, like 0x8268D740 for mode 1
 
-// A match to probe and how it went, 80 bytes on the Xbox.
+// A match to probe and how it went, 80 bytes in the game.
 struct MatchProbe
 {
     std::shared_ptr<LiveQosProbe> qosProbe; // 0x00, the QoS probe of the host, once asked for
@@ -2059,14 +2059,14 @@ struct MatchProbe
     XnKid sessionId{};        // 0x38, its session id
     XnKey sessionKey{};       // 0x40, its key
 };
-// A remote machine's probes, 28 bytes on the Xbox.
+// A remote machine's probes, 28 bytes in the game.
 struct MachineMatchProbes
 {
     int32_t machineKey = 0; // 0x00, the machine's key
     std::vector<MatchProbe> probes; // 0x04
 };
 
-// vtable 0x82165298, 68 bytes on the Xbox: what the "Party" party keeps at 0x12F4.
+// vtable 0x82165298, 68 bytes in the game: what the "Party" party keeps at 0x12F4.
 struct PartyMatchProbes
 {
     // Inlined in 0x8235BD10.
@@ -2217,7 +2217,7 @@ struct MultiplayerSession
     int32_t nextMachineKey;   // 0x1160, the next machine key: 10 past the highest
     std::map<uint32_t, NetMachine*> activeMachines; // 0x1164, machines read like localMachine; the key is 4 bytes
     std::map<uint32_t, NetMachine*> activeLinks;    // 0x1184, machines; the key's type isn't known, it's 4 bytes
-    std::map<uint32_t, NetMachine*> machines;       // 0x11A4; the key's type isn't known, it's 4 bytes on the Xbox
+    std::map<uint32_t, NetMachine*> machines;       // 0x11A4; the key's type isn't known, it's 4 bytes in the game
     std::map<uint32_t, NetMachine*> links;          // 0x11C4, likewise: the links
     NetMachine* localMachine; // 0x11E4, the local machine
     std::deque<uint32_t> freePeerSlots;  // 0x11E8, the free peer slots
@@ -2353,7 +2353,7 @@ extern uint8_t g_tookOverLobby;   // set by SharedVf9_82357070: the lobby runs 0
 extern uint8_t g_makesNetObjects; // set and cleared by SlaveNetParty_vf7_helper
 extern uint8_t g_isLeavePending;  // set with g_leaveReason when the lobby is destroyed: a leave to make
 extern int32_t g_leaveReason;     // its reason, 24 for the lobby
-// "gameLiveMenuStateComponentOptions_n::VDT_c", vtable 0x82142428, 28 bytes on the Xbox: five option values the
+// "gameLiveMenuStateComponentOptions_n::VDT_c", vtable 0x82142428, 28 bytes in the game: five option values the
 // party's 0x210 field holds. Its base vtable is 0x8210D5B0.
 class ComponentOptionsVDT : public NetFieldCounted
 {
@@ -2452,10 +2452,10 @@ void ObjectFieldCodec_util_8267B548(NetFieldBlock* block, bool initial); // 0x82
 // Takes back a create message to the machine that's still queued, then sends it the object's delete.
 void Common_util_helper_8267CF90(MultiplayerObject* object, NetMachine* machine); // 0x8267CF90
 
-// What g_currentNetworkSettings's vf1 gives: the static at 0x82E2B9C0, vtable 0x82124430, 32 bytes on the Xbox.
+// What g_currentNetworkSettings's vf1 gives: the static at 0x82E2B9C0, vtable 0x82124430, 32 bytes in the game.
 struct NetPriorityOrigin
 {
-    float position[4] = {}; // 0x10, a position; the Xbox fills it from two vector registers nothing sets (v45, v77)
+    float position[4] = {}; // 0x10, a position; filled from two vector registers nothing sets (v45, v77)
 };
 NetPriorityOrigin* Class8214221C_vf1(); // 0x8235BB38, g_currentNetworkSettings's vf1
 // The base Class82142238's, a static of its own (0x82E2B79C) that has no position on the Xbox.
@@ -2492,7 +2492,7 @@ struct NetPriorityTable
         uint64_t sendThreshold = 0;  // 0x40, the lowest sum that still gets sent
         uint32_t thresholdCount = 0; // 0x48, how many objects of priorities at sendThreshold still get sent
     };
-    std::map<NetMachine*, Entry> links;         // 0x04, the key is 4 bytes on the Xbox
+    std::map<NetMachine*, Entry> links;         // 0x04, the key is 4 bytes in the game
     std::list<NetPrioritySource*> localSources; // 0x24, the sources of local objects
 };
 NetPriorityTable* SlaveNetParty_util_821CF4F8(); // 0x821CF4F8, made on first use
@@ -2708,7 +2708,7 @@ struct LinkPacketCounts
     ~LinkPacketCounts();                  // 0x82672A48
 };
 
-// A link's figures: 0x118 bytes on the Xbox, both the totals and each peer's entry in NetLinkStatsTable.
+// A link's figures: 0x118 bytes in the game, both the totals and each peer's entry in NetLinkStatsTable.
 struct NetLinkStats // 0x826729E0
 {
     NetLinkStats(); // 0x826729E0

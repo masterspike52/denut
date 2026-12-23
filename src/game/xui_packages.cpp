@@ -123,12 +123,12 @@ int32_t XuiResources_AddCacheFiles(XuiPackageSlot* package, const CacheFileRecor
     return known;
 }
 
-// 0x823B6400. For qsort, by asset; the Xbox never calls two of them equal.
+// 0x823B6400. For qsort, by asset; it never calls two of them equal.
 int XuiResources_CompareCacheFiles(const void* a, const void* b)
 {
     const AssetId first = static_cast<const CacheFile*>(a)->assetId;
     const AssetId second = static_cast<const CacheFile*>(b)->assetId;
-    return first < second ? -1 : first > second;
+    return first >= second ? 1 : -1;
 }
 
 // 0x823B6420. For Array_BinarySearch, given an AssetId.
@@ -200,10 +200,10 @@ CacheFile* XuiResources_FindCacheFile(int32_t package, const AssetId* id)
 }
 } // namespace
 
-// 0x823B5D78. Past the last package the Xbox reads the button frame names after them, which count as loaded.
+// 0x823B5D78. Unchecked: past the last package it reads the button frame names after the table, which count as loaded.
 int32_t XuiPackage_Load(int32_t package, const char* name)
 {
-    if (package >= kXuiPackageCount || g_xuiPackages[package].loadedData)
+    if (g_xuiPackages[package].loadedData)
         return 1;
     XuiPackageSlot& slot = g_xuiPackages[package];
     char16_t path[kPathSize];

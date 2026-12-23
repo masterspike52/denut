@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
 
 struct App;
 
@@ -20,6 +19,3 @@ extern uint8_t g_isUpdatingTransitions;
 // 0x8220B5E8. Runs a loading-screen frame at most every 33 ms while the main thread waits on a load.
 void LoadingScreen_KeepAlive();
 bool LoadingScreen_ShouldPump(); // 0x822846C8
-
-// Does work that takes longer than a frame. While a loading screen shows, another thread does it and the screen moves on.
-void LoadingScreen_RunBeside(const std::function<void()>& work);

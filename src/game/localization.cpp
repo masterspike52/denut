@@ -6,6 +6,7 @@
 #include <string>
 
 #include "core/caff.h"
+#include "core/io/asset_database.h"
 #include "core/io/file_requests.h"
 #include "core/string_util.h"
 #include "game/asset_handlers.h"
@@ -13,7 +14,7 @@
 #include "game/engine.h"
 #include "game/multiplayer.h"
 #include "game/named_assets.h"
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 char g_languageName[kLanguageNameSize] = "not set";
 char g_locTextDir[kLanguageNameSize] = "loctext\\";
@@ -279,15 +280,15 @@ bool LocTextReader_LookUp(void* data, const char* key, char16_t* out, int32_t ca
     return true;
 }
 
-// 0x825D7E98. A section name of 32 characters or more is left empty, as the Xbox's strncpy_s leaves it.
+// 0x825D7E98. A section name of 32 characters or more is left empty, with its terminator written past the end.
 void LocTextReader_Open(LocTextReader* reader, const AssetId* id, const char* section)
 {
     reader->data = Asset_Get(id, 0);
     const size_t length = std::strlen(section);
-    if (length < sizeof(reader->section))
-        std::memcpy(reader->section, section, length + 1);
-    else
-        reader->section[0] = '\0';
+    const errno_t error = strncpy_s(reader->section, sizeof(reader->section), section, length);
+    reader->section[length] = '\0';
+    if (error)
+        reader->section[sizeof(reader->section) - 1] = '\0';
 }
 
 // 0x825D7F28. A key of the form "name;N" looks up one of name1 to nameN at random.
@@ -457,7 +458,7 @@ void Localization_Init(uint32_t language, uint32_t locale, uint32_t region)
     String_Printf(path, sizeof(path), "%s%s", device, g_locTextDir);
 
     // Any language but plain english falls back to it when its text folder is missing.
-    if (std::strcmp(g_languageName, "english") == 0 || platform::DirectoryExists(path))
+    if (std::strcmp(g_languageName, "english") == 0 || AssetDatabase_FileStatus(path) == kErrorDirectory)
         return;
 
     String_CopyTruncated(g_languageName, kLanguageNameSize, "english");

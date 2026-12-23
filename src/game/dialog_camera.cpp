@@ -181,7 +181,7 @@ int32_t Class8215F948_util(const char* name)
     return 33;
 }
 
-// 0x82546E70. The Xbox fills w from a constant register; it's left 0 here, as the turn drops it.
+// 0x82546E70. The original fills w from a constant register, but the turn drops it.
 Vec4 WorldHook7_shared_82546E70(const Dialog_100_00* actor, Entity* entity)
 {
     const DialogActorAsset* const asset = AssetOf(actor);
@@ -354,7 +354,7 @@ void WorldHook7_shared(Dialog* dialog, Camera* camera, Entity* entity, const Dia
         WorldHook7_shared_82546BD0(dialog, actor, entity, nullptr, &eye);
 }
 
-// 0x82546508. The Xbox fills the offset's w from a constant register; it's left 0 here, as the turn drops it.
+// 0x82546508. The original fills the offset's w from a constant register, but the turn drops it.
 bool WorldHook7_helper_82546508(Entity* speaker, const Dialog_100_00* actor, Entity* other, Vec4* eye, Vec4* target,
                                 float* size)
 {
@@ -397,8 +397,7 @@ void WorldHook7_helper_82546A80(Dialog* dialog, Camera* camera, Entity* speaker,
         WorldHook7_shared(dialog, camera, speaker, actor, 1, 0.0f);
 }
 
-// 0x825466E8. Without the other entity the Xbox turns a constant register's vector by the speaker's yaw; +z, its
-// facing, is taken here.
+// 0x825466E8. Without the other entity it turns v39 | v71, unit z, by the speaker's yaw; nothing sets v39.
 bool WorldHook7_helper_825466E8(Entity* speaker, Entity* other, Vec4* eye, Vec4* target, float* size, int32_t left,
                                 float extra, int32_t angle)
 {

@@ -8,7 +8,7 @@
 
 struct MultiPlayerMenu_GameInfo_c;
 
-// The MultiPlayerMenu_MatchStarting_c scene (scene 94, vtable 0x8214E268), 356 bytes on the Xbox, made from a
+// The MultiPlayerMenu_MatchStarting_c scene (scene 94, vtable 0x8214E268), 356 bytes in the game, made from a
 // MatchStartingParams: the host is starting the match; A and B answer it and a countdown's end takes the third choice.
 struct MultiPlayerMenu_MatchStarting_c : UIScene
 {

@@ -783,7 +783,7 @@ struct WorldLevel
     InlineArray fliers;        // 0x28, WorldFlier, room for 20
     uint8_t unk3C[4];
     PhotoMode photoMode; // 0x40, to 0x1D0; UsesStr_ReplayPhotoHideShow steps it
-    LevelScript script; // 0x1D0, what Level_CurrentScript returns; larger natively, so later offsets are the Xbox's
+    LevelScript script; // 0x1D0, what Level_CurrentScript returns
     uint8_t unk1ACC[4];
     GameWorld* poleWorld; // 0x1AD0, the world
     InlineArray poles;    // 0x1AD4, LevelElement19_Run's 80-byte entries
@@ -1328,6 +1328,7 @@ struct EntitySound
 };
 
 // WorldEntityObject, what a world's 0x7FC list holds, is in game/entity.h on top of Entity.
+
 // 0x7C8 in a world, 12 bytes on the Xbox.
 // The block a world's setup.background points at, which ScriptCommand_World and replay event 60 fill.
 struct WorldBackground
@@ -2926,7 +2927,7 @@ struct EnclosedAreaBody
 };
 
 // Gives the surface height, its rate, plane and velocity at the position for an entity in a group's area; the
-// outputs are optional, though the Xbox writes some unchecked.
+// outputs are optional, though some are written unchecked.
 using WorldGroupCallback = void (*)(void* unk, const EnclosedAreaBody* body, const Vec4* position,
                                     float* height, float* rate, Vec4* plane, Vec4* velocity);
 
@@ -2964,7 +2965,7 @@ void Common_util_8238B2E8(InlineArray* groups, struct Entity* entity); // 0x8238
 void vehicleBlockSpecospy_util(EnclosedArea* group, struct Entity* entity); // 0x8238B3A8
 // Puts the split vehicle in the groups and boxes of groups (a world's enclosedAreas) that hold the vehicle.
 void Vehicle_util_helper_8238B1C8(InlineArray* groups, struct Entity* vehicle, struct Entity* split); // 0x8238B1C8
-// The Xbox passes &world->enclosedAreas to both and reaches enclosedAreaSegments from it.
+// The game passes &world->enclosedAreas to both and reaches enclosedAreaSegments from it.
 void World_Update_helper_8238B5C0(struct GameWorld* world, EnclosedArea* group); // 0x8238B5C0
 void World_Update_helper_8238B718(struct GameWorld* world, EnclosedArea* group,
                                   EnclosedAreaBox* box); // 0x8238B718
@@ -3088,7 +3089,7 @@ struct QueuedPartMotion
         float motorForce; // 0x0C, kind 0
     };
     uint32_t unk10;             // 0x10
-    const char* constraintName; // 0x14, the name; the Xbox keeps it in assetId
+    const char* constraintName; // 0x14, the name; the game keeps it in assetId
 };
 
 // 0x638 in a world: the groups World_Update_helper_8226B3D0 steers, 48 bytes each on the Xbox.
@@ -3523,7 +3524,8 @@ struct GameWorld
     InlineArray targets; // 0xAF4, 8-byte {TargetBox*, kind} items Common_util_823A0968 adds
     ParticleManager particles; // 0xB08, the block World_Update_helper and World_Update_helper_8226D238 work on
     WorldClock clock;    // 0xB28; time only runs while stopTime isn't positive
-    float stepTicks; // 0xB48, the ticks (300 a second) in this frame; whole on the Xbox, with the rest kept at 0xB4C
+    int32_t stepTicks;   // 0xB48, the ticks (300 a second) WorldHook4 stepped this frame
+    float tickRemainder; // 0xB4C, the part of a tick left over
     CutscenePlayer* cutscenePlayer; // 0xB50
     CutCamQueue* cutCams; // 0xB54
     uint32_t audioWorkspace; // 0xB58, the level's audio workspace; meTickPath is handed its address
@@ -3656,7 +3658,7 @@ void World_shared_82392A90(GameWorld* world, bool pause);             // 0x82392
 void SceneStream_Reset(WorldMusic* block);                          // 0x8239FEA8
 // Makes a world for the level asset; state is what its stateAfterLoad starts as.
 GameWorld* World_Create(const AssetId* id, int32_t state); // 0x8238F8D8
-// Tears down what the world's objects, scripts and systems hold; the Xbox also passes world+0x7C0.
+// Tears down what the world's objects, scripts and systems hold; the game also passes world+0x7C0.
 void Level_Destroy_helper_82391510(GameWorld* world); // 0x82391510
 // Frees what World_Create made, then the world.
 void Level_Destroy_helper_823903A8(GameWorld* world); // 0x823903A8
@@ -3729,7 +3731,7 @@ bool World_AreAllPadsConnected(GameWorld* world, WorldPad** first, WorldPad** se
 void World_DetachPad(GameWorld* world, WorldPad* pad);                  // 0x82395568
 WorldPadList* World_AttachPad(GameWorld* world, WorldPad* pad, const char* name, int32_t priority,
                               uint8_t worksUnderMenus);   // 0x82395468
-void WorldMessages_Post(GameWorld* world, void* message); // 0x82384818, the Xbox passes world+0x508
+void WorldMessages_Post(GameWorld* world, void* message); // 0x82384818, the game passes world+0x508
 void Common_util_82395100(GameWorld* world, void* message, int32_t type); // 0x82395100
 void Common_util_8220B828(GameWorld* world, void* message);              // 0x8220B828
 // Takes four D3DCOLORs (r4, r5, r8 and r10), two angles and 13 floats; the world comes in r9.
@@ -3794,7 +3796,7 @@ extern void (*g_worldScriptIdHook)(AssetId* id); // nothing sets it
 extern void (*g_worldScriptHook)(void* script); // nothing sets it
 extern void (*dword_82E0B5B8)(void* unk);        // nothing sets it
 void World_RunPendingTask(WorldPendingTask* task); // 0x8239F0C0, unlinks and frees it
-// Queues a task for the world's levelNumber and has the objects fill it; the Xbox passes world+0x15A8.
+// Queues a task for the world's levelNumber and has the objects fill it; the game passes world+0x15A8.
 void Level_Destroy_helper_8239EDB0(GameWorld* world); // 0x8239EDB0
 // Frees the 0xB68 entries and the script events left, then resets the fade globals.
 void Level_Destroy_helper_8239F660(GameWorld* world); // 0x8239F660
@@ -3899,7 +3901,7 @@ void World_util_82324240(Particle* particle);                                   
 void World_util_8232A738(const Particle* particle, Vec4* position, float* angles);          // 0x8232A738
 int32_t ParticleManager_SpawnFromAsset(ParticleManager* emitters, const AssetId* asset,
                                        ParticleSpawnParams* params); // 0x8232BD18
-extern float g_lastHitSoundTime;
+extern uint32_t g_lastHitSoundFrame;
 void World_util_helper_823265B0(GameWorld* world, ParticleEmitter* emitter, Particle* particle,
                                 bool useSecondCue); // 0x823265B0
 void World_util_helper_823A9218(GameWorld* world, const AssetId* effect, const Vec4* position); // 0x823A9218
@@ -3965,21 +3967,21 @@ void WorldHook4_helper_821CFAE8(SkyModels* block);                      // 0x821
 FxFog* FxFog_Create(GameWorld* world); // 0x8231DE60
 void FxFog_Destroy(FxFog* fog);        // 0x8231DBB8, frees it
 void ScriptCommand_util_8239FBB0(SkyModels* block, int32_t index, const AssetId* id, float value,
-                                 int32_t marksStencil); // 0x8239FBB0, the Xbox's r6 is unused
+                                 int32_t marksStencil); // 0x8239FBB0, r6 is unused
 void ScriptCommand_util_8239FC90(SkyModels* block, int32_t index, const float* rates); // 0x8239FC90
-bool WorldHook4_helper_821B57F8(GameWorld* world, const Vec4& point); // 0x821B57F8, takes its 0x107C on the Xbox
+bool WorldHook4_helper_821B57F8(GameWorld* world, const Vec4& point); // 0x821B57F8, handed the world's 0x107C
 void WorldHook4_helper_825376C8(LevelPusher* object);      // 0x825376C8
 Vec4 WorldHook6_util(LevelPusher* object, uint32_t index); // 0x82536B18, a direction
 void WorldHook6_util_82537280(LevelPusher* object);        // 0x82537280, placement and inversePlacement
-void WorldHook6_helper(WorldLevel* level); // 0x821BE770, takes the level's 0x1B34 on the Xbox
+void WorldHook6_helper(WorldLevel* level); // 0x821BE770, handed the level's 0x1B34
 // The entry's box: the larger of nearRadius and farRadius over root 2 either way of its axis, length along it.
 void WorldHook6_shared(const LevelPusher* object, Vec4* min, Vec4* max); // 0x825378C8
 // Whether the point, through the matrix, is in the cone along y from 0 to height whose radius runs from bottom to top;
 // falloff is 1 at its base and 0 at its tip.
 bool WorldHook6_util_825375F8(const Vec4* point, const Matrix44* matrix, float bottom, float top, float height,
                               float* falloff); // 0x825375F8
-// Whether a pusher's phantom overlaps the body, other than one pushing the body's own entity. Both take the level's
-// 0x1B34 on the Xbox.
+// Whether a pusher's phantom overlaps the body, other than one pushing the body's own entity. Both are handed the
+// level's 0x1B34.
 int32_t Vehicle_util_82536230(WorldLevel* level, void* body); // 0x82536230
 int32_t EntityBodyHuman_util_82232750(WorldLevel* level, void* body, const Vec4* point, Vec4* out,
                                       float lead); // 0x82232750
@@ -3989,7 +3991,7 @@ LevelPusher* Common_util_82536018(WorldLevel* level, int32_t unk, float strength
                                                      void* body, const Vec4& position, const Vec4& rotation,
                                                      int32_t isActive, int32_t unk8, int32_t unk9); // 0x82536018
 void WorldHook4_helper_821BE148(WorldPlayer* pads, GameWorld* world); // 0x821BE148
-void WorldHook4_helper_821BD590(WorldLevel* level); // 0x821BD590, takes the level's 0x1B60 on the Xbox
+void WorldHook4_helper_821BD590(WorldLevel* level); // 0x821BD590, handed the level's 0x1B60
 void WorldHook4_helper_82500648(WorldLevel* level); // 0x82500648, state 2
 void WorldHook4_shared_825006F0(WorldLevel* level); // 0x825006F0, state 3
 void WorldHook4_util_824FEDD8(WorldLevel* level, uint32_t state); // 0x824FEDD8, enters the state
@@ -4005,7 +4007,7 @@ void WorldHook4_helper_824FCE00(WorldLevel* level); // 0x824FCE00, state 5
 void WorldHook4_util_helper_824FEC30(WorldLevel* level, int32_t value, bool* has, int32_t* place,
                                      int32_t* score, int32_t* pair, float* time, bool* hasFinished,
                                      bool* isInRound); // 0x824FEC30
-// The Xbox's r5 is unused.
+// r5 is unused.
 void World_util_82394020(ScriptEventList* list, const void* message, const Vec4* position, float lifetime,
                          float radius); // 0x82394020
 struct EntityAC8_6F8_54;
@@ -4014,7 +4016,7 @@ void LevelPusherPhantom_RemoveEntity(class LevelPusherPhantom* phantom, void* bo
 void vehicleBlockBlower_util_82351370(class LevelPusherPhantom* phantom, void* body); // 0x82351370, sets referenceBody
 void World_Update_helper_82394418(EntityNode* node, GameWorld* world); // 0x82394418
 void World_Update_helper_8221EFE8(GameWorld** block);                  // 0x8221EFE8, the world's 0x7F8 block
-// The Xbox passes world+0x7F8 to both.
+// The game passes world+0x7F8 to both.
 void Common_util_821BE050(GameWorld* world, bool force);                  // 0x821BE050
 void Common_util_helper_82394530(GameWorld* world, WorldEntityObject* object); // 0x82394530
 void TreeNode_RemovePromoteChildren(EntityNode* node);                             // 0x822EE020

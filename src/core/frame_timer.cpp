@@ -26,7 +26,7 @@ float Time_SinceStartup()
     int64_t counter;
     QueryPerformanceCounter(&counter);
     const int64_t elapsed = counter - g_bootTimestamp;
-    returnstatic_cast<float>(static_cast<double>(elapsed) / static_cast<double>(g_frameTimer));
+    return static_cast<float>(static_cast<double>(elapsed) / static_cast<double>(g_frameTimer));
 }
 
 // 0x821C8420

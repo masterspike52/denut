@@ -3,7 +3,7 @@
 class HavokMemory;
 
 extern HavokMemory* g_havokMemory;       // the memory Havok_Init builds
-extern HavokMemory* g_commonHavokMemory; // the Xbox's Game_Init builds it; the port leaves that to its physics
+extern HavokMemory* g_commonHavokMemory; // Game_Init builds it
 
 void Havok_SetWorkerMemory(HavokMemory* memory); // 0x82348258, workers 5, 4 and 1 get a type-4 job
 

@@ -99,7 +99,7 @@ const Matrix44& ProjectionMatrix(int32_t viewport)
     return slot.isActive ? slot.projection : g_projectionMatrix;
 }
 
-// A device viewport edge as the Xbox reads it back: truncated to 64 bits, then its low 32 bits unsigned.
+// A device viewport edge as the game reads it back: truncated to 64 bits, then its low 32 bits unsigned.
 float ViewportEdge(float value)
 {
     return static_cast<float>(static_cast<uint32_t>(static_cast<int64_t>(value)));
@@ -242,7 +242,7 @@ void Game_RenderFrame_helper_822595A0(GameWorld* world, int32_t viewport)
 }
 
 // 0x8238AF50. Draws bucket 34's objects shown in the viewport and stepped for the index; the first drawn also gets
-// vf3. The Xbox also hands vf3 the viewport, which none reads.
+// vf3. The game also hands vf3 the viewport, which none reads.
 void Game_RenderFrame_helper_8238AF50(WorldObjectHolder* holder, const RenderFrameMessage* message, int32_t index,
                                       const D3DViewport*)
 {
@@ -266,7 +266,7 @@ void Game_RenderFrame_helper_8238AF50(WorldObjectHolder* holder, const RenderFra
 const WorldObjectBucketRange kWorldObjectBucketRanges[5] = {{0, 9, 1}, {9, 23, 2}, {23, 26, 3}, {26, 31, 4}, {31, 35, 0}};
 
 // 0x8238AE50. Draws the group's buckets as 8238AF50 draws bucket 34: each bucket's first object drawn also gets vf3,
-// handed the viewport on the Xbox.
+// handed the viewport too.
 void Group8238AE50(WorldObjectHolder* holder, int32_t group, const RenderFrameMessage* message, int32_t index,
                    const D3DViewport*)
 {
@@ -508,7 +508,7 @@ void Game_RenderFrame_helper_821BC280(GameWorld* world, int32_t viewport)
         device->vertexConstant197[3] = 0.0f;
         device->dirtyVertexConstants |= 0x4000;
 
-        // Vertex constants 192 and 193 export each sprite's 40 bytes back over its buffer. The Xbox keeps bits
+        // Vertex constants 192 and 193 export each sprite's 40 bytes back over its buffer. The game keeps bits
         // 0xC0F8 of uninitialised stack words in the first set's format words.
         for (WorldPartFF0_Set* set = wind.spriteSets; set; set = set->next)
         {
@@ -597,10 +597,12 @@ void Game_RenderFrame_helper_821FE748(GameWorld* world, int32_t viewport)
                    -(r[3].z * r[1].z + (r[3].x * r[1].x + r[3].y * r[1].y)),
                    -(r[3].z * r[2].z + (r[3].x * r[2].x + r[3].y * r[2].y)), time};
 
-    // Vertex constants 192 to 197: the transform, the time and the view's third column. The Xbox leaves 196's y, z
-    // and w unset.
-    const Vec4 vertexConstants[6] = {transform.r[0], transform.r[1], transform.r[2], transform.r[3],
-                                     Vec4{time, 0.0f, 0.0f, 0.0f}, Vec4{r[0].z, r[1].z, r[2].z, r[3].z}};
+    // Vertex constants 192 to 197: the transform, the time and the view's third column. 196's y, z and w stay unset.
+    Vec4 vertexConstants[6];
+    for (int i = 0; i < 4; ++i)
+        vertexConstants[i] = transform.r[i];
+    vertexConstants[4].x = time;
+    vertexConstants[5] = Vec4{r[0].z, r[1].z, r[2].z, r[3].z};
     D3DDevice_SetVertexShaderConstantF(g_device, 192, &vertexConstants[0].x, 6, 0xC000);
     const Vec4 pixelConstants[12] = {
         Vec4{0.0f, 1.0f, 0.0f, 0.0f},
@@ -926,9 +928,8 @@ void FxMotionBlur_Init(FxMotionBlur* blur)
     D3DResource_Release(declaration);
 }
 
-// 0x8226D308. While the viewport's camera has flag 8 and has moved more than 2 since the last frame, blends the frame
-// with the last one by half that distance (scaled to 30 frames a second, at most 0.99) and keeps the result. The Xbox
-// counts the frame that first makes the shaders in viewport 0's blurredFrames, whichever viewport it is.
+// 0x8226D308. While the camera has flag 8 and moved more than 2 since the last frame, blends in the last one by half that
+// (scaled to 30 a second, at most 0.99). The frame that makes the shaders counts in viewport 0's blurredFrames.
 void Game_RenderFrame_helper_8226D308(GameWorld* world, int32_t viewport)
 {
     constexpr uint32_t kRectList = 8;
@@ -1102,7 +1103,7 @@ void Game_RenderFrame_helper_821C9A40(QueuedQuads* quads)
     Game_shared();
 }
 
-// 0x822DE458. A queued quad: the texture's half size times scale, turned by angle about y (the Xbox inlines
+// 0x822DE458. A queued quad: the texture's half size times scale, turned by angle about y (inlined
 // XMQuaternionRotationRollPitchYaw and XMQuaternionNormalize), then moved to position.
 void Game_RenderFrame_helper_822DE458(const TextureRecord* texture, const float* position, const float* scale,
                                       float angle, uint32_t color, uint8_t frame)
@@ -1484,7 +1485,7 @@ void Game_shared_82319720(GameWorld* world, Entity* avatar)
             break;
         }
     }
-    // The Xbox reads the camera unchecked when neither viewport has one.
+    // Reads the camera unchecked when neither viewport has one.
     const float dx = camera->position.x - camera->lookAt.x;
     const float dy = camera->position.y - camera->lookAt.y;
     const float dz = camera->position.z - camera->lookAt.z;
@@ -1524,7 +1525,7 @@ void Game_RenderFrame_helper_822670B8(int32_t viewport)
     }
 }
 
-// 0x82268A30. In photo mode's state 4, draws g_photoTexture on the photo's quad with no depth surface. The Xbox
+// 0x82268A30. In photo mode's state 4, draws g_photoTexture on the photo's quad with no depth surface. The game
 // releases the saved depth surface without checking it was set.
 void Game_RenderFrame_helper_82268A30(PhotoMode* photo)
 {

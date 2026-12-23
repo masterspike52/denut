@@ -6,7 +6,6 @@
 
 #include "core/array.h"
 #include "core/caff.h"
-#include "core/frame_timer.h"
 #include "core/inline_array.h"
 #include "core/memory.h"
 #include "core/thread_context.h"

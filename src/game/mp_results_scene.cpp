@@ -113,8 +113,7 @@ const LevelScript* Script()
                                                     : (g_currentWorldSlot ? g_currentWorldSlot->world : nullptr);
     if (!world)
         return Level_CurrentScript();
-    // The Xbox reads a world with no level at offset 0x1D0.
-    return world->level ? &world->level->script : nullptr;
+    return &world->level->script; // not null even without a level
 }
 
 bool ScriptPaused()

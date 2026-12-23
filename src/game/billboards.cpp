@@ -180,14 +180,16 @@ void Game_shared_82248370(int32_t additive, int32_t useParticleShader, int32_t u
     D3DDevice_SetVertexShaderConstantF(g_device, 4, &constants.r[0].x, 4, 1ull << 62);
 }
 
-// 0x821D66F8. Trap: without g_currentCamera the Xbox measures from an uninitialised vector register; zero here. An
-// entry with raisesByHeight keeps the height it was raised by, so a second viewport raises it again.
+// 0x821D66F8. Without g_currentCamera the distances are from an unset vector. An entry with raisesByHeight keeps the
+// height it was raised by, so a second viewport raises it again.
 void Game_RenderFrame_helper_821D66F8(int32_t viewport)
 {
     if (g_billboardCount <= 0)
         return;
 
-    const Vec4 eye = g_currentCamera ? g_currentCamera->position : Vec4{0.0f, 0.0f, 0.0f, 0.0f};
+    Vec4 eye;
+    if (g_currentCamera)
+        eye = g_currentCamera->position;
     for (int32_t i = 0; i < g_billboardCount; ++i)
     {
         Billboard& entry = g_billboards[i];

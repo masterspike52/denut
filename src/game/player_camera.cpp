@@ -233,7 +233,7 @@ void ProbeRayCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
         if (HavokShape_Type(mesh) != kShapeExtendedMesh)
             return;
         const HavokMeshMaterial* const material = hkpExtendedMeshShape_getMeshMaterial(mesh, HavokCdBody_ShapeKey(body));
-        // Written before the material is tested, as on the Xbox.
+        // Written before the material is tested.
         record->surface = material->surface;
         record->unk20 = 0;
         record->surfaceFlags = material->flags;
@@ -362,7 +362,7 @@ float Pad_GetCameraStickX(WorldPad* pad)
     return (magnitude - 0.1f) * 1.1111112f * Fsel(value, 1.0f, -1.0f);
 }
 
-// 0x821B4128. Without a pad the timers run twice, as on the Xbox.
+// 0x821B4128. Without a pad the timers run twice.
 int32_t entityMindPlayer_util_helper(PlayerCameraStick* stick, WorldPad* pad, float dt)
 {
     float x;

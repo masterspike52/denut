@@ -27,6 +27,7 @@
 #include "game/game_globals.h"
 #include "game/game_mode.h"
 #include "game/game_state.h"
+#include "game/havok_block_pool.h"
 #include "game/havok_setup.h"
 #include "game/intro_movie.h"
 #include "game/localization.h"
@@ -35,8 +36,9 @@
 #include "game/session.h"
 #include "game/system_ui.h"
 #include "game/world_info.h"
-#include "platform/platform.h"
-#include "xui/render.h"
+#include "libraries/havok.h"
+#include "libraries/xam.h"
+#include "libraries/xui.h"
 
 namespace
 {
@@ -82,9 +84,9 @@ void Game_Init()
     g_lastLoadingPumpTime = 0;
     g_isLoadingPumping = 0;
 
-    const uint32_t language = platform::GetLanguage();
-    const uint32_t locale = platform::GetLocale();
-    Localization_Init(language, locale, (platform::GetGameRegion() >> 8) & 0xFF);
+    const uint32_t language = xconfig_XGetLanguage();
+    const uint32_t locale = XGetLocale();
+    Localization_Init(language, locale, (XGetGameRegion() >> 8) & 0xFF);
 
     if (!g_memory.initialized)
         Memory_Init();
@@ -100,7 +102,7 @@ void Game_Init()
     for (int i = 0; i < kNotifyChannelCount; ++i)
     {
         NotifyChannel& channel = g_notifyChannels[i];
-        channel.listener = platform::CreateNotificationListener(kNotifyChannelAreas[i]);
+        channel.listener = XNotifyCreateListener(kNotifyChannelAreas[i]);
         channel.prev = nullptr;
         channel.next = nullptr;
     }
@@ -134,8 +136,10 @@ void Game_Init()
         g_gameCallbacks[kCallbackThreadLoop + slot] = kJobWorkerLoop;
     }
 
-    // The Xbox build installs Havok's allocator hooks and builds an hkMemory here (0x82DF1D1C).
-    // That setup belongs to the physics replacement; only the init call stays.
+    g_havokSystemMalloc = HavokSystem_Alloc;
+    g_havokSystemFree = HavokSystem_Free;
+    g_commonHavokMemory = HavokMemory_New();
+    g_havokBlockPool = nullptr;
     Havok_Init();
 
     FileSystem_Init();
@@ -173,7 +177,7 @@ void Game_Init()
     g_session.lostLocalProfile = 0;
     for (Profile*& player : g_session.promptedPlayers)
         player = nullptr;
-    g_session.listener = platform::CreateNotificationListener(1);
+    g_session.listener = XNotifyCreateListener(1);
     g_session.joinBoxOpen = 0;
     g_session.systemUIVisible = 0;
     g_session.banjoProfile = nullptr;
@@ -210,14 +214,14 @@ void Game_Init()
     Hooks_Call(43, 0);
 
     XuiSetFontRenderer(UISystem_Get());
-    platform::EnableScreenSaver(true);
+    XEnableScreenSaver(1);
 
     AssetId bundleId = AssetId_FromName("aid_bundle_banjox_ui_frontend_startscreen", 0);
     AssetId streamBundleId = AssetId_FromName("aid_streambundle_banjox_ui_frontend_startscreen", 0);
     AssetBundle_LoadStream(nullptr, &streamBundleId, false);
-    platform::WaitEvent(g_logoMovieDoneEvent);
+    WaitForSingleObject(g_logoMovieDoneEvent, kInfinite);
     Music_Init();
-    platform::SetEvent(g_introMusicStartedEvent);
+    SetEvent(g_introMusicStartedEvent);
     AssetBundle_Load(nullptr, &bundleId, true, false, false);
     Audio_Update();
 

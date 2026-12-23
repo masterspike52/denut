@@ -103,14 +103,18 @@ struct TexelRange
 
 TexelRange Texels(const float* low, const float* high, const TextureAsset* asset)
 {
-    const int32_t width = asset->width;
-    const int32_t height = asset->height;
+    D3DTexture* texture;
+    TextureResource_D3DTexture(asset, &texture);
+    D3DSurfaceDesc desc;
+    D3DTexture_GetLevelDesc(texture, 0, &desc);
+    const auto width = static_cast<int32_t>(desc.width);
+    const auto height = static_cast<int32_t>(desc.height);
     return TexelRange{Below(low[0] * static_cast<float>(width)),
                       Below(low[1] * static_cast<float>(height)),
                       std::min(Above(high[0] * static_cast<float>(width)), width),
                       std::min(Above(high[1] * static_cast<float>(height)), height),
                       width,
-                      asset->format};
+                      desc.format};
 }
 
 void AddReverbZones(WorldReverb* block, const ModelInstance* model, ModelInstanceAttachment* attachment)
@@ -354,7 +358,7 @@ void Background_GetClass_callback_helper(Entity* entity, GameWorld* world)
     Background_util_8238BA98(&world->bounds, &boxLow, &boxHigh);
     world->bounds.hasGridBounds = 1;
 
-    // The Xbox writes both through bounds's address, leaving their w alone.
+    // Both keep their w.
     const Entity_AC0Background& own = entity->background;
     world->lowCorner.x = low.x - own.boundsBelow - kBeyond;
     world->lowCorner.y = low.y - own.boundsBelow - kBeyond;
@@ -567,6 +571,8 @@ int32_t Banjobg_GetClass_callback_helper_8238C358(GameWorld* world, const Backgr
     constexpr int32_t kMostItems = 2048;
     constexpr float kTurns[4] = {0.0f, kHalfPi, kPi, 4.712389f};
     constexpr uint32_t kMostLevels = 8;
+    constexpr uint32_t kLockReadOnly = 16;
+    constexpr uint32_t kAddressMask = 0xFFFFF000;
     constexpr float kLimited = 0.39999998f; // how often a draw has to pass it for its item to have a least level
     constexpr uint32_t kItemLimited = 0x40000000;
     constexpr uint32_t kItemLevelMask = 0x3FC00000;
@@ -619,15 +625,18 @@ int32_t Banjobg_GetClass_callback_helper_8238C358(GameWorld* world, const Backgr
     entry.uvScale[1] = perZ;
     entry.heightScale = patchSize.y;
 
-    // The Xbox locks both textures here (0x8263E420) and unlocks them after the loop.
-    entry.coverageBlocks = D3DTexture_LevelData(entry.coverageTexture, 0, 0);
-    const uint8_t* const heights = D3DTexture_LevelData(entry.heightTexture, 0, 0);
+    void* data;
+    uint32_t pitch;
+    uint32_t unused[2];
+    World_util_8263E420(entry.coverageTexture, 0, 0, kLockReadOnly, &data, &pitch, &unused[0], &unused[1]);
+    entry.coverageBlocks = static_cast<const uint8_t*>(data);
+    World_util_8263E420(entry.heightTexture, 0, 0, kLockReadOnly, &data, &pitch, &unused[0], &unused[1]);
+    const D3DLockedRect heights{static_cast<int32_t>(pitch), data};
 
     const float jitter = patch->jitter;
     int32_t made = 0;
     for (int32_t row = 0; row < rows && made < entry.itemCount; ++row)
     {
-        LoadingScreen_KeepAlive();
         for (int32_t column = 0; column < columns && made < entry.itemCount; ++column)
         {
             const float x = static_cast<float>(column) * cell + low.x - patchLow.x;
@@ -654,7 +663,7 @@ int32_t Banjobg_GetClass_callback_helper_8238C358(GameWorld* world, const Backgr
             float least = 0.0f;
             float most = 0.0f;
             Texture_UvRectMinMaxL8(uvLow, uvHigh, static_cast<const TextureAsset*>(entry.heightAsset),
-                                   heights, &least, &most);
+                                   &heights, &least, &most);
             const Vec4 half{cell * 0.5f, 0.0f, cell * 0.5f, 0.0f};
             item.lowCorner = actor_state::Minus(item.transform.r[3], half);
             item.highCorner = actor_state::Add(item.transform.r[3], half);
@@ -663,6 +672,8 @@ int32_t Banjobg_GetClass_callback_helper_8238C358(GameWorld* world, const Backgr
             ++made;
         }
     }
+    for (D3DTexture* const texture : {entry.coverageTexture, entry.heightTexture})
+        D3DResource_Unlock(texture, texture->baseAddressWord & kAddressMask, texture->mipAddressWord & kAddressMask);
     if (entry.itemCount <= 0)
     {
         Banjobg_util_8238DA10(&entry);
@@ -712,8 +723,8 @@ bool Texture_UvRectHasNonZeroAlpha(const float* low, const float* high, const Te
 }
 
 // 0x8238D458
-void Texture_UvRectMinMaxL8(const float* low, const float* high, const TextureAsset* texture, const uint8_t* texels,
-                            float* min, float* max)
+void Texture_UvRectMinMaxL8(const float* low, const float* high, const TextureAsset* texture,
+                            const D3DLockedRect* locked, float* min, float* max)
 {
     constexpr uint32_t kFormatL8 = 0x4900102;
     *min = 255.0f;
@@ -725,7 +736,9 @@ void Texture_UvRectMinMaxL8(const float* low, const float* high, const TextureAs
         {
             uint8_t texel = 0;
             if (range.format == kFormatL8)
-                texel = texels[y * range.width + x]; // tiled on the Xbox (0x822DC370)
+                texel = static_cast<const uint8_t*>(
+                    locked->bits)[XGAddress2DTiledOffset(static_cast<uint32_t>(x), static_cast<uint32_t>(y),
+                                                         static_cast<uint32_t>(range.width), 1)];
             const float value = static_cast<float>(texel) * 0.0039215689f;
             *min = std::min(*min, value);
             *max = std::max(*max, value);
@@ -809,9 +822,8 @@ void XOnlineStartup_helper_82BC6548()
     Common_util_8263E888(g_whiteTexture, 0);
 }
 
-// 0x82BC6538. The Xbox has XOnlineStartup make them, which the port doesn't have, so they're made here.
+// 0x82BC6538
 void Banjobg_GetClass_callback_helper_82BC6538(D3DTexture** texture)
 {
-    XOnlineStartup_helper_82BC6548();
     *texture = g_whiteTexture;
 }

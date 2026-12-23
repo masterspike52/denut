@@ -23,16 +23,16 @@ bool s_hasPools;       // 0x82E187DC
 // 0x82E1B928. The open files, by FontCacheFile's path pointer.
 std::map<const char*, void*> s_files;
 
-struct WarmUpRead
-{
-    platform::FileOp op; // first, so the callback can find the rest
-    bool done;           // the OVERLAPPED's hEvent on the Xbox
-};
+constexpr uint32_t kGenericRead = 0x80000000;
+constexpr uint32_t kShareRead = 1;
+constexpr uint32_t kOpenExisting = 3;
+constexpr uint32_t kOverlappedUnbuffered = 0x60000000; // FILE_FLAG_OVERLAPPED and FILE_FLAG_NO_BUFFERING
+void* const kNoFile = reinterpret_cast<void*>(intptr_t{-1}); // INVALID_HANDLE_VALUE
 
-// 0x822F3090
-void FontCacheFiles_OnReadComplete(uint32_t, uint32_t, platform::FileOp* op)
+// 0x822F3090. ReadFileEx leaves the event member to its caller, so it says here that the read is done.
+void FontCacheFiles_OnReadComplete(uint32_t, uint32_t, XFileOverlapped* overlapped)
 {
-    reinterpret_cast<WarmUpRead*>(op)->done = true;
+    overlapped->event = reinterpret_cast<void*>(uintptr_t{1});
 }
 
 void* Take(BlockPool& pool, uint32_t size)
@@ -90,16 +90,18 @@ void FontCacheFiles_Load()
     uint8_t index = 0;
     while (const FontCacheFile* const font = FontCache_util_82BEB3C0(index))
     {
-        if (void* const file = platform::FileOpen(font->path, platform::FileMode::Read))
+        void* const file = CreateFileA(font->path, kGenericRead, kShareRead, nullptr, kOpenExisting,
+                                       kOverlappedUnbuffered, nullptr);
+        if (file != kNoFile)
         {
-            const uint32_t size = platform::FileSize(file);
+            const uint32_t size = GetFileSize(file, nullptr);
             void* const buffer = FontCache_Alloc(kReadSize);
-            WarmUpRead read{};
-            if (platform::FileReadAlertable(file, buffer, kReadSize, (size - 1) & ~(kReadSize - 1), &read.op,
-                                            FontCacheFiles_OnReadComplete))
+            XFileOverlapped read{};
+            read.offset = (size - 1) & ~(kReadSize - 1);
+            if (ReadFileEx(file, buffer, kReadSize, &read, FontCacheFiles_OnReadComplete))
             {
-                while (!read.done)
-                    platform::SleepAlertable(1000);
+                while (!*const_cast<void* volatile*>(&read.event))
+                    SleepEx(1000, 1);
             }
             FontCache_Free(buffer);
             s_files.insert({font->path, file});
@@ -111,22 +113,23 @@ void FontCacheFiles_Load()
 void FontCacheFiles_Close()
 {
     for (const auto& [path, file] : s_files)
-        platform::FileClose(file);
+        CloseHandle(file);
     s_files.clear();
 }
 
 // 0x822F32C0
 bool FontCache_ReadResourceAsync(const char* path, void* buffer, int32_t, uint32_t offset,
-                                 platform::FileReadDone done)
+                                 XFileReadDone done)
 {
     constexpr uint32_t kReadSize = 0x20000;
     const uint32_t size =
         g_fontSectorSize > kReadSize ? g_fontSectorSize : kReadSize / g_fontSectorSize * g_fontSectorSize;
     const auto found = s_files.find(path);
-    void* const file = found != s_files.end() ? found->second : nullptr;
+    void* const file = found != s_files.end() ? found->second : kNoFile;
 
-    auto* const op = static_cast<platform::FileOp*>(FontCache_Alloc(sizeof(platform::FileOp)));
-    const uint32_t start = offset / g_fontSectorSize * g_fontSectorSize;
-    g_fontReadStart = start;
-    return platform::FileReadAlertable(file, buffer, size, start, op, done);
+    auto* const overlapped = static_cast<XFileOverlapped*>(FontCache_Alloc(sizeof(XFileOverlapped)));
+    *overlapped = {};
+    overlapped->offset = offset / g_fontSectorSize * g_fontSectorSize;
+    g_fontReadStart = overlapped->offset;
+    return ReadFileEx(file, buffer, size, overlapped, done) != 0;
 }

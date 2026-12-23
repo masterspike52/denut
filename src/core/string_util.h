@@ -150,7 +150,6 @@ char* String_AppendTruncated(char* dest, size_t size, const char* src); // 0x823
 int String_CompareNoCase(const char* a, const char* b);                 // 0x821B2C58
 int String_Printf(char* dest, size_t size, const char* format, ...);    // 0x82333C18
 char* String_AppendInt(char* dest, size_t size, int32_t value);         // 0x82333D20, in decimal
-// The Xbox takes decimals in r6 and leaves r5 unused.
 void String_AppendTimeMinSec(char* dest, size_t size, float seconds, int32_t decimals); // 0x82333E88
 int String_FormatMsAsHMS(char* dest, uint32_t ms);                            // 0x823340E8
 int WString_Printf(char16_t* dest, size_t size, const char16_t* format, ...); // 0x82334150

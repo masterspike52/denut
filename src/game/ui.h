@@ -480,8 +480,8 @@ struct FriendSessionGroup
     XnAddr host{};             // 0x01, its host
     XnKey key{};               // 0x25, its key
     MatchSlots slots;          // 0x38, its slots
-    uint8_t gameFlags = 0;     // 0x50, its constantFlags; the Xbox leaves it and partyBits unset in a new group
-    uint8_t partyBits = 0;     // 0x51, its MultiplayerPrompts_util_824C66A8 bits
+    uint8_t gameFlags;         // 0x50, its constantFlags; it and partyBits are left unset in a new group
+    uint8_t partyBits;         // 0x51, its MultiplayerPrompts_util_824C66A8 bits
     uint8_t isUnreachable = 0; // 0x52, set when it couldn't be reached
     uint16_t version = 0;      // 0x54, its protocol version
     uint8_t hasVersion = 0;    // 0x56, set once version is known

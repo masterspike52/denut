@@ -37,7 +37,7 @@ struct RendererWorker
     int32_t postedBefore;         // 0x18, the one before
 };
 
-// One viewport's view in a renderer buffer, 512 bytes on the Xbox.
+// One viewport's view in a renderer buffer, 512 bytes in the game.
 struct RendererViewFrame
 {
     Vec4 eye;                        // 0x00, the main camera's position, or zero
@@ -56,7 +56,7 @@ struct RendererViewFrame
     uint8_t unk1F4[0xC];
 };
 
-// One of a viewport's three shadow cascades, 0x150 bytes on the Xbox.
+// One of a viewport's three shadow cascades, 0x150 bytes in the game.
 struct ShadowCascade
 {
     Matrix44 view;        // 0x00, the light's view
@@ -202,7 +202,7 @@ struct RendererLights
 
 struct WorldDrawEntry; // a draw-list entry, in game/worlds.h
 
-// 28 bytes on the Xbox: one per draw-list entry and viewport.
+// 28 bytes in the game: one per draw-list entry and viewport.
 struct RendererDrawItem
 {
     WorldDrawEntry* entry; // 0x00, the draw-list entry
@@ -215,7 +215,7 @@ struct RendererDrawItem
     int32_t gridCell; // 0x18, its grid cell
 };
 
-// A shadow ball, 192 bytes on the Xbox: its cube's two matrices and the pixel constants it is drawn with.
+// A shadow ball, 192 bytes in the game: its cube's two matrices and the pixel constants it is drawn with.
 struct RenderShadowBall
 {
     Matrix44 worldViewTransposed;     // 0x00, vertex constants 4 to 7

@@ -4,6 +4,7 @@
 #include <string>
 
 #include "core/io/file_streamer.h"
+#include "core/string_util.h"
 #include "game/challenge_select.h"
 #include "game/component_selection.h"
 #include "game/coop_results.h"

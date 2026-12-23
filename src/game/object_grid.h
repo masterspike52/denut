@@ -9,7 +9,7 @@
 
 struct GameWorld;
 
-// Something the grid holds, 0xA0 bytes on the Xbox; avatar_util_82395EC8 sets it up empty.
+// Something the grid holds, 0xA0 bytes in the game; avatar_util_82395EC8 sets it up empty.
 struct ObjectGridEntry
 {
     Vec4 min;
@@ -24,7 +24,7 @@ struct ObjectGridEntry
 
 constexpr int kObjectGridBucketSlots = 30;
 
-// A grid cell's entries, 128 bytes on the Xbox; full buckets chain on through next.
+// A grid cell's entries, 128 bytes in the game; full buckets chain on through next.
 struct ObjectGridBucket
 {
     int32_t freeCount;                                // 0x00, the free slots
@@ -104,7 +104,7 @@ int32_t LevelShape_PolygonQueryFilter(void* entry, void* context); // 0x82399258
 void ObjectGrid_QueryLevelShape(GameWorld* world, const LevelShape* shape, uint8_t type,
                                 ObjectGridCallback callback, void* context); // 0x82398F20
 
-// The shape an entity's grid box copies, 0x40 bytes on the Xbox.
+// The shape an entity's grid box copies, 0x40 bytes in the game.
 struct TargetShape
 {
     int32_t kind; // 0x00
@@ -116,7 +116,7 @@ struct TargetShape
     float radius; // 0x30, the radius across x and z
 };
 
-// A box in the world's object grid tied to an entity, 288 bytes on the Xbox; type bit 0x10.
+// A box in the world's object grid tied to an entity, 288 bytes in the game; type bit 0x10.
 struct Entity;
 struct TargetBox
 {
@@ -135,7 +135,7 @@ struct TargetBox
     uint8_t unk114[0xC];
 };
 
-// An item of a world's 0xAF4 list, 8 bytes on the Xbox.
+// An item of a world's 0xAF4 list, 8 bytes in the game.
 struct WorldTargetEntry
 {
     TargetBox* target; // 0x00

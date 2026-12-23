@@ -41,12 +41,34 @@ constexpr int32_t kSwellLayers = 12;
 constexpr uint32_t kSwellLevel = 3;            // the swell volume is read at an eighth of its size
 constexpr size_t kEffectWaterpump = 11;        // EffectManager systems' FxWaterpump, at 0x58
 
-// The Xbox locks the texture to get at a slice (0x8263E420); the port has its blocks in the asset.
-const uint8_t* SliceData(const TextureAsset* asset, uint32_t slice, uint32_t level = 0)
+D3DTexture* TextureOf(const TextureAsset* asset)
 {
-    D3DTexture* texture = nullptr;
+    D3DTexture* texture;
     TextureResource_D3DTexture(asset, &texture);
-    return D3DTexture_LevelData(texture, slice, level);
+    return texture;
+}
+
+// Locks a level of a slice for reading and gives its blocks.
+const uint8_t* LockSlice(D3DTexture* texture, uint32_t slice, uint32_t level)
+{
+    constexpr uint32_t kReadOnly = 16;
+    void* blocks;
+    uint32_t unused[3];
+    World_util_8263E420(texture, slice, level, kReadOnly, &blocks, &unused[0], &unused[1], &unused[2]);
+    return static_cast<const uint8_t*>(blocks);
+}
+
+void Unlock(D3DTexture* texture)
+{
+    D3DResource_Unlock(texture, texture->baseAddressWord & ~0xFFFu, texture->mipAddressWord & ~0xFFFu);
+}
+
+// A slice's blocks, whose address is kept after the texture is unlocked again.
+const uint8_t* SliceData(const TextureAsset* asset, uint32_t slice)
+{
+    const uint8_t* const blocks = LockSlice(TextureOf(asset), slice, 0);
+    Unlock(TextureOf(asset));
+    return blocks;
 }
 
 const TextureAsset* GetTexture(const AssetId* id)
@@ -77,7 +99,7 @@ LevelWaterBody54* WaterEntry(LevelWater* water, int32_t index)
 float* LockExport(D3DIndexBuffer* buffer)
 {
     return static_cast<float*>(
-        D3DResource_Lock(buffer, 12, 0, Caff_Address(buffer->data), 0, Caff_Address(buffer->data), buffer->size, 2, 0));
+        D3DResource_Lock(buffer, 12, 0, buffer->baseAddress, 0, buffer->baseAddress, buffer->size, 2, 0));
 }
 } // namespace
 
@@ -142,7 +164,7 @@ void World_StepState_helper_82385678(LevelWater* water, Entity* avatar)
     }
 }
 
-// 0x82386720. The sheet's corners win over the grid's; the Xbox's free of a body with unk00 set is dead.
+// 0x82386720. The sheet's corners win over the grid's; the game's free of a body with unk00 set is dead.
 void World_StepState_helper_82386720(LevelWater* water, int32_t index, const LevelWaterSheetChunk* sheet,
                                      const LevelWaterGridChunk* grids)
 {
@@ -250,9 +272,9 @@ void World_StepState_helper_82385818(LevelWaterBody54* entry, bool sheet, bool g
     {
         D3DVertexBuffer* const buffer = D3DDevice_CreateVertexBuffer(kSheetBytes, 0, 0);
         entry->sheetVertices = buffer;
-        const uint32_t base = Caff_Address(buffer->data);
-        auto* points =
-            static_cast<float*>(D3DResource_Lock(buffer, 10, 0, base, 0, base, buffer->size, 0, kLockFlags));
+        const uint32_t base = D3DVertexBuffer_Address(buffer);
+        auto* points = static_cast<float*>(
+            D3DResource_Lock(buffer, 10, 0, base, 0, base, D3DVertexBuffer_Size(buffer), 0, kLockFlags));
         const Vec4& corner = entry->corner;
         const Vec4 alongU{(entry->cornerU.x - corner.x) * kSheetStep, (entry->cornerU.y - corner.y) * kSheetStep,
                           (entry->cornerU.z - corner.z) * kSheetStep, 0.0f};
@@ -278,14 +300,14 @@ void World_StepState_helper_82385818(LevelWaterBody54* entry, bool sheet, bool g
                 }
             }
         }
-        D3DResource_Unlock(entry->sheetVertices, Caff_Address(entry->sheetVertices->data), 0);
+        D3DResource_Unlock(entry->sheetVertices, D3DVertexBuffer_Address(entry->sheetVertices), 0);
 
         D3DIndexBuffer* const exported = D3DDevice_CreateIndexBuffer(kSheetExportBytes, 0, kIndex32, 0);
         entry->sheetIndices = exported;
         float* const stream = LockExport(exported);
         for (uint32_t i = 0; i < kSheetExportBytes / 4; ++i)
             stream[i] = 1.0f;
-        D3DResource_Unlock(entry->sheetIndices, Caff_Address(entry->sheetIndices->data), 0);
+        D3DResource_Unlock(entry->sheetIndices, entry->sheetIndices->baseAddress, 0);
         entry->sheetExportStream = stream;
         entry->sheetEnabled = 1;
     }
@@ -297,7 +319,7 @@ void World_StepState_helper_82385818(LevelWaterBody54* entry, bool sheet, bool g
         float* const stream = LockExport(exported);
         for (int32_t i = 0; i < 4 * entry->grid->vertexCount; ++i)
             stream[i] = 1.0f;
-        D3DResource_Unlock(entry->gridIndices, Caff_Address(entry->gridIndices->data), 0);
+        D3DResource_Unlock(entry->gridIndices, entry->gridIndices->baseAddress, 0);
         entry->gridExportStream = stream;
         entry->gridEnabled = 1;
     }
@@ -356,19 +378,21 @@ void World_StepState_helper_82385EC8(LevelWaterBody54* entry)
     const int32_t width = Width(entry->rippleFrames);
     const int32_t height = Height(entry->rippleFrames);
     const int32_t frames = Frames(entry->rippleFrames);
+    D3DTexture* const texture = TextureOf(entry->rippleFrames);
     entry->rippleWidth = width;
     entry->rippleRowCount = height;
     entry->rippleFrameCount = frames;
     entry->rippleTexels = static_cast<uint8_t*>(Mem_Alloc(static_cast<uint32_t>(frames * height * width)));
     for (int32_t frame = 0; frame < frames; ++frame)
     {
-        const uint8_t* const blocks = SliceData(entry->rippleFrames, static_cast<uint32_t>(frame));
+        const uint8_t* const blocks = LockSlice(texture, static_cast<uint32_t>(frame), 0);
         for (int32_t y = 0; y < height; ++y)
         {
             for (int32_t x = 0; x < width; ++x)
                 entry->rippleTexels[(frame * height + y) * width + x] =
                     static_cast<uint8_t>(Texture_SampleDxt1Color(blocks, width, x, y) >> 8);
         }
+        Unlock(texture);
     }
 }
 
@@ -377,19 +401,21 @@ void World_StepState_helper_82385DA0(LevelWaterBody54* entry)
 {
     const int32_t width = Width(entry->swellVolume) >> 3;
     const int32_t height = Height(entry->swellVolume) >> 3;
+    D3DTexture* const texture = TextureOf(entry->swellVolume);
     entry->swellStride = width;
     entry->swellRowCount = height;
     entry->swellLayerCount = kSwellLayers;
     entry->swellTexels = static_cast<uint8_t*>(Mem_Alloc(static_cast<uint32_t>(kSwellLayers * height * width)));
     for (int32_t layer = 0; layer < kSwellLayers; ++layer)
     {
-        const uint8_t* const blocks = SliceData(entry->swellVolume, static_cast<uint32_t>(layer), kSwellLevel);
+        const uint8_t* const blocks = LockSlice(texture, static_cast<uint32_t>(layer), kSwellLevel);
         for (int32_t y = 0; y < height; ++y)
         {
             for (int32_t x = 0; x < width; ++x)
                 entry->swellTexels[(layer * height + y) * width + x] =
                     static_cast<uint8_t>(Texture_SampleDxt1Color(blocks, width, x, y) >> 16);
         }
+        Unlock(texture);
     }
 }
 
@@ -398,16 +424,18 @@ void World_StepState_helper_82385CA0(LevelWaterBody54* entry)
 {
     const int32_t width = Width(entry->holeMask);
     const int32_t height = Height(entry->holeMask);
+    D3DTexture* const texture = TextureOf(entry->holeMask);
     entry->holeMaskStride = width;
     entry->holeMaskRowCount = height;
     entry->unkBC = 1;
     entry->holeMaskTexels = static_cast<uint8_t*>(Mem_Alloc(static_cast<uint32_t>(height * width)));
-    const uint8_t* const blocks = SliceData(entry->holeMask, 0);
+    const uint8_t* const blocks = LockSlice(texture, 0, 0);
     for (int32_t y = 0; y < height; ++y)
     {
         for (int32_t x = 0; x < width; ++x)
             entry->holeMaskTexels[y * width + x] = static_cast<uint8_t>(Texture_SampleDxt1Color(blocks, width, x, y));
     }
+    Unlock(texture);
 }
 
 // 0x82385B70
@@ -447,7 +475,7 @@ void ReleaseAsset(const void* asset)
 void ReleaseExport(D3DIndexBuffer* buffer)
 {
     LockExport(buffer);
-    D3DResource_Unlock(buffer, Caff_Address(buffer->data), 0);
+    D3DResource_Unlock(buffer, buffer->baseAddress, 0);
     D3DResource_Release(buffer);
 }
 } // namespace
@@ -465,7 +493,7 @@ void Level_Destroy_helper_82386450(LevelWater* water)
         if (entry->sheetEnabled)
         {
             LockExport(entry->sheetIndices);
-            D3DResource_Unlock(entry->sheetIndices, Caff_Address(entry->sheetIndices->data), 0);
+            D3DResource_Unlock(entry->sheetIndices, entry->sheetIndices->baseAddress, 0);
             D3DResource_Release(entry->sheetVertices);
             D3DResource_Release(entry->sheetIndices);
             entry->sheetVertices = nullptr;
@@ -477,7 +505,9 @@ void Level_Destroy_helper_82386450(LevelWater* water)
         {
             for (int32_t k = 0; k < entry->gridBufferCount; ++k)
             {
-                // The Xbox first waits until the GPU is done with the header; the port's GPU never reads it.
+                while (D3DDevice_IsFencePending(entry->gridBuffers[k]->fence)) // before the null check
+                {
+                }
                 if (entry->gridBuffers[k])
                     Mem_Free(entry->gridBuffers[k]);
                 entry->gridBuffers[k] = nullptr;
@@ -559,8 +589,10 @@ void Level_Destroy_helper_82385568(LevelWater* water)
     }
     if (surface->densityTexture)
         Resource_UnbindAndRelease(&surface->densityTexture);
-    if (surface->densityBuffer) // the Xbox first waits for the fence of its last use, which is the renderer's to do
+    if (surface->densityBuffer)
     {
+        if (surface->densityBuffer->fence)
+            D3DDevice_BlockOnFence(surface->densityBuffer->fence, 5, 0);
         D3DResource_Release(surface->densityBuffer);
         surface->densityBuffer = nullptr;
         surface->averageDensity = nullptr;

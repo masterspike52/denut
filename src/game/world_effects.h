@@ -100,7 +100,7 @@ public:
 };
 
 // Fills a strand's targets along a curve: the bolt's from start to end, bowed out for the first two of several;
-// with a beam, the beam's from its start to its end. The Xbox returns the effect.
+// with a beam, the beam's from its start to its end. The game returns the effect.
 void GravityGunBeam_util(GravityGunBeam* effect, int32_t bolt, GravityGunBeam::Beam* beam); // 0x82308640
 // Finds the ends, or with fixedEnds points leaveDirection from the start to the end; then center and radius.
 void GravityGunBeam_UpdateLocators(GravityGunBeam* effect, bool fixedEnds); // 0x823083A8

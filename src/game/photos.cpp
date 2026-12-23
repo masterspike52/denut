@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <mutex>
 #include <string>
 
 #include "core/array.h"
@@ -10,6 +9,7 @@
 #include "core/io/file_streamer.h"
 #include "core/io/io_command.h"
 #include "core/memory.h"
+#include "core/recursive_lock.h"
 #include "core/string_util.h"
 #include "game/asset_handlers.h"
 #include "game/content_service.h"
@@ -185,8 +185,8 @@ constexpr int32_t kFrameExpandDone = 12;
 // dword_82D8BEE0: the button bar kind for each set of labelled buttons, A as bit 0 to Y as bit 3; -1 for none.
 constexpr int32_t kButtonBarKinds[16] = {-1, 0x80, 0x100, 0x40, 0x200, -1, -1, 8, -1, -1, -1, 0x10, -1, -1, 0x20, 4};
 
-// g_photoLoadMutex: guards PhotoImage's album loads against their callback.
-std::mutex g_photoLoadMutex;
+// 0x82E10500, guards PhotoImage's album loads against their callback. Each PhotoImage sets it up again.
+XCriticalSection g_photoLoadLock;
 
 Profile* Owner(const UIScene* scene)
 {
@@ -284,11 +284,8 @@ std::string PhotosKey(const char16_t* text)
 
 std::string NarrowText(const char16_t* text)
 {
-    std::string key;
-    for (; *text; ++text)
-        key += static_cast<char>(*text);
-    if (key.size() > kKeySize - 1)
-        key.resize(kKeySize - 1);
+    char key[kKeySize];
+    String_Printf(key, sizeof(key), "%ls", text);
     return key;
 }
 
@@ -572,7 +569,7 @@ void Class82156DB0_vf3_helper_82591DA8(PhotoImage* image)
 {
     ContentShare* const share = ContentShare_Get();
     {
-        std::lock_guard<std::mutex> lock(g_photoLoadMutex);
+        ScopedCriticalSection lock(&g_photoLoadLock);
         if (image->loadCell)
             *image->loadCell = nullptr;
         if (image->loadedPhoto)
@@ -2176,6 +2173,7 @@ PhotoImage::PhotoImage(void* element, uint8_t user) : element(element), user(use
         Asset_Release(reader.data);
         reader.data = nullptr;
     }
+    RtlInitializeCriticalSection(&g_photoLoadLock);
 }
 
 // 0x82596BD8. The listed photo arrived: it goes into the shared screen texture.
@@ -2419,7 +2417,7 @@ void PhotoImage_SetViewState(PhotoImage* image, int32_t state)
 void PhotoImage_OnAlbumPhotoLoaded(void* context, PhotoAlbum_140_04* result)
 {
     auto* const cell = static_cast<PhotoImage**>(context);
-    std::unique_lock<std::mutex> lock(g_photoLoadMutex);
+    RtlEnterCriticalSection(&g_photoLoadLock);
     if (PhotoImage* const image = *cell)
     {
         image->loadCell = nullptr;
@@ -2435,11 +2433,11 @@ void PhotoImage_OnAlbumPhotoLoaded(void* context, PhotoAlbum_140_04* result)
             image->texture = nullptr;
         }
         image->loadArrived.store(1, std::memory_order_release);
-        lock.unlock();
+        RtlLeaveCriticalSection(&g_photoLoadLock);
     }
     else
     {
-        lock.unlock();
+        RtlLeaveCriticalSection(&g_photoLoadLock);
         LocalAlbum_Update(PhotoAlbum_Get(), true);
     }
     Mem_Free(cell);

@@ -123,7 +123,7 @@ static void entityStrategyMinjo_shared(MinjoStrategy* self, int32_t status, int3
         const Vec4 position = lockup->position;
         Common_util_821D23E0(entity, &position, nullptr, 0, 0);
         self->lockupType = lockup->tag;
-        LockupMinjoMessage message{}; // the Xbox leaves its fields unset
+        LockupMinjoMessage message; // its fields stay unset
         if (!quiet)
         {
             const int32_t flag = entity->tag + kFirstMinjoFlag;
@@ -220,7 +220,7 @@ static void entityStrategyMinjo_Slot5_helper(MinjoStrategy* self)
     Entity* const lockup = self->nearestLockup;
     if (!lockup || !(Distance(lockup->position, entity->position) < self->lockupRange))
         return;
-    LockupMinjoMessage message{}; // the Xbox leaves isForced unset
+    LockupMinjoMessage message; // isForced stays unset
     WorldMessage_Init(&message, kMsgShowdownTownLockupMinjo);
     message.isLockedUp = 0;
     Send(lockup, &message);

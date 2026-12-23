@@ -50,14 +50,14 @@ constexpr float kJiggyTime = 2.5f;
 constexpr float kGermTurn = 100.0f;  // flt_82D8F74C
 constexpr float kGermGrowth = 2.2f;  // flt_82D8F750
 
-struct MessageIndicatorOverride : WorldMessage // 20 bytes on the Xbox
+struct MessageIndicatorOverride : WorldMessage // 20 bytes in the game
 {
     int32_t showsHologram; // 0x04, whether the hologram may show
     Entity* shownObject;   // 0x08, the object it shows
     AssetId shownAsset;    // 0x0C, its model
     float arrowRange;      // 0x10, how near it shows
 };
-struct MessageContainerVehicle : WorldMessage // 12 bytes on the Xbox
+struct MessageContainerVehicle : WorldMessage // 12 bytes in the game
 {
     uint8_t unk04[4];
     Entity* vehicle; // 0x08, the vehicle whose container it's in

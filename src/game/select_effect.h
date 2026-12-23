@@ -2,12 +2,12 @@
 
 #include <cstdint>
 
-#include "assets/d3d_texture.h"
 #include "core/inline_array.h"
 #include "core/math.h"
 #include "game/entity.h"
 #include "game/world_effects.h"
 #include "game/worlds.h"
+#include "libraries/d3d_resources.h"
 
 struct ModelInstanceAttachment;
 struct VehicleBlock;
@@ -17,7 +17,7 @@ constexpr int32_t kSelectModels = 256;
 constexpr int32_t kSelectVehicleModels = 128;
 constexpr int32_t kSelectGroups = 10;
 
-// A block the effect outlines, one of outlinedBlocks's; 20 bytes on the Xbox.
+// A block the effect outlines, one of outlinedBlocks's; 20 bytes in the game.
 struct OutlinedBlock
 {
     VehicleBlock* block; // 0x00
@@ -38,7 +38,7 @@ struct OutlinedBody
 };
 
 // The outline around what's selected, and the see-through copy of a vehicle where it would go (vtable 0x820017F8).
-// A world object of bucket 25, 124160 bytes on the Xbox; its owner says each step what it's drawn on.
+// A world object of bucket 25, 124160 bytes in the game; its owner says each step what it's drawn on.
 class SelectEffect final : public LinkedWorldObject
 {
 public:
@@ -51,7 +51,7 @@ public:
     void vf5() override;                                                // 0x82272888
     void vf6(void* message) override;                                   // 0x8249E1E0
 
-    // What vf1 hands its viewport slot's drawing, 0xF180 bytes on the Xbox.
+    // What vf1 hands its viewport slot's drawing, 0xF180 bytes in the game.
     struct Values
     {
         ModelDrawEntry models[kSelectModels];             // 0x0000, the models outlined

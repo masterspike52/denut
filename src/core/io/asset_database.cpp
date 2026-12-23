@@ -1,7 +1,6 @@
 #include "core/io/asset_database.h"
 
 #include <cstdio>
-#include <mutex>
 
 #include "core/asset_id_list.h"
 #include "core/asset_key.h"
@@ -15,17 +14,18 @@
 #include "core/string_util.h"
 #include "core/text_reader.h"
 #include "game/localization.h"
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 namespace
 {
 constexpr uint32_t kLocTextSharedId = 0x115E8B39; // the one LocText asset that isn't per language
 constexpr uint32_t kNoRevision = 0xFFFFFFFF;
+constexpr uint32_t kFileAttributeDirectory = 0x10; // FILE_ATTRIBUTE_DIRECTORY
 constexpr float kBundleIndexVersion = 281.41f; // accepted for bundles whatever their current version
 
 uint32_t LockTag()
 {
-    return platform::CurrentThreadId() + 1;
+    return GetCurrentThreadId() + 1;
 }
 
 // Inlined into BuildAssetPath and Resolve: per-language text lives in its own directory.
@@ -52,6 +52,14 @@ void FreeResult(IoResult* result)
 }
 } // namespace
 
+uint32_t AssetDatabase_FileStatus(const char* path)
+{
+    const uint32_t attributes = GetFileAttributesA(path);
+    if (attributes == 0xFFFFFFFF)
+        return j_GetLastError();
+    return attributes & kFileAttributeDirectory ? kErrorDirectory : 0;
+}
+
 // 0x82291648
 IndexedAssetDatabase::IndexedAssetDatabase(const char* directory_, IoFile* indexFile_, uint8_t id_,
                                            uint32_t deviceIndex_, uint32_t sortKey_, int32_t priority_,
@@ -70,8 +78,8 @@ IndexedAssetDatabase::IndexedAssetDatabase(const char* directory_, IoFile* index
 IndexedAssetDatabase::~IndexedAssetDatabase()
 {
     RecursiveLock_Enter(&lock, 0, LockTag());
-    if (platform::Event* event = lock.event.exchange(nullptr))
-        platform::DestroyEvent(event);
+    if (void* event = lock.event.exchange(nullptr))
+        CloseHandle(event);
 }
 
 // 0x82291820
@@ -338,7 +346,7 @@ uint32_t AssetDatabase_Mount(const char* directory, uint8_t id, const char* devi
 {
     char path[kIoPathSize];
     String_Printf(path, sizeof(path), "%s%s%s", device, directory, "db_index.txt");
-    const uint32_t status = platform::FileStatus(path);
+    const uint32_t status = AssetDatabase_FileStatus(path);
     if (status)
         return status;
 
@@ -356,7 +364,7 @@ uint32_t AssetDatabase_Mount(const char* directory, uint8_t id, const char* devi
 void AssetDatabase_FindByType(uint32_t type, uint8_t database, AssetIdList** list)
 {
     FileManager* manager = g_fileManager;
-    std::lock_guard guard(manager->lock);
+    ScopedCriticalSection guard(&manager->lock);
     for (AssetDatabase* candidate : manager->databases)
     {
         if (database == kAssetDatabaseAny || database == candidate->id)

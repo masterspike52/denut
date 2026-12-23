@@ -120,7 +120,7 @@ void CopyKey(char (&key)[32], const char* text)
     key[i] = 0;
 }
 
-// The Xbox prints "<section>_<text>" into 64 bytes with "%s_%ls"; the text is ASCII, narrowed one by one here.
+// The original prints "<section>_<text>" into 64 bytes with "%s_%ls"; the text is ASCII.
 std::string Key(const char16_t* text)
 {
     std::string key = std::string(kSection) + "_";

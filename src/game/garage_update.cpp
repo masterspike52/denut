@@ -6,7 +6,6 @@
 #include <iterator>
 
 #include "core/array.h"
-#include "core/frame_timer.h"
 #include "core/inline_array.h"
 #include "core/io/file_requests.h"
 #include "core/io/file_streamer.h"
@@ -704,9 +703,8 @@ void UsesStr_blueprintsdisplay_newconfirm(Challenges* garage, GameWorld* world)
         UsesStr_blueprintsdisplay_newconfirm_helper_824EFB68(garage, player, WorldStep(world));
         const ChallengesSlot& own = Slot(garage, player);
         const Vec4 turn = own.spawnedVehicle ? kBlockTurns[own.editor->turn] : kIdentity;
-        // The Xbox doesn't look whether there is a bench vehicle.
-        if (own.benchVehicle)
-            UsesStr_blueprintsdisplay_newconfirm_helper_825E8008(own.benchVehicle, own.spawnedVehicle, &own.editor->heldOrigin, &turn);
+        // Doesn't look whether there is a bench vehicle.
+        UsesStr_blueprintsdisplay_newconfirm_helper_825E8008(own.benchVehicle, own.spawnedVehicle, &own.editor->heldOrigin, &turn);
         UsesStr_blueprintsdisplay_newconfirm_helper(garage, player, world);
         StepClearBench(garage, player, slot, WorldStep(world));
         if (slot.buttonHoldoffFrames)
@@ -1032,8 +1030,8 @@ void UsesStr_blueprintsdisplay_newconfirm_helper_824EFB68(Challenges* garage, Pr
     const int32_t groups = slot.blockGroupCount;
     const int32_t joined = slot.blockGroupsAreJoined;
     slot.blockGroupsAreStale = 1;
-    // The Xbox doesn't look whether there is a bench vehicle here, though it does below.
-    if (vehicle && vehicle->world)
+    // Doesn't look whether there is a bench vehicle, though it does below.
+    if (vehicle->world)
     {
         slot.blockGroupCount = Vehicle_BuildBlockGroups(vehicle);
         slot.blockGroupsAreStale = 0;

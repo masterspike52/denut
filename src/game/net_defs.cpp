@@ -186,7 +186,7 @@ void NetDefBits_Write(BitStream* stream, const NetFieldValue* value, uint32_t bi
 }
 
 // The skip reads a byte's 8 bits after a set flag, which marks a zero byte that has none, and reads the last bits
-// without their flag, as the Xbox does.
+// without their flag, so it doesn't skip what was written.
 void NetDefBits_Read(BitStream* stream, NetFieldValue* value, uint32_t bits)
 {
     const uint32_t whole = bits / 8;
@@ -656,7 +656,7 @@ void NetDefVariable_c::vf1(MultiplayerSession* party, BitStream* stream, const N
     object->vf0(party, stream);
 }
 
-// 0x8269B010. Without a value the Xbox frees the object without its destructor; this deletes it.
+// 0x8269B010. Without a value the object's memory is freed without its destructor.
 void NetDefVariable_c::vf2(MultiplayerSession* party, BitStream* stream, NetFieldValue* value)
 {
     const auto type = static_cast<int32_t>(BitStream_ReadBitsOrZero(stream, static_cast<int32_t>(g_currentNetworkSettings->unk44)));
@@ -664,7 +664,7 @@ void NetDefVariable_c::vf2(MultiplayerSession* party, BitStream* stream, NetFiel
     object->vf1(party, stream);
     if (!value)
     {
-        object->vf4(1);
+        Mem_Free(object);
         return;
     }
     value->kind = 8;

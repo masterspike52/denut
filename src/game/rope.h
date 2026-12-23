@@ -69,7 +69,7 @@ struct RopeParams : AvatarParams
 };
 static_assert(sizeof(RopeParams) == 0x28C);
 
-// A rope, type 266: an avatar whose model hangs on the bodies of its PhysicsRope; 3344 bytes on the Xbox.
+// A rope, type 266: an avatar whose model hangs on the bodies of its PhysicsRope; 3344 bytes in the game.
 // Its fields from 0xAC4 on hide what other types have there in Entity.
 struct Rope : Entity
 {

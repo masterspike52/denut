@@ -31,7 +31,7 @@ void ReplaySaving_Update(); // 0x821C7AC8
 // Keeps a name scene per local player slot over each entity in g_playerSights, with its player's voice icon.
 void ReplaySaving_Update_helper_8226CCE0(); // 0x8226CCE0
 
-// One frame a replay entry keeps, 112 bytes on the Xbox.
+// One frame a replay entry keeps, 112 bytes in the game.
 struct RewindRecord
 {
     Vec4 position;       // 0x00, the ride's position
@@ -43,7 +43,7 @@ struct RewindRecord
     uint32_t flags = 0;  // 0x60, the entry's nextFlags then
     uint8_t unk64[0xC] = {};
 };
-// 3376 bytes on the Xbox: up to 30 records.
+// 3376 bytes in the game: up to 30 records.
 struct RewindChunk
 {
     uint32_t recordCount = 0; // 0x00, how many

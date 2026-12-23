@@ -38,6 +38,7 @@ ContentService* ContentService_Get()
 ContentService::ContentService()
 {
     managerTask = 0;
+    RtlInitializeCriticalSection(&lock);
     listeners = Array_Create(sizeof(ContentTaskListener*), 4);
     isRunning = 0;
     lastRunningTime = Time_SinceStartup();

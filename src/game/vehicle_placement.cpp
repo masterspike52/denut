@@ -29,7 +29,7 @@ namespace
 {
 constexpr float kFarDistance = 0x1.FFFFDCp+127f; // flt_82109980
 constexpr uint32_t kQueryLayer = 16;
-// Read-only and never written, so always 0 on the Xbox.
+// Read-only and never written, so always 0.
 constexpr float kPlacedStartTolerance = 0.0f;  // 0x82E1A9C4
 constexpr float kMovedStartTolerance = 0.0f;   // 0x82E1A9C8
 constexpr float kMovedExtraPenetration = 0.0f; // 0x82E1A9CC
@@ -49,7 +49,7 @@ float Dot3(const Vec4& a, const Vec4& b)
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
-// The Xbox's hkTransform from hkRotation_setFromQuaternion and the position.
+// The hkTransform from hkRotation_setFromQuaternion and the position.
 Matrix44 Transform(const Vec4& rotation, const Vec4& position)
 {
     Matrix44 transform = Matrix44_RotationQuaternion(rotation);
@@ -69,8 +69,8 @@ struct PlacementContext
     int32_t wantsFlags = 0;              // 0x18, set when the caller wants them back
 };
 
-// The collector the vehicle shape casts gather their hits with; vtable off_82160BE8. On the Xbox it's an
-// hkpAllCdPointCollector keeping the points; only their count is used.
+// The collector the vehicle shape casts gather their hits with; vtable off_82160BE8. In the game it's
+// an hkpAllCdPointCollector keeping the points; only their count is used.
 class CdPointCollector82160BE8 final : public HavokCdPointCollector
 {
 public:
@@ -116,7 +116,7 @@ void CdPointCollector82160BE8::vf1(const HavokCdPoint* point)
     if (!owner)
         return;
     if (onlyVehicle ? owner == onlyVehicle : owner != skippedVehicle && owner != otherSkippedVehicle)
-        ++hitCount; // hkpAllCdPointCollector::addCdPoint on the Xbox
+        ++hitCount; // hkpAllCdPointCollector::addCdPoint
 }
 
 // 0x8254EBF0. Bodies with property 8203 are skipped, and with 8201 those of the player's vehicles.
@@ -552,7 +552,7 @@ Entity* entityMindPlayer_util_helper_8254C278(GameWorld* world, Entity* vehicle,
     return result;
 }
 
-// 0x8254F9E8. The Xbox also hands hkpWorld::getPenetrations the world's collision input (+0x6C).
+// 0x8254F9E8. The game also hands hkpWorld::getPenetrations the world's collision input (+0x6C).
 bool World_TestShapeNoPenetration(void* physics, const void* shape, void* skip, Profile* player, const Vec4& position,
                                   const Vec4& rotation)
 {
@@ -582,7 +582,7 @@ int32_t Common_util_8254ED80(GameWorld* world, const AssetId* blueprint, Entity*
     constexpr int32_t kBoxShapeSize = 48;
     constexpr int32_t kBoxShapeMemoryClass = 39;
 
-    // Without the blueprint's data the Xbox's size is an unset register, taken as zero.
+    // Without the blueprint's data the size is a register nothing sets, taken as zero.
     Vec4 size{};
     if (blueprint)
     {
@@ -655,7 +655,7 @@ int32_t Common_util_8254ED80(GameWorld* world, const AssetId* blueprint, Entity*
             const float depth = std::min(half.z, kMaxStep);
             const float width = std::min(half.x, kMaxStep);
             const auto tries = [](float reach, float step) { return std::max(static_cast<int32_t>(reach / step), 1); };
-            // The Xbox's first argument to the direction is an unset register, taken as zero.
+            // The first argument to the direction is a register nothing sets, taken as zero.
             const auto along = [&](float angle, float step) {
                 const Vec4 direction = Common_util_82208AE8(Vec4{}, angle, step);
                 Common_util_helper_8254F840(world, physics, shape, skip, player, tries(kSideReach, step), &found,
@@ -667,7 +667,7 @@ int32_t Common_util_8254ED80(GameWorld* world, const AssetId* blueprint, Entity*
             along(yaw + kPi, depth);
             if (!found)
             {
-                // The Xbox scales an unset register for the vertical step; taken as zero, these find nothing new.
+                // The vertical step scales a register nothing sets; taken as zero, these find nothing new.
                 const float rise = std::min(half.y, kMaxStep);
                 const Vec4 up{};
                 const Vec4 step{up.x * rise, up.y * rise, up.z * rise, up.w * rise};

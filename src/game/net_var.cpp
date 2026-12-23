@@ -491,7 +491,7 @@ void ObjectFieldCodec_util_helper(NetField* field, NetMachine* machine, bool ini
 
 namespace
 {
-// A failed allocation is written through, as on the Xbox.
+// A failed allocation is written through.
 NetFieldPeersSource* NewClass821633C4(NetMachine* machine)
 {
     auto* const owner = new NetFieldPeersSource();

@@ -809,8 +809,8 @@ void StreamedTexture_Create(uint32_t id, const char* base, ModelAsset_10_60* ent
         texture = reinterpret_cast<StreamedTexture*>(pool->free[--pool->freeCount]);
     g_streamedTextures.insert({id, texture});
     entry->streamedTexture = texture;
-    InlineArray_Init(&texture->entityUsers, sizeof(StreamedTextureUser), 1, 0); // 8 bytes on the Xbox
-    InlineArray_Init(&texture->attachmentUsers, sizeof(StreamedTexture_34), 1, 0); // 8 bytes on the Xbox
+    InlineArray_Init(&texture->entityUsers, sizeof(StreamedTextureUser), 1, 0); // 8 bytes in the game
+    InlineArray_Init(&texture->attachmentUsers, sizeof(StreamedTexture_34), 1, 0); // 8 bytes in the game
     texture->nameId = id;
     texture->topAsset = nullptr;
     texture->userCount = 1;

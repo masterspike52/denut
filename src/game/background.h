@@ -7,6 +7,7 @@
 #include "game/avatar.h"
 #include "game/objects.h"
 
+struct D3DLockedRect;
 struct D3DTexture;
 struct Entity;
 struct ModelInstance;
@@ -93,7 +94,7 @@ int32_t Banjobg_GetClass_callback_helper_82541D70(
 void Banjobg_GetClass_callback_helper_822BB328(Entity* entity, GameWorld* world); // 0x822BB328
 // Adds the zones of the models attached to the model, and of theirs in turn.
 void Banjobg_GetClass_callback_helper_82399778(WorldReverb* block, ModelInstance* model); // 0x82399778
-// The chunk's patches, moved by offset, split so that none is over 16 items across. The Xbox takes &world->unk107C.
+// The chunk's patches, moved by offset, split so that none is over 16 items across. The game passes &world->unk107C.
 void Banjobg_GetClass_callback_helper_8238BC00(GameWorld* world, const void* patches, Entity* entity,
                                                const Vec4& offset); // 0x8238BC00
 // Makes a world's scatterPatches entry of the part of the patch from low to high; 0 when no item stands in it.
@@ -104,8 +105,8 @@ int32_t Banjobg_GetClass_callback_helper_8238C358(GameWorld* world, const Backgr
 // Over the texels of the texture's rectangle from low to high, u then v.
 bool Texture_UvRectHasNonZeroAlpha(const float* low, const float* high, const TextureAsset* texture,
                                    const uint8_t* blocks); // 0x8238D2C0, for DXT5 alone
-void Texture_UvRectMinMaxL8(const float* low, const float* high, const TextureAsset* texture, const uint8_t* texels,
-                            float* min, float* max); // 0x8238D458, 0 to 1
+void Texture_UvRectMinMaxL8(const float* low, const float* high, const TextureAsset* texture,
+                            const D3DLockedRect* locked, float* min, float* max); // 0x8238D458, 0 to 1
 
 // The spots of the model's SEATLOCATOR locators, moving with the attachment the model is on, or null.
 void SeatLocators_RegisterForNode(TownsfolkSpots* spots, ModelInstance* model,

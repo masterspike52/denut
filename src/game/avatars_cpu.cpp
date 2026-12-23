@@ -162,7 +162,7 @@ void EntityAvatarCPUBrightnessControlUnit_GetSize(ObjectSizes* sizes)
     sizes->paramsSize = sizeof(EntityAvatarCPUBrightnessControlUnitParams);
 }
 
-// 0x823FFF48. The Xbox leaves the bolt head unset until its message.
+// 0x823FFF48. The bolt head stays unset until its message.
 int32_t EntityAvatarCPUBrightnessControlUnit_Init(Object* object, const ObjCreateParams* params)
 {
     Entity_AC0CPUBrightnessControlUnit& own = Brightness(AsEntity(object));
@@ -499,7 +499,7 @@ void EntityAvatarCPULift_GetSize(ObjectSizes* sizes)
     sizes->paramsSize = sizeof(EntityAvatarCPULiftParams);
 }
 
-// 0x82403270. The Xbox leaves the action, its body and the state its sound is for unset until later.
+// 0x82403270. The action, its body and the state its sound is for stay unset until later.
 int32_t EntityAvatarCPULift_Init(Object* object, const ObjCreateParams* params)
 {
     Entity* const entity = AsEntity(object);
@@ -662,7 +662,7 @@ void EntityAvatarCPUSpinningDisk_GetSize(ObjectSizes* sizes)
     sizes->paramsSize = sizeof(EntityAvatarCPUSpinningDiskParams);
 }
 
-// 0x82403C40. The Xbox leaves the speed and the part to the scene's start.
+// 0x82403C40. The speed and the part are left to the scene's start.
 int32_t EntityAvatarCPUSpinningDisk_Init(Object* object, const ObjCreateParams* params)
 {
     Entity_AC0CPUSpinningDisk& own = Disk(AsEntity(object));

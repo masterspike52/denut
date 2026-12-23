@@ -79,7 +79,7 @@ int32_t ChallengeId_Order(uint32_t id)
     return id > 200 ? 0 : kChallengeOrder[id];
 }
 
-// 0x823E9320. The flag named at the type 1 record's 0x158; the Xbox reads through null without that record.
+// 0x823E9320. The flag named at the type 1 record's 0x158; reads through null without that record.
 int32_t WorldChallenges_FindNormalFlag(const ChallengeGameRecord* records)
 {
     return FindFlag(ChallengeRecord(records)->notesFlagName);
@@ -157,7 +157,7 @@ WorldChallenges* WorldChallenges_Create(int32_t index)
         world->extraCount = 0;
         world->jiggyTotal = 0;
 
-        // The Xbox writes into the header for a challenge or entry that comes before any act.
+        // Writes into the header for a challenge or entry that comes before any act.
         WorldChallengesAct* act = world->acts - 1;
         auto challenge = reinterpret_cast<WorldChallenge*>(base + actsSize);
         auto extra = reinterpret_cast<WorldChallengeExtra*>(base + actsSize + challengesSize);

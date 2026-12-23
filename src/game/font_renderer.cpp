@@ -17,8 +17,8 @@
 #include "game/localization.h"
 #include "libraries/d3d.h"
 #include "libraries/font_cache.h"
+#include "libraries/xam.h"
 #include "libraries/xui.h"
-#include "platform/platform.h"
 
 namespace
 {
@@ -139,7 +139,7 @@ void DrawButton(const GameFontChar& c, const D3DRect& clip, const Matrix44* matr
 }
 } // namespace
 
-// 0x822F3DD8. The Xbox sets the vtable, 96.0 and 1, and builds an empty debug-STL map.
+// 0x822F3DD8. Sets the vtable, 96.0 and 1, and builds an empty debug-STL map.
 GameFontRenderer::GameFontRenderer() = default;
 
 // 0x822F3EB0 is the deleting form: the destructor and Mem_Free.
@@ -178,7 +178,7 @@ int32_t GameFontRenderer_Init(GameFontRenderer* renderer, float dotsPerInch)
 void GameFontRenderer_Term(GameFontRenderer* renderer)
 {
     while (g_fontReadsInFlight > 0)
-        platform::SleepAlertable(1);
+        SleepEx(1, 1);
     GameFontRenderer_Term_helper_82BED0A0();
     GameFontRenderer_Term_helper(renderer->fontCache);
     GameFontRenderer_Term_helper_82BECF58();
@@ -366,32 +366,29 @@ void GameFont_GetCachePaths(int32_t language, char* metafontPath, char* precache
 // 0x822F51F8. Asks for the glyphs of a file's big-endian UTF-16 text, and makes the cache's memory pools.
 int32_t GameFontRenderer_Precache(GameFontRenderer* renderer, const char* path)
 {
+    constexpr uint32_t kGenericRead = 0x80000000;
+    constexpr uint32_t kShareRead = 1;
+    constexpr uint32_t kOpenExisting = 3;
+    constexpr uint32_t kRandomAccess = 0x10000000; // FILE_FLAG_RANDOM_ACCESS
     constexpr uint32_t kMaxCharacters = 1599;
     const FontCacheFont* const font = FontCache_GetFont(0);
-    void* const file = platform::FileOpen(path, platform::FileMode::Read);
-    if (!file)
+    void* const file =
+        CreateFileA(path, kGenericRead, kShareRead, nullptr, kOpenExisting, kRandomAccess, nullptr);
+    if (file == reinterpret_cast<void*>(intptr_t{-1}) && j_GetLastError())
         return 0;
 
-    const uint32_t size = platform::FileSize(file);
-    FontCache_CreatePools(size / 2);
+    FontCache_CreatePools(GetFileSize(file, nullptr) / 2);
     char16_t text[kMaxCharacters + 1];
-    const uint32_t wanted = std::min<uint32_t>(size, kMaxCharacters * sizeof(char16_t));
-    uint32_t bytesRead = 0;
-    platform::FileOp op;
-    platform::FileOpBegin(&op, 0);
-    const bool started = platform::FileRead(file, text, wanted, &bytesRead, &op) ||
-                         platform::LastError() == 997; // ERROR_IO_PENDING
-    if (started)
+    text[kMaxCharacters] = u'\0';
+    uint32_t bytesRead;
+    if (ReadFile(file, text, kMaxCharacters * sizeof(char16_t), &bytesRead, nullptr))
     {
-        platform::FileOpEnd(&op);
-        const uint32_t count = wanted / sizeof(char16_t);
-        for (uint32_t i = 0; i < count; ++i)
-            text[i] = static_cast<char16_t>(text[i] << 8 | text[i] >> 8);
-        text[count] = u'\0';
-        if (count)
+        text[bytesRead / sizeof(char16_t)] = u'\0';
+        if (bytesRead)
             GameFontRenderer_Precache_helper(renderer->fontCache, text, font);
     }
-    platform::FileClose(file);
+    if (file)
+        CloseHandle(file);
     return 0;
 }
 
@@ -414,7 +411,7 @@ void GameFontRenderer_Unknown8_helper_822E94D8(const Matrix44* matrix, const flo
     Matrix44 display;
     if (!matrix)
     {
-        // The Xbox multiplies this by an identity world matrix first.
+        // The game multiplies this by an identity world matrix first.
         const auto width = static_cast<float>(g_displaySettings.width);
         const auto height = static_cast<float>(g_displaySettings.height);
         matrix = GameFontRenderer_Unknown8_helper_829FB670(&display, 0.0f, height, 0.0f, width, -100.0f, 100.0f);

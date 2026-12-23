@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-// An R250 shift-register generator seeded through an LCG; 0x3FC bytes on the Xbox.
+// An R250 shift-register generator seeded through an LCG; 0x3FC bytes in the game.
 struct R1RandomR250
 {
     uint32_t isSeeded = 0;      // 0x00, 1 once seeded
@@ -13,7 +13,7 @@ struct R1RandomR250
     uint8_t usesLock = 0;       // 0x3F8, set: calls take the R250 lock
 };
 
-// A Marsaglia-Zaman (RANMAR) generator; 0x1AC bytes on the Xbox.
+// A Marsaglia-Zaman (RANMAR) generator; 0x1AC bytes in the game.
 struct R1RandomRanmar
 {
     uint32_t isSeeded = 0;       // 0x00, 1 once seeded

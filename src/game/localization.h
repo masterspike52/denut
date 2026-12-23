@@ -8,7 +8,7 @@
 
 constexpr int kLanguageNameSize = 128;
 
-// A loctext asset and the section its keys are looked up in; 36 bytes on the Xbox.
+// A loctext asset and the section its keys are looked up in; 36 bytes in the game.
 struct LocTextReader
 {
     void* data;       // 0x00, the loctext asset

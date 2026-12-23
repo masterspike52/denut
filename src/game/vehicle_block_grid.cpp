@@ -415,7 +415,7 @@ void VehicleBlockGrid_GridPosToCentroidSpace(VehicleBlockGrid* grid, const uint3
     *out = Vec4{cell.x - centre.x, cell.y - centre.y, cell.z - centre.z, cell.w - centre.w};
 }
 
-// 0x825EB7D0. The Xbox leaves min's w unset when the grid has blocks.
+// 0x825EB7D0. Leaves min's w unset when the grid has blocks.
 void VehicleBlockGrid_GetLocalBounds(VehicleBlockGrid* grid, Vec4* min, Vec4* max)
 {
     constexpr float kHalfCell = 0.5f; // flt_82000B88; kVehicleCameraFixedSettings's 0x5C is its negative
@@ -432,7 +432,9 @@ void VehicleBlockGrid_GetLocalBounds(VehicleBlockGrid* grid, Vec4* min, Vec4* ma
     const float x = -grid->centre.x - kHalfCell;
     const float y = -grid->centre.y - kHalfCell;
     const float z = -grid->centre.z - kHalfCell;
-    *min = Vec4{x, y, z, 0.0f};
+    min->x = x;
+    min->y = y;
+    min->z = z;
     max->x = static_cast<float>(static_cast<uint32_t>(VehicleBlockGrid_GetSize(grid, 0))) + x;
     max->y = static_cast<float>(static_cast<uint32_t>(VehicleBlockGrid_GetSize(grid, 1))) + y;
     max->z = static_cast<float>(static_cast<uint32_t>(VehicleBlockGrid_GetSize(grid, 2))) + z;

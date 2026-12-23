@@ -2,7 +2,6 @@
 
 #include <cstring>
 
-#include "assets/d3d_texture.h"
 #include "core/array.h"
 #include "core/caff.h"
 #include "core/io/file_requests.h"
@@ -100,7 +99,7 @@ void XuiClassList::operator delete(void* block)
     Mem_Free(block);
 }
 
-// 0x823B1D68. The Xbox's items are 3024 bytes; the port's are its own size.
+// 0x823B1D68. The items are 3024 bytes each on the Xbox.
 XuiClassList::XuiClassList()
 {
     object = nullptr;
@@ -377,7 +376,7 @@ void XuiClassList::vf21(void*) {}
 // 0x824E3AD0
 void XuiClassList::vf22(void*) {}
 
-// 0x821EED78. The new current item, then the old; the Xbox hands slot 14 the items' addresses with their indices.
+// 0x821EED78. The new current item, then the old; slot 14 gets the items with their indices.
 int32_t XuiClassList_vf1_helper(XuiClassList* list, const int32_t* data, int32_t* handled)
 {
     if (list->isInserting || list->blocksInput || data[0] == kNoItem || data[1] == kNoItem || ItemCount(list) <= 0)
@@ -390,7 +389,7 @@ int32_t XuiClassList_vf1_helper(XuiClassList* list, const int32_t* data, int32_t
 }
 
 // 0x823B1EC8. While the list and its scene are shown, fills and loads the shown items and frees the hidden ones'
-// images. The Xbox indexes the items by slot 12's count unchecked.
+// images. Slot 12's count isn't checked against the items.
 int32_t XuiClassList_UpdateItemImages(XuiClassList* list, XuiMessage* message)
 {
     UIScene* const scene = UIScene_FromObject(OwnerElement(list->object));
@@ -434,8 +433,8 @@ int32_t XuiClassList_InsertItems(XuiClassList* list, const int32_t* data)
     return 0;
 }
 
-// 0x823B2450. The index, then the count: tells slot 11 of each, clears it and frees its images. The Xbox then
-// frees the cleared image slots again, which does nothing.
+// 0x823B2450. The index, then the count: tells slot 11 of each, clears it and frees its images. The game then
+// goes over the cleared image slots again, which does nothing.
 int32_t XuiClassList_DeleteItems(XuiClassList* list, const int32_t* data)
 {
     XuiFreeResources(list->object, kReleaseResources);
@@ -490,9 +489,8 @@ GameListItem* Class82156DB0_util_823B2038(XuiClassList* list)
     return list->Item(index);
 }
 
-// 0x823B2178. The new current item, then the old: from the new one on, away from the old, makes the first enabled
-// item current and scrolls it into view. Without one it scrolls a line that way and keeps the old one if enabled.
-// The Xbox spins forever when the two are the same and that item's disabled; the port looks at it once.
+// 0x823B2178. Given the new current item, then the old: makes the first enabled one from the new on current, or else
+// scrolls a line that way and keeps the old. Spins forever when the two are the same and that item's disabled.
 int32_t Common_util_823B2178(XuiClassList* list, const int32_t* data)
 {
     if (!data || list->isMovingCurrent)
@@ -522,8 +520,6 @@ int32_t Common_util_823B2178(XuiClassList* list, const int32_t* data)
             list->isMovingCurrent = 0;
             return found;
         }
-        if (step == 0)
-            break;
     }
 
     const int32_t top = MatchSearch_util_82570D48(list->object);
@@ -806,8 +802,8 @@ void ListItemImage_LoadFromCallback(ListItemImage* image)
         image->unk68 = 0;
 }
 
-// 0x823B2AD8. A callback's texture goes back to it but stays in texture. The Xbox counts unk68 down, or sets it
-// to 30, before clearing it.
+// 0x823B2AD8. A callback's texture goes back to it but stays in texture. The game counts unk68 down, or sets it
+// to 30, just before clearing it.
 void ListItemImage_Release(ListItemImage* image)
 {
     if (image->kind == kImageAsset)

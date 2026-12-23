@@ -2,7 +2,6 @@
 #include <cmath>
 #include <iterator>
 
-#include "assets/d3d_texture.h"
 #include "core/caff.h"
 #include "core/io/file_requests.h"
 #include "core/io/file_streamer.h"

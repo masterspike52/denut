@@ -114,7 +114,7 @@ inline void Vector3_Store(float* out, const Vec4& v)
     out[2] = v.z;
 }
 
-// The inlined vector normalize: a zero vector stays zero. The Xbox refines a reciprocal square root estimate once.
+// The inlined vector normalize: a zero vector stays zero. The game refines a reciprocal square root estimate once.
 inline Vec4 Vec3_Normalize(const Vec4& v)
 {
     const float lengthSq = v.x * v.x + v.y * v.y + v.z * v.z;
@@ -189,7 +189,7 @@ inline Vec4 Quat_FromMatrix(const Matrix44& m)
     return Vec4{(m02 + m20) * f, (m12 + m21) * f, z, (m01 - m10) * f};
 }
 
-// XMVectorCatmullRom (the XDK's, replaced natively): from p1 at t 0 to p2 at t 1.
+// The XDK's XMVectorCatmullRom: from p1 at t 0 to p2 at t 1.
 inline Vec4 Vec4_CatmullRom(const Vec4& p0, const Vec4& p1, const Vec4& p2, const Vec4& p3, float t)
 {
     const float t2 = t * t;
@@ -202,8 +202,7 @@ inline Vec4 Vec4_CatmullRom(const Vec4& p0, const Vec4& p1, const Vec4& p2, cons
                 w0 * p0.z + w1 * p1.z + w2 * p2.z + w3 * p3.z, w0 * p0.w + w1 * p1.w + w2 * p2.w + w3 * p3.w};
 }
 
-// The inlined XMQuaternionSlerp; a turn within 2^-16 of none is blended straight. XMVectorATan2 and XMVectorSin are
-// the XDK's, replaced natively.
+// The inlined XMQuaternionSlerp; a turn within 2^-16 of none is blended straight.
 inline Vec4 Quat_Slerp(const Vec4& q0, const Vec4& q1, float t)
 {
     constexpr float kOneMinusEpsilon = 1.0f - 1.0f / 65536.0f;

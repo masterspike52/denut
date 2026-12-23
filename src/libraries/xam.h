@@ -30,6 +30,7 @@ uint32_t XamShowMarketplaceUI_thunk(int32_t userIndex, int32_t type, uint64_t of
                                     int32_t contentCategories); // 0x826F0670
 uint32_t j_XamShowDeviceSelectorUI(int32_t userIndex, int32_t contentType, uint32_t flags, uint64_t bytesRequested,
                                    void* deviceId, XOverlapped* overlapped); // 0x826F0680
+[[noreturn]] void XShowDirtyDiscErrorUI(uint32_t userIndex); // 0x826F0688, relaunches the dashboard afterwards
 
 // Users.
 uint32_t j_XamUserGetSigninState(uint32_t userIndex);                     // 0x821CB3A8
@@ -236,13 +237,14 @@ struct XSListHeader // SLIST_HEADER, 8 bytes
 XSListEntry* InterlockedPopEntrySList(XSListHeader* list); // xboxkrnl.exe, called through 0x82D023FC
 XSListEntry* InterlockedPushEntrySList(XSListHeader* list, XSListEntry* entry); // 0x826F3EF0
 
-// The kernel's critical sections, called through 0x82D0233C, 0x82D022EC and 0x82D022FC.
+// The kernel's critical sections, called through 0x82D0233C, 0x82D022EC, 0x82D0231C and 0x82D022FC.
 struct XCriticalSection // RTL_CRITICAL_SECTION, 28 bytes
 {
     uint32_t unk00[7];
 };
 void RtlInitializeCriticalSection(XCriticalSection* section);
 void RtlEnterCriticalSection(XCriticalSection* section);
+int32_t RtlTryEnterCriticalSection(XCriticalSection* section);
 void RtlLeaveCriticalSection(XCriticalSection* section);
 
 // XLockFree queues. The 52 bytes of XLOCKFREE_CREATE the game fills in.

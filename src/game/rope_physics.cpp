@@ -435,7 +435,7 @@ PhysicsRope* Rope_Build(PhysicsRope* rope, Rope* owner, const PhysicsRopeParams*
             SetSegmentMass(&info, segmentMass);
         }
         info.collisionFilterInfo = SegmentFilter(i, rope->collisionGroup, kSegmentLayer);
-        // The second test reads activeCount too, not lastActive, as on the Xbox.
+        // The second test reads activeCount too, not lastActive.
         const bool outside =
             (params->limitsActiveCount && i < rope->segmentCount - params->activeCount) || (params->limitsLastActive && i >= params->activeCount);
         info.rotation = rotation;

@@ -912,9 +912,9 @@ void UsesStr_position1texture(Entity* entity, GameWorld* world)
     {
         AssetId texture;
         NamedAssets_Find("position1texture", &texture);
-        // The Xbox passes the unset v77 as the position, which goes unused with an entity given.
+        Vec4 position; // unset, and unused with an entity given
         entity->hologram = new HologramEffect(world, entity, &texture, nullptr, nullptr, nullptr, 0.0f, 10.0f, 200.0f,
-                                           1.5f, 6.0f, Vec4{}, 1, 0, 0);
+                                           1.5f, 6.0f, position, 1, 0, 0);
     }
     if (entity->hologram && entity->hologram->wantsShown != shown)
     {

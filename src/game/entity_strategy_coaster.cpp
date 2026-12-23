@@ -1,5 +1,3 @@
-#include <algorithm>
-
 #include "core/inline_array.h"
 #include "core/math.h"
 #include "game/achievements.h"

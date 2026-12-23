@@ -11,7 +11,7 @@ struct NamedAsset
     AssetId id; // 0x40
 };
 
-// 16 bytes on the Xbox. A loaded game asset ref table; later tables are linked in after the first.
+// 16 bytes in the game. A loaded game asset ref table; later tables are linked in after the first.
 struct NamedAssetTable
 {
     NamedAssetTable* prev;

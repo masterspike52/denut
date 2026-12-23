@@ -16,7 +16,7 @@ struct IntrusiveList;
 class MultiplayerObject;
 struct MultiplayerSession;
 
-// A network message type, 28 bytes on the Xbox: the 26 built in at kNetMessageTypes, and the game's from the settings'
+// A network message type, 28 bytes in the game: the 26 built in at kNetMessageTypes, and the game's from the settings'
 // vf5. Network_InitSessions_helper_826BE6E8 registers them.
 struct NetMessageType
 {
@@ -30,7 +30,7 @@ struct NetMessageType
 };
 extern const NetMessageType kNetMessageTypes[26]; // 0x82DA2578
 
-// The record a reliable net message keeps at 0x2C, 128 bytes on the Xbox.
+// The record a reliable net message keeps at 0x2C, 128 bytes in the game.
 struct NetMessageResendRecord
 {
     int32_t sendInterval; // 0x00, the milliseconds between sends, or -1
@@ -46,7 +46,7 @@ struct NetMessageResendRecord
     uint8_t unk7C[4];
 };
 
-// vtable 0x82163338, 64 bytes on the Xbox: what the network layer sends and receives.
+// vtable 0x82163338, 64 bytes in the game: what the network layer sends and receives.
 class NetMessage
 {
 public:
@@ -99,7 +99,7 @@ int32_t Network_util_8269A3A0(BitStream* stream);            // 0x8269A3A0
 // A record with a time limit and no give-up time gets one too.
 void MultiplayerPrompts_shared_826751C8(NetMessage* message, uint64_t now); // 0x826751C8
 
-// 8 bytes on the Xbox: the key of g_netObjects.
+// 8 bytes in the game: the key of g_netObjects.
 struct NetObjKey
 {
     uint16_t machineSlot; // 0x00
@@ -110,7 +110,7 @@ struct NetObjKey
 };
 constexpr NetObjKey kNoNetObjKey{0x8000, 0x8000, 0x8000, 0xDE, 0}; // what a message's key starts as
 
-// vtable 0x82165130, 80 bytes on the Xbox: the party's net messages.
+// vtable 0x82165130, 80 bytes in the game: the party's net messages.
 class PartyMessage : public NetMessage
 {
 public:
@@ -173,7 +173,7 @@ public:
 };
 BanjoactorFinishChallengeRoundMessage* BanjoactorFinishChallengeRoundMessage_Create(); // 0x824B7E10
 
-// vtable 0x821430D8: "Vehicle Kill Message", type 27, 88 bytes on the Xbox. It goes to the killer's machine, which
+// vtable 0x821430D8: "Vehicle Kill Message", type 27, 88 bytes in the game. It goes to the killer's machine, which
 // tells the main world of the kill.
 class VehicleKillMessage : public PartyMessage
 {
@@ -190,7 +190,7 @@ public:
 };
 VehicleKillMessage* VehicleKillMessage_Create(); // 0x824BA478
 
-// vtable 0x82123508: "Freeze Message", type 26, 96 bytes on the Xbox. It goes to every machine and freezes a
+// vtable 0x82123508: "Freeze Message", type 26, 96 bytes in the game. It goes to every machine and freezes a
 // player's net object, or one block of a vehicle's.
 class FreezeMessage : public PartyMessage
 {
@@ -253,7 +253,7 @@ public:
 };
 NetMessage* Class821638B0_Create(); // 0x826BF208
 
-// vtable 0x82165218, type 22 "Party QoS message", 152 bytes on the Xbox: a match for a machine to probe, or what its
+// vtable 0x82165218, type 22 "Party QoS message", 152 bytes in the game: a match for a machine to probe, or what its
 // probe found.
 class PartyQosMessage : public PartyMessage
 {
@@ -274,7 +274,7 @@ public:
 };
 NetMessage* PartyQosMessage_Create(); // 0x826BF850
 
-// vtable 0x82166A18, type 21, 96 bytes on the Xbox: tells the machine owning a talker's player net object that a
+// vtable 0x82166A18, type 21, 96 bytes in the game: tells the machine owning a talker's player net object that a
 // local talker muted or unmuted that talker.
 class TalkerMuteMessage : public PartyMessage
 {
@@ -294,7 +294,7 @@ public:
 };
 NetMessage* TalkerMuteMessage_Create(); // 0x826BF7A0
 
-// vtable 0x82165B30, type 15, 96 bytes on the Xbox: asks the owner of a net object to hand it over.
+// vtable 0x82165B30, type 15, 96 bytes in the game: asks the owner of a net object to hand it over.
 class NetObjOwnershipRequest_c : public PartyMessage
 {
 public:
@@ -311,7 +311,7 @@ public:
     NetObjKey netObjId = kNoNetObjKey; // 0x54, m_netObjID
 };
 
-// vtable 0x82165C48, type 16, 128 bytes on the Xbox: the owner's answer to a request, with the field values the
+// vtable 0x82165C48, type 16, 128 bytes in the game: the owner's answer to a request, with the field values the
 // new owner lacks.
 class NetObjOwnershipTransfer_c : public PartyMessage
 {
@@ -335,7 +335,7 @@ public:
     int32_t ownershipRefusedReason = 0;         // 0x78, m_ownershipRefusedReason
 };
 
-// vtable 0x82165D48, type 17, 128 bytes on the Xbox: tells the other machines who owns a net object now.
+// vtable 0x82165D48, type 17, 128 bytes in the game: tells the other machines who owns a net object now.
 class NetObjNewOwner_c : public PartyMessage
 {
 public:
@@ -358,7 +358,7 @@ public:
     uint8_t forceTransfer = 0;                  // 0x7D, m_forceTransfer
 };
 
-// vtable 0x82165A68, type 18, 120 bytes on the Xbox: the new owner's field values for a machine, or word that it
+// vtable 0x82165A68, type 18, 120 bytes in the game: the new owner's field values for a machine, or word that it
 // doesn't know the object.
 class NetObjOwnerVarStateSync_c : public PartyMessage
 {
@@ -405,7 +405,7 @@ public:
 void LeaveGameMsg_c_vf27_helper(MultiplayerSession* party, int32_t peer, uint32_t type, int32_t uid,
                                 int32_t context); // 0x826AE4C0
 
-// vtable 0x821666D8, type 24 "Arbitration::Msg_c", 104 bytes on the Xbox: the host asks a machine to register for
+// vtable 0x821666D8, type 24 "Arbitration::Msg_c", 104 bytes in the game: the host asks a machine to register for
 // arbitration with the nonce, the machine answers whether it did, and the host says it's done.
 class Arbitration_Msg_c : public PartyMessage
 {
@@ -426,7 +426,7 @@ public:
 };
 NetMessage* Class821666D8_Create(); // 0x826BF9D0
 
-// vtable 0x82166B40, type 0 "SL Find>", 104 bytes on the Xbox: a system link search, broadcast to the hosts. Nothing
+// vtable 0x82166B40, type 0 "SL Find>", 104 bytes in the game: a system link search, broadcast to the hosts. Nothing
 // in this build sends one.
 class SysLinkFindMsg_c : public PartyMessage
 {
@@ -447,7 +447,7 @@ NetMessage* Class82166B40_Create(); // 0x826BE918
 // and its slots.
 void SysLinkFindMsg_c_vf27_helper(MultiplayerSession* party, uint64_t check, uint32_t searcher); // 0x826C3460
 
-// vtable 0x82166C80, type 1 "SL Find<", 472 bytes on the Xbox: a system link host's answer to a SysLinkFindMsg_c.
+// vtable 0x82166C80, type 1 "SL Find<", 472 bytes in the game: a system link host's answer to a SysLinkFindMsg_c.
 class SysLinkFindResponseMsg_c : public PartyMessage
 {
 public:
@@ -482,7 +482,7 @@ void SysLinkFindResponseMsg_c_vf27_helper(MultiplayerSession* party, uint64_t ch
 // Four 5-bit counts: the public and private slots taken, then the slots; hasSlots is set when they add up.
 void SysLinkFindResponseMsg_c_vf21_helper(MatchSlots* slots, BitStream* stream); // 0x826A4518
 
-// vtable 0x82163E90, type 2 "Auto-Req", 80 bytes on the Xbox ("CAutoRequestMsg_c"): asks the peer for a receipt with
+// vtable 0x82163E90, type 2 "Auto-Req", 80 bytes in the game ("CAutoRequestMsg_c"): asks the peer for a receipt with
 // the id in packetNumber.
 class AutoRequestMsg : public PartyMessage
 {
@@ -495,7 +495,7 @@ public:
 };
 NetMessage* AutoRequestMsg_Create(); // 0x826BEA18
 
-// vtable 0x82163E10, type 3 "Auto-Rcpt", 80 bytes on the Xbox ("CAutoReceiptMsg_c"): the receipt for packetNumber.
+// vtable 0x82163E10, type 3 "Auto-Rcpt", 80 bytes in the game ("CAutoReceiptMsg_c"): the receipt for packetNumber.
 class AutoReceiptMsg : public PartyMessage
 {
 public:
@@ -508,7 +508,7 @@ public:
 };
 NetMessage* AutoReceiptMsg_Create(); // 0x826BEAC8
 
-// vtable 0x82163D90, type 25 "Terminator", 80 bytes on the Xbox ("TerminatorMsg_c"): ends a packet.
+// vtable 0x82163D90, type 25 "Terminator", 80 bytes in the game ("TerminatorMsg_c"): ends a packet.
 class TerminatorMsg : public PartyMessage
 {
 public:

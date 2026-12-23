@@ -41,8 +41,7 @@ std::string ObjectText(MultiplayerSession* party, const NetObjKey* key, int32_t 
     return object ? object->vf4((html & 0xFF) != 0) : "(null)";
 }
 
-// The text the ownership messages give for their values; a value past the class's fields reads its name from null,
-// as on the Xbox.
+// The text the ownership messages give for their values; a value past the class's fields reads its name from null.
 void AppendValues(std::ostringstream& text, const std::vector<NetFieldState*>& values, const NetFieldBlockDesc* descs)
 {
     for (size_t i = 0; i < values.size(); ++i)

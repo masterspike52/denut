@@ -24,10 +24,8 @@
 #include "game/ui.h"
 #include "game/worlds.h"
 
-uint8_t g_sendsNetObjects;                     // 0x82E1993E
-uint32_t g_aiPlayerCount;                      // 0x82E19944
-NetObjectClassInfo g_baseNetObjectClasses[6];  // 0x82E1BA80
-NetObjectClassInfo g_gameNetObjectClasses[11]; // 0x82E289B0
+uint8_t g_sendsNetObjects; // 0x82E1993E
+uint32_t g_aiPlayerCount;  // 0x82E19944
 
 namespace
 {

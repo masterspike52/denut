@@ -236,8 +236,8 @@ struct CommonShop : UIScene
     int32_t randomMenuCount;         // 0x214, how many random menus were shown
     int32_t randomMenusShown[4] = {-1, -1, -1, -1}; // 0x218, the random menus shown
     int32_t greetingDialog = -1;   // 0x228, the greeting dialog
-    int32_t focusDialog = -1;      // 0x22C, the focused item's dialog; the Xbox's ctor leaves it unset
-    int32_t bribeDialog = -1;      // 0x230, the bribe dialog; the Xbox's ctor leaves it unset
+    int32_t focusDialog;           // 0x22C, the focused item's dialog; the ctor leaves it unset
+    int32_t bribeDialog;           // 0x230, the bribe dialog; the ctor leaves it unset
     int32_t canBribe;              // 0x234, the unmet requirement's, or 1 while all are met
     int32_t hasShownMenu;          // 0x238, set once the first menu is shown
     int32_t holdsNotesDisplay = 0; // 0x23C, set while it holds the notes display

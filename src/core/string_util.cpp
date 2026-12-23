@@ -95,7 +95,7 @@ char* String_AppendInt(char* dest, size_t size, int32_t value)
 }
 
 // 0x82333E88. Appends the time as mm:ss, minutes capped at 99 (with 59 seconds), then decimals digits of the
-// fraction. The Xbox floors by rounding x - 0.49999999 to nearest.
+// fraction. Floors by rounding x - 0.49999999 to nearest.
 void String_AppendTimeMinSec(char* dest, size_t size, float seconds, int32_t decimals)
 {
     constexpr double kFloorBias = 0x1.FFFFFF543388Fp-2; // dbl_82109918
@@ -164,7 +164,7 @@ int String_FormatMsAsHMS(char* dest, uint32_t ms)
     return String_Printf(dest, 256, "%d:%02d:%02d", hours, minutes, seconds);
 }
 
-// 0x82334150. Truncates to fit; "%S" takes a narrow string, as in the Xbox's wide printf.
+// 0x82334150. Truncates to fit; "%S" takes a narrow string.
 int WString_Printf(char16_t* dest, size_t size, const char16_t* format, ...)
 {
     va_list args;

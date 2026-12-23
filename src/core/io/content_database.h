@@ -15,7 +15,7 @@ struct IoResult;
 struct Profile;
 struct XContentOp;
 
-// A content entry of the vtable 0x8210F338 database, 280 bytes on the Xbox.
+// A content entry of the vtable 0x8210F338 database, 280 bytes in the game.
 struct ContentDatabaseEntry
 {
     AssetId id;
@@ -38,7 +38,7 @@ public:
     char packageFileName[43] = {};  // 0x12C, the package's file name; empty for one named after the id
 };
 
-// IoFile's vtable 0x8210F038, 884 bytes on the Xbox. What the vtable 0x8210F338 database resolves keys to.
+// IoFile's vtable 0x8210F038, 884 bytes in the game. What the vtable 0x8210F338 database resolves keys to.
 class AssetFileDesc : public IoFile
 {
 public:
@@ -51,7 +51,7 @@ public:
     char packageFileName[43];  // 0x348, the package's file name
 };
 
-// The database with vtable 0x8210F338, 152 bytes on the Xbox. A profile's save games, or with isMarketplace set the
+// The database with vtable 0x8210F338, 152 bytes in the game. A profile's save games, or with isMarketplace set the
 // marketplace packages listed by their index.txt.
 class ContentDatabase : public AssetDatabase
 {
@@ -85,7 +85,7 @@ public:
     AssetDatabaseTask* vf22(const AssetKey* key, IoFile** file) override;                 // 0x82297AF8
     void vf23(AssetDatabaseTask* task) override;                                          // 0x82297C20
 
-    std::unordered_map<AssetId, ContentDatabaseEntry> entries; // 0x1C, a stdext::hash_map on the Xbox
+    std::unordered_map<AssetId, ContentDatabaseEntry> entries; // 0x1C, a stdext::hash_map in the game
     void* unk68;                        // 0x68, 4 zeroed bytes
     RecursiveLock lock = {};            // 0x6C
     Profile* profile;                   // 0x7C, its content calls use the profile's pad index
@@ -97,13 +97,13 @@ public:
     AssetFileDesc* indexFile = nullptr; // 0x94, the index.txt file
 };
 
-// vtable 0x8210F3B8; 68 bytes on the Xbox. Reads one file of a content package, step by step.
+// vtable 0x8210F3B8; 68 bytes in the game. Reads one file of a content package, step by step.
 class ContentAssetLoader : public AssetLoader
 {
 public:
     uint32_t Start(int32_t priority, void* userData) override;                       // 0x82298EA8
     uint32_t Poll(FileManager* manager, IoResult* out) override;                      // 0x82298ED0
-    AssetState* CreateState(const AssetKey* key, uint32_t unk, void* memory) override; // 0x822992E0
+    AssetState* CreateState(const AssetKey* key, uintptr_t allocHint, void* memory) override; // 0x822992E0
     uint32_t StateSize() override;                                                    // 0x82299350
     void vf5() override;                                                              // 0x824E3AD0
 
@@ -119,16 +119,16 @@ public:
     bool hasNoHeader = false;           // 0x40, the database's isMarketplace
 };
 
-// vtable 0x8210F3D0; 12 bytes on the Xbox. Frees the data of a ContentAssetLoader read.
+// vtable 0x8210F3D0; 12 bytes in the game. Frees the data of a ContentAssetLoader read.
 class ContentAssetState : public AssetState
 {
 public:
     void ReleaseData() override; // 0x82299310
-    uint32_t Size() override;    // 0x82299350, 12 on the Xbox
+    uint32_t Size() override;    // 0x82299350, 12 in the game
     void CloseFile() override;   // 0x82299328
 };
 
-// vtable 0x8210F39C; 32 bytes on the Xbox. vf22's task: deletes the content package.
+// vtable 0x8210F39C; 32 bytes in the game. vf22's task: deletes the content package.
 class ContentDeleteTask : public AssetDatabaseTask
 {
 public:
@@ -142,7 +142,7 @@ public:
     void* userData = nullptr;
 };
 
-// vtable 0x8210F3E0; 88 bytes on the Xbox. vf20's task: writes the fetched data to a content package.
+// vtable 0x8210F3E0; 88 bytes in the game. vf20's task: writes the fetched data to a content package.
 class ContentWriteTask : public AssetDatabaseTask
 {
 public:

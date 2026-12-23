@@ -97,7 +97,7 @@ void ForEachOpenTier(const HumbaShopTier* tiers, Fn fn)
     }
 }
 
-// The Xbox prints "<section>_<text>" into 64 bytes with "%s_%ls"; the texts are ASCII, narrowed one by one here.
+// The original prints "<section>_<text>" into 64 bytes with "%s_%ls"; the texts are ASCII.
 std::string Key(const char16_t* text)
 {
     std::string key = std::string(kSection) + "_";

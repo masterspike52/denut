@@ -32,8 +32,8 @@
 #include "game/worlds.h"
 #include "libraries/d3d.h"
 #include "libraries/havok.h"
+#include "libraries/xam.h"
 #include "libraries/xui.h"
-#include "platform/platform.h"
 
 namespace
 {
@@ -228,7 +228,7 @@ void Common_util_8262D4D8(VehicleEditor* editor, Entity* vehicle, Entity* held, 
         Vehicle_util_825E7E90(vehicle, 1);
         Common_util_helper_8262DB28(editor, vehicle, paint);
     }
-    editor->startTime = platform::TickCount();
+    editor->startTime = GetTickCount();
 }
 
 // 0x8262D5F8
@@ -267,8 +267,7 @@ void Vehicle_util_8262D6B0(VehicleEditor* editor, Vec4* out)
             VehicleBlockGrid_UpdateBounds(grid);
         if (grid->blockCount == 1)
         {
-            // The Xbox leaves the cell unset when the block has no points.
-            uint32_t cell = 0;
+            uint32_t cell; // stays unset when the block has no points
             if (const VehicleBlockPoint* point = vehicle->blocks->block->points)
                 PackedGridPos_SetFromFloats(&cell, point->localFacing);
             Vehicle_GridPosToWorld(vehicle, &cell, out);
@@ -460,7 +459,7 @@ void UsesStr_Container_EditorDisplay_helper_8262FBB8(VehicleEditor* editor)
     auto* const begin = InlineArray_Begin<VehicleEditorNearbyVehicle>(editor->nearbyVehicles);
     auto* const end = InlineArray_End<VehicleEditorNearbyVehicle>(editor->nearbyVehicles);
     editor->pickedIndex = 0;
-    // The Xbox reads the first entry even when there are none.
+    // Reads the first entry even when there are none.
     editor->pickedVehicle = begin->vehicle;
     int32_t index = 0;
     for (auto* it = begin; it < end; ++it, ++index)
@@ -919,8 +918,7 @@ void entityMindPlayer_util_helper_82632870(VehicleEditor* editor)
 
     const int32_t kinds[3] = {single->mirrorTurnX, single->mirrorTurnY, single->mirrorTurnZ};
     const Vec4* const axes[3] = {kBlockTurnNegativeXAxes, kBlockTurnYAxes, kBlockTurnZAxes};
-    // The Xbox's mirrored cell starts unset; a turn on no axis keeps the last one.
-    uint32_t mirrored = 0;
+    uint32_t mirrored; // starts unset; a turn on no axis keeps the last one
     Entity* const vehicle = editor->vehicle;
     for (Entity_1498* it = vehicle->blocks; it < vehicle->blocksEnd; ++it)
     {
@@ -985,7 +983,7 @@ void entityMindPlayer_util_helper_82632C30(const VehicleBlock* single, const Veh
     }
     const Vec4& turn = kBlockTurns[single->turn];
     Vec4 result = Quat_Multiply(Conjugate(turn), Quat_Multiply(flip, own));
-    // The Xbox's test against the negated identity takes its sign mask from an unset register.
+    // The test against the negated identity takes its sign mask from a register nothing sets.
     constexpr float kEpsilon = 0.001f; // unk_820FEFDC + 16
     if (!NearEqual(turn, kIdentity, kEpsilon) && !NearEqual(turn, Vec4{0.0f, 0.0f, 0.0f, -1.0f}, kEpsilon))
         result = Conjugate(result);
@@ -1068,7 +1066,7 @@ bool entityMindPlayer_util_helper_8262CF40(VehicleEditor* editor, const VehicleB
     ray.unk10 = 4;
     ray.unk14 = 64;
     ray.unk18 = 1;
-    // Without a camera the Xbox's origin is an unset register, taken as zero.
+    // Without a camera the origin is a register nothing sets, taken as zero.
     ray.origin = g_currentCamera ? g_currentCamera->position : Vec4{};
     Vec4 cursor;
     Vehicle_GridPosToWorld(editor->vehicle, &editor->cursor, &cursor);

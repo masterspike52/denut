@@ -4,7 +4,6 @@
 #include <cmath>
 #include <numeric>
 
-#include "core/frame_timer.h"
 #include "core/inline_array.h"
 #include "game/actuator.h"
 #include "game/entity_math.h"
@@ -219,8 +218,7 @@ void VehicleEngineListener::vf0(void* body, const Matrix44* transform, RigidBody
     if (dampsTurn)
     {
         probe->dampsSpin = 1;
-        const float kept = Frame_KeepOver(kKept, deltaTime, kXboxStepRate);
-        probe->spinScale = Vec4{probe->spinScale.x * kept, probe->spinScale.y * kept, probe->spinScale.z * kept, 0.0f};
+        probe->spinScale = Vec4{probe->spinScale.x * kKept, probe->spinScale.y * kKept, probe->spinScale.z * kKept, 0.0f};
     }
     if (balloonCount > 0)
         UsesStr_fff_fff_fff_helper(this, body, transform, probe, deltaTime);

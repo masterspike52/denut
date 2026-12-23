@@ -78,7 +78,7 @@ void DisableLayers(uint32_t* masks, uint32_t a, uint32_t b)
     }
 }
 
-// What one layer's mask keeps and gains, the Xbox's inlined layer pairs folded together.
+// What one layer's mask keeps and gains, the inlined layer pairs folded together.
 struct LayerMask
 {
     int32_t layer;
@@ -422,7 +422,7 @@ void Level_Destroy_helper_8238E130(WorldPhysics* block)
     }
 }
 
-// 0x8238E5D0. The Xbox drops two references to the util, and reads the listener without checking it.
+// 0x8238E5D0. Drops two references to the util, and reads through null without a contact listener.
 void Physics_DestroyHavokWorld(WorldPhysics* block)
 {
     t_threadContext.pendingReplies = 9; // the reply senders' slots: 5 + 4
@@ -430,8 +430,7 @@ void Physics_DestroyHavokWorld(WorldPhysics* block)
     Job_Post(kJobClearPhysicsWorld, 4);
     Jobs_WaitForAcks();
     Level_Destroy_helper_8295FDD8(t_threadContext.world, static_cast<HavokCollisionListener*>(block->contactListener));
-    if (block->contactListener)
-        HavokReferencedObject_RemoveReference(block->contactListener);
+    HavokReferencedObject_RemoveReference(block->contactListener);
     block->contactListener = nullptr;
     auto* const util = static_cast<HavokReferencedObject*>(block->breakOffUtil);
     HavokReferencedObject_RemoveReference(util);
@@ -477,10 +476,10 @@ void World_ApplyHavokParams(HavokWorldCinfo* info, Vec4* gravity)
     Asset_Release(params);
 }
 
-// 0x82352F58. The Xbox zeroes this thread's world for a null pointer, then reads through it anyway.
+// 0x82352F58. A null pointer zeroes this thread's world, then is read through anyway.
 void World_shared_82352F58(void* const* world)
 {
-    t_threadContext.world = *world;
+    t_threadContext.world = world ? *world : nullptr;
     for (const uint32_t slot : {5u, 4u, 1u})
         Job_Post(kJobSetPhysicsWorld, slot, reinterpret_cast<uintptr_t>(*world));
 }

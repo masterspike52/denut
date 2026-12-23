@@ -15,7 +15,7 @@ class UIManager_B4_324;
 // The 511 bits of the "Party" party's session vars and its auto join vars.
 using NetDefPacked511 = NetDefPackedBitsOneToAll_c<288, 64, 128, 1, 1, 4, 1, 10, 8, 1, 3, 1, 1>;
 
-// vtable 0x82142A94, 140 bytes on the Xbox: the "Party" party's "Global" descriptions start with the auto join vars.
+// vtable 0x82142A94, 140 bytes in the game: the "Party" party's "Global" descriptions start with the auto join vars.
 struct PartyAutoJoinDescs : LiveNetFieldDescs
 {
     ~PartyAutoJoinDescs() override; // 0x824B7278; 0x824B7340 deletes
@@ -24,7 +24,7 @@ struct PartyAutoJoinDescs : LiveNetFieldDescs
     NetDefPacked511 autoJoinVars; // 0x34, "Auto party join system vars"
 };
 
-// vtable 0x82142B10, 1436 bytes on the Xbox: the "Party" party's "Global" descriptions, made into PartyGlobalFields.
+// vtable 0x82142B10, 1436 bytes in the game: the "Party" party's "Global" descriptions, made into PartyGlobalFields.
 struct PartyGlobalDescs : PartyAutoJoinDescs
 {
     PartyGlobalDescs();            // 0x824BAED0
@@ -47,7 +47,7 @@ struct PartyGlobalDescs : PartyAutoJoinDescs
     NetDefU32_c lastGameStartTime;                      // 0x534, "Last Game Start Time", 0 to 0x3FFFFFFF
 };
 
-// vtable 0x82142EEC, 852 bytes on the Xbox: the Stats party's "Player" descriptions and a TrueSkill.
+// vtable 0x82142EEC, 852 bytes in the game: the Stats party's "Player" descriptions and a TrueSkill.
 struct StatsPlayerDescs : PlayerNetFieldDescs
 {
     StatsPlayerDescs();            // 0x824B9188
@@ -57,7 +57,7 @@ struct StatsPlayerDescs : PlayerNetFieldDescs
     NetDefPackedBitsOneToAll_c<1, 6, 16, 16> trueSkill; // 0x2FC, "TrueSkill": set, games, mu and sigma in 10000ths
 };
 
-// vtable 0x82142F14, 940 bytes on the Xbox: the "Party" party's "Player" descriptions, made into PartyPlayerFieldBlock.
+// vtable 0x82142F14, 940 bytes in the game: the "Party" party's "Player" descriptions, made into PartyPlayerFieldBlock.
 struct PartyPlayerDescs : StatsPlayerDescs
 {
     ~PartyPlayerDescs() override; // 0x824B9420; 0x824B9578 deletes
@@ -101,7 +101,7 @@ public:
     void vf11() override;              // 0x824BD1D8
 };
 
-// vtable 0x82142A88, 248 bytes on the Xbox: the "Party" party's "Global" fields start with the session vars.
+// vtable 0x82142A88, 248 bytes in the game: the "Party" party's "Global" fields start with the session vars.
 class PartyAutoJoinFields : public NetObjectFields
 {
 public:
@@ -112,7 +112,7 @@ public:
     PartySessionVarsField autoJoinVars; // 0xB4, "Auto party join system vars"
 };
 
-// vtable 0x82142B04, 1068 bytes on the Xbox: the "Party" party's "Global" fields, its globalObject's block.
+// vtable 0x82142B04, 1068 bytes in the game: the "Party" party's "Global" fields, its globalObject's block.
 class PartyGlobalFields : public PartyAutoJoinFields
 {
 public:
@@ -143,7 +143,7 @@ inline PartyGlobalFields* PartyFields(const MultiplayerSession* party)
 // The "Party" party's "Global" class's 0x24.
 NetFieldBlock* PartyNetParty_vf20_callback(MultiplayerObject* object); // 0x824C0400
 
-// vtable 0x82142EC0, 684 bytes on the Xbox: the Stats party's player fields and the TrueSkill.
+// vtable 0x82142EC0, 684 bytes in the game: the Stats party's player fields and the TrueSkill.
 class StatsPlayerFields : public PlayerNetFields
 {
 public:
@@ -154,7 +154,7 @@ public:
     NetBytesFieldOf<5> trueSkill; // 0x274, "TrueSkill"
 };
 
-// vtable 0x82142F08, 740 bytes on the Xbox: the "Party" party's player fields.
+// vtable 0x82142F08, 740 bytes in the game: the "Party" party's player fields.
 class PartyPlayerFieldBlock : public StatsPlayerFields
 {
 public:
@@ -175,7 +175,7 @@ NetFieldBlock* PartyNetParty_vf20_callback_824C04A0(MultiplayerObject* object); 
 // The watcher the "Party" party's object puts on its 0x210, 0x2C4 and 0x340 fields; only its address is used.
 extern uint8_t g_partySessionWatcher;
 
-// vtable 0x82116E60, 104 bytes on the Xbox: the "Party" party's "Global" object over PartyGlobalObject. Its
+// vtable 0x82116E60, 104 bytes in the game: the "Party" party's "Global" object over PartyGlobalObject. Its
 // constructors, inlined in their makers, hand the session vars field to the party's 0x12F0 block.
 class PartySessionObject : public PartyGlobalObject
 {
@@ -232,7 +232,7 @@ const AssetId* MultiPlayerMenu_GameInfo_ComponentOptionsList_c_vf10_helper(uint3
 // A bit per disabled weapon, propulsion, gadget, wheel or wing option, and the free ammo and fuel; 0 unconnected.
 uint32_t UsesStr_mpmenus_ComponentOptionsSummary_helper_824CB1C0(const UIManager* manager); // 0x824CB1C0
 
-// vtable 0x82116288, 112 bytes on the Xbox: the "Party" party's player object, which notes its players coming and
+// vtable 0x82116288, 112 bytes in the game: the "Party" party's player object, which notes its players coming and
 // going and sends a local one's TrueSkill.
 class PartyPlayerObject : public PlayerNetObject
 {
@@ -264,7 +264,7 @@ public:
     std::string vf3(int32_t unk, const NetFieldValue* value) override; // 0x8235A278
 };
 
-// vtable 0x82142144, 588 bytes on the Xbox: the "Party" party's machine field descriptions.
+// vtable 0x82142144, 588 bytes in the game: the "Party" party's machine field descriptions.
 struct PartyMachineDescs : MachineNetFieldDescs
 {
     PartyMachineDescs(); // 0x824B4AD8
@@ -277,7 +277,7 @@ struct PartyMachineDescs : MachineNetFieldDescs
     NetDefBool_c isInCarpark;                         // 0x1F4, "Is in carpark"
 };
 
-// vtable 0x8214214C, 528 bytes on the Xbox: the "Party" party's machine fields.
+// vtable 0x8214214C, 528 bytes in the game: the "Party" party's machine fields.
 struct PartyMachineFields : NetMachineFields
 {
     explicit PartyMachineFields(MultiplayerSession* party); // 0x824B3EB8

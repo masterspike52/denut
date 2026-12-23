@@ -1073,11 +1073,9 @@ void vehicleBlockStickyBall_CreateBallSocketConstraint(VehicleBlockStickyBall_48
     winch->usesSlide = 0;
 }
 
-// 0x82551670. The Xbox doesn't look whether there's one.
+// 0x82551670. Doesn't look whether there's one.
 void vehicleBlockStickyBall_DestroyConstraint(VehicleBlockStickyBall_480* winch)
 {
-    if (!winch->constraint)
-        return;
     if (HavokConstraint_Owner(winch->constraint))
     {
         HavokConstraint_ClearMassFactors(winch->constraint);

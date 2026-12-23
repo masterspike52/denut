@@ -4,7 +4,6 @@
 #include <iterator>
 
 #include "core/caff.h"
-#include "core/frame_timer.h"
 #include "core/inline_array.h"
 #include "core/jobs.h"
 #include "core/memory.h"

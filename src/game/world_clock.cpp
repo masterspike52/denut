@@ -21,7 +21,7 @@ bool WorldClock_CountDown(const WorldClock* clock, float* timer)
 }
 
 // 0x821C9EB8. Moves the time of day on by the world's step, scaled by the hour's value in hourlyScales, wrapping at a
-// day. The Xbox hands the curve sample its own r4, which it doesn't read.
+// day. The game hands the curve sample its own r4, which it doesn't read.
 void WorldClock_AdvanceTimeOfDay(TimeOfDay* timeOfDay)
 {
     constexpr float kDay = 86400.0f;           // flt_82109E98

@@ -10,7 +10,7 @@
 #include "core/io/file_requests.h"
 #include "core/thread_registry.h"
 #include "game/loading_screen.h"
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 std::atomic<int32_t> g_assetWaitDepth; // 0x82E18240
 
@@ -119,7 +119,7 @@ bool FileStreamer_AcquireEntry(FileStreamer* streamer, const AssetKey* key, uint
                                uint8_t freeWhenUnused, void* userData, StreamerEntry** outEntry,
                                LoadAssetRequest* group, IoCallback callback, bool* created)
 {
-    std::lock_guard guard(streamer->lock);
+    ScopedCriticalSection guard(&streamer->lock);
     *created = false;
 
     StreamerEntry* entry = FileStreamer_Find(streamer, key, database);
@@ -163,7 +163,7 @@ bool FileStreamer_AcquireEntry(FileStreamer* streamer, const AssetKey* key, uint
 // 0x826D0910. Frees released entries once no request still uses them.
 uint32_t FileStreamer_Pump(FileStreamer* streamer, FileManager* manager)
 {
-    std::lock_guard guard(streamer->lock);
+    ScopedCriticalSection guard(&streamer->lock);
     uint32_t count = 0;
     for (auto it = streamer->released.begin(); it != streamer->released.end();)
     {
@@ -183,7 +183,7 @@ uint32_t FileStreamer_Pump(FileStreamer* streamer, FileManager* manager)
 // 0x82204C88. Drops one reference to the asset that owns data.
 uint32_t FileStreamer_Release(FileStreamer* streamer, void* data, uint32_t* outRefs, FileManager* manager)
 {
-    std::lock_guard guard(streamer->lock);
+    ScopedCriticalSection guard(&streamer->lock);
     uint32_t refs = kNoReferences;
     StreamerEntry* entry = FileStreamer_FindByData(streamer, data);
     if (entry && entry->refCount)
@@ -217,7 +217,7 @@ uint32_t FileStreamer_HasPending(FileStreamer* streamer, FileManager* manager, u
     {
         bool idle;
         {
-            std::lock_guard guard(manager->lock);
+            ScopedCriticalSection guard(&manager->lock);
             idle = manager->active.empty();
         }
         if (!idle)
@@ -232,19 +232,19 @@ uint32_t FileStreamer_HasPending(FileStreamer* streamer, FileManager* manager, u
     {
         if (manager->waitCallback)
             manager->waitCallback();
-        platform::YieldThread();
+        SwitchToThread();
     }
-    while (!streamer->lock.try_lock())
+    while (!RtlTryEnterCriticalSection(&streamer->lock))
     {
         if (manager->waitCallback)
             manager->waitCallback();
-        platform::YieldThread();
+        SwitchToThread();
     }
 
     uint32_t count = CollectUnused(streamer, streamer->entries);
     count += CollectUnused(streamer, streamer->reloading);
     count += static_cast<uint32_t>(streamer->released.size());
-    streamer->lock.unlock();
+    RtlLeaveCriticalSection(&streamer->lock);
 
     if (!--manager->mountsInFlight)
         manager->mounting = 0;
@@ -269,7 +269,7 @@ uint32_t Asset_Release(void* data)
     const int32_t depth = ++g_assetWaitDepth;
     uint32_t refs = 0;
     FileStreamer_Release(&g_fileManager->streamer, data, &refs, g_fileManager);
-    if (!ThreadRegistry_GetSlot(platform::CurrentThreadId()) && depth == 1)
+    if (!ThreadRegistry_GetSlot(GetCurrentThreadId()) && depth == 1)
         LoadingScreen_KeepAlive();
     --g_assetWaitDepth;
     return refs;
@@ -279,7 +279,7 @@ uint32_t Asset_Release(void* data)
 uint32_t Asset_GetSize(void* data)
 {
     FileStreamer* streamer = &g_fileManager->streamer;
-    std::lock_guard guard(streamer->lock);
+    ScopedCriticalSection guard(&streamer->lock);
     StreamerEntry* entry = FileStreamer_FindByData(streamer, data);
     return entry ? entry->result.size + entry->result.gpuSize : 0;
 }

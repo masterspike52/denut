@@ -36,7 +36,7 @@ constexpr int32_t kResponseSuccessful = 0;
 constexpr int32_t kResponseFull = 2;
 constexpr int32_t kResponseFlagsMismatch = 8;
 constexpr int32_t kResponseAfterArbitration = 11;
-// off_82D89524. A response past 11 reads on into the connection state names after it, as on the Xbox.
+// off_82D89524. A response past 11 reads on into the connection state names after it.
 const char* const kJoinResponses[16] = {
     "JOIN_RESPONSE_TYPE_SUCCESSFUL",
     "JOIN_RESPONSE_TYPE_GENERIC_NO",

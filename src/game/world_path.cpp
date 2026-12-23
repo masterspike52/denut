@@ -366,15 +366,18 @@ bool World_util_helper_82545CE0(WorldPath* path, GameWorld* world, uint32_t mask
         const uint16_t nextId = FnTable82100A40_util_82549730(lists, id, mask);
         const Vec4 next = Position(nextId ? LevelElements_FindById(lists, nextId) : element);
 
-        // The Xbox leaves the slot unset for a type of 3 or more; here those get a point of type 0.
+        // A type of 3 or more leaves the slot unset, and it's written through all the same.
         auto** const slot = static_cast<WorldPathPoint**>(InlineArray_Push(&path->points));
-        WorldPathPoint* const point = MemNew<WorldPathPoint>();
-        *slot = point;
         if (element->pathPointType < 3)
         {
-            point->type = element->pathPointType;
-            point->speedLimit = 0.0f;
+            *slot = MemNew<WorldPathPoint>();
+            if (*slot)
+            {
+                (*slot)->type = element->pathPointType;
+                (*slot)->speedLimit = 0.0f;
+            }
         }
+        WorldPathPoint* const point = *slot;
         point->position = Position(element);
         point->angles[0] = -element->anglesAndScale[0];
         point->angles[1] = element->anglesAndScale[1] + kPi;

@@ -241,8 +241,8 @@ bool Common_util_824D0E80(Profile** player, Challenges** challenges)
             break;
         }
     }
-    // The Xbox reads through a null world when every slot has sceneId set.
-    if (!world || !world->level || !world->level->challenges)
+    // Reads through a null world when every slot has sceneId set.
+    if (!world->level || !world->level->challenges)
         return false;
     Challenges* const challenge = world->level->challenges;
     for (uint32_t slot = 0; slot < 2; ++slot)

@@ -74,7 +74,7 @@ const char16_t* Place(uint32_t place)
     return place < kRows ? kPlaces[place] : nullptr;
 }
 
-// The player's name as the Xbox's 16-character "%S" printf cuts it.
+// The player's name, printed with "%S" into 16 characters.
 void SetNameText(void* element, const Profile* player)
 {
     char16_t name[kShortTextSize] = {};

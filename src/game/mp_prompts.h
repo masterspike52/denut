@@ -119,7 +119,7 @@ struct UIManager_D0;
 void Class8214E268_util_824CAED8(UIManager_D0* join, bool live, const XSessionInfo* info, int32_t heldSlotId,
                                  const MatchSlots* slots, uint8_t constantFlags, bool force); // 0x824CAED8
 
-// The matchmaking search's criteria, 48 bytes on the Xbox.
+// The matchmaking search's criteria, 48 bytes in the game.
 struct MatchmakingCriteria // 0x824CA6A0
 {
     uint8_t isRanked = 0;       // 0x00, set when the party's 0x130 source is 0

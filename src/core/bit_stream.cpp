@@ -159,7 +159,7 @@ bool BitStream_ReadBool(BitStream* stream)
     return left != 0 && BitStream_ReadBits(stream, 1) != 0;
 }
 
-// 0x822B7D80. The Xbox converts with fctidz, so a negative product clamps to the last row or column.
+// 0x822B7D80. The conversions are signed (fctidz), so a negative product clamps to the last row or column.
 uint64_t UnitVector_AnglesToIndex(uint64_t rows, double yaw, double pitch)
 {
     uint64_t row = static_cast<uint64_t>(static_cast<int64_t>((1.0 - pitch) * static_cast<double>(rows)));

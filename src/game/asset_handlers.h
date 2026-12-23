@@ -14,7 +14,7 @@ struct AssetTypeSlot
 };
 extern AssetTypeSlot g_assetTypeSlots[kAssetTypeHandlerCount];
 
-// Loaded asset data keeps the Xbox layout: pointer fields are 32-bit Caff addresses.
+// Loaded asset data is laid out as in the file: pointer fields are 32-bit Caff addresses.
 // An anim table asset; entries points at the entries after the header once loaded.
 struct AnimTableAsset
 {
@@ -59,8 +59,8 @@ struct TextureAsset
     uint8_t unk20[4];
     uint16_t width;     // 0x24, the width
     uint16_t height;    // 0x26, the height
-    uint32_t baseData;  // 0x28, the address of its first level, or in the port 0 when another asset has it
-    uint32_t mipData;   // 0x2C, that of the levels after it; in the port 0 without any, not 0xFFFFFFFF
+    uint32_t baseData;  // 0x28, the address of its first level
+    uint32_t mipData;   // 0x2C, that of the levels after it, 0xFFFFFFFF without any
     uint8_t levelCount; // 0x30, the levels
     uint8_t unk31[3];
     uint32_t textureHeader; // 0x34, the D3D texture, or for kind 4 the list whose first entry is used
@@ -85,7 +85,7 @@ struct ModelTextureList
 constexpr int kModelChunkSlots = 24;
 constexpr int kModelRenderGraphSlot = 21; // chunk 30
 
-// What ModelAsset_OnLoad allocates for a model, 100 bytes on the Xbox: chunks by slot, then a render graph block.
+// What ModelAsset_OnLoad allocates for a model, 100 bytes in the game: chunks by slot, then a render graph block.
 struct ModelChunks
 {
     void* chunks[kModelChunkSlots];
@@ -124,7 +124,7 @@ public:
     int16_t referenceCount;
 };
 
-// hkReferencedObject::removeReference, inlined on the Xbox.
+// hkReferencedObject::removeReference, inlined in the game.
 inline void HavokReferencedObject_RemoveReference(HavokReferencedObject* object)
 {
     if (object->memSizeAndFlags && --object->referenceCount == 0)
@@ -149,24 +149,23 @@ struct HavokAsset
     uint32_t physicsSystem; // 0x18, the physics chunk's second contents, an hkpPhysicsSystem
 };
 
-// Where a chunk had a Havok packfile, it has the text physics::BuildObjects makes the same objects from.
-// Chunk 3: a shape's text, or shapeCount of them at textOffsets offsets from text.
+// Chunk 3: a shape's Havok packfile, or shapeCount of them at packfileOffsets offsets from packfile.
 struct HavokShapesChunk
 {
-    uint32_t text;           // 0x00, the first text
-    uint32_t textSize;       // 0x04, its size, for a single shape
-    uint32_t blockShapes;    // 0x08, a BlockShapeRecord for each shape
-    int32_t shapeCount;      // 0x0C, the shape count
-    uint32_t textOffsets;    // 0x10, each text's offset
-    uint32_t textSizes;      // 0x14, each text's size
-    uint32_t massProperties; // 0x18, the HavokMassProperties Common_util_822D6C98 scales by a mass
+    uint32_t packfile;        // 0x00, the first packfile
+    uint32_t packfileSize;    // 0x04, its size, for a single shape
+    uint32_t blockShapes;     // 0x08, a BlockShapeRecord for each shape
+    int32_t shapeCount;       // 0x0C, the shape count
+    uint32_t packfileOffsets; // 0x10, each packfile's offset
+    uint32_t packfileSizes;   // 0x14, each packfile's size
+    uint32_t massProperties;  // 0x18, the HavokMassProperties Common_util_822D6C98 scales by a mass
 };
 
-// Chunks 0 and 1: a mesh's text and the data its first subpart is pointed at.
+// Chunks 0 and 1: a mesh's packfile and the data its first subpart is pointed at.
 struct HavokMeshChunk
 {
-    uint32_t text;              // 0x00, the text
-    uint32_t textSize;          // 0x04, its size
+    uint32_t packfile;          // 0x00, the packfile
+    uint32_t packfileSize;      // 0x04, its size
     uint32_t indices;           // 0x08, the subpart's indices, of 16 bits
     uint32_t indexCount;        // 0x0C, their count
     uint32_t vertices;          // 0x10, the subpart's vertices, of three floats
@@ -181,26 +180,26 @@ struct HavokMeshChunk
     float inertiaTensor[3][4]; // 0x50, and its inertia tensor for a mass of 1
 };
 
-// Chunks 4 and 6: one text, and for chunk 6 a second one.
+// Chunks 4 and 6: one packfile, and for chunk 6 a second one.
 struct HavokPackfileChunk
 {
-    uint32_t text;           // 0x00, the text
-    uint32_t textSize;       // 0x04, its size
-    uint32_t systemText;     // 0x08, chunk 6's second text
-    uint32_t systemTextSize; // 0x0C, its size
+    uint32_t packfile;           // 0x00, the packfile
+    uint32_t packfileSize;       // 0x04, its size
+    uint32_t systemPackfile;     // 0x08, chunk 6's second packfile
+    uint32_t systemPackfileSize; // 0x0C, its size
 };
 
-// Chunk 5: a text, then three lists of numbers.
+// Chunk 5: a packfile, then three lists of numbers.
 struct HavokRagdollChunk
 {
-    uint32_t text;     // 0x00, the text
-    uint32_t textSize; // 0x04, its size
-    uint32_t unk08;    // 0x08
-    uint32_t unk0C;    // 0x0C, their count
-    uint32_t unk10;    // 0x10
-    uint32_t unk14;    // 0x14, their count
-    uint32_t unk18;    // 0x18
-    uint32_t unk1C;    // 0x1C, their count
+    uint32_t packfile;     // 0x00, the packfile
+    uint32_t packfileSize; // 0x04, its size
+    uint32_t unk08;        // 0x08
+    uint32_t unk0C;        // 0x0C, their count
+    uint32_t unk10;        // 0x10
+    uint32_t unk14;        // 0x14, their count
+    uint32_t unk18;        // 0x18
+    uint32_t unk1C;        // 0x1C, their count
 };
 
 // A callout is a chain of records nextOffset bytes apart; the last has hasNext clear and holds an asset to load.
@@ -262,7 +261,7 @@ void HavokAsset_OnUnload(void* data, AssetKey* key);                            
 HavokShapesChunk* Common_util_82257208(HavokAsset* asset);                               // 0x82257208, chunk 3
 struct HavokMassProperties;
 void Common_util_822D6C98(const HavokShapesChunk* chunk, HavokMassProperties* out, float mass); // 0x822D6C98
-HavokPackfileChunk* HavokAsset_FindPackfileChunk(HavokAsset* asset);                    // port-only: chunk 4, inlined
+HavokPackfileChunk* HavokAsset_FindPackfileChunk(HavokAsset* asset);                    // chunk 4, inlined
 void Common_util_822D71C0(const HavokPackfileChunk* chunk, HavokMassProperties* out, float mass); // 0x822D71C0
 HavokMeshChunk* HavokAsset_FindMeshChunk(HavokAsset* asset);                             // 0x822D69A0, chunk 1
 HavokPackfileChunk* HavokAsset_FindPhysicsChunk(HavokAsset* asset);                      // 0x822D6950, chunk 6

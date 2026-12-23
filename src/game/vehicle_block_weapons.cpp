@@ -7,7 +7,6 @@
 #include <iterator>
 
 #include "core/caff.h"
-#include "core/frame_timer.h"
 #include "core/inline_array.h"
 #include "core/memory.h"
 #include "game/anim_player.h"
@@ -321,7 +320,8 @@ void StepHeldAnim(VehicleBlockWeapon* self, float dt)
 void StepTurnSound(VehicleBlockWeapon* self, Entity* vehicle, float oldPitch, float oldYaw, float dt)
 {
     constexpr float kPlayOn = 0.2f;
-    const float taken = Frame_ShareOver(0.15f, dt);
+    constexpr float kKept = 0.85000002f;
+    constexpr float kTaken = 0.15000001f;
     const bool moved = oldPitch != self->aimPitch || oldYaw != self->aimYaw;
     float pitch = std::fabs(WrapAngle(self->aimPitch - oldPitch));
     float yaw = std::fabs(WrapAngle(self->aimYaw - oldYaw));
@@ -330,8 +330,8 @@ void StepTurnSound(VehicleBlockWeapon* self, Entity* vehicle, float oldPitch, fl
         pitch *= 1.0f / dt;
         yaw *= 1.0f / dt;
     }
-    self->smoothedYawSpeed += (yaw - self->smoothedYawSpeed) * taken;
-    self->smoothedPitchSpeed += (pitch - self->smoothedPitchSpeed) * taken;
+    self->smoothedYawSpeed = self->smoothedYawSpeed * kKept + yaw * kTaken;
+    self->smoothedPitchSpeed = self->smoothedPitchSpeed * kKept + pitch * kTaken;
     if (moved)
         self->turnSoundTimeLeft = kPlayOn;
     else if (self->turnSoundTimeLeft != 0.0f)

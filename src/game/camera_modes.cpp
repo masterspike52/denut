@@ -102,7 +102,7 @@ float cameraModeGame_shared_821DF5B8(float from, float to, float rate, float tim
     return WrapPi(Closed(rate, time) * WrapPi(to - from) + from);
 }
 
-// 0x8223DD20. For an angle the Xbox hands the step on as the rate and the rate as the step, as here.
+// 0x8223DD20. For an angle the step is handed on as the rate and the rate as the step.
 float cameraModeGame_shared_8223DD20(CameraModeValue* value, float dt)
 {
     const float old = value->current;
@@ -749,7 +749,7 @@ void cameraModeString_Slot6_helper_822CED10(const PlayerCameraView* previous, Pl
     view->lookAtVelocity = wanted;
 }
 
-// 0x822CEF20. The Xbox turns the position and the rotation by dt times 0 more, which is left out.
+// 0x822CEF20. The original also turns the position and the rotation by dt times 0, which changes nothing.
 void cameraModeSpecialised_util_822CEF20(const PlayerCameraView* previous, PlayerCameraView* view, float)
 {
     float pitch = 0.0f;

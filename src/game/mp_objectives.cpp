@@ -350,7 +350,7 @@ struct Objective2 : Objective
     int32_t blockIndicator;     // 0x98, the indicator type for them
     int32_t counts[8];          // 0x9C, per player value: cleared by the setup
 };
-// An object kind 3 follows, 48 bytes on the Xbox.
+// An object kind 3 follows, 48 bytes in the game.
 struct Objective3Entry
 {
     Vec4 lastPosition;       // 0x00, its position at the last update, once hasLastPosition is set
@@ -361,7 +361,7 @@ struct Objective3Entry
     float slowTime;         // 0x1C, a time that rises while it's slow and falls while it's fast
     float scoreTime;        // 0x20, the time the scoring updates add up; slow ones measured across clear it
 };
-// A player's part of kind 3, 16 bytes on the Xbox.
+// A player's part of kind 3, 16 bytes in the game.
 struct Objective3Player
 {
     Entity* heldEntity;    // 0x00, the entity, while locksInput's count and the level's flags are raised for it
@@ -398,7 +398,7 @@ struct Objective3 : Objective
     uint8_t unk179[3];
     Objective3Player players[8]; // 0x17C, per player value
 };
-// An object kind 4 follows, 68 bytes on the Xbox.
+// An object kind 4 follows, 68 bytes in the game.
 struct Objective4Entry
 {
     WorldObject7FC* object;    // 0x00, null once removed
@@ -466,7 +466,7 @@ struct Objective6 : Objective
     int32_t score;           // 0x94, their points added up
     int32_t showsPoints;     // 0x98, set to pop the points up
 };
-// An object kind 7 watches and its height when the setup ran, 8 bytes on the Xbox.
+// An object kind 7 watches and its height when the setup ran, 8 bytes in the game.
 struct Objective7Entry
 {
     WorldObject7FC* object; // 0x00
@@ -508,7 +508,7 @@ struct Objective10 : Objective
     int32_t targetCount;    // 0x88, the count that completes it
     int32_t pointsPerBlock; // 0x8C, the points per block
 };
-// An object kind 11 watches, 8 bytes on the Xbox.
+// An object kind 11 watches, 8 bytes in the game.
 struct Objective11Entry
 {
     WorldEntityObject* object; // 0x00
@@ -589,9 +589,8 @@ struct Objective19 : Objective
 };
 struct Objective20 : Objective
 {
-    ScriptCondition condition; // 0x80, type 16; its firstArg is an object type
+    ScriptCondition condition; // 0x80, type 16; its firstArg is an object type, its fourthArg the start's queued copy
     int32_t objectIndicator;   // 0x9C, a name id
-    ScriptCondition* queuedCondition; // the start's queued copy; the Xbox keeps it over condition's fourthArg, at 0x98
 };
 struct Objective21 : Objective
 {
@@ -615,7 +614,7 @@ struct Objective22 : Objective
     RegionWalls* regionTexture; // 0x8C, the region's texture, or null
     float totals[8]; // 0x90, per player value: the ride's skidLength added up in the region
 };
-// A vehicle kind 23 watches, 8 bytes on the Xbox.
+// A vehicle kind 23 watches, 8 bytes in the game.
 struct Objective23Entry
 {
     Entity* vehicle;    // 0x00
@@ -627,7 +626,7 @@ struct Objective23 : Objective
     RegionWalls* regionTexture; // 0x84, its region's texture, or null
     InlineArray vehicles;       // 0x88, Objective23Entry each
 };
-// A point of kind 24's path, 32 bytes on the Xbox, from a chain of elements.
+// A point of kind 24's path, 32 bytes in the game, from a chain of elements.
 struct Objective24Point
 {
     Vec4 position;         // 0x00, its element's position
@@ -635,7 +634,7 @@ struct Objective24Point
     float radiusScale;     // 0x14, the region's radius scale here
     uint32_t nextPoint; // 0x18, the next point's index
 };
-// Kind 24's per player value, 48 bytes on the Xbox.
+// Kind 24's per player value, 48 bytes in the game.
 struct Objective24Player
 {
     Vec4 effectSize;        // 0x00, (half the length of the box max's x and z, its y, the same, 0)
@@ -701,7 +700,7 @@ struct Objective27 : Objective
 {
     int32_t stopsTime; // 0x80, what the start puts in the level's clockStopped
 };
-// A player value's lives in kind 28, 8 bytes on the Xbox.
+// A player value's lives in kind 28, 8 bytes in the game.
 struct Objective28Lives
 {
     int32_t count;        // 0x00, the count
@@ -756,7 +755,7 @@ struct Objective32 : Objective
     uint8_t unk96[2];
     WorldLevel* gameLevel; // 0x98, the level
 };
-// An object kind 33 watches, 8 bytes on the Xbox.
+// An object kind 33 watches, 8 bytes in the game.
 struct Objective33Entry
 {
     WorldEntityObject* object; // 0x00
@@ -769,7 +768,7 @@ struct Objective33 : Objective
     InlineArray objects;   // 0x84, Objective33Entry each
     uint64_t startTime;    // 0x98, the game clock at the start
 };
-// An entity kind 34 holds in place, 48 bytes on the Xbox.
+// An entity kind 34 holds in place, 48 bytes in the game.
 struct Objective34Entry
 {
     Entity* entity; // 0x00
@@ -1164,7 +1163,7 @@ void FnTable82100A40_3_helper(Objective3* objective, Array* objects, float score
         player.heldEntity = nullptr;
 }
 
-// objMsgId_Banjo_Challenge_CanCheckObjectsDistance, 8 bytes on the Xbox.
+// objMsgId_Banjo_Challenge_CanCheckObjectsDistance, 8 bytes in the game.
 struct CanCheckDistanceMessage : WorldMessage
 {
     int32_t canCheck; // 0x04, set by the objects that can
@@ -1416,10 +1415,10 @@ int32_t FnTable82100A40_8(WorldLevel* level, Group* group, uint32_t index, int32
     objective->indicators = CreateSet(objective);
     objective->vehicleAsset = Word(record, 0x14);
     objective->blocks = blocks;
-    // The Xbox counts the blocks without checking that there were elements to make them.
     objective->pointsEach = Word(record, 0x1C);
     objective->blockIndicator = name;
-    objective->blockCount = blocks ? static_cast<int32_t>(Array_Count(blocks)) : 0;
+    // Counted without checking that there were elements to make them.
+    objective->blockCount = static_cast<int32_t>(Array_Count(blocks));
     return 1;
 }
 
@@ -1790,7 +1789,7 @@ void FnTable82100A40_24_helper(Objective24* objective, int32_t region, const Ass
     }
     objective->regionIndicator = type;
     objective->indicators = CreateSet(objective);
-    InlineArray_Init(&objective->path, sizeof(Objective24Point), 10, 0); // 32 bytes on the Xbox
+    InlineArray_Init(&objective->path, sizeof(Objective24Point), 10, 0); // 32 bytes in the game
     if (element)
     {
         const LevelElementLists* const lists = world->elementLists;
@@ -1930,14 +1929,14 @@ int32_t FnTable82100A40_27(WorldLevel*, Group* group, uint32_t index, int32_t, c
 constexpr int32_t kBrawlObjectType = 385;
 
 // 0x823DD878. Spawns the asset in a cylinder region, keeps the objects of type 385 and frees the list.
-// The Xbox reads the region's type even when none has the id.
+// The region's type is read even when none has the id.
 void FnTable82100A40_28_helper(Objective28* objective, uint16_t region, const AssetId* asset, int32_t outsideDamage,
                                int32_t damageInterval, int32_t lives, bool raise, int32_t step, bool count, bool fail,
                                bool wrecksDestroyed, Array* objects, const AssetId* indicator, const AssetId* indicator2)
 {
     GameWorld* const world = objective->world;
     objective->region = FindShape(world, region);
-    if (!*asset || !objective->region || objective->region->type)
+    if (!*asset || objective->region->type)
         objective->avatar = nullptr;
     else
         objective->avatar = FnTable82100A40_shared(world, objective->region, asset, nullptr, nullptr);
@@ -2547,7 +2546,7 @@ void Unreferenced_823E72C8(Objective* base, Profile* player, int32_t* out)
     out[Team(base, player)] = 0;
 }
 
-// The kinds whose score is their count at 0x90 or 0x94; each kind gets its own copy for its native layout.
+// The kinds whose score is their count at 0x90 or 0x94; one function serves every kind with the same offset.
 // 0x821B4398
 template <typename T>
 int32_t Object_GetField94(Objective* base, Profile*)
@@ -2929,7 +2928,7 @@ int32_t Unreferenced_823E7728(Objective* base, int32_t, GameWorld* world, Entity
     const Array* const conditions = *Conditions(world);
     for (const uint8_t* it = conditions->begin; it < conditions->end; it += conditions->elementSize)
     {
-        if (reinterpret_cast<const ScriptCondition*>(it) == objective->queuedCondition)
+        if (Caff_Address(it) == objective->condition.fourthArg.u)
             return 0;
     }
     if (objective->indicators && objective->objectIndicator)
@@ -2947,7 +2946,8 @@ void Unreferenced_823E7820(Objective* base)
 {
     auto* const objective = static_cast<Objective20*>(base);
     GameWorld* const world = objective->world;
-    objective->queuedCondition = static_cast<ScriptCondition*>(ScriptCommand_util_82399A78(Conditions(world), &objective->condition));
+    objective->condition.fourthArg.u =
+        Caff_Address(ScriptCommand_util_82399A78(Conditions(world), &objective->condition));
     if (!objective->objectIndicator || !objective->indicators)
         return;
     WorldObject7FC* const object = FindObjectOfType(world, objective->condition.firstArg.i);
@@ -3022,14 +3022,14 @@ void Unreferenced_823D8FA0(Objective* base)
 }
 
 // Kind 38: done after staying still long enough inside the region.
-// 0x823E0AA8. The Xbox hands LevelShape_ContainsPoint a null region when none has the id.
+// 0x823E0AA8. Hands LevelShape_ContainsPoint a null region when none has the id.
 int32_t Unreferenced_823E0AA8(Objective* base, int32_t, GameWorld* world, Entity* entity, Profile* player,
                               float dt)
 {
     auto* const objective = static_cast<Objective38*>(base);
     const Vec4 position = entity->position;
     const LevelShape* const region = FindShape(world, objective->region);
-    if (region && LevelShape_ContainsPoint(&position, region))
+    if (LevelShape_ContainsPoint(&position, region))
     {
         const Vec4& velocity = entity->velocity;
         const float speed = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
@@ -3122,7 +3122,7 @@ int32_t Unreferenced_823E60E0(Objective* base, int32_t, GameWorld* world, Entity
 constexpr int32_t kPenaltyObjectType = 398;
 constexpr uint32_t kAchievement51 = 51;
 
-// 0x823E0EA8. A start record whose 0x2EC is above 0 turns them into a bonus; the Xbox reads it with no start record.
+// 0x823E0EA8. A start record whose 0x2EC is above 0 turns them into a bonus; it's read from null without one.
 void Group8221A350_823E0EA8(const Objective29* objective, int32_t count, float points)
 {
     WorldLevel* const level = objective->world->level;
@@ -3130,7 +3130,9 @@ void Group8221A350_823E0EA8(const Objective29* objective, int32_t count, float p
     const Record* start = level->gameRecords;
     while (start && start->type != kRecordEnd && start->type != kRecordStart)
         start = NextRecord(start);
-    if (start && start->type == kRecordStart && Float(start, 0x2EC) > 0.0f)
+    if (start && start->type != kRecordStart)
+        start = nullptr;
+    if (Float(start, 0x2EC) > 0.0f)
         total = -total;
     level->addedTime += total;
     ForLocalPlayers([&](Profile* player) {
@@ -3372,13 +3374,11 @@ int32_t Unreferenced_823E3280(Objective* base, int32_t, GameWorld* world, Entity
     return 1;
 }
 
-// 0x823E33A8. The Xbox reads the list even when setup 8 found no elements to make one.
+// 0x823E33A8. Reads the list even when setup 8 found no elements to make one.
 void Unreferenced_823E33A8(Objective* base)
 {
     auto* const objective = static_cast<Objective8*>(base);
     objective->attachedCount = 0;
-    if (!objective->blocks)
-        return;
     for (auto** it = Begin<VehicleBlock>(objective->blocks); it < End<VehicleBlock>(objective->blocks);
          ++it)
     {
@@ -3764,12 +3764,10 @@ Vec4 RegionMark(const LevelShape* region)
     return region->type <= 2 ? region->center : Vec4{};
 }
 
-// 0x823E6428. The Xbox reads the region even when none has the id.
+// 0x823E6428. Reads the region even when none has the id.
 void Unreferenced_helper_823E6428(const Objective22* objective)
 {
     const LevelShape* const region = objective->region ? FindShape(objective->world, objective->region) : nullptr;
-    if (!region)
-        return;
     const Vec4 position = RegionMark(region);
     ForLocalPlayers([&](Profile* player) {
         HudIndicators_Remove(objective->indicators, player, nullptr, &position);
@@ -3918,8 +3916,10 @@ Profile* ContactPlayer(Entity* toucher)
     const Entity_1220* part = toucher->parts;
     while (part < toucher->partsEnd && part->kind != 2)
         ++part;
-    // The Xbox reads past a null part when the entity has none of kind 2.
-    const Entity* const owner = part < toucher->partsEnd && part->block ? part->block->firstRider : nullptr;
+    // Read from a null part when the entity has none of kind 2.
+    if (part >= toucher->partsEnd)
+        part = nullptr;
+    const Entity* const owner = part->block ? part->block->firstRider : nullptr;
     if (owner)
         return NetObj_IsLocal(owner->netObject) ? owner->player : nullptr;
     Profile* const rider = toucher->ownerPlayer;
@@ -4214,7 +4214,7 @@ void ReleaseHold(Objective32* objective)
     objective->releasedHold = 1;
 }
 
-// 0x823DFCD0. The Xbox writes the seat's ejectsRider without checking that the player has one.
+// 0x823DFCD0. Writes the seat's ejectsRider without checking that the player has one.
 int32_t Unreferenced_823DFCD0(Objective* base, int32_t, GameWorld*, Entity* entity, Profile* player, float)
 {
     auto* const objective = static_cast<Objective32*>(base);
@@ -4256,8 +4256,7 @@ int32_t Unreferenced_823DFCD0(Objective* base, int32_t, GameWorld*, Entity* enti
             }
             else if (entity->ride)
             {
-                if (seat)
-                    seat->ejectsRider = 1;
+                seat->ejectsRider = 1;
             }
             else if (IsLocal(vehicle))
                 banjoactorNetObjVDTStateDriveVehicle_util_825F6540(vehicle, entity, placed.seatKind, nullptr, 1);
@@ -4482,7 +4481,7 @@ int32_t Unreferenced_823DD138(Objective* base, int32_t, GameWorld* world, Entity
     return lives.count ? 0 : 2;
 }
 
-// 0x823DD288. The Xbox doesn't check that each object has a net object.
+// 0x823DD288. The objects aren't checked for having a net object.
 void Unreferenced_823DD288(Objective* base)
 {
     auto* const objective = static_cast<Objective28*>(base);
@@ -4492,8 +4491,6 @@ void Unreferenced_823DD288(Objective* base)
          ++it)
     {
         MultiplayerObject* const net = (*it)->netObject;
-        if (!net)
-            continue;
         net->creditsKiller = 1;
         net->keptInRegion = 1;
         net->outsideTime = 0;
@@ -4635,7 +4632,7 @@ void InlineArray_Free_thunk_823E0218(Objective* base)
 // 0x823E00D8
 void InlineArray_Init_thunk_823E00D8(Objective* base)
 {
-    InlineArray_Init(&static_cast<Objective34*>(base)->objects, sizeof(Objective34Entry), 8, 0); // 48 bytes on the Xbox
+    InlineArray_Init(&static_cast<Objective34*>(base)->objects, sizeof(Objective34Entry), 8, 0); // 48 bytes in the game
 }
 
 // Sets the fields an entity is held at its position and rotation with.
@@ -4952,8 +4949,8 @@ int32_t UsesStr_fxEffectMPVehicleGainingPoints(Objective* base, int32_t, GameWor
 }
 
 // 0x823E19C0. Puts the region and avatar at the current point, lets the avatar go, adds the local players'
-// indicators and starts the clock. The Xbox leaves the indicator's position unset for shapes of type 3 and up, and
-// doesn't check the avatar.
+// indicators and starts the clock. The indicator's position is left unset for shapes of type 3 and up, and the
+// avatar isn't checked before it's moved.
 void Unreferenced_823E19C0(Objective* base)
 {
     auto* const objective = static_cast<Objective24*>(base);
@@ -4962,11 +4959,8 @@ void Unreferenced_823E19C0(Objective* base)
     {
         const Objective24Point& point = InlineArray_Begin<Objective24Point>(path)[objective->lastPoint];
         objective->region->center = point.position;
-        if (Entity* const avatar = objective->avatar)
-        {
-            PlaceEntity(avatar, point.position);
-            Common_util_82217AC8(avatar);
-        }
+        PlaceEntity(objective->avatar, point.position);
+        Common_util_82217AC8(objective->avatar);
     }
     if (Entity* const avatar = objective->avatar)
     {
@@ -4975,7 +4969,7 @@ void Unreferenced_823E19C0(Objective* base)
     }
     if (objective->regionIndicator && objective->indicators)
     {
-        Vec4 position{0.0f, 0.0f, 0.0f, 0.0f};
+        Vec4 position;
         if (objective->region->type <= 2)
             position = objective->region->center;
         for (uint32_t slot = 0; slot < 2; ++slot)
@@ -5153,7 +5147,7 @@ int32_t Unreferenced_823E34A8(Objective* base, int32_t, GameWorld* world, Entity
         else
         {
             if (objective->resetsGroups)
-                Unreferenced_helper_824FCBB8(level, false, false); // inlined on the Xbox
+                Unreferenced_helper_824FCBB8(level, false, false); // inlined in the game
             level->gameRef = objective->elementGroups;
             Common_util_825424C8(world, nullptr, 0);
             WorldHook4_util_824FCA88(level);
@@ -5290,13 +5284,11 @@ void Unreferenced_823D9230(Objective* base, Profile* player, int32_t* out)
     out[Team(base, player)] = score;
 }
 
-// 0x823D9138. Marks each block for the local players with indicator blockIndicator. The Xbox reads the list even when
-// the setup found no blocks to make one.
+// 0x823D9138. Marks each block for the local players with indicator blockIndicator. Reads the list even when the
+// setup found no blocks to make one.
 void Unreferenced_823D9138(Objective* base)
 {
     auto* const objective = static_cast<Objective2*>(base);
-    if (!objective->blocks)
-        return;
     for (auto** it = Begin<VehicleBlock>(objective->blocks); it < End<VehicleBlock>(objective->blocks);
          ++it)
     {
@@ -5599,7 +5591,7 @@ void LowerFlags(Objective3* objective, Profile* player, Objective3Player& mine)
 }
 
 // 0x823DDCC0. Online only the objects the player controls count. Each out of the region scores by its speed, or
-// scoreRegion's best, once its slowTime passes slowTimeLimit; the Xbox doesn't check the gate, which can be gone.
+// scoreRegion's best, once its slowTime passes slowTimeLimit; the gate isn't checked, and it can be gone.
 int32_t Unreferenced_823DDCC0(Objective* base, int32_t, GameWorld*, Entity* entity, Profile* player, float dt)
 {
     auto* const objective = static_cast<Objective3*>(base);
@@ -5642,7 +5634,7 @@ int32_t Unreferenced_823DDCC0(Objective* base, int32_t, GameWorld*, Entity* enti
             auto* const object = reinterpret_cast<Entity*>(it->object);
             ++counted;
             const Vec4 position = object->position;
-            if (!it->passedGate && objective->gate)
+            if (!it->passedGate)
                 Unreferenced_helper_823DEB80(objective, objective->gate, &position, it);
             if (objective->region)
             {
@@ -5768,21 +5760,22 @@ int32_t Unreferenced_823DDCC0(Objective* base, int32_t, GameWorld*, Entity* enti
     return mine.score < objective->targetScore ? 2 : 1;
 }
 
-// Lets the region texture go, clears the level's per player flags and lets the players' entities go. Only the
-// Xbox's free checks the level.
-void ReleaseKind3(Objective3* objective)
+// Clears the level's per player flags.
+void ClearPlayerFlags(Objective3* objective)
 {
-    ReleaseTexture(objective->regionTexture);
-    if (WorldLevel* const level = objective->level)
+    WorldLevel* const level = objective->level;
+    std::fill(std::begin(level->playerEndlessResources), std::end(level->playerEndlessResources), uint8_t{0});
+    level->endlessResources = 0;
+    if (objective->unk164)
     {
-        std::fill(std::begin(level->playerEndlessResources), std::end(level->playerEndlessResources), uint8_t{0});
-        level->endlessResources = 0;
-        if (objective->unk164)
-        {
-            std::fill(std::begin(level->playerFlightBlocked), std::end(level->playerFlightBlocked), uint8_t{0});
-            level->flightBlocked = 0;
-        }
+        std::fill(std::begin(level->playerFlightBlocked), std::end(level->playerFlightBlocked), uint8_t{0});
+        level->flightBlocked = 0;
     }
+}
+
+// Lets the players' entities go.
+void ReleaseHeldEntities(Objective3* objective)
+{
     for (Objective3Player& player : objective->players)
     {
         if (!player.heldEntity)
@@ -5818,7 +5811,10 @@ void ReleaseTextures(Objective3* objective)
 void Unreferenced_823DE330(Objective* base)
 {
     auto* const objective = static_cast<Objective3*>(base);
-    ReleaseKind3(objective);
+    ReleaseTexture(objective->regionTexture);
+    if (objective->level)
+        ClearPlayerFlags(objective);
+    ReleaseHeldEntities(objective);
     InlineArray_Free(&objective->scoredRegions);
     ReleaseTextures(objective);
     if (objective->objects)
@@ -5924,11 +5920,13 @@ void Unreferenced_823DE4B8(Objective* base)
     }
 }
 
-// 0x823DE738
+// 0x823DE738. Doesn't check the level, as the free does.
 void Unreferenced_823DE738(Objective* base)
 {
     auto* const objective = static_cast<Objective3*>(base);
-    ReleaseKind3(objective);
+    ReleaseTexture(objective->regionTexture);
+    ClearPlayerFlags(objective);
+    ReleaseHeldEntities(objective);
     ReleaseHolograms(objective);
     ReleaseTextures(objective);
 }
@@ -5972,7 +5970,7 @@ void Unreferenced_823DE870(Objective* base, const WorldMessage* message)
 
 // Kind 4: each object counts for a player while it's in the region, or out of it; online a side state on the game
 // object and the objects' creators decide whose it is.
-// objMsgId_Avatar_SetGlow, 28 bytes on the Xbox.
+// objMsgId_Avatar_SetGlow, 28 bytes in the game.
 struct GlowMessage : WorldMessage
 {
     uint32_t colour; // 0x04, the colour
@@ -5982,14 +5980,14 @@ struct GlowMessage : WorldMessage
     int32_t once;    // 0x14
     float strength;  // 0x18
 };
-// objMsgId_Object_GetVelocity, 32 bytes on the Xbox.
+// objMsgId_Object_GetVelocity, 32 bytes in the game.
 struct VelocityMessage : WorldMessage
 {
     uint8_t unk04[0xC];
     Vec4 velocity; // 0x10, the velocity
 };
 using CollectedMessage = WorldMessageCollectedObject;
-// objMsgId_Object_GetGameRef, 8 bytes on the Xbox.
+// objMsgId_Object_GetGameRef, 8 bytes in the game.
 struct GameRefMessage : WorldMessage
 {
     uint32_t elementMask; // 0x04, bits matched against the level's gameRef
@@ -6000,18 +5998,18 @@ struct CreatorMessage : WorldMessage
     Profile* player; // 0x04
     int32_t unk08;   // 0x08, avatar_HandleMessage sets it
 };
-// objMsgId_Banjo_Challenge_BeginCollecting, 12 bytes on the Xbox.
+// objMsgId_Banjo_Challenge_BeginCollecting, 12 bytes in the game.
 struct BeginCollectingMessage : WorldMessage
 {
     int32_t regionIndicator;     // 0x04, the region's indicator type
     HudIndicatorSet* indicators; // 0x08, the objective's indicators
 };
-// objMsgId_Banjo_Scene_DetachAvatar, 8 bytes on the Xbox.
+// objMsgId_Banjo_Scene_DetachAvatar, 8 bytes in the game.
 struct DetachAvatarMessage : WorldMessage
 {
     WorldObject7FC* object; // 0x04
 };
-// objMsgId_Banjo_Challenge_MultiPlayerGetLastContactID, 12 bytes on the Xbox.
+// objMsgId_Banjo_Challenge_MultiPlayerGetLastContactID, 12 bytes in the game.
 struct LastContactMessage : WorldMessage
 {
     uint8_t hasAnswer; // 0x04, set by an object that answers
@@ -6619,7 +6617,7 @@ void Unreferenced_823DA1B8(Objective* base, Profile* player, int32_t* out)
 }
 
 // 0x823DB090. Follows an object with flag 1 or 2 whose game ref shares a bit with the level's gameRef, marking it
-// for the local players. The Xbox leaves the new entry's outsideSince unset; the port clears it.
+// for the local players. The new entry's outsideSince is left unset.
 void Unreferenced_helper_823DB090(Objective4* objective, WorldObject7FC* object)
 {
     if (!(object->typeBits & 3))
@@ -6639,7 +6637,6 @@ void Unreferenced_helper_823DB090(Objective4* objective, WorldObject7FC* object)
         entry->points[i] = 0;
     }
     entry->collector = -1;
-    entry->outsideSince = 0;
     if (!objective->objectIndicator || !objective->indicators)
         return;
     const int32_t type = Unreferenced_shared_823DB678(objective, entry);
@@ -6789,19 +6786,19 @@ void Unreferenced_823D9EC8(Objective* base, const WorldMessage* message)
 }
 
 // Kind 1: each player passes the points in order over the laps, then gets timeAfterDone before the result counts.
-// objMsgId_Banjo_Challenge_CheckpointPassed, 16 bytes on the Xbox.
+// objMsgId_Banjo_Challenge_CheckpointPassed, 16 bytes in the game.
 struct CheckpointMessage : WorldMessage
 {
     uint16_t elementId; // 0x04, the point's element
     int32_t lap;        // 0x08, the lap, from 1
     Objective1* sender; // 0x0C, the objective that sent it
 };
-// objMsgId_Avatar_BeingHidden and objMsgId_Banjo_Avatar_Gate_FadeOut, 8 bytes on the Xbox.
+// objMsgId_Avatar_BeingHidden and objMsgId_Banjo_Avatar_Gate_FadeOut, 8 bytes in the game.
 struct SlotMessage : WorldMessage
 {
     int32_t slot; // 0x04, the player slot
 };
-// objMsgId_Actor_MoodReaction, 16 bytes on the Xbox.
+// objMsgId_Actor_MoodReaction, 16 bytes in the game.
 struct MoodMessage : WorldMessage
 {
     int32_t mood; // 0x04
@@ -7561,9 +7558,8 @@ void Unreferenced_823E42D0(Objective* base)
             Entity* const entity =
                 level->playerEntities ? level->playerEntities[Session_LookupPlayerValue(g_session.players[i])] : nullptr;
             Common_util_8227E2C0(entity->mind, objective->path);
-            // The Xbox sets it without checking there's a path.
-            if (WorldPathFollower* const block = entity->mind->pathFollower)
-                block->isRanked = 1;
+            // Set without checking there's a path.
+            entity->mind->pathFollower->isRanked = 1;
         }
         return;
     }
@@ -7651,8 +7647,8 @@ void UsesStr_aid_challenge_banjoxdlc_carpark_act1_gam_823E4778(Objective* base, 
 }
 } // namespace
 
-// Slots: init, update, free, score, pair, event, start, stop, message, size. The size is the native struct's; the
-// Xbox's sizes run from 0x90 to 0x2C0.
+// Slots: init, update, free, score, pair, event, start, stop, message, size. The sizes run from 0x90 to
+// 0x2C0 in the game.
 const ObjectiveKind kObjectiveKinds[41] = { // 0x821031B8
     {Nothing, DataRef_821031BC, DataRef_821031C0, DataRef_821031C4, DataRef_821031C8, NothingEvent, DataRef_821031D0,
      DataRef_821031D4, DataRef_821031D8, sizeof(Objective0)},

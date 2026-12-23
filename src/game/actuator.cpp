@@ -3,7 +3,6 @@
 #include <cmath>
 #include <new>
 
-#include "core/frame_timer.h"
 #include "core/thread_context.h"
 #include "core/vector_constants.h"
 #include "game/entity_math.h"

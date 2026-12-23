@@ -56,7 +56,6 @@
 #include "game/worlds.h"
 #include "libraries/havok.h"
 #include "libraries/path_engine.h"
-#include "physics/constraint_data.h"
 
 // 0x8254B3C0. The blocks' grid extent, the origin included, plus one cell each way; w comes out 1.
 void Group8254B3C0(const VehicleBlueprint* blueprint, Vec4* out)
@@ -119,7 +118,7 @@ bool VehicleBlueprint_GetNameOrCreateNew(const AssetId* blueprint, char16_t* out
     return true;
 }
 
-// 0x8254B8C0. Without a blueprint the Xbox zeroes only the first four floats and the block count.
+// 0x8254B8C0. Without a blueprint only the first four floats and the block count are zeroed.
 void UsesStr_Create_New_helper_8254B8C0(const VehicleBlueprint* blueprint, float* topSpeed, float* fuelCapacity, float* ammoCapacity,
                                         float* weight, float* averageBlockHealth, int32_t* blocks,
                                         int32_t* isConnected)
@@ -196,7 +195,7 @@ Entity* FnTable821007C8_util_8254CB50(VehicleSpawner* spawn)
 }
 
 // 0x8254CBB0. Spawns a vehicle from a copy of the vehicle_params asset set up from the spawner.
-// The Xbox doesn't check that Object_Create made one before setting its unk1484 and ownerPlayer.
+// Nothing checks that Object_Create made one before its unk1484 and ownerPlayer are set.
 Entity* UsesStr_vehicle_params(const VehicleSpawner* spawn)
 {
     AssetId id;
@@ -228,11 +227,8 @@ Entity* UsesStr_vehicle_params(const VehicleSpawner* spawn)
     auto* const vehicle =
         reinterpret_cast<Entity*>(Object_Create(ObjectTypes_Find(ObjCreateParams_ClassName(params)), params, nullptr));
     Mem_Free(params);
-    if (vehicle)
-    {
-        vehicle->unk1484 = 1;
-        vehicle->ownerPlayer = spawn->player;
-    }
+    vehicle->unk1484 = 1;
+    vehicle->ownerPlayer = spawn->player;
     return vehicle;
 }
 
@@ -242,12 +238,10 @@ Entity* SingleBlockSpawner::vf1()
 }
 
 // 0x8254CD78. Spawns the vehicle with a grid just big enough for the turned block, adds the block at its origin,
-// then places the vehicle. The Xbox doesn't check that a vehicle was made.
+// then places the vehicle. Nothing checks that a vehicle was made.
 Entity* FnTable82100A40_util_8254CD78(SingleBlockSpawner* spawn)
 {
     Entity* const vehicle = UsesStr_vehicle_params(spawn);
-    if (!vehicle)
-        return nullptr;
     const uint32_t origin = 0;
     uint32_t min = spawn->block->boxMin;
     uint32_t max = spawn->block->boxMax;
@@ -516,7 +510,7 @@ const uint32_t* vehicleBlock_util_822D6250(const uint32_t* data, int32_t section
 }
 
 // 0x8254DE18. Each block's cell bounds, from its asset's section 1, turned and moved to its place; the size takes
-// in the origin. A block asset without the data keeps the bounds of the block before (uninitialised on the Xbox).
+// in the origin. A block asset without the data keeps the bounds of the block before, never set for the first block.
 uint32_t Common_util_helper_8254DE18(const VehicleBlueprintBlock* blocks, int32_t count)
 {
     constexpr uint32_t kOffsetBlockId = 0x88;    // the block asset's own id, set here
@@ -849,15 +843,14 @@ uint32_t WithFlag(uint32_t flags, uint32_t flag, bool set)
 
 constexpr int32_t kConstraintMemoryClass = 44;
 
-// The constraint data a vehicle's breakable constraint wraps; vtable 0x8200474C, 0xD0 bytes on the Xbox.
+// The constraint data a vehicle's breakable constraint wraps; vtable 0x8200474C, 0xD0 bytes in the game.
 // Its atoms: local transforms (type 2) at 0x10, an angular motor (type 18) at 0xA0, an angular limit (type 14) at 0xB4.
-class VehicleConstraintData final : public physics::AngularDriveData
+class VehicleConstraintData final : public HavokConstraintData
 {
 public:
     VehicleConstraintData();
     ~VehicleConstraintData() override;
     static void operator delete(void* p, std::size_t size);
-    physics::AngularDrive Drive() const override; // port-only: the atoms' values, for the native joint
     void vf5(int32_t unk, int32_t* out) override;
     void vf9(bool* out) override;
     void vf11(void* info) override;
@@ -935,16 +928,6 @@ void VehicleConstraintData::operator delete(void* p, std::size_t size)
     hkThreadMemory_deallocateChunk(t_havokThreadMemory, p, static_cast<int32_t>(size), kConstraintMemoryClass);
 }
 
-physics::AngularDrive VehicleConstraintData::Drive() const
-{
-    return physics::AngularDrive{Matrix44{{bodyAxes[0], bodyAxes[1], bodyAxes[2], bodyPivot}},
-                                 Matrix44{{otherAxes[0], otherAxes[1], otherAxes[2], otherPivot}},
-                                 motorIsEnabled != 0,
-                                 targetAngle,
-                                 static_cast<const physics::ConstraintMotor*>(motor),
-                                 physics::AxisLimit{limitIsEnabled != 0, minAngle, maxAngle, limitTauFactor}};
-}
-
 // 0x82345610
 void VehicleConstraintData::vf5(int32_t, int32_t* out)
 {
@@ -958,7 +941,7 @@ void VehicleConstraintData::vf9(bool* out)
     *out = false;
 }
 
-// 0x82345628. The atoms are 0xB4 bytes on the Xbox.
+// 0x82345628. The atoms are 0xB4 bytes in the game.
 void VehicleConstraintData::vf11(void* info)
 {
     hkpConstraintData_GetConstraintInfoFromAtoms(&transformsType, 0xB4, info);
@@ -986,7 +969,7 @@ bool EntryUsable(const Entity_18E8* entry, bool evenIfSuspended)
 
 constexpr int32_t kShapeMemoryClass = 39;
 
-// The list shape over a vehicle's blocks (vtable 0x82002B94, 0x80 bytes on the Xbox), with a value for each child.
+// The list shape over a vehicle's blocks (vtable 0x82002B94, 0x80 bytes in the game), with a value for each child.
 class VehicleListShape final : public HavokListShape
 {
 public:
@@ -1122,7 +1105,7 @@ bool Vehicle_util_825F84C8(Entity* vehicle)
 {
     const Vec4 up = HavokRigidBody_AxisY(vehicle->rigidBody);
     vehicle->unkC00_vec = up;
-    // The Xbox dots it with v40, taken as v72 (the y axis) like v40 | v72 elsewhere.
+    // The dot is with v40, which nothing sets; taken as v72 (the y axis), as v40 | v72 is elsewhere.
     if (!(up.y > 0.9f))
         return false;
     if ((vehicle->vehicleState & 0x40) || vehicle->unk36C || vehicle->isPickedUp || vehicle->editorCount > 0 ||
@@ -1162,7 +1145,7 @@ void Vehicle_GetClass_callback_helper_825F7970(Entity* vehicle, float dt)
 {
     constexpr uint32_t kFrozen = 0x400;
     constexpr uint32_t kStabiliserInWorld = 0x100000;
-    const float upright = Math_Cos_8221C298(20.0f); // in radians, as the Xbox has it
+    const float upright = Math_Cos_8221C298(20.0f); // in radians, though 20 looks meant as degrees
     const bool remote = !vehicle_core::IsLocal(vehicle) && vehicle->hasNetTransform;
     const bool held = (vehicle->vehicleState & kFrozen) || vehicle->isPickedUp || vehicle->editorCount > 0 || remote;
     if (held && (vehicle->vehicleState & kStabiliserInWorld))
@@ -1204,7 +1187,7 @@ void Vehicle_GetClass_callback_helper_825F7970(Entity* vehicle, float dt)
     const Vec4 bodyUp = HavokRigidBody_AxisY(body);
     if (HavokBreakableConstraint_RuntimeByte(constraint, vehicle->breakableData))
     {
-        // The Xbox dots it with v40, taken as v72 (the y axis) like v40 | v72 elsewhere.
+        // The dot is with v40, which nothing sets; taken as v72 (the y axis), as v40 | v72 is elsewhere.
         if (!(bodyUp.y > upright))
             return;
         HavokBreakableConstraint_SetRuntimeByte(constraint, vehicle->breakableData, 0);
@@ -1389,7 +1372,7 @@ void Vehicle_BuildPhysicsBody(Entity* vehicle, GameWorld* world)
 // 0x825DA220. Has every block add its shapes, then holds them in a list shape and, past five, a MOPP tree over it.
 void Vehicle_BuildCollisionShape(Entity* vehicle)
 {
-    // The shapes are 4 bytes each on the Xbox.
+    // The shapes are 4 bytes each in the game.
     InlineArray_Init(&vehicle->newShapes, sizeof(HavokReferencedObject*), 1024, 0);
     InlineArray_Init(&vehicle->newShapeBlocks, sizeof(uint32_t), 1024, 0);
     InlineArray_Init(&vehicle->newShapeFlags, sizeof(int32_t), 1024, 0);
@@ -1401,7 +1384,6 @@ void Vehicle_BuildCollisionShape(Entity* vehicle)
     const bool isReplaying = script && script->isReplay;
     if (count)
     {
-        // 0x80 bytes on the Xbox.
         void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, sizeof(VehicleListShape), kShapeMemoryClass);
         auto* const list = new (memory)
             VehicleListShape(InlineArray_Begin<HavokReferencedObject*>(vehicle->newShapes),
@@ -1446,7 +1428,7 @@ HavokReferencedObject* Vehicle_CreateRigidBody(Entity* vehicle, float mass)
     Entity_C10Vehicle* const parts = &vehicle->massParts;
     HavokRigidBodyCinfo info;
     hkpRigidBodyCinfo_ctor(&info);
-    float ratio = 0.0f; // unset on the Xbox when there's no mass
+    float ratio = 0.0f; // the game leaves it unset, which shows when there's no mass
     Vehicle_util_helper_825F8930(parts, &parts->massProperties, &ratio);
     const LevelScript* const script = Level_CurrentScript();
     info.collisionFilterInfo = script && script->isReplay ? 29 : 7;
@@ -1722,7 +1704,7 @@ void Common_util_825DC3A0(Entity* vehicle, int32_t off)
 // avatar probe (with makesProbe) and RigidBodyPhysics action, then sets the probe's scale from unk620.
 void Vehicle_util_helper_825F7858(Entity* vehicle, VehicleBodyProbe* probe)
 {
-    probe->vf5(); // the Xbox passes 1, which it doesn't read
+    probe->vf5(); // called with a 1 it doesn't read
     RigidBodyProbeEntry* const begin = InlineArray_Begin<RigidBodyProbeEntry>(probe->shapeEntries);
     RigidBodyProbeEntry* const end = InlineArray_End<RigidBodyProbeEntry>(probe->shapeEntries);
     if (begin && end)
@@ -1731,15 +1713,16 @@ void Vehicle_util_helper_825F7858(Entity* vehicle, VehicleBodyProbe* probe)
         {
             if (entry->id <= -1 || entry->openFaceCount <= 0)
                 continue;
+            VehicleBlock* found = nullptr; // written through even when no block matches
             for (Entity_1498* block = vehicle->blocks; block < vehicle->blocksEnd; ++block)
             {
                 if (block->block->id == entry->id)
                 {
-                    block->block->flags |= 0x2000;
+                    found = block->block;
                     break;
                 }
             }
-            // The Xbox writes through null when no block matches.
+            found->flags |= 0x2000;
         }
     }
     if (void* const body = vehicle->rigidBody)
@@ -2057,7 +2040,7 @@ const BlockLimitEntry* NextLimit(const BlockLimitEntry* entry)
 }
 } // namespace
 
-// 0x8250FB90. The Xbox passes the address of the level's world.
+// 0x8250FB90. The game passes the address of the level's world.
 bool UsesStr_Create_New_helper_8250FB90(WorldLevel* level, const VehicleBlueprint* blueprint, int32_t* under)
 {
     *under = 0;
@@ -2107,7 +2090,7 @@ bool UsesStr_Create_New_helper_8250FB90(WorldLevel* level, const VehicleBlueprin
 }
 
 // 0x8250FD28. Past a category's limit, past the most blocks kept, and then the most valuable first until enough
-// value comes off. Nothing in split screen or without the limits; the Xbox passes the address of the level's world.
+// value comes off. Nothing in split screen or without the limits; the game passes the address of the level's world.
 void Common_util_helper_8250FD28(WorldLevel* level, const VehicleBlueprint* blueprint, int32_t* removed)
 {
     const int32_t count = blueprint->blockCount;
@@ -2121,7 +2104,7 @@ void Common_util_helper_8250FD28(WorldLevel* level, const VehicleBlueprint* blue
     int32_t removedCount = 0;
     float removedValue = 0.0f;
     float cap = 0.0f;
-    float values[0x3F0 / sizeof(float)]; // the Xbox's stack array
+    float values[0x3F0 / sizeof(float)];
     std::memset(values, 0, count * sizeof(float));
     if (limits->limitsWeight)
     {
@@ -2175,7 +2158,6 @@ void Common_util_helper_8250FD28(WorldLevel* level, const VehicleBlueprint* blue
         }
     }
 
-    // The Xbox reads an uninitialised word for the most blocks when limitsBlockCount is clear, then doesn't use it.
     if (limits->limitsBlockCount)
     {
         const int32_t excess = count - limits->maxBlockCount;
@@ -2199,7 +2181,7 @@ void Common_util_helper_8250FD28(WorldLevel* level, const VehicleBlueprint* blue
         int32_t index;
         float value;
     };
-    Pair pairs[0x7F0 / sizeof(Pair)]; // the Xbox's stack array
+    Pair pairs[0x7F0 / sizeof(Pair)];
     for (int32_t i = 0; i < count; ++i)
         pairs[i] = Pair{i, BlockValue(&blocks[i])};
     std::qsort(pairs, count, sizeof(Pair), Sort_CompareFloatAt4Descending);
@@ -2227,7 +2209,7 @@ Entity* Common_util_8254CEF0(BlueprintSpawner* spawn)
         return nullptr;
     VehicleBlueprint_GetDisplayName(blueprint, vehicle->displayName, 64);
     VehicleBlockGrid_Resize(&vehicle->blockGrid, Common_util_helper_8254DE18(blueprint->blocks, count));
-    int32_t removed[0x110]; // 0x440 bytes on the Xbox's stack
+    int32_t removed[0x110];
     Common_util_helper_8250FD28(level, blueprint, removed);
     for (int32_t i = 0; i < count; ++i)
     {
@@ -2393,12 +2375,10 @@ Entity* SplitVehicleSpawner::vf1()
 }
 
 // 0x8254CCE8. A grid sized to the blocks, each added at its own cell and turn; those that can't go are let go.
-// The Xbox doesn't check that a vehicle was made.
+// Nothing checks that a vehicle was made.
 Entity* VehicleNetObj_util_8254CCE8(SplitVehicleSpawner* spawn)
 {
     Entity* const vehicle = UsesStr_vehicle_params(spawn);
-    if (!vehicle)
-        return nullptr;
     VehicleBlockGrid_Resize(&vehicle->blockGrid, VehicleNetObj_util_helper(spawn->blocks));
     const Array* const blocks = spawn->blocks;
     for (const uint8_t* it = blocks->begin; it < blocks->end; it += blocks->elementSize)
@@ -2417,7 +2397,7 @@ Entity* NetVehicleSpawner::vf1()
 }
 
 // 0x8254D498. Like UsesStr_vehicle_params with fewer of the spawner's fields, and the net object passed on.
-// The Xbox doesn't check that Object_Create made one.
+// Nothing checks that Object_Create made one.
 Entity* UsesStr_vehicle_params_8254D498(NetVehicleSpawner* spawn)
 {
     MultiplayerObject* const net = spawn->netObject;
@@ -2437,8 +2417,6 @@ Entity* UsesStr_vehicle_params_8254D498(NetVehicleSpawner* spawn)
     auto* const vehicle =
         reinterpret_cast<Entity*>(Object_Create(ObjectTypes_Find(ObjCreateParams_ClassName(params)), params, net));
     Mem_Free(params);
-    if (!vehicle)
-        return nullptr;
     vehicle->ownerPlayer = spawn->player;
     Common_util_8254E9B0(vehicle, spawn->position, spawn->isRaised, spawn->isCentred);
     vehicle->spawnBlueprintId = spawn->blueprintId;
@@ -2479,7 +2457,7 @@ Entity* WorldHook1_callback_8254DC28(Cutscene* cutscene, GameWorld* world, int32
     return spawn.vf1();
 }
 
-// 0x824FAD28. The Xbox doesn't check that a vehicle was made before reading its missingBlocksFrames.
+// 0x824FAD28. Nothing checks that a vehicle was made before its missingBlocksFrames is read.
 Entity* Common_util_helper_824FAD28(GameWorld* world, Profile* player, const AssetId* blueprint,
                                     const Vec4* position, const Vec4* rotation, int32_t driver, int32_t secondRider,
                                     int32_t passenger, int32_t gameRef, bool staysAfterGame, int32_t typeBits, uint16_t elementId)
@@ -2490,7 +2468,7 @@ Entity* Common_util_helper_824FAD28(GameWorld* world, Profile* player, const Ass
     const auto* const data = static_cast<const VehicleBlueprint*>(asset);
     if (!data)
         return nullptr;
-    Array* models = Array_Create(sizeof(const VehicleBlueprintBlock*), 16); // 4-byte entries on the Xbox
+    Array* models = Array_Create(sizeof(const VehicleBlueprintBlock*), 16); // 4-byte entries in the game
     for (int32_t i = 0; i < data->blockCount; ++i)
     {
         const VehicleBlueprintBlock* const block = &data->blocks[i];
@@ -2568,7 +2546,7 @@ void Unlockables_GetBestGolfCart(AssetId* out)
     Asset_Release(asset);
 }
 
-// 0x8254FAC0. The Xbox doesn't check that Object_Create made one.
+// 0x8254FAC0. Nothing checks that Object_Create made one.
 VehicleBlock* VehicleBlock_CreateFromAsset(const AssetId* id, const uint32_t* colour, GameWorld* world,
                                                    uint32_t typeBits, uint8_t isRemote)
 {
@@ -2583,20 +2561,17 @@ VehicleBlock* VehicleBlock_CreateFromAsset(const AssetId* id, const uint32_t* co
     params->isRemote = isRemote;
     auto* const block = reinterpret_cast<VehicleBlock*>(
         Object_Create(ObjectTypes_Find(ObjCreateParams_ClassName(params)), params, nullptr));
-    if (block)
+    if (colour)
     {
-        if (colour)
-        {
-            block->colour = *colour;
-            block->drawFlags = static_cast<uint8_t>((block->drawFlags & 0x7F) | (block->assetColour != *colour ? 0x80 : 0));
-        }
-        else
-        {
-            block->drawFlags &= 0x7F;
-            block->colour = block->assetColour;
-        }
-        Color_UnpackArgb(block->colour, block->unpackedColour);
+        block->colour = *colour;
+        block->drawFlags = static_cast<uint8_t>((block->drawFlags & 0x7F) | (block->assetColour != *colour ? 0x80 : 0));
     }
+    else
+    {
+        block->drawFlags &= 0x7F;
+        block->colour = block->assetColour;
+    }
+    Color_UnpackArgb(block->colour, block->unpackedColour);
     Mem_Free(params);
     return block;
 }
@@ -2701,7 +2676,7 @@ void Vehicle_SetHealth(Entity* vehicle, float health)
     NamedAssets_Find("fxDisabledVehicleSmoke", &smoke);
     EffectSpawnBlock block;
     std::memset(&block, 0, sizeof(block));
-    // The Xbox's axis is v40 | v72; v40 isn't set, so it's taken as v72, the y axis.
+    // The axis is v40 | v72; nothing sets v40, so it's taken as v72, the y axis.
     const Vec4 up{kVecUnitY.x, kVecUnitY.y, kVecUnitY.z, kVecUnitY.w};
     block.axis = up;
     block.placementFlags[0] = 1;
@@ -2718,7 +2693,7 @@ void Vehicle_SetHealth(Entity* vehicle, float health)
             continue;
         const auto index =
             static_cast<int32_t>(RandomUnit() * static_cast<float>(static_cast<int32_t>(vehicle->blockCount)));
-        // The Xbox puts the w axis through the block's matrix at 0x50, which leaves its last row.
+        // The game puts the w axis through the block's matrix at 0x50, which leaves its last row.
         const Vec4& position = vehicle->blocks[index].block->localTransform.r[3];
         block.position = position;
         block.placedPosition = position;

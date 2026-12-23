@@ -1359,11 +1359,10 @@ void IngameView_HideFullViewport(App_50* owner, Profile* player)
     UIScene_CloseSceneHandle(view, &view->sceneIds[kGroup825B2AE8Holder], 0);
 }
 
-// 0x825559A0. The full viewport scene index for 0 to 18; the Xbox has no bound check.
+// 0x825559A0. The full viewport scene index for 0 to 18, without a bound check.
 int32_t ScriptCommand_FrontendB_helper_825559A0(uint32_t index)
 {
-    return index < std::size(kFullViewportSceneIndices) ? kFullViewportSceneIndices[index]
-                                                         : kFullViewportDefaultSceneIndex;
+    return kFullViewportSceneIndices[index];
 }
 
 // 0x82555850. Shows the full viewport scene for the index, 0x6B past 18, for the player.
@@ -1604,7 +1603,7 @@ void IngameView_ShowNotesDisplay(Profile* player, int32_t itemIcon, int32_t worl
                                    player, view->notesDisplayHideCount, &params, 0, 0);
 }
 
-// 0x825549E8. The Xbox doesn't check for an empty stack's entry either.
+// 0x825549E8
 void NotesDisplay_util(Profile* player, int32_t close)
 {
     App_50* const owner = g_app->layoutStack;
@@ -2422,7 +2421,7 @@ namespace
 constexpr int kEditorDisplay = 18; // IngameView::sceneIds index, 0x108
 constexpr int32_t kPreviewerSceneIndex = 65;
 
-// The scene behind the player's IngameView slot, without checking the stack; the Xbox looks it up and drops it.
+// The player's IngameView in the top stack entry, or null.
 IngameView* GarageView(Profile* player)
 {
     App_50* const owner = g_app->layoutStack;
@@ -2456,7 +2455,7 @@ UIScene* IngameView_GetEditorDisplayScene(App_50* owner, Profile* player)
     return ButtonMenuScene(owner, player, kEditorDisplay);
 }
 
-// Inlined in UsesStr_Container_EditorDisplay on the Xbox, which doesn't check for an empty stack here.
+// Inlined in UsesStr_Container_EditorDisplay, which doesn't check for an empty stack.
 void IngameView_OpenEditorDisplay(Profile* player)
 {
     App_50* const owner = g_app->layoutStack;

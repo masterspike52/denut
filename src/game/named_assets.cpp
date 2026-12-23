@@ -1,12 +1,12 @@
 #include "game/named_assets.h"
 
+#include <cstdio>
 #include <cstring>
 
 #include "core/io/file_requests.h"
 #include "core/io/file_streamer.h"
 #include "core/memory.h"
 #include "game/asset_bundle.h"
-#include "platform/platform.h"
 
 NamedAssetTable* g_namedAssetTables; // 0x82DF1CD8
 uint32_t g_demoFlag[3];              // 0x82E198A4
@@ -105,9 +105,9 @@ void GameAssetRefs_Load()
     // The flag asset is never released.
     if (const void* flag = Asset_Get(&demoFlag, 0))
         std::memcpy(g_demoFlag, flag, sizeof(g_demoFlag));
-    if (void* file = platform::FileOpen("GAME:\\isdemobuild", platform::FileMode::Read))
+    if (std::FILE* file = std::fopen("GAME:\\isdemobuild", "r"))
     {
-        platform::FileClose(file);
+        std::fclose(file);
         g_demoFlag[0] = 1;
     }
     if (g_demoFlag[0])

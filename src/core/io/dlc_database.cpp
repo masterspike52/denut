@@ -241,7 +241,7 @@ uint32_t DlcAssetLoader::Poll(FileManager*, IoResult* out)
 }
 
 // 0x82294200
-AssetState* DlcAssetLoader::CreateState(const AssetKey* key, uint32_t, void* memory)
+AssetState* DlcAssetLoader::CreateState(const AssetKey* key, uintptr_t, void* memory)
 {
     if (!memory)
         return nullptr;
@@ -258,7 +258,7 @@ void DlcAssetLoader::vf5()
 {
 }
 
-// 0x82294250. userData is the request's AssetRequestData; the Xbox returns 0, or 1627 when the fetch fails.
+// 0x82294250. userData is the request's AssetRequestData. Its result, 1627 when the fetch fails, is never read.
 void DlcAddTask::Start(int32_t, void* userData)
 {
     void* data = nullptr;
@@ -288,7 +288,7 @@ uint32_t DlcRemoveTask::Poll()
 }
 
 // 0x82293298. Drops a load's use of the live entry and of every orphan with the id; an orphan is freed at 0.
-// The Xbox does both, so a reloaded asset's release also counts against its removed copy.
+// It does both, so a reloaded asset's release also counts against its removed copy.
 void Class8210F1C4_vf1_helper(DlcDatabase* database, const AssetId* id)
 {
     if (DlcEntry* entry = FindEntry(database, id))

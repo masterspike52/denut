@@ -607,8 +607,8 @@ int32_t entityMindHuman_Slot7_helper_823A6B70(const Entity* entity, const Entity
     return 1;
 }
 
-// 0x825460D8. The points lie flat, 10 wide; one reached by a link is of type 2. The Xbox also takes a missing link,
-// and writes before the points when the first leaves by one.
+// 0x825460D8. The points lie flat, 10 wide; one reached by a link is of type 2. A missing link is read through
+// null, and the first point leaving by one writes before the path's points.
 void entityMindHuman_Slot7_helper_825460D8(WorldPath* path, const GameWorld* world,
                                            const InlineArray* list)
 {
@@ -637,17 +637,19 @@ void entityMindHuman_Slot7_helper_825460D8(WorldPath* path, const GameWorld* wor
         {
             point->type = 2;
             const InlineArray& links = world->navigation.links;
+            const NavigationLink* taken = nullptr;
             for (const auto* link = InlineArray_Begin<NavigationLink>(links); link < InlineArray_End<NavigationLink>(links);
                  ++link)
             {
-                if (link->connectionIndex != last->link)
-                    continue;
-                last->position = link->start;
-                current->position = link->end;
-                break;
+                if (link->connectionIndex == last->link)
+                {
+                    taken = link;
+                    break;
+                }
             }
-            if (i)
-                slot[-1]->position = last->position;
+            last->position = taken->start;
+            current->position = taken->end;
+            slot[-1]->position = last->position;
         }
 
         point->position = current->position;

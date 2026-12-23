@@ -9,7 +9,7 @@ struct Array;
 struct DrawContext;
 struct ModelInstance;
 
-// A block of equal segments the command buffers grow into, 20 bytes on the Xbox.
+// A block of equal segments the command buffers grow into, 20 bytes in the game.
 struct RenderMemoryBlock
 {
     int32_t kind;         // 0x00, the kind: 1 for the big segments

@@ -90,8 +90,8 @@ Vec4 TransformPoint(const Matrix44& m, const Vec4& p)
     return Add(Add(Add(Scale(m.r[0], p.x), Scale(m.r[1], p.y)), Scale(m.r[2], p.z)), m.r[3]);
 }
 
-// Sets side to the axis turned flat, normalized, and up to the axis across it. When the axis is vertical up is
-// left alone: the Xbox stores stale vector registers to both.
+// Sets side to the axis turned flat, normalized, and up to the axis across it. When the axis is vertical
+// the original stores stale vector registers to both.
 void Basis(const Vec4& axis, Vec4* side, Vec4* up)
 {
     *side = Vec4{-axis.z, 0.0f, axis.x, 0.0f};

@@ -51,7 +51,7 @@
 #include "game/worlds.h"
 #include "libraries/d3d.h"
 #include "libraries/havok.h"
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 void (*dword_82E0B5B8)(void* unk);
 
@@ -586,10 +586,10 @@ void FreeGrid(WorldGrid* grid)
         ScopedRecursiveLock scope(&grid->lock);
         Level_Destroy_helper_822D86F0(grid);
     }
-    RecursiveLock_Enter(&grid->lock, 0, platform::CurrentThreadId() + 1);
-    if (platform::Event* const event = grid->lock.event)
+    RecursiveLock_Enter(&grid->lock, 0, GetCurrentThreadId() + 1);
+    if (void* const event = grid->lock.event)
     {
-        platform::DestroyEvent(event);
+        CloseHandle(event);
         grid->lock.event = nullptr;
     }
     std::vector<void*>().swap(grid->nodeBlocks);

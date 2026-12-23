@@ -90,7 +90,7 @@ struct CueEvent41
 struct CueStopEvent
 {
     int32_t id;
-    const ReplayRecord* start; // 0x04, 32 bits on the Xbox
+    const ReplayRecord* start; // 0x04
 };
 
 // Record type 100's.
@@ -617,7 +617,7 @@ struct SliderValueRecord
     uint32_t id;
     int32_t slider;               // 0x04
     float value;                  // 0x08
-    const ReplayRecord* previous; // 0x0C, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x0C
     const ReplayRecord* next;     // 0x10
 };
 
@@ -626,7 +626,7 @@ struct VolumeRecord
 {
     uint32_t id;
     float value;                  // 0x04
-    const ReplayRecord* previous; // 0x08, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x08
     const ReplayRecord* next;     // 0x0C
 };
 
@@ -715,7 +715,7 @@ struct LayerFloatRecord
 // Type 4's: the play as recorded, and the record that played the layer before.
 struct PlayAnimRecord : LevelScriptEvent4
 {
-    const ReplayRecord* previous; // 0x40, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x40
 };
 
 // The object's entity, when it has one and the layer is in range of its layers.
@@ -907,7 +907,7 @@ struct ScaleRecord
 {
     float scale[3];
     uint32_t id;                  // 0x0C
-    const ReplayRecord* previous; // 0x10, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x10
 };
 
 // Type 19's.
@@ -916,7 +916,7 @@ struct ColorRecord
     Vec4 color;
     uint32_t id; // 0x10
     uint8_t unk14[0xC];
-    const ReplayRecord* previous; // 0x20, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x20
 };
 
 // Type 20's, as Common_util_8229D7C8 records it.
@@ -930,7 +930,7 @@ struct GlowRecord
     int32_t pulse;  // 0x14
     float seconds;  // 0x18
     float scale;    // 0x1C
-    const ReplayRecord* previous; // 0x20, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x20
 };
 
 Entity* ObjectEntity(LevelScript* script, uint32_t id)
@@ -1211,7 +1211,7 @@ struct ScoreShowEvent
 {
     uint8_t show;
     uint8_t unk01[3];
-    const ReplayRecord* previous; // 0x04, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x04
 };
 } // namespace
 
@@ -1249,7 +1249,7 @@ struct FlagEvent
     uint8_t value;  // 0x04
     uint8_t value2; // 0x05
     uint8_t unk06[2];
-    const ReplayRecord* previous; // 0x08, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x08
 };
 
 // Type 115's.
@@ -1257,7 +1257,7 @@ struct FloatEvent
 {
     uint32_t id;
     float value;                  // 0x04
-    const ReplayRecord* previous; // 0x08, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x08
 };
 
 // Types 26 and 28's.
@@ -1265,7 +1265,7 @@ struct WordEvent
 {
     uint32_t id;
     uint32_t value;               // 0x04
-    const ReplayRecord* previous; // 0x08, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x08
 };
 
 // The record that holds the state to apply: this one, or going back the one before; null when there's none.
@@ -1410,7 +1410,7 @@ int32_t FnTable821007C8_35(LevelScript* script, const ReplayRecord* record, void
         uint32_t id;
         int32_t state;                // 0x04
         uint32_t unk08;               // 0x08
-        const ReplayRecord* previous; // 0x0C, 32 bits on the Xbox
+        const ReplayRecord* previous; // 0x0C
     };
     const auto* const event = static_cast<const StateEvent*>(data);
     const ReplayObject* const object = ReplayObjects_FindById(script, event->id);
@@ -1435,7 +1435,7 @@ int32_t FnTable821007C8_36(LevelScript* script, const ReplayRecord* record, void
         float speed;      // 0x0C
         int32_t stopped;  // 0x10
         int32_t setTime;  // 0x14
-        const ReplayRecord* previous; // 0x18, 32 bits on the Xbox
+        const ReplayRecord* previous; // 0x18
     };
     const auto* const event = static_cast<const AnimEvent*>(data);
     const ReplayObject* const object = ReplayObjects_FindById(script, event->id);
@@ -1494,7 +1494,7 @@ int32_t FnTable821007C8_49(LevelScript* script, const ReplayRecord*, void* data,
     {
         int32_t id;
         int32_t value;                // 0x04
-        const ReplayRecord* previous; // 0x08, 32 bits on the Xbox
+        const ReplayRecord* previous; // 0x08
     };
     WorldEnvironment* const environment = script->world->environment;
     if (!environment)
@@ -1526,7 +1526,7 @@ namespace
 struct IdEvent
 {
     uint32_t id;
-    const ReplayRecord* previous; // 0x04, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x04
 };
 } // namespace
 
@@ -1571,7 +1571,7 @@ struct EffectSpawnRecord
     uint32_t id;
     AssetId asset; // 0x04, the effect's asset, or 0 for one of the manager's own types
     uint8_t unk08[8];
-    EffectSpawnBlockXbox params; // 0x10
+    EffectSpawnBlock params; // 0x10
     int32_t flags;  // 0x110
     AssetId colour; // 0x114, kNoEffectAsset for none
     float duration; // 0x118, 0 or less for none
@@ -1593,7 +1593,7 @@ struct ModelEffectRecord
 struct RemoveEffectRecord
 {
     uint32_t id;
-    const ReplayRecord* previous; // 0x04, the spawn record; 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x04, the spawn record
     uint8_t flagged;              // 0x08, whether the effect's isActive was set; the loader starts it at 1
 };
 
@@ -1616,21 +1616,21 @@ Effect* Replay_SpawnEventEffect(LevelScript* script, void* data)
     if (!manager)
         return nullptr;
     const float time = world->clock.time;
-    EffectSpawnBlock params;
+    EffectSpawnBlock* const params = &record->params;
     if (!record->asset)
     {
         if (!record->ofType)
             return nullptr;
-        EffectSpawnBlock_FromXbox(&record->params, &params);
-        return EffectManager_CreateEffectOfType(manager, record->type, nullptr, &params, false, true, record->flags,
+        return EffectManager_CreateEffectOfType(manager, record->type, nullptr, params, false, true, record->flags,
                                                 time, nullptr, nullptr);
     }
-    record->params.boneIndex = 0xFFFFFFFFu;
-    EffectSpawnBlock_FromXbox(&record->params, &params);
+    params->followedFrame = nullptr;
+    params->boneIndex = 0xFFFFFFFFu;
+    params->boneBuffers = nullptr;
     const AssetId* const colour = record->colour != kNoEffectAsset ? &record->colour : nullptr;
     if (record->duration > 0.0f)
-        return Effect_Spawn(manager, &record->asset, &params, false, record->flags, colour, time, record->duration, 0, 0);
-    return Effect_Spawn(manager, &record->asset, &params, true, record->flags, colour, time, kNoDuration, 0, 0);
+        return Effect_Spawn(manager, &record->asset, params, false, record->flags, colour, time, record->duration, 0, 0);
+    return Effect_Spawn(manager, &record->asset, params, true, record->flags, colour, time, kNoDuration, 0, 0);
 }
 
 // 0x8251F7A8. Spawns the record's effect as a replay object; going back, removes it.
@@ -2045,7 +2045,7 @@ int32_t FnTable821007C8_87(LevelScript* script, const ReplayRecord*, void* data,
     {
         uint32_t id;
         uint32_t unk04;
-        const ReplayRecord* previous; // 0x08, 32 bits on the Xbox
+        const ReplayRecord* previous; // 0x08
     };
     const auto* const record = static_cast<const HideRecord*>(data);
     const bool shown = Reversing(script) && (!record->previous || record->previous->type == kShowEvent);
@@ -2213,7 +2213,7 @@ void PairScoreRows(LevelScript* script)
         FnTable821007C8_util_82523220(script);
 }
 
-// The record the score setup events carry; 56-byte rows and 260-byte curves on the Xbox too.
+// The record the score setup events carry; 56-byte rows and 260-byte curves.
 struct ScoreSetupRow
 {
     int32_t id;          // the replay object whose entity the row follows, or negative
@@ -2436,7 +2436,7 @@ int32_t FnTable821007C8_97(LevelScript* script, const ReplayRecord* record, void
     struct TimeRecord
     {
         float value;
-        const ReplayRecord* previous; // 32 bits on the Xbox
+        const ReplayRecord* previous;
         const ReplayRecord* next;
     };
     if (script->scoresAreSetUp)
@@ -2451,7 +2451,7 @@ int32_t FnTable821007C8_98(LevelScript* script, const ReplayRecord* record, void
     {
         uint32_t index;
         int32_t value;                // 0x04
-        const ReplayRecord* previous; // 0x08, 32 bits on the Xbox
+        const ReplayRecord* previous; // 0x08
         const ReplayRecord* next;
     };
     const auto* const event = static_cast<const ScoreRecord*>(data);
@@ -2467,7 +2467,7 @@ int32_t FnTable821007C8_99(LevelScript* script, const ReplayRecord*, void* data,
     {
         uint32_t index;
         int32_t value;                // 0x04
-        const ReplayRecord* previous; // 0x08, 32 bits on the Xbox
+        const ReplayRecord* previous; // 0x08
     };
     if (!script->scoresAreSetUp)
         return 0;
@@ -2486,7 +2486,7 @@ int32_t FnTable821007C8_101(LevelScript* script, const ReplayRecord*, void* data
         uint32_t index;
         uint32_t medal;               // 0x04
         int32_t position;             // 0x08
-        const ReplayRecord* previous; // 0x0C, 32 bits on the Xbox
+        const ReplayRecord* previous; // 0x0C
     };
     if (!script->scoresAreSetUp)
         return 0;
@@ -2557,7 +2557,7 @@ struct TransitionRecord
 {
     uint8_t unk00;
     uint8_t unk01[3];
-    const ReplayRecord* endRecord;   // 0x04, type 103's: its type 104; 32 bits on the Xbox
+    const ReplayRecord* endRecord;   // 0x04, type 103's: its type 104
     const ReplayRecord* beginRecord; // 0x08, type 104's: its type 103
 };
 } // namespace
@@ -3071,7 +3071,7 @@ struct BlockSpawnRecord
 {
     uint32_t id;
     AssetId asset; // 0x04, the block's
-    const ReplayRecord* next;     // 0x08, as type 31's; 32 bits on the Xbox
+    const ReplayRecord* next;     // 0x08, as type 31's
     const ReplayRecord* previous; // 0x0C
 };
 
@@ -3084,7 +3084,7 @@ struct BlockPlaceRecord
     uint32_t position; // 0x0C, packed
     int32_t rotation;  // 0x10, the block's kBlockTurns entry
     uint32_t colour;   // 0x14
-    const ReplayRecord* next;     // 0x18, the block's next type 30 to 33 record; 32 bits on the Xbox
+    const ReplayRecord* next;     // 0x18, the block's next type 30 to 33 record
     const ReplayRecord* previous; // 0x1C, its previous one
     const ReplayRecord* spawn;    // 0x20, the block's type 30 record
 };
@@ -3094,7 +3094,7 @@ struct BlockSplitRecord
 {
     uint32_t vehicle;
     uint32_t block;            // 0x04
-    const ReplayRecord* place; // 0x08, the block's type 31 record; 32 bits on the Xbox, then 4 unknown bytes
+    const ReplayRecord* place; // 0x08, the block's type 31 record, then 4 unknown bytes
     int32_t other;             // 0x10, as type 31's
     uint32_t position;         // 0x14
     int32_t rotation;          // 0x18
@@ -3106,7 +3106,7 @@ struct BlockSplitRecord
 struct BlockRebuildRecord
 {
     uint32_t id;
-    const ReplayRecord* spawn; // 0x04, its type 30 record; 32 bits on the Xbox
+    const ReplayRecord* spawn; // 0x04, its type 30 record
     const ReplayRecord* chain; // 0x08, the first record of its chain
     const ReplayRecord* value; // 0x0C, a type 28 record for its damageStage, or null
     const ReplayRecord* next;     // 0x10, as type 31's
@@ -3366,7 +3366,7 @@ struct FxRecord
 struct FxStopRecord
 {
     uint32_t id;
-    const ReplayRecord* create; // 0x04, 32 bits on the Xbox
+    const ReplayRecord* create; // 0x04
 };
 
 template <typename T>
@@ -3669,7 +3669,7 @@ struct CurvesRecord
 {
     uint32_t id;
     float values[3];              // 0x04
-    const ReplayRecord* previous; // 0x10, 32 bits on the Xbox
+    const ReplayRecord* previous; // 0x10
     const ReplayRecord* next;     // 0x14, likewise
 };
 

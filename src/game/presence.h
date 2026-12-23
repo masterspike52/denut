@@ -18,7 +18,7 @@ struct PresenceEntry
     uint8_t unk15[0x3];
 };
 
-// One pad's presence record at 0x82E1AB00, 464 bytes on the Xbox; offsets in comments are the Xbox's.
+// One pad's presence record at 0x82E1AB00, 464 bytes in the game; offsets in comments are the Xbox's.
 struct PresenceRecord
 {
     Profile* profile;                       // 0x00, the profile the maps belong to

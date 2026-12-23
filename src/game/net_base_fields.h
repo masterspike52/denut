@@ -7,7 +7,7 @@
 
 // The fields every object's net object has, an entity's descriptions, and the watched fields an entity's fields use.
 
-// vtable 0x821166D8, 72 bytes on the Xbox: a position field, which tells its two watchers of a change.
+// vtable 0x821166D8, 72 bytes in the game: a position field, which tells its two watchers of a change.
 class PositionNetField : public NetWatchedField<NetBytesFieldOf<6>>
 {
 public:
@@ -19,7 +19,7 @@ public:
 
     void* transformWatcher = nullptr; // 0x44, the second, a MultiplayerObject as watcher is
 };
-// vtable 0x82116788, 72 bytes on the Xbox: a rotation field, likewise.
+// vtable 0x82116788, 72 bytes in the game: a rotation field, likewise.
 class RotationNetField : public NetWatchedField<NetBytesFieldOf<4>>
 {
 public:
@@ -31,7 +31,7 @@ public:
 
     void* transformWatcher = nullptr; // 0x44
 };
-// vtable 0x82116838, 68 bytes on the Xbox: a packed vector field, with the first watcher only.
+// vtable 0x82116838, 68 bytes in the game: a packed vector field, with the first watcher only.
 class VelocityNetField : public NetWatchedField<NetBytesFieldOf<3>>
 {
 public:
@@ -39,7 +39,7 @@ public:
     void vf3() override;          // 0x8235D208
     void vf11() override;         // 0x8235D228
 };
-// vtable 0x821168E0, 68 bytes on the Xbox: a one byte field, likewise.
+// vtable 0x821168E0, 68 bytes in the game: a one byte field, likewise.
 class HideNetField : public NetWatchedField<NetBytesFieldOf<1>>
 {
 public:
@@ -52,7 +52,7 @@ public:
 // has wrapped past the field's greatest; one a little lower makes the last seen start over from it.
 uint32_t NetCounter_Delta(NetField* field, uint32_t* seen);
 
-// vtable 0x82116890, 64 bytes on the Xbox: a word field that counts up, a new count of which warps its watcher's
+// vtable 0x82116890, 64 bytes in the game: a word field that counts up, a new count of which warps its watcher's
 // entity.
 class WarpSignalField : public NetWordField
 {
@@ -69,7 +69,7 @@ public:
 // its world.
 void WarpSignalField_vf3_helper(WarpSignalField* field); // 0x8235F1F0
 
-// vtable 0x821166B4, 356 bytes on the Xbox: the descriptions of the fields every object's net object has.
+// vtable 0x821166B4, 356 bytes in the game: the descriptions of the fields every object's net object has.
 struct ObjNetFieldDescs : LiveNetFieldDescs
 {
     ~ObjNetFieldDescs() override; // 0x8235A500; 0x8235A740 deletes
@@ -79,7 +79,7 @@ struct ObjNetFieldDescs : LiveNetFieldDescs
     NetDefU32_c flags;     // 0x9C, "Flags"
     NetDefU8_c criticalId; // 0x104, "Critical ID", 0 to 31
 };
-// vtable 0x821166A8, 348 bytes on the Xbox: those fields.
+// vtable 0x821166A8, 348 bytes in the game: those fields.
 class ObjNetFields : public NetObjectFields
 {
 public:
@@ -92,7 +92,7 @@ public:
     NetByteField criticalId{2}; // 0x124, the run number it counts under
 };
 
-// vtable 0x82116924, 1384 bytes on the Xbox: the descriptions of an entity's fields.
+// vtable 0x82116924, 1384 bytes in the game: the descriptions of an entity's fields.
 struct AvatarNetFieldDescs : ObjNetFieldDescs
 {
     AvatarNetFieldDescs();           // 0x8235A830
@@ -113,7 +113,7 @@ struct AvatarNetFieldDescs : ObjNetFieldDescs
     uint8_t velocitiesFollowPosition = 1; // 0x564, set, the velocities go along with the position
 };
 
-// vtable 0x82142DF8, 1480 bytes on the Xbox: the descriptions of a ball's fields.
+// vtable 0x82142DF8, 1480 bytes in the game: the descriptions of a ball's fields.
 struct BallNetFieldDescs : AvatarNetFieldDescs
 {
     ~BallNetFieldDescs() override; // 0x824B8518; 0x824B85B8 deletes

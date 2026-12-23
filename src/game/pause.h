@@ -19,7 +19,7 @@ struct GameWorld;
 struct Pause_PlayerList;
 struct Pause_ToolBarList;
 
-// The Pause scene (scene 24, vtable 0x82155C60), 544 bytes on the Xbox, without a destructor of its own: a toolbar of
+// The Pause scene (scene 24, vtable 0x82155C60), 544 bytes in the game, without a destructor of its own: a toolbar of
 // pages over the collectables' counts. Offsets are the Xbox's.
 struct Pause : UIScene
 {
@@ -109,7 +109,7 @@ struct Pause : UIScene
     float savingBoxTime = 0.0f;      // 0x210, the "saving" box's time left before the result shows
 };
 
-// The "Pause_ToolBarList" list (vtable 0x82155C00), 32 bytes on the Xbox: the pages' icons.
+// The "Pause_ToolBarList" list (vtable 0x82155C00), 32 bytes in the game: the pages' icons.
 struct Pause_ToolBarList : XuiClassList
 {
     ~Pause_ToolBarList() override; // 0x8258D348, its deleting form
@@ -120,7 +120,7 @@ struct Pause_ToolBarList : XuiClassList
     int32_t itemCount = 0; // 0x1C, the item count
 };
 
-// The "Pause_GameSettingsMenuList" list (vtable 0x82155FB8), 72 bytes on the Xbox: g_pauseGameSettings's entries.
+// The "Pause_GameSettingsMenuList" list (vtable 0x82155FB8), 72 bytes in the game: g_pauseGameSettings's entries.
 struct Pause_GameSettingsMenuList : XuiClassList
 {
     ~Pause_GameSettingsMenuList() override; // 0x8258E8A0, its deleting form
@@ -132,7 +132,7 @@ struct Pause_GameSettingsMenuList : XuiClassList
     uint8_t unk20[0x28];
 };
 
-// The "Pause_PhotosAndVideosMenuList" list (vtable 0x82156160), 72 bytes on the Xbox: g_pausePhotoEntries's entries.
+// The "Pause_PhotosAndVideosMenuList" list (vtable 0x82156160), 72 bytes in the game: g_pausePhotoEntries's entries.
 struct Pause_PhotosAndVideosMenuList : XuiClassList
 {
     ~Pause_PhotosAndVideosMenuList() override; // 0x8258FAD0, its deleting form
@@ -144,7 +144,7 @@ struct Pause_PhotosAndVideosMenuList : XuiClassList
     uint8_t unk20[0x28];
 };
 
-// A row of the pause player list, 64 bytes on the Xbox. Offsets are the Xbox's.
+// A row of the pause player list, 64 bytes in the game. Offsets are the Xbox's.
 struct PausePlayerListEntry
 {
     std::u16string gamertag;            // 0x00, its gamertag
@@ -159,7 +159,7 @@ struct PausePlayerListEntry
     uint8_t unk3C[4];
 };
 
-// The "Pause_PlayerList" list (vtable 0x821561C0), 76 bytes on the Xbox: the game's players with their voice icons.
+// The "Pause_PlayerList" list (vtable 0x821561C0), 76 bytes in the game: the game's players with their voice icons.
 struct Pause_PlayerList : XuiClassList
 {
     Pause_PlayerList();           // 0x8258FC10

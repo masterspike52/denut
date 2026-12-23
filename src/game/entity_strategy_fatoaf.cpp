@@ -366,8 +366,9 @@ static void entityStrategyFatOaf_Slot7(Object* object, int32_t state, int32_t ol
     {
         ActorGoal* const goal = entityStrategyFatOaf_Slot7_helper(mind, kActorGoalHoverAtDestination);
         ActorGoal_Param<float>(goal, 0x18) = 0.0f;
-        // The Xbox leaves the point unset for a shape of any other type.
-        const Vec4 point = self->currentShape->type <= kLevelShapePolygon ? self->currentShape->center : Vec4{};
+        Vec4 point; // stays unset for a shape of any other type
+        if (self->currentShape->type <= kLevelShapePolygon)
+            point = self->currentShape->center;
         mind->destinations[mind->destinationIndex] = point;
         mind->unk180[mind->destinationIndex] = 0.0f;
         self->phase = kPhaseStart;

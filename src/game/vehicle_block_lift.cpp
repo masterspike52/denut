@@ -282,7 +282,7 @@ void vehicleBlockAircushion_InitClass_callback_825FF2A8(VehicleBlock* block, Ent
     Common_util_8260F5C8(self, vehicle, dt);
 }
 
-// 0x825FF688. The Xbox has the base's slot inlined after its own steps.
+// 0x825FF688. The base's slot is inlined after its own steps.
 void vehicleBlockAircushion_InitClass_callback_825FF688(VehicleBlock* block, Entity* vehicle,
                                                         GameWorld* world)
 {

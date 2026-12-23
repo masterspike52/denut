@@ -26,7 +26,7 @@ constexpr int32_t kDoneReason = 0x29;
 constexpr uint32_t kFail = 0x80004005;     // E_FAIL
 constexpr uint32_t kUploadMagic = 0xBEEF;
 
-// What an uploaded replay starts with, 12 bytes on the Xbox.
+// What an uploaded replay starts with, 12 bytes in the game.
 struct UploadHeader
 {
     uint32_t magic;         // 0x00, kUploadMagic

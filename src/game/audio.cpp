@@ -997,7 +997,7 @@ void meFileWasReadAsync(IoResult* result, void* userData)
 {
     auto* context = static_cast<AudioReadContext*>(userData);
     if (result->status)
-        meFileReadNow_util("meFileWasReadAsync: looks like an asynchronous read failed! Error %d\n", result->status);
+        meFileReadNow_util("meFileWasReadAsync: looks like an asynchronous read failed! Error %d\n", result->status.load());
     const uint32_t size = result->status ? 0 : context->size;
     context->onRead(context->reader, size, context->userData);
     const uint32_t type = 4;

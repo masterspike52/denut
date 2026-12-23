@@ -45,7 +45,7 @@ void BasketballHoopAction::operator delete(void* p, std::size_t size)
     hkThreadMemory_deallocateChunk(t_havokThreadMemory, p, static_cast<int32_t>(size), kActionMemoryClass);
 }
 
-// 0x82335840. The Xbox wraps this in the Havok monitor's "TtVortex" timer.
+// 0x82335840. The game times this with the Havok monitor as "TtVortex".
 void BasketballHoopAction::ApplyAction(const HavokStepInfo* step)
 {
     const Vec4 gravity = HavokWorld_Gravity(t_threadContext.world);
@@ -82,7 +82,7 @@ void HavokActionFloatAtHeight::operator delete(void* p, std::size_t size)
     hkThreadMemory_deallocateChunk(t_havokThreadMemory, p, static_cast<int32_t>(size), kActionMemoryClass);
 }
 
-// 0x823369A0. The Xbox wraps this in the Havok monitor's "TtFloatAtHeight" timer.
+// 0x823369A0. The game times this with the Havok monitor as "TtFloatAtHeight".
 void HavokActionFloatAtHeight::ApplyAction(const HavokStepInfo* step)
 {
     void* const body = entity;

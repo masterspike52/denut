@@ -20,7 +20,7 @@ uint32_t AssetIdList_Add(AssetIdList* list, const uint32_t* id)
     return static_cast<uint32_t>(element - reinterpret_cast<AssetId*>(list->array->begin));
 }
 
-// 0x8228E8B8. qsort order for ids, the lowest first; the Xbox compares by the sign of their difference.
+// 0x8228E8B8. qsort order for ids, the lowest first, by the sign of their difference.
 int Compare_S32Ascending(const void* a, const void* b)
 {
     const auto difference = static_cast<int32_t>(*static_cast<const uint32_t*>(a) - *static_cast<const uint32_t*>(b));

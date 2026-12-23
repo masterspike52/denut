@@ -303,7 +303,7 @@ Vec4 CameraPosition(const CameraModeGamePose& pose)
     return cameraModeGame_util_8221EEB8(pose.lookAt, pose.pitch, pose.yaw, pose.distance);
 }
 
-// The Xbox's id not found reads address 0, so null here.
+// Null when there's no such id, which both callers read through unchecked.
 const PlayerCameraDistance* FindDistance(const PlayerCamera* camera, int32_t id)
 {
     const auto* const entries = static_cast<const PlayerCameraDistance*>(camera->distanceTable);
@@ -404,11 +404,9 @@ void cameraModeGame_shared_822C37D8(PlayerCamera* camera, CameraModeGame* self)
     int32_t id = (camera->viewJumped ? self->wantedSettings : self->settings).distanceIds[self->distanceIndex];
     if (camera->forcedDistance)
         id = camera->forcedDistance;
-    if (const PlayerCameraDistance* const distance = FindDistance(camera, id))
-    {
-        pose.pitch = distance->pitch;
-        pose.viewPitch = distance->viewPitch;
-    }
+    const PlayerCameraDistance* const distance = FindDistance(camera, id);
+    pose.pitch = distance->pitch;
+    pose.viewPitch = distance->viewPitch;
     self->lastPose = pose;
     self->flags.wasReset = 1;
     self->state = CameraModeGameMisc{};
@@ -509,10 +507,7 @@ void cameraModeGame_Slot6_helper_822C3FE0(const PlayerCamera* camera, const Came
                                           PlayerCameraDistance* out)
 {
     const auto* const asset = static_cast<const PlayerCameraSettings*>(camera->settings);
-    const PlayerCameraDistance* const distance = FindDistance(camera, id);
-    if (!distance)
-        return;
-    *out = *distance;
+    *out = *FindDistance(camera, id);
     if (CameraSystem_IsSplitScreen())
         out->distance *= asset->splitScreenScale;
     out->distance *= Math_Remap(Max(self->target.minDistance, 1.0f), asset->smallTargetSize, asset->largeTargetSize, asset->smallTargetScale, asset->largeTargetScale);

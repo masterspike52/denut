@@ -2,19 +2,14 @@
 
 #include <cstdint>
 
-namespace platform
-{
-struct Event;
-}
-
-extern void* g_introMovieThread;            // the intro movie thread
-extern platform::Event* g_introSkipAllowedEvent;
-extern platform::Event* g_introMusicStartedEvent; // Game_Init sets it once the music is up
-extern platform::Event* g_logoMovieDoneEvent;     // Game_Init waits on it before starting the music
-extern void* g_logoMovie;                         // the logo movie's data
-extern void* g_bootUpMovie;                       // the boot-up movie's data
-extern uint32_t g_logoMovieSize;                  // the logo movie's size
-extern uint32_t g_bootUpMovieSize;                // the boot-up movie's size
+extern void* g_introMovieThread; // the intro movie thread
+extern void* g_introSkipAllowedEvent;
+extern void* g_introMusicStartedEvent; // Game_Init sets it once the music is up
+extern void* g_logoMovieDoneEvent;     // Game_Init waits on it before starting the music
+extern void* g_logoMovie;              // the logo movie's data
+extern void* g_bootUpMovie;            // the boot-up movie's data
+extern uint32_t g_logoMovieSize;       // the logo movie's size
+extern uint32_t g_bootUpMovieSize;     // the boot-up movie's size
 
 struct IoResult;
 

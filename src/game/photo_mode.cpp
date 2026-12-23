@@ -326,13 +326,10 @@ void Group8221A350_82516800(PhotoMode* mode)
     }
     else
     {
-        // The Xbox writes through null without the entry, and reads the 117C entry unchecked.
+        // Writes through null without the entry, and reads the surface below without checking it was found.
         EnclosedAreaSegment* const entry = FindSegment(world, &mode->camera);
-        if (entry)
-        {
-            entry->start = entry->end;
-            entry->end = position;
-        }
+        entry->start = entry->end;
+        entry->end = position;
         if (const EnclosedArea* const group = entry ? entry->area : nullptr)
         {
             const EnclosedAreaSurface* found = nullptr;
@@ -345,7 +342,7 @@ void Group8221A350_82516800(PhotoMode* mode)
                     break;
                 }
             }
-            if (found && found->hasWater)
+            if (found->hasWater)
             {
                 const EnclosedAreaBox* const box = entry->box;
                 hidden = !box || Dot3(box->facing, position) > box->planeDistance;

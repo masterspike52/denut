@@ -350,7 +350,7 @@ void RigidBodyProbe::Reset()
     std::memset(waterFlagsById, 0, sizeof(waterFlagsById));
 }
 
-// Port-only: the Xbox allocates these with Mem_Alloc and its deleting destructors free with Mem_Free.
+// Inlined: these are allocated with Mem_Alloc, and the deleting destructors free with Mem_Free.
 void* RigidBodyProbe::operator new(size_t size) noexcept
 {
     return Mem_Alloc(static_cast<uint32_t>(size));
@@ -373,7 +373,7 @@ VehicleBodyProbe::VehicleBodyProbe(uint32_t entries, uint32_t capacity, uint32_t
     nextEntryFlags = 1;
 }
 
-// 0x8234D7E8 without the free; the base destructor frees shapeEntries again, as on the Xbox.
+// 0x8234D7E8 without the free; the base destructor frees shapeEntries again.
 VehicleBodyProbe::~VehicleBodyProbe()
 {
     InlineArray_Free(&shapeEntries);
@@ -552,7 +552,7 @@ int32_t VehicleBodyProbe::vf5()
     RigidBodyProbeEntry* const end = InlineArray_End<RigidBodyProbeEntry>(shapeEntries);
     if (shapeEntries.count)
     {
-        static const Vec4 kHalf{0.5f, 0.5f, 0.5f, 0.0f}; // A function static on the Xbox too.
+        static const Vec4 kHalf{0.5f, 0.5f, 0.5f, 0.0f};
         Vec4 low = Sub(begin->position, kHalf);
         Vec4 high = Add(begin->position, kHalf);
         for (RigidBodyProbeEntry* entry = begin + 1; entry < end; ++entry)

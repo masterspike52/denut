@@ -640,9 +640,8 @@ bool Class82156DB0_util_824A76B8(ContentListing* listing, uint32_t index, void**
     uint32_t task = 0;
     if (Class82125114_util_82BF73F0(info[0], *data, info[4], &task) < 0)
     {
-        // The Xbox leaves the freed buffer in *data.
+        // The freed buffer stays in *data.
         Mem_Free(*data);
-        *data = nullptr;
         return false;
     }
     *size = info[4];

@@ -1,9 +1,7 @@
 #include "game/asset_bundle.h"
 
 #include <cstdio>
-#include <mutex>
 
-#include "assets/content.h"
 #include "core/asset_key.h"
 #include "core/io/asset_database.h"
 #include "core/io/async_core.h"
@@ -16,6 +14,7 @@
 #include "core/io/io_file.h"
 #include "core/io/io_queue.h"
 #include "core/jobs.h"
+#include "core/recursive_lock.h"
 #include "core/string_util.h"
 #include "core/thread_context.h"
 #include "game/havok_setup.h"
@@ -24,13 +23,23 @@
 #include "game/profiles.h"
 #include "game/session.h"
 #include "libraries/havok.h"
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 BundleSlot g_bundleSlots[kBundleSlotCount]; // 0x82DE8D70
 
 namespace
 {
 constexpr const char* kBundleDirectory = "bundle\\";
+constexpr const char* kDebugDlcDirectory = "DebugDLC\\";
+
+// Inlined in both loaders: a bundle missing from bundle\ or UPDATE: may be a loose DebugDLC file instead.
+uint32_t FindBundleFile(char* path, const AssetId* id)
+{
+    if (AssetDatabase_FileStatus(path) == 0)
+        return 0;
+    AssetDatabase_BuildAssetPath(path, id, g_gameRootPath, kDebugDlcDirectory);
+    return AssetDatabase_FileStatus(path);
+}
 } // namespace
 
 // The bundle's id is split after its type byte.
@@ -135,8 +144,8 @@ int32_t BundleSlots_Release(const AssetId* id)
     return -1;
 }
 
-// Port-only: the loop World_OnLeaving_helper and Level_Destroy inline. Unmounts each loaded bundle nothing uses,
-// starting over at slot 1 after each, since unmounting may free the ones it depends on.
+// Inlined in World_OnLeaving_helper and Level_Destroy. Unmounts each loaded bundle nothing uses, starting over at
+// slot 1 after each, since unmounting may free the ones it depends on.
 void BundleSlots_UnloadUnused()
 {
     for (uint32_t i = 0; i < kBundleSlotCount; i = static_cast<uint8_t>(i + 1))
@@ -290,10 +299,9 @@ void AssetBundle_Load(BundleOwner* owner, const AssetId* id, bool activate, bool
     else
         AssetBundle_BuildPath(path, *id);
 
-    // With fromStorage, the first player's storage database may supply it through Storage_LoadAssetSync. The DLC's
-    // bundles are converted into the content folder with the rest, so those load from there.
+    // With fromStorage, the first player's storage database may supply it through Storage_LoadAssetSync.
     void* storageData = nullptr;
-    if (fromStorage && !assets::Content_Has(*id))
+    if (fromStorage)
     {
         Profile* profile = g_session.players[0];
         if (!profile->isSignedOut && Profile_FindLocal_wrapper_82287C68(profile))
@@ -304,8 +312,7 @@ void AssetBundle_Load(BundleOwner* owner, const AssetId* id, bool activate, bool
         }
     }
 
-    // The Xbox looks for the file in bundle\ or UPDATE:, then in DebugDLC.
-    if (!storageData && !assets::Content_Has(*id))
+    if (!storageData && FindBundleFile(path, id))
         return;
 
     if (!BundleSlots_Acquire(owner, id, &slot, false))
@@ -319,7 +326,7 @@ void AssetBundle_Load(BundleOwner* owner, const AssetId* id, bool activate, bool
 
     AssetRequestData context = {};
     context.slot = slot;
-    context.event = platform::CreateAutoResetEvent();
+    context.event = CreateEventW(nullptr, 0, 0, nullptr);
     if (!context.event)
         return;
 
@@ -331,12 +338,12 @@ void AssetBundle_Load(BundleOwner* owner, const AssetId* id, bool activate, bool
     BundleDatabase database(kBundleDirectory, file, slot, 0, 0, 2, id, g_asyncCore, owner, storageData);
     FileManager_AddDatabase(&database, AssetBundle_OnLoaded, &context);
     IoThread_Kick();
-    if (!platform::TryWaitEvent(context.event))
+    if (WaitForSingleObject(context.event, 0) != kWaitObject0)
     {
-        while (!platform::WaitEventFor(context.event, 1))
+        while (WaitForSingleObject(context.event, 1) == kWaitTimeout)
             LoadingScreen_KeepAlive();
     }
-    platform::DestroyEvent(context.event);
+    CloseHandle(context.event);
 
     if (activate)
     {
@@ -351,7 +358,7 @@ void AssetBundle_LoadStream(BundleOwner* owner, const AssetId* id, bool wait)
     uint8_t slot = 0xFF;
     char path[kIoPathSize];
     AssetBundle_BuildPath(path, *id);
-    if (!assets::Content_Has(*id))
+    if (FindBundleFile(path, id))
         return;
 
     if (!BundleSlots_Acquire(owner, id, &slot, false))
@@ -362,7 +369,7 @@ void AssetBundle_LoadStream(BundleOwner* owner, const AssetId* id, bool wait)
     desc.path = path;
     IoFile* file = AsyncCore_OpenFile(g_asyncCore, desc, 0);
 
-    StreamBundleDatabase database(kBundleDirectory, file, slot, 0, 0, 2, id, g_asyncCore, owner);
+    StreamBundleDatabase database(kBundleDirectory, file, slot, 0, 0, 2, g_asyncCore, owner);
     FileManager_AddDatabase(&database, nullptr, nullptr);
     IoThread_Kick();
     if (wait)
@@ -371,7 +378,7 @@ void AssetBundle_LoadStream(BundleOwner* owner, const AssetId* id, bool wait)
         {
             bool idle;
             {
-                std::lock_guard guard(g_fileManager->lock);
+                ScopedCriticalSection guard(&g_fileManager->lock);
                 idle = g_fileManager->active.empty();
             }
             if (idle && g_fileManager->requests->IsEmpty())

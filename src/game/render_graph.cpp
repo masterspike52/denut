@@ -3,7 +3,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
-#include <iterator>
 
 #include "core/caff.h"
 #include "core/io/io_file.h"
@@ -32,7 +31,7 @@ struct RenderStateContext
 
 constexpr uint8_t kOpBindProperty = 32;
 constexpr uint8_t kOpEnd = 29;
-constexpr uint32_t kCullCw = 2;  // D3DCULL_CW on the Xbox
+constexpr uint32_t kCullCw = 2;  // D3DCULL_CW
 constexpr uint32_t kCullCcw = 6; // D3DCULL_CCW
 
 // 0x82BC6AF8, shared by every getter of a word at 0x60.
@@ -58,18 +57,6 @@ void Ptr_Copy(const uint32_t* from, uint32_t* to)
     *to = *from;
 }
 
-const RenderStateResolver kResolvers[] = {DoNothing, RenderGraph_ResolveCullMode, RenderGraph_ResolveAlphaTestEnable};
-
-uint32_t ResolverToken(RenderStateResolver resolver)
-{
-    for (uint32_t i = 0; i < std::size(kResolvers); ++i)
-    {
-        if (kResolvers[i] == resolver)
-            return i + 1;
-    }
-    return 0;
-}
-
 // The name a kind looks up; 0 for a kind other than 0 or 1.
 uint32_t PropertyName(const RenderGraphProperty* property, int32_t kind)
 {
@@ -81,15 +68,10 @@ uint32_t PropertyName(const RenderGraphProperty* property, int32_t kind)
 }
 } // namespace
 
-RenderStateHook g_opTokenHook = nullptr;    // 0x82DC63CC
-RenderStateHook g_stateTokenHook = nullptr; // 0x82DC63D0
-RenderStateHook g_opDataHook = nullptr;     // 0x82DC63D4
-RenderStateHook g_stateDataHook = nullptr;  // 0x82DC63D8
-
-RenderStateResolver RenderStateResolver_FromToken(uint32_t token)
-{
-    return token && token <= std::size(kResolvers) ? kResolvers[token - 1] : nullptr;
-}
+RenderStateResolverLookup g_opResolverHook = nullptr;    // 0x82DC63CC
+RenderStateResolverLookup g_stateResolverHook = nullptr; // 0x82DC63D0
+RenderStateDataLookup g_opDataHook = nullptr;            // 0x82DC63D4
+RenderStateDataLookup g_stateDataHook = nullptr;         // 0x82DC63D8
 
 // 0x82BC32D0. Sets up the shaders and declarations, then the vertex and index buffer headers.
 void RenderResources_Init(RenderResources* resources)
@@ -140,45 +122,43 @@ void RenderStateProgram_Resolve(RenderStateProgram* program, RenderStateResolver
     {
         if (op->opcode != kOpBindProperty)
             continue;
-        const uint32_t index = op->token;
+        const uint32_t index = op->resolver;
         if (index >= AnimPlayer_util_82A038C8(properties))
             continue;
         const RenderGraphProperty* property;
         AnimPlayer_util_822702F8(properties, static_cast<int32_t>(index), &property);
         uint32_t name;
         Ptr_Copy(&property->name, &name);
-        uint32_t token = 0;
+        RenderStateResolver resolver = nullptr;
         uint32_t data = 0;
-        if (g_opTokenHook)
-            g_opTokenHook(CaffAt<const char>(name), &token);
+        if (g_opResolverHook)
+            g_opResolverHook(CaffAt<const char>(name), &resolver);
         else if (g_opDataHook)
             g_opDataHook(CaffAt<const char>(name), &data);
-        op->token = token;
+        op->resolver = Caff_Address(reinterpret_cast<const void*>(resolver));
         op->resolverData = data;
     }
 
     auto* state = CaffAt<RenderStateEntry>(program->entries);
     for (uint32_t i = 0; i < program->entryCount; ++i, ++state)
     {
-        if (state->token)
+        if (state->resolver)
             continue;
         const char* const name = CaffAt<const char>(state->name);
-        uint32_t token = 0;
+        RenderStateResolver resolver = nullptr;
         uint32_t data = 0;
-        if (g_stateTokenHook)
-            g_stateTokenHook(name, &token);
+        if (g_stateResolverHook)
+            g_stateResolverHook(name, &resolver);
         else if (g_stateDataHook)
             g_stateDataHook(name, &data);
-        if (!token && !data)
+        if (!resolver && !data)
         {
-            RenderStateResolver resolver = nullptr;
             if (lookup)
                 lookup(name, &resolver);
             if (!resolver && !std::strcmp(name, "D3DRS_ALPHATESTENABLE"))
                 resolver = RenderGraph_ResolveAlphaTestEnable;
-            token = ResolverToken(resolver);
         }
-        state->token = token;
+        state->resolver = Caff_Address(reinterpret_cast<const void*>(resolver));
         state->resolverData = data;
     }
 }
@@ -233,9 +213,8 @@ bool AnimPlayer_util_822702F8(const RenderGraphProperties* properties, int32_t i
         *out = CaffAt<const RenderGraphProperty>(properties->properties) + index;
         return true;
     }
-    // The Xbox stores through out even when it's null.
-    if (out)
-        *out = nullptr;
+    // Writes through null when out is.
+    *out = nullptr;
     return false;
 }
 
@@ -300,11 +279,9 @@ bool RenderGraphProperties_FindNth(const RenderGraphProperties* properties, cons
 bool RenderGraphProperties_Find(const RenderGraphProperties* properties, const char* name, int32_t index,
                                 int32_t kind, const RenderGraphProperty** out)
 {
-    // The Xbox clears *out here even when out is null.
     if (!properties || !name || !out)
     {
-        if (out)
-            *out = nullptr;
+        *out = nullptr; // writes through null when out is
         return false;
     }
     uint32_t indexAddress;
@@ -438,9 +415,7 @@ constexpr uint32_t AlignUp(uint32_t value, uint32_t alignment)
 constexpr uint8_t kOpPairTextures = 67;
 constexpr uint32_t kOctreeLeaf = 0x40000000;
 constexpr uint32_t kOctreeOffset = 0x3FFFFFFF;
-// The port's effects header, sized so the emitters after it stay aligned.
-constexpr uint32_t kEffectsHeaderSize =
-    AlignUp(static_cast<uint32_t>(sizeof(RenderGraphEffects)), static_cast<uint32_t>(alignof(RenderGraphEmitter)));
+constexpr uint32_t kEffectsHeaderSize = 0x40; // a RenderGraphEffects, up to the emitters after it
 
 // A graph's hierarchy starts with this; kind 0 is a RenderGraphHierarchyRoot, kind 1 a lone RenderGraphHierarchyNode.
 struct RenderGraphHierarchy
@@ -957,15 +932,14 @@ void RenderGraphInstance_shared_helper_82BC7728(const RenderGraphHierarchyRoot* 
     }
 }
 
-// 0x82BC77D0. Lays out a kind 0 hierarchy: the root block, then each item's; the Xbox fills and copies with the
-// CRT's memset and memcpy.
+// 0x82BC77D0. Lays out a kind 0 hierarchy: the root block, then each item's.
 void RenderGraphInstance_shared_helper(const RenderGraphHierarchyRoot* root, RenderGraphHierarchyBlock* block)
 {
     const RenderGraphHierarchy& hierarchy = root->hierarchy;
     if (!IsOldHierarchy(hierarchy.version))
     {
         RenderGraphInstance_CopyNamedSection(CaffAt<const RenderGraphTemplate>(hierarchy.rootTemplate), ".data",
-                                             memset__wrapper, memcpy_wrapper_82377318, block);
+                                             std::memset, std::memcpy, block);
     }
     RenderGraphInstance_shared_helper_82BC7588(root, block);
     block->itemCount = hierarchy.itemCount;
@@ -975,7 +949,7 @@ void RenderGraphInstance_shared_helper(const RenderGraphHierarchyRoot* root, Ren
         if (!IsOldHierarchy(hierarchy.version))
         {
             RenderGraphInstance_CopyNamedSection(CaffAt<const RenderGraphTemplate>(hierarchy.itemTemplate), ".data",
-                                                 memset__wrapper, memcpy_wrapper_82377318, CurrentItem(block));
+                                                 std::memset, std::memcpy, CurrentItem(block));
         }
         RenderGraphInstance_shared_helper_82BC7728(root, block);
     }
@@ -990,7 +964,7 @@ void RenderGraphInstance_shared_helper_82BC79E8(const RenderGraphHierarchyNode* 
     if (!IsOldHierarchy(hierarchy.version))
     {
         RenderGraphInstance_CopyNamedSection(CaffAt<const RenderGraphTemplate>(hierarchy.rootTemplate), ".data",
-                                             memset__wrapper, memcpy_wrapper_82377318, block);
+                                             std::memset, std::memcpy, block);
     }
     RenderGraphInstance_shared_82BC71A8(node, block);
     block->itemCount = hierarchy.itemCount;
@@ -1000,7 +974,7 @@ void RenderGraphInstance_shared_helper_82BC79E8(const RenderGraphHierarchyNode* 
         if (!IsOldHierarchy(hierarchy.version))
         {
             RenderGraphInstance_CopyNamedSection(CaffAt<const RenderGraphTemplate>(hierarchy.itemTemplate), ".data",
-                                                 memset__wrapper, memcpy_wrapper_82377318, CurrentItem(block));
+                                                 std::memset, std::memcpy, CurrentItem(block));
         }
         RenderGraphInstance_shared_82BC7378(node, block);
     }
@@ -1139,24 +1113,26 @@ void RenderGraphInstance_shared(const ModelAsset_10_54* graph, RenderGraphInstan
     }
 }
 
-// 0x82BC4718. The Xbox's is 0x40, 160 per emitter and 20 per colour; the port sizes its own structs.
+// 0x82BC4718. The header's 0x40, 160 per emitter and 20 per colour.
 uint32_t RenderGraphEffects_StateSize(const RenderGraphEffectsAsset* asset)
 {
     return static_cast<uint32_t>(kEffectsHeaderSize + asset->emitterCount * sizeof(RenderGraphEmitter) +
                                  asset->colourCount * sizeof(RenderGraphColor));
 }
 
-// 0x82BC4738. The Xbox points the colours 0xC80 bytes per emitter on, past the 160 each takes; the port puts
-// them after the emitters.
+// 0x82BC4738. The colours are put 0xC80 bytes per emitter on though each takes 160, so with both they land past
+// the block RenderGraphEffects_StateSize sized.
 void RenderGraphEffects_InitState(const RenderGraphEffectsAsset* asset, uint8_t* data, uint8_t* targetTransforms,
                                   RenderGraphEffects* state)
 {
+    constexpr int32_t kColourStep = 0xC80;
     std::memset(state, 0, RenderGraphEffects_StateSize(asset));
     state->outputBuffer = data;
     state->emitters = reinterpret_cast<RenderGraphEmitter*>(reinterpret_cast<uint8_t*>(state) + kEffectsHeaderSize);
     state->targetTransforms = targetTransforms;
     state->asset = asset;
-    state->colours = reinterpret_cast<RenderGraphColor*>(state->emitters + asset->emitterCount);
+    state->colours = reinterpret_cast<RenderGraphColor*>(reinterpret_cast<uint8_t*>(state) + kEffectsHeaderSize +
+                                                         kColourStep * asset->emitterCount);
     const auto* const descs = CaffAt<const RenderGraphEmitterDesc>(asset->emitterDescs);
     for (int32_t i = 0; i < asset->emitterCount; ++i)
     {
@@ -1323,7 +1299,7 @@ void RenderGraphInstance_CreateInstanceResources(RenderResources* resources)
                 Common_util_827E2BD8(set.bufferLength, 0, 0, baseOffset, CaffAt<D3DVertexBuffer>(buffer));
         }
         set.currentBuffer = 0;
-        // The Xbox's divide doesn't trap on a set without buffers.
+        // The game's divide doesn't trap on a set without buffers.
         set.nextBuffer = set.bufferCount ? 1 % set.bufferCount : 0;
     }
 }
@@ -1391,8 +1367,8 @@ void RenderGraphInstance_CreateInstanceData(const ModelAsset_10_54* graph, Rende
     RenderGraphInstance_InitInstanceData(graph, *out, g_sectionOps);
 }
 
-// 0x82377380. Adds the data, its hierarchy and its sections to what the instance's memory needs. The Xbox's
-// alignment maximum tests an unsigned difference, never negative, so the alignments stay as they were.
+// 0x82377380. Adds the data, its hierarchy and its sections to what the instance's memory needs. The alignments'
+// maximum tests an unsigned difference, never negative, so they stay as they were.
 void RenderGraphInstance_Measure(const ModelAsset_10_54* graph, ModelInstanceMemory* memory)
 {
     const auto* const graphTemplate = CaffAt<const RenderGraphTemplate>(graph->sectionTemplate);
@@ -1403,14 +1379,20 @@ void RenderGraphInstance_Measure(const ModelAsset_10_54* graph, ModelInstanceMem
     memory->heapSize += RenderGraphInstance_RoundUp(graph) + AlignUp(info->size, 16);
     RenderGraphTemplate_Find(graphTemplate, ".gpu", &info);
     if (info && info->size)
+    {
         memory->gpuSize += AlignUp(info->size, info->alignment);
+        memory->gpuAlignment = memory->gpuAlignment - info->alignment >= 0 ? memory->gpuAlignment : info->alignment;
+    }
     RenderGraphTemplate_Find(graphTemplate, ".gpucached", &info);
     if (info && info->size)
+    {
         memory->cachedSize += AlignUp(info->size, info->alignment);
+        memory->cachedAlignment =
+            memory->cachedAlignment - info->alignment >= 0 ? memory->cachedAlignment : info->alignment;
+    }
 }
 
-// 0x82376F68. Takes the instance from the heap block, then its data and its effects state; the Xbox's
-// instance is 480 bytes.
+// 0x82376F68. Takes the instance, 480 bytes, from the heap block, then its data and its effects state.
 RenderGraphInstance* RenderGraphInstance_Create(const uint32_t* chunk, ModelInstanceMemory* memory, void* chunk23,
                                                 void* vertexData)
 {

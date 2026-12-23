@@ -1,7 +1,6 @@
 #include "core/io/content_database.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <cwchar>
 #include <iterator>
@@ -19,9 +18,8 @@
 #include "game/achievements.h"
 #include "game/profiles.h"
 #include "libraries/xam.h"
-#include "platform/platform.h"
 
-// Opens, creates and closes a content package for one profile. 904 bytes on the Xbox, from Mem_AllocZeroed.
+// Opens, creates and closes a content package for one profile. 904 bytes in the game, from Mem_AllocZeroed.
 struct XContentOp
 {
     Profile* profile;         // 0x00, its pad index is the content calls' user
@@ -34,7 +32,7 @@ struct XContentOp
     uint32_t result;          // 0x384, the last call's result
 };
 
-// A file inside a mounted package. 804 bytes on the Xbox, from Mem_AllocZeroed.
+// A file inside a mounted package. 804 bytes in the game, from Mem_AllocZeroed.
 struct ContentFile
 {
     char name[256];             // 0x000, the name as given
@@ -49,13 +47,12 @@ struct ContentFile
 
 namespace
 {
-constexpr uint32_t kErrorInvalidData = 13;          // ERROR_INVALID_DATA
-constexpr uint32_t kErrorAlreadyExists = 183;       // ERROR_ALREADY_EXISTS
-constexpr uint32_t kErrorDiskFull = 112;            // ERROR_DISK_FULL
-constexpr uint32_t kErrorFunctionFailed = 1627;     // ERROR_FUNCTION_FAILED
-constexpr uint32_t kErrorDeviceNotConnected = 1167; // ERROR_DEVICE_NOT_CONNECTED
-constexpr uint32_t kStatusPending = 259;            // STATUS_PENDING in an OVERLAPPED
-constexpr uint32_t kNoOffset = 0xFFFFFFFF;          // a synchronous read or write
+constexpr uint32_t kErrorInvalidData = 13;      // ERROR_INVALID_DATA
+constexpr uint32_t kErrorAlreadyExists = 183;   // ERROR_ALREADY_EXISTS
+constexpr uint32_t kErrorDiskFull = 112;        // ERROR_DISK_FULL
+constexpr uint32_t kErrorFunctionFailed = 1627; // ERROR_FUNCTION_FAILED
+constexpr uint32_t kStatusPending = 259;        // STATUS_PENDING in an OVERLAPPED
+constexpr uint32_t kNoOffset = 0xFFFFFFFF;      // a synchronous read or write
 constexpr uint32_t kResolvedRevision = 0xEEEEEEEE;
 constexpr uint32_t kNoRevision = 0xFFFFFFFF;
 constexpr uint32_t kOpenExisting = 3;
@@ -77,7 +74,7 @@ void* const kInvalidHandle = reinterpret_cast<void*>(static_cast<intptr_t>(-1));
 
 uint32_t LockTag()
 {
-    return platform::CurrentThreadId() + 1;
+    return GetCurrentThreadId() + 1;
 }
 
 void FreeResult(IoResult* result)
@@ -153,7 +150,6 @@ void ReadOtherTitleSaves(ContentDatabase* database)
                 void* file = CreateFileA(path, 0x80000000, 0, nullptr, kOpenExisting, 128, nullptr);
                 if (file == kInvalidHandle)
                     continue;
-                // Read raw, as on the Xbox, where the file's words are big-endian.
                 uint32_t read = 0;
                 if (content.titleId == kOtherTitleId)
                 {
@@ -220,9 +216,10 @@ uint32_t XContentOp_CheckOverlapped(XContentOp* op)
     return 0x80141201;
 }
 
-// 0x822F5CD8. The Xbox resets the overlapped twice.
+// 0x822F5CD8. Resets the overlapped twice.
 void XContentOp_BeginClose(XContentOp* op)
 {
+    ResetOverlapped(&op->overlapped);
     ResetOverlapped(&op->overlapped);
     op->result = j_XamContentClose(op->rootName, &op->overlapped);
     if (op->result == kIoPending)
@@ -412,8 +409,8 @@ ContentDatabase::~ContentDatabase()
     if (unk68)
         Mem_Free(unk68);
     RecursiveLock_Enter(&lock, 0, LockTag());
-    if (platform::Event* event = lock.event.exchange(nullptr))
-        platform::DestroyEvent(event);
+    if (void* event = lock.event.exchange(nullptr))
+        CloseHandle(event);
 }
 
 // 0x822965D0. The clone starts empty.
@@ -620,11 +617,11 @@ void ContentDatabase::AddAsset(const AssetKey* key, IoFile* file, uintptr_t)
     RecursiveLock_Leave(&lock);
 }
 
-// 0x82297888. The Xbox erases whatever its lookup returns, even the end of a missing key.
+// 0x82297888. Erases whatever the lookup returns, even the end of a missing key.
 void ContentDatabase::vf15(const AssetKey* key)
 {
     RecursiveLock_Enter(&lock, 1, LockTag());
-    entries.erase(key->id);
+    entries.erase(entries.find(key->id));
     RecursiveLock_Leave(&lock);
 }
 
@@ -863,7 +860,7 @@ uint32_t ContentAssetLoader::Poll(FileManager*, IoResult* out)
                 }
                 error = contentFile->error;
             }
-            // The file isn't closed here, as on the Xbox.
+            // The file isn't closed here.
             status = error;
             Mem_Free(contentFile);
             XContentOp_BeginClose(contentOp);
@@ -955,7 +952,7 @@ uint32_t ContentAssetLoader::Poll(FileManager*, IoResult* out)
 }
 
 // 0x822992E0
-AssetState* ContentAssetLoader::CreateState(const AssetKey*, uint32_t, void* memory)
+AssetState* ContentAssetLoader::CreateState(const AssetKey*, uintptr_t, void* memory)
 {
     if (!memory)
         return nullptr;
@@ -997,14 +994,12 @@ void ContentDeleteTask::Start(int32_t, void* userData_)
     userData = userData_;
 }
 
-// 0x82298B88. Deletes the package and waits for it; the op isn't freed, as on the Xbox.
+// 0x82298B88. Deletes the package and waits for it. The op is never freed, and a null file is read through.
 uint32_t ContentDeleteTask::Poll()
 {
     if (g_contentPackageInUse)
         return kIoPending;
     g_contentPackageInUse = 1;
-    if (!file)
-        std::abort(); // the Xbox reads through the null file
 
     char name[43];
     Common_util_82298D58(file, name, sizeof(name));
@@ -1102,7 +1097,7 @@ uint32_t ContentWriteTask::Poll()
                 return kIoPending;
             if (contentFile->error)
             {
-                // The file isn't closed here, as on the Xbox.
+                // The file isn't closed here.
                 status = contentFile->error;
                 Mem_Free(contentFile);
                 XContentOp_BeginClose(contentOp);

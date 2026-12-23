@@ -171,7 +171,7 @@ int32_t WarpPadMenu_ListWarpPads::HandleMessage(XuiMessage* message)
     return XuiClassList_vf1_wrapper(this, message);
 }
 
-// 0x825D70A0. The pad's name, keyed by its number; the Xbox prints it into 3 bytes.
+// 0x825D70A0. The pad's name, keyed by its number, which it prints into 3 bytes.
 int32_t WarpPadMenu_ListWarpPads::vf10(int32_t index, GameListItem* item)
 {
     char key[3];

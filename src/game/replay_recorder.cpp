@@ -234,35 +234,18 @@ bool ReplayRecording::vf4(LevelScript* script, int32_t event, const void* arg)
     return ReplayRecordingBase::vf1(script, event, arg, script->world->clock.replayTime - startTime);
 }
 
-namespace
-{
-// The checksum of the first count record sizes as the Xbox stores them, big-endian.
-uint32_t RecordSizesChecksum(int32_t count)
-{
-    uint8_t bytes[sizeof(kReplayRecordDataSizes)];
-    for (int i = 0; i < count; ++i)
-    {
-        const uint32_t size = kReplayRecordDataSizes[i];
-        bytes[i * 4 + 0] = static_cast<uint8_t>(size >> 24);
-        bytes[i * 4 + 1] = static_cast<uint8_t>(size >> 16);
-        bytes[i * 4 + 2] = static_cast<uint8_t>(size >> 8);
-        bytes[i * 4 + 3] = static_cast<uint8_t>(size);
-    }
-    return Caff_Checksum(bytes, static_cast<uint32_t>(count) * 4);
-}
-} // namespace
-
-// 0x825273F0. The checksum of the record sizes as the Xbox stores them, big-endian.
+// 0x825273F0. The checksum of the record sizes.
 uint32_t Group825273F0()
 {
-    return RecordSizesChecksum(kReplayRecordTypes);
+    return Caff_Checksum(kReplayRecordDataSizes, sizeof(kReplayRecordDataSizes));
 }
 
-// 0x82527670. Likewise for types 0 to last only, as an older replay version knew them; the Xbox builds the
-// table on the stack.
+// 0x82527670. Likewise for types 0 to last only, as an older replay version knew them; the table is on the stack.
 uint32_t UsesStr_replay_scene_helper_82527670(int32_t last)
 {
-    return RecordSizesChecksum(last + 1);
+    uint32_t sizes[kReplayRecordTypes];
+    std::copy_n(kReplayRecordDataSizes, last + 1, sizes);
+    return Caff_Checksum(sizes, static_cast<uint32_t>(last + 1) * 4);
 }
 
 // 0x8224B010. Appends {event, time} and the event's data, if they fit.
@@ -1663,10 +1646,7 @@ void LevelScript_AddEffect(Effect* effect, const AssetId* id, const void* params
     entry->sentRotation = Vec4{0.0f, 0.0f, 0.0f, 1.0f}; // kDefaultRotation
     entry->kind10.spacedParamCount = 0;
     entry->kind10.effectAsset = id ? *id : 0;
-    EffectSpawnBlockXbox block;
-    EffectSpawnBlock_ToXbox(static_cast<const EffectSpawnBlock*>(params), &block);
-    static_assert(sizeof(entry->kind10.spawnBlock) == sizeof(block));
-    std::memcpy(entry->kind10.spawnBlock, &block, sizeof(block));
+    std::memcpy(entry->kind10.spawnBlock, params, sizeof(entry->kind10.spawnBlock));
     entry->kind10.duration = duration;
     entry->kind10.effectFlags = static_cast<uint32_t>(flags);
     entry->kind10.wasForced = always;

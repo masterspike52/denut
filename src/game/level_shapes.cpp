@@ -62,7 +62,7 @@ float Math_Cos_8221C298(float angle)
     return std::cos(angle);
 }
 
-// 0x8221BFA0. Rotates v by the x, y and z angles; the Xbox adds a vector register it never sets, taken as 0.
+// 0x8221BFA0. Rotates v by the x, y and z angles. The original also adds a vector register nothing sets.
 Vec4 Vector3_RotateByEuler(const float* angles, const Vec4& v)
 {
     float sa;
@@ -595,13 +595,13 @@ LevelShape* Common_util_82206B70(const LevelShapes* shapes, const Vec4* point, u
 }
 
 // 0x82398070. Of the flag 0x100 shapes big enough for the extent, the first holding the point, else the nearest by
-// the last distance a test wrote; the Xbox starts that distance unset and polygons leave it stale.
+// the last distance a test wrote; that distance starts unset and polygons leave it stale.
 int32_t EntityAvatarContactDetector_util(const LevelShapes* shapes, const Vec4* point, const Vec4* extent,
                                          Vec4* position, Vec4* rotation, int32_t* flag)
 {
     const LevelShape* best = nullptr;
     float bestDistance = std::numeric_limits<float>::max();
-    float distance = 0.0f;
+    float distance;
     const LevelShape* const end = InlineArray_End<LevelShape>(shapes->secondShapes);
     for (const LevelShape* shape = InlineArray_Begin<LevelShape>(shapes->secondShapes); shape < end; ++shape)
     {

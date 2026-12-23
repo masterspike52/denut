@@ -14,7 +14,7 @@ struct ProgressBoxParams
     void* context;               // 0x0C, its context
 };
 
-// The ProgressBox scene (scene 99, vtable 0x82157940), 224 bytes on the Xbox: a title, a progress slider and a
+// The ProgressBox scene (scene 99, vtable 0x82157940), 224 bytes in the game: a title, a progress slider and a
 // cancel button. Offsets are the Xbox's.
 struct ProgressBox : UIScene
 {

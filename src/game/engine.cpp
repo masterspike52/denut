@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "core/array.h"
+#include "core/debug_console.h"
 #include "core/frame_timer.h"
 #include "core/game_callbacks.h"
 #include "core/io/asset_database.h"
@@ -46,10 +47,6 @@
 
 uint8_t g_isNetworkUp;          // 0x82E108A5
 DrawContext* g_drawContexts[3]; // 0x82E19998
-int32_t g_consoleLockOwner;     // 0x82DE9800
-int32_t g_consoleLockRecursion; // 0x82DE9804
-int32_t g_consoleLockEvent;     // 0x82DE9808
-int32_t g_consoleLockWaiters;   // 0x82DE980C
 uint32_t g_randomSeed;          // 0x82E0B144
 
 uint8_t* g_engineBlock;       // 0x82DE9810
@@ -133,10 +130,7 @@ void Engine_Init()
     for (DrawContext*& context : g_drawContexts)
         context = DrawContext_Create(g_device);
 
-    g_consoleLockOwner = 0;
-    g_consoleLockRecursion = 0;
-    g_consoleLockEvent = 0;
-    g_consoleLockWaiters = 0;
+    RecursiveLock_Reset(&g_consoleLock);
 
     uint64_t now;
     j_KeQuerySystemTime(&now);

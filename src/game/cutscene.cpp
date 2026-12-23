@@ -42,18 +42,22 @@
 #include "game/world_effects.h"
 #include "game/worlds.h"
 
-// Types 5, 9, 23 to 25 and 31 hold a function that does nothing (0x824E3AD0) on the Xbox; null skips them the same.
+// 0x824E3AD0
+static void CutsceneEvent_DoNothing(Cutscene*, CutsceneEventState*, CutsceneEvent*, Entity*, int32_t)
+{
+}
+
 AnimEventType g_animEventTypes[kAnimEventTypeCount] = { // 0x82D9CA38
     {nullptr, nullptr},
     {CutsceneEvent_PlayCue, nullptr},
     {CutsceneEvent_PlayActorSound, nullptr},
     {nullptr, nullptr},
     {Unreferenced_822D2F20, nullptr},
-    {nullptr, nullptr},
+    {CutsceneEvent_DoNothing, nullptr},
     {Unreferenced_822D3338, nullptr},
     {Unreferenced_822D3400, nullptr},
     {Unreferenced_822D2A60, nullptr},
-    {nullptr, nullptr},
+    {CutsceneEvent_DoNothing, nullptr},
     {Unreferenced_822D2410, nullptr},
     {Unreferenced_822D2450, nullptr},
     {CutsceneEvent_PlaySound, nullptr},
@@ -67,15 +71,15 @@ AnimEventType g_animEventTypes[kAnimEventTypeCount] = { // 0x82D9CA38
     {DataRef_82D9CAD8, nullptr},
     {DataRef_82D9CAE0, nullptr},
     {DataRef_82D9CAE8, nullptr},
-    {nullptr, nullptr},
-    {nullptr, nullptr},
-    {nullptr, nullptr},
+    {CutsceneEvent_DoNothing, nullptr},
+    {CutsceneEvent_DoNothing, nullptr},
+    {CutsceneEvent_DoNothing, nullptr},
     {CutsceneEvent_PlayCue, nullptr},
     {nullptr, nullptr},
     {nullptr, nullptr},
     {DataRef_82D9CB20, nullptr},
     {DataRef_82D9CB28, nullptr},
-    {nullptr, nullptr},
+    {CutsceneEvent_DoNothing, nullptr},
     {DataRef_82D9CB38, nullptr},
     {DataRef_82D9CB40, nullptr},
     {DataRef_82D9CB48, nullptr},
@@ -454,7 +458,7 @@ int32_t WorldHook3_helper_822D19C0(CutCamKey* key, CutCam* cutCam, float frameTi
         key->distanceMoved = 0.0f;
         key->halfDistance = length * 0.5f;
         const float duration = key->moveDuration;
-        // The Xbox takes the zero vectors from registers it doesn't set here.
+        // The zero vectors come from registers the function doesn't set.
         if (duration == 0.0f)
         {
             key->velocity = kZero;
@@ -1051,7 +1055,7 @@ void Unreferenced_822D3338(Cutscene* cutscene, CutsceneEventState*, CutsceneEven
 {
     const Vec4 color = EventColor(event);
     WorldEnvironment* const environment = CutsceneWorld(cutscene)->environment;
-    // The Xbox makes unit z from v39 | v71, with v39 taken as zero as elsewhere.
+    // Unit z is v39 | v71, and nothing sets v39.
     const Vec4 direction = Common_util_82234CA8(EventData<float>(event, 0x14), Vec4{0.0f, 0.0f, 1.0f, 0.0f});
     environment->records[0].lightColor = color;
     environment->records[0].lightDirection = direction;
@@ -1676,13 +1680,13 @@ void Cutscene_SpawnActors(Cutscene* cutscene, GameWorld* world, const CutsceneAs
 {
     for (int32_t i = 0; i < cutscene->actorCount; ++i)
     {
-        // The Xbox sets the entity's flags before checking it for null.
+        // The entity's flags are set before it's checked for null.
         Entity* const entity = Cutscene_CreateActor(cutscene, asset, i, unk);
+        entity->drawFlags |= 0x400000;
+        entity->drawFlags |= 0x40000;
+        entity->drawFlags |= 0x200000;
         if (entity)
         {
-            entity->drawFlags |= 0x400000;
-            entity->drawFlags |= 0x40000;
-            entity->drawFlags |= 0x200000;
             CutsceneActor& actor = cutscene->actors[i];
             if (cutsceneUpdates)
             {

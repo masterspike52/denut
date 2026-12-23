@@ -40,7 +40,7 @@ float Length3(const Vec4& v)
     return std::sqrt(Dot3(v, v));
 }
 
-// The entity's forward axis without its scale. The Xbox divides by a reciprocal estimate.
+// The entity's forward axis without its scale, divided by a reciprocal estimate.
 Vec4 Forward(const Entity* entity)
 {
     return Scale(entity->transform.r[2], 1.0f / (entity->modelScale * entity->scaleZ));
@@ -81,7 +81,7 @@ void World_Update_helper_8226B3D0(WorldActorGroups* block)
         if (!count)
             continue;
         World_Update_helper_825116F0(block->world, entry);
-        Vec4 forwards{}; // v45 | v77 on the Xbox, taken as zero
+        Vec4 forwards{}; // v45 | v77, which nothing sets, taken as zero
         Entity* leader = nullptr;
         if (entry->kind != 1)
         {
@@ -156,7 +156,7 @@ void World_Update_helper_825116F0(GameWorld* world, WorldActorGroup* entry)
     for (Member* member = MembersBegin(entry); member < MembersEnd(entry); ++member)
     {
         const Entity* const self = member->entity;
-        Vec4 centre{}; // v45 | v77 on the Xbox, taken as zero
+        Vec4 centre{}; // v45 | v77, which nothing sets, taken as zero
         float inView = 0.0f;
         float aligned = 0.0f;
         float closeBy = 0.0f;

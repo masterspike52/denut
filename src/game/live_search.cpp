@@ -1068,8 +1068,10 @@ void SharedVf0_util_helper_826AACE8(FoundMatch* match)
         match->isWorthTrying = 1;
         match->hasConnected = 1;
         match->pingQuality = LiveQosProbe_CalcPingQuality(probe);
-        // The Xbox leaves the version uninitialised without the host's data; -1 stands for none here.
         const bool hasData = probe->hasHostData == 1;
+        int32_t version; // stays unset without the host's data
+        if (hasData)
+            version = probe->protocolVersion;
         match->constantFlags = hasData ? probe->constantFlags : 0;
         match->variableFlags = hasData ? probe->variableFlags : 0;
         match->slots.hasSlots = hasData ? probe->slots.hasSlots : 0;
@@ -1077,7 +1079,7 @@ void SharedVf0_util_helper_826AACE8(FoundMatch* match)
         match->slots.privateSlotsTaken = hasData ? probe->slots.privateSlotsTaken : 0;
         match->slots.publicSlots = hasData ? probe->slots.publicSlots : 0;
         match->slots.privateSlots = hasData ? probe->slots.privateSlots : 0;
-        match->protocolVersion = hasData ? probe->protocolVersion : -1;
+        match->protocolVersion = version;
         match->isProbeAnswered = 1;
     }
     else if (state == kContacted && !match->hasConnected)

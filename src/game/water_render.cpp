@@ -33,7 +33,7 @@ void Set2E70(D3DDevice* device, uint32_t value)
     device->dirtyStates |= 0x20800;
 }
 
-// The Xbox writes one byte of stencilMasks, counted from the high end, then dirties it.
+// Writes one byte of stencilMasks, counted from the high end, then dirties it.
 void Set2900Byte(D3DDevice* device, uint32_t index, uint8_t value)
 {
     const uint32_t shift = (3 - index) * 8;
@@ -97,7 +97,7 @@ void SetSceneSampler(D3DDevice* device, uint32_t sampler, D3DTexture* texture)
     device->dirtyFetchConstants |= SamplerBit(sampler);
 }
 
-// A memory export stream in vertex constant 255. The Xbox also keeps bits 0xC0F8 of an uninitialised stack word in
+// A memory export stream in vertex constant 255. The game also keeps bits 0xC0F8 of an uninitialised stack word in
 // the format.
 void SetExportStream(D3DDevice* device, const void* data, uint32_t format, uint32_t count)
 {
@@ -240,7 +240,7 @@ void DataRef_helper_82386B10(LevelWaterBody* body, float time)
     }
 }
 
-// 0x82386BF8. The first call only marks the sheet drawn. `r` follows the four float registers the Xbox keeps a
+// 0x82386BF8. The first call only marks the sheet drawn. `r` follows the four float registers the game keeps a
 // vector in across the passes; some constants take lanes of it left over from earlier ones.
 void Game_RenderFrame_helper_82386BF8(LevelWaterBody* body, D3DDevice* device, const Matrix44* view,
                                       const Matrix44* projection, int32_t viewport)
@@ -264,7 +264,7 @@ void Game_RenderFrame_helper_82386BF8(LevelWaterBody* body, D3DDevice* device, c
         return;
     }
 
-    // The eye, with no camera an unset vector register on the Xbox; zero here.
+    // The eye; without a camera it's a register nothing sets, taken as zero.
     Camera* const camera = g_currentCamera;
     sheet->eye = camera ? camera->position : Vec4{};
     if (sheet->eyeSnapX > 0.0f)

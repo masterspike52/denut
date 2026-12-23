@@ -1,13 +1,11 @@
 #include "game/havok_setup.h"
 
-#include <algorithm>
-#include <cmath>
-
+#include "core/debug_console.h"
 #include "core/jobs.h"
 #include "core/thread_context.h"
 #include "core/thread_registry.h"
 #include "libraries/havok.h"
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 HavokMemory* g_havokMemory;       // 0x82DF1D20
 HavokMemory* g_commonHavokMemory; // 0x82DF1D1C
@@ -26,9 +24,10 @@ constexpr uint32_t kDisabledWarnings[] = {
 };
 } // namespace
 
-// 0x82348570. The Xbox prints the message with Debug_Printf; the port drops debug output.
-void HavokSetup_HavokErrorReport(const char*, void*)
+// 0x82348570
+void HavokSetup_HavokErrorReport(const char* message, void* object)
 {
+    Debug_Printf(message, object);
 }
 
 // 0x82348590
@@ -38,15 +37,12 @@ void Havok_DisableUnwantedWarnings()
         g_havokError->vf4(id, false);
 }
 
-// 0x82353060. Steps the thread's world to the frame's end, with queue 4's worker helping.
-// The Xbox's steps are all `step` long; here they share the frame evenly, so that any frame rate moves right.
+// 0x82353060. Steps the thread's world to the frame's end in fixed steps, with queue 4's worker helping.
 void Physics_StepMultithreaded(float frameTime, float step)
 {
-    constexpr float kSpareShare = 0.1f; // how much longer than `step` one may be, for frames just over it
     void* world = t_threadContext.world;
     if (frameTime > step * 4.0f)
         frameTime = step * 4.0f;
-    step = frameTime / std::max(std::ceil(frameTime / step - kSpareShare), 1.0f);
     Physics_StepMultithreaded_helper(world, frameTime);
     UsesStr_TtWatchDog_FreeMem_8295FFA8(world);
     while (!Physics_StepMultithreaded_helper_8295F1B0(world))
@@ -76,7 +72,7 @@ void Havok_Init()
 
     for (int slot : {5, 4, 1})
     {
-        platform::SetThreadPriority(g_threadRegistry.records[slot].handle, 0);
+        SetThreadPriority(g_threadRegistry.records[slot].handle, 0);
         Job_Post(kJobHavokThreadInit, slot);
     }
     Havok_DisableUnwantedWarnings();
@@ -87,7 +83,7 @@ void Havok_QuitWorkerThreads()
 {
     for (int slot : {5, 4, 1})
     {
-        platform::SetThreadPriority(g_threadRegistry.records[slot].handle, 0);
+        SetThreadPriority(g_threadRegistry.records[slot].handle, 0);
         Job_Post(kJobHavokThreadQuit, slot);
     }
 }

@@ -426,9 +426,8 @@ void ComponentSelection_AddComponentEntries(ComponentSelection_ListComponents* l
         if (found)
             continue;
 
-        // The Xbox leaves the rest of the new entry as it was.
+        // The rest of the new entry stays as it was.
         auto* const entry = static_cast<ComponentEntry*>(Array_Push(&list->entries));
-        *entry = ComponentEntry{};
         entry->block = block;
         entry->blockEntry = static_cast<uint32_t>(i);
         entry->assignedButtons = ComponentSelection_util_825D8778(ride, &block->asset, entry->blockEntry);

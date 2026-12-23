@@ -2,11 +2,6 @@
 
 #include <cstdint>
 
-namespace platform
-{
-struct Event;
-}
-
 // Globals Game_Init sets that several parts of the game share.
 
 extern float g_redGamma;

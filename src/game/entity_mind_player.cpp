@@ -1369,10 +1369,11 @@ uint32_t entityMindPlayer_Slot6_helper_8243EA10(EntityMindPlayer* mind, PlayerCa
     uint32_t flags = 0;
     if (!vehicle)
     {
-        const LevelShape* shape = Common_util_82206B70(&world->levelShapes, &entity->position, kCameraShapes, 0);
-        if (shape)
+        const LevelShape* const found = Common_util_82206B70(&world->levelShapes, &entity->position, kCameraShapes, 0);
+        const LevelShape* shape = found;
+        if (found)
         {
-            mind->cameraShape = shape;
+            mind->cameraShape = found;
         }
         else if (mind->cameraShape)
         {
@@ -1386,9 +1387,9 @@ uint32_t entityMindPlayer_Slot6_helper_8243EA10(EntityMindPlayer* mind, PlayerCa
         {
             mode = shape->cameraMode;
             camera->requestedDistance = shape->cameraDistanceKind ? shape->cameraDistanceKind : 1;
-            // With the last shape the Xbox hands on null here.
+            // Hands on the shape found, which is null with the last one in force.
             if (mode == kCameraShape)
-                flags = entityMindPlayer_Slot6_helper_8243EC10(camera, world, shape);
+                flags = entityMindPlayer_Slot6_helper_8243EC10(camera, world, found);
         }
     }
     body->cameraModeOverride = mode;
@@ -1399,7 +1400,7 @@ uint32_t entityMindPlayer_Slot6_helper_8243EA10(EntityMindPlayer* mind, PlayerCa
 uint32_t entityMindPlayer_Slot6_helper_8243EC10(PlayerCamera* camera, GameWorld* world, const LevelShape* shape)
 {
     constexpr uint32_t kLooksAtPoint = 0x80;
-    Vec4 point = kZero; // the Xbox leaves it unset for a type past 2 without an element
+    Vec4 point; // stays unset for a type past 2 without an element
     if (shape->type <= 2)
         point = shape->center;
     if (shape->elementId)

@@ -90,14 +90,14 @@ struct RenderStateOp
     uint16_t size;  // 0x00, its size
     uint8_t opcode; // 0x02, the opcode; 32 binds a property
     uint8_t unk03;
-    uint32_t token;        // 0x04, opcode 32's property index, then its resolver token
+    uint32_t resolver;     // 0x04, opcode 32's property index, then its RenderStateResolver
     uint32_t resolverData; // 0x08, then its resolver data
 };
 // A named render state of a program, 20 bytes.
 struct RenderStateEntry
 {
     uint32_t name;         // 0x00, its name
-    uint32_t token;        // 0x04, its resolver token, 0 until resolved
+    uint32_t resolver;     // 0x04, its RenderStateResolver, 0 until resolved
     uint32_t resolverData; // 0x08, its resolver data
     uint32_t unk0C[2];
 };
@@ -117,15 +117,12 @@ struct RenderStateProgram
 using RenderStateResolver = void (*)(void* context, uint8_t* base, uint32_t offset);
 // What a resolver lookup hands back for a state's name.
 using RenderStateResolverLookup = void (*)(const char* name, RenderStateResolver* out);
-// Never set on the Xbox: lookups tried before the program's own, for a resolver token (CC, D0) or its data (D4, D8).
-using RenderStateHook = void (*)(const char* name, uint32_t* out);
-extern RenderStateHook g_opTokenHook;
-extern RenderStateHook g_stateTokenHook;
-extern RenderStateHook g_opDataHook;
-extern RenderStateHook g_stateDataHook;
-
-// Port: the asset's words can't hold a pointer, so resolvers are stored as tokens; 0 is none.
-RenderStateResolver RenderStateResolver_FromToken(uint32_t token);
+// Never set: lookups tried before the program's own, for a resolver (CC, D0) or its data (D4, D8).
+using RenderStateDataLookup = void (*)(const char* name, uint32_t* out);
+extern RenderStateResolverLookup g_opResolverHook;
+extern RenderStateResolverLookup g_stateResolverHook;
+extern RenderStateDataLookup g_opDataHook;
+extern RenderStateDataLookup g_stateDataHook;
 
 void RenderResources_Init(RenderResources* resources);         // 0x82BC32D0
 void RenderResources_CreateShaders(RenderResources* resources); // 0x82BC6740

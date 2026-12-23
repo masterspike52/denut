@@ -22,10 +22,6 @@ struct StreamedTexture;
 
 extern uint8_t g_isNetworkUp;
 extern DrawContext* g_drawContexts[3];
-extern int32_t g_consoleLockOwner;
-extern int32_t g_consoleLockRecursion;
-extern int32_t g_consoleLockEvent;
-extern int32_t g_consoleLockWaiters;
 extern uint32_t g_randomSeed; // low 32 bits of the system time at boot
 
 // A 1 KB block from heap 2; g_engineBlockCursor starts at its base and g_engineBlockLimit is 0x380 in.

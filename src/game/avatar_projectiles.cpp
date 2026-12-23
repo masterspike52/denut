@@ -6,7 +6,6 @@
 #include <new>
 
 #include "core/caff.h"
-#include "core/frame_timer.h"
 #include "core/thread_context.h"
 #include "game/actor_physics.h"
 #include "game/asset_handlers.h"

@@ -7,7 +7,7 @@
 #include "game/achievements.h"
 
 #pragma pack(push, 1)
-// The XDK's XSTORAGE_FILE_INFO, packed; 65 bytes on the Xbox.
+// The XDK's XSTORAGE_FILE_INFO, packed; 65 bytes in the game.
 struct XStorageFileInfo
 {
     uint8_t unk00[0x21];
@@ -26,7 +26,7 @@ struct XStorageEnumerateResults
     XStorageFileInfo* files; // 0x08, the items
 };
 
-// vtable 0x82143458: a title file listing, 0x60 bytes on the Xbox; offsets in comments are the Xbox's.
+// vtable 0x82143458: a title file listing, 0x60 bytes in the game; offsets in comments are the Xbox's.
 struct OnlineTitleFile
 {
     OnlineTitleFile(const wchar_t* pattern, uint32_t player); // 0x824C35C8
@@ -44,7 +44,7 @@ struct OnlineTitleFile
     uint32_t playerIndex = 0; // 0x5C, the player index
 };
 
-// vtable 0x8214345C: a user file download, 0x98 bytes on the Xbox; offsets in comments are the Xbox's.
+// vtable 0x8214345C: a user file download, 0x98 bytes in the game; offsets in comments are the Xbox's.
 struct OnlineUserFile
 {
     OnlineUserFile(const std::wstring& name, uint64_t owner, uint32_t size, uint32_t player); // 0x824C3270

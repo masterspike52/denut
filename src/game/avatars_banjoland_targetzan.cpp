@@ -41,6 +41,13 @@ constexpr float kFlight = 20.0f;      // how far the speed is reckoned over
 constexpr float kFlightEnd = 0.85f;   // what's spat is let go of after this much of the flight
 constexpr float kFlightReach = 11.5f; // how far from the mouth it gets
 
+// An element of spatEntities: as big as an entity, though only the pointer is used.
+struct SpatEntity
+{
+    Entity* entity;
+    uint8_t unused[0xAC0 - sizeof(Entity*)];
+};
+
 Entity_AC0BanjolandTargetzan& Targetzan(Entity* entity)
 {
     return entity->banjolandTargetzan;
@@ -123,7 +130,7 @@ const ObjectClass* EntityAvatarBanjolandTargetzan_GetClass()
     return &objectClass;
 }
 
-// 0x823F6930. The Xbox makes spatEntities's elements an entity's size, though only the pointer in each is used.
+// 0x823F6930
 int32_t EntityAvatarBanjolandTargetzan_Init(Object* object, const ObjCreateParams* createParams)
 {
     Entity_AC0BanjolandTargetzan& own = Targetzan(AsEntity(object));
@@ -147,7 +154,7 @@ int32_t EntityAvatarBanjolandTargetzan_Init(Object* object, const ObjCreateParam
     own.wasLookedAt = 0;
     own.isLookedAt = 0;
     InlineArray_Init(&own.dusts, sizeof(BanjolandTargetzanDust), 8, 0);
-    InlineArray_Init(&own.spatEntities, sizeof(Entity*), 8, 0);
+    InlineArray_Init(&own.spatEntities, sizeof(SpatEntity), 8, 0);
     return 1;
 }
 
@@ -288,10 +295,10 @@ void EntityAvatarBanjolandTargetzan_HandleMessage(Object* object, void* message)
     case kObjMsgSceneAvatarRemoved:
     {
         const void* const removed = static_cast<const WorldMessageAvatarInserted*>(message)->object;
-        Entity** const end = InlineArray_End<Entity*>(own.spatEntities);
-        for (Entity** entry = InlineArray_Begin<Entity*>(own.spatEntities); entry < end; ++entry)
+        auto* const end = InlineArray_End<SpatEntity>(own.spatEntities);
+        for (auto* entry = InlineArray_Begin<SpatEntity>(own.spatEntities); entry < end; ++entry)
         {
-            if (*entry == removed)
+            if (entry->entity == removed)
             {
                 InlineArray_Remove(&own.spatEntities, entry);
                 break;
@@ -461,7 +468,7 @@ void EntityAvatarBanjolandTargetzan_SpawnAtMouth(Entity* entity)
         spat->typeBits = 0;
     if (!id)
         spat->typeBits |= 0x10000;
-    *static_cast<Entity**>(InlineArray_Push(&own.spatEntities)) = spat;
+    static_cast<SpatEntity*>(InlineArray_Push(&own.spatEntities))->entity = spat;
 }
 
 // 0x823F76F8

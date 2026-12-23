@@ -215,11 +215,11 @@ int32_t GaragePaintsDisplay::vf13(void* source, int32_t, uint8_t)
     ListFromHandle(coloursList);
     if (XuiSend_XM_2007(coloursList) == kNoItem)
         return 1;
-    // The Xbox reads the bench vehicle's grid without checking there is one.
+    // The bench vehicle's grid is read without checking there is one.
     Entity* const bench = PaintsSlot(this).benchVehicle;
-    if (bench && bench->blockGrid.sizesAreStale)
+    if (bench->blockGrid.sizesAreStale)
         VehicleBlockGrid_UpdateBounds(&bench->blockGrid);
-    if (bench && bench->blockGrid.blockCount)
+    if (bench->blockGrid.blockCount)
     {
         PlayCue(this, kPickCue);
         if (foundFrames)

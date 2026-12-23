@@ -29,7 +29,7 @@ constexpr int32_t kShapeLine = 1;
 constexpr int32_t kShapeMarker = 2;
 constexpr int32_t kShapeCone = 3;
 
-// What CreateSound hands the system for a cue louder than its loudSoundThreshold; 24 bytes on the Xbox.
+// What CreateSound hands the system for a cue louder than its loudSoundThreshold; 24 bytes in the game.
 struct AudioLoudSoundRecord
 {
     uint32_t frame;     // 0x00, the frame
@@ -257,7 +257,7 @@ void Common_util_82B493B0(AudioSystem_c* system, const AudioDebugShape* shape)
         system->drawDebugShape(shape);
 }
 
-// 0x82B493D8. Without the callback the Xbox returns whatever f1 held; here 0.
+// 0x82B493D8. Without the callback the result is a register nothing sets, given as 0.
 float R1_Audio_util_82B493D8(AudioSystem_c* system, uint32_t loudness)
 {
     if (system->loudnessToRadius)

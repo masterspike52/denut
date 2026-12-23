@@ -44,5 +44,5 @@ public:
     uint32_t vf25() override;
     bool vf26() override;
 
-    NetObjLinkList links{this}; // 0x68, the links that follow it, over MultiplayerObject's profile
+    NetObjLinkList links; // 0x68, the links that follow it, over MultiplayerObject's profile
 };

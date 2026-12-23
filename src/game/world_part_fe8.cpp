@@ -3,7 +3,6 @@
 #include <cmath>
 #include <cstring>
 
-#include "core/caff.h"
 #include "core/io/file_requests.h"
 #include "core/io/file_streamer.h"
 #include "core/math.h"
@@ -75,13 +74,13 @@ constexpr uint32_t kLockFlags = 0x3000000;
 
 void* LockBuffer(D3DVertexBuffer* buffer)
 {
-    const uint32_t base = Caff_Address(buffer->data);
-    return D3DResource_Lock(buffer, 10, 0, base, 0, base, buffer->size, 0, kLockFlags);
+    const uint32_t base = D3DVertexBuffer_Address(buffer);
+    return D3DResource_Lock(buffer, 10, 0, base, 0, base, D3DVertexBuffer_Size(buffer), 0, kLockFlags);
 }
 
 void UnlockBuffer(D3DVertexBuffer* buffer)
 {
-    D3DResource_Unlock(buffer, Caff_Address(buffer->data), 0);
+    D3DResource_Unlock(buffer, D3DVertexBuffer_Address(buffer), 0);
 }
 
 constexpr uint32_t kQuadList = 13;
@@ -264,7 +263,7 @@ void FnTable821007C8_util_helper(uint32_t type, const float* matrix, float width
     if (!script || !script->isRecording || script->isReplay || !script->recordsEffectsAndDecals[1])
         return;
     const GameWorld* const world = script->world;
-    // The Xbox leaves the padding unset.
+    // The padding stays unset.
     struct
     {
         float matrix[16];
@@ -279,7 +278,7 @@ void FnTable821007C8_util_helper(uint32_t type, const float* matrix, float width
         float startGrowth;    // 0x80, 0x60
         uint8_t growsWithAge; // 0x7C
         uint8_t pad[0xB];
-    } event{};
+    } event;
     static_assert(sizeof(event) == 112);
     for (int i = 0; i < 16; ++i)
         event.matrix[i] = matrix[i];
@@ -465,7 +464,7 @@ void ScriptCommand_World_helper_82331C88(GameWorld* world, const AssetId* id, co
     world->wind.spriteSets = set;
 }
 
-// 0x82331598, given world+0xFE8 on the Xbox.
+// 0x82331598, which the game gives world+0xFE8.
 void WorldPartFE8_Init(GameWorld* world)
 {
     constexpr uint32_t kViewFormat = 0x18280186;

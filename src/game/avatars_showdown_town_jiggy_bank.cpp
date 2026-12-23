@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <mutex>
 #include <new>
 
 #include "core/asset_id.h"
@@ -351,7 +350,7 @@ int32_t EntityAvatarShowDownTownJiggyBank_Init(Object* object, const ObjCreatePa
         tracker->reportsAtOnce = 0;
         tracker->onEnter = UsesStr_demo_logo_texture_callback;
         tracker->onStay = nullptr;
-        tracker->onLeave = nullptr; // it does nothing on the Xbox
+        tracker->onLeave = ObjectClass_DoNothing;
         tracker->owner = entity;
         InlineArray_Init(&tracker->entries, sizeof(TrackedPresence), 0, 0);
     }
@@ -830,7 +829,7 @@ void* EntityAvatarShowDownTownJiggyBank_util_helper(Entity* entity, Entity* jigg
     {
         AssetId id = 0;
         {
-            std::lock_guard guard(g_fileManager->streamer.lock);
+            ScopedCriticalSection guard(&g_fileManager->streamer.lock);
             if (const StreamerEntry* const loaded =
                     FileStreamer_FindByData(&g_fileManager->streamer, jiggy->havokAsset))
                 id = loaded->key->Key();

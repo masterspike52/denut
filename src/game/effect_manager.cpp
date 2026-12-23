@@ -519,32 +519,6 @@ void EffectParams_Init(EffectSpawnBlock* block)
     block->marker = kEffectSpawnMarker;
 }
 
-void EffectSpawnBlock_ToXbox(const EffectSpawnBlock* block, EffectSpawnBlockXbox* out)
-{
-    *out = {};
-    std::memcpy(out->sharedPart, block, sizeof(out->sharedPart));
-    out->boltIndex = block->boltIndex;
-    out->boltColour = block->boltColour;
-    out->ringCount = block->ringCount;
-    out->bulge = block->bulge;
-    out->boneIndex = block->boneIndex;
-    out->marker = block->marker;
-    std::memcpy(out->unkF4, block->unkF4, sizeof(out->unkF4));
-}
-
-void EffectSpawnBlock_FromXbox(const EffectSpawnBlockXbox* block, EffectSpawnBlock* out)
-{
-    *out = {};
-    std::memcpy(static_cast<void*>(out), block->sharedPart, sizeof(block->sharedPart));
-    out->boltIndex = block->boltIndex;
-    out->boltColour = block->boltColour;
-    out->ringCount = block->ringCount;
-    out->bulge = block->bulge;
-    out->boneIndex = block->boneIndex;
-    out->marker = block->marker;
-    std::memcpy(out->unkF4, block->unkF4, sizeof(out->unkF4));
-}
-
 // 0x82318588. Each kind's system is made the first time; the Xbox also drops a system pointer under 0x40000000 as
 // bad, and past kind 4 reads instanceBlock unset.
 Effect* EffectManager_CreateEffect(EffectManager* manager, void* asset, int32_t skipsAssetRelease, void* params, bool heldByModel, bool heldBySpawner,

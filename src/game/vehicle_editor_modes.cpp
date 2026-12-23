@@ -86,7 +86,7 @@ struct NearbyVehicleSearch
     VehicleEditor* editor; // 0x00
     Vec4 centre;           // 0x10, where the vehicle is
     float reachSquared;    // 0x20, the square of the reach
-    float yaw;             // 0x24, the yaw the angles are taken from, which the Xbox leaves unset
+    float yaw;             // 0x24, the yaw the angles are taken from, which nothing sets
     Vec4 cursor;           // 0x30, the cursor
 };
 
@@ -138,15 +138,6 @@ bool Holds(const Array* blocks, const VehicleBlock* block)
     auto* const begin = reinterpret_cast<VehicleBlock**>(blocks->begin);
     auto* const end = reinterpret_cast<VehicleBlock**>(blocks->end);
     return std::find(begin, end, block) != end;
-}
-
-int CompareByDistance(const void* a, const void* b)
-{
-    const float left = static_cast<const VehicleEditorNearbyVehicle*>(a)->distanceSquared;
-    const float right = static_cast<const VehicleEditorNearbyVehicle*>(b)->distanceSquared;
-    if (left < right)
-        return -1;
-    return left > right;
 }
 
 // The pixel shader of the asset, or null without one.
@@ -493,7 +484,7 @@ void entityMindPlayer_util_helper_82633E58(VehicleEditor* editor)
     InlineArray& reach = editor->nearbyVehicles;
     reach.count = 0;
     reach.end = reach.data;
-    NearbyVehicleSearch context{};
+    NearbyVehicleSearch context;
     context.editor = editor;
     context.centre = editor->vehicle->position;
     context.reachSquared = editor->reach * editor->reach;
@@ -503,9 +494,9 @@ void entityMindPlayer_util_helper_82633E58(VehicleEditor* editor)
     Common_util_8222BB58(grid, &context.centre, editor->reach, kGridVehicles, entityMindPlayer_util_callback_82633F20,
                          slot, &context);
     grid->slotsInUse[slot] = 0;
-    // The Xbox sorts with entityMindPlayer_callback_826340D8, whose entries only have the same layout there.
+    // Sorted as the mirror places are, whose score lies where an entry's distanceSquared does (0x08).
     if (reach.end > reach.data)
-        std::qsort(reach.data, reach.count, reach.elementSize, CompareByDistance);
+        std::qsort(reach.data, reach.count, reach.elementSize, entityMindPlayer_callback_826340D8);
 }
 
 // 0x82633F20

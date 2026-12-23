@@ -18,7 +18,7 @@ struct ObjectiveGroup;
 struct MatchObjective;
 struct WorldMessage;
 
-// One objective kind's functions and size, 40 bytes on the Xbox.
+// One objective kind's functions and size, 40 bytes in the game.
 struct ObjectiveKind
 {
     void (*init)(MatchObjective*);                                                     // 0x00
@@ -35,7 +35,7 @@ struct ObjectiveKind
 
 extern const ObjectiveKind kObjectiveKinds[41]; // one per objective kind
 
-// A point an objective marks, 60 bytes on the Xbox.
+// A point an objective marks, 60 bytes in the game.
 struct ObjectivePoint // 0x823D4C58
 {
     int32_t shape;          // 0x00, its element's gateShape

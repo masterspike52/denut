@@ -2,7 +2,8 @@
 
 #include <cstdint>
 #include <map>
-#include <mutex>
+
+#include "libraries/xam.h"
 
 struct Array;
 
@@ -52,7 +53,7 @@ public:
     uint8_t unk05[0x3];
     uint32_t managerTask;                     // 0x08, the task handle ContentManager_Initialize returns
     std::map<uint32_t, ContentTaskEntry*> runningTasks; // 0x0C, the running tasks; 32 bytes on the Xbox
-    std::recursive_mutex lock; // 0x2C, an RTL_CRITICAL_SECTION on the Xbox
+    XCriticalSection lock;     // 0x2C, set up by the constructor; the service's functions don't enter it
     Array* listeners;          // 0x48, the ContentTaskListener pointers
     float lastRunningTime;     // 0x4C, Time_SinceStartup when it was made
 };

@@ -43,11 +43,6 @@ constexpr auto kPrimes = [] {
 }();
 static_assert(kPrimes[1229] == 9973);
 
-uint32_t ReadWordBigEndian(const uint8_t* bytes)
-{
-    return (uint32_t{bytes[0]} << 24) | (uint32_t{bytes[1]} << 16) | (uint32_t{bytes[2]} << 8) | bytes[3];
-}
-
 uint32_t NowMilliseconds()
 {
     return static_cast<uint32_t>(SystemClock_GetInstance()->GetMilliseconds());
@@ -374,13 +369,10 @@ void Network_AddOrUpdatePeer(const NetPeerAddress* address, uint32_t id)
     peer->xnAddress = address->xnAddress;
 
     XeCryptShaState state;
-    uint8_t digest[20];
+    uint32_t words[5];
     j_XeCryptShaInit(&state);
     j_XeCryptShaUpdate(&state, peer->xnAddress.bytes, sizeof(peer->xnAddress.bytes));
-    XeCryptShaFinal_thunk(&state, digest);
-    uint32_t words[5];
-    for (int i = 0; i < 5; ++i)
-        words[i] = ReadWordBigEndian(digest + 4 * i);
+    XeCryptShaFinal_thunk(&state, reinterpret_cast<uint8_t*>(words));
     const uint32_t high = words[0] ^ words[1];
     peer->xnAddressHash = (uint64_t{high} << 32) | (high ^ words[2] ^ words[3] ^ words[4]);
 

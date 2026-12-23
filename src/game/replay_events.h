@@ -21,7 +21,7 @@ struct KeyRecord
     uint32_t rotation;            // 0x0C, packed as Quaternion_Decompress32_825260C0 reads it
     uint32_t id;                  // 0x10
     uint32_t order;               // 0x14, its place in the list it was loaded into
-    const ReplayRecord* next;     // 0x18, the object's next type 1 record; 32 bits on the Xbox
+    const ReplayRecord* next;     // 0x18, the object's next type 1 record
     const ReplayRecord* previous; // 0x1C, and its previous one
 };
 

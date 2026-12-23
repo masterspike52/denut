@@ -44,8 +44,3 @@ NetFieldBlock* UsesStr_banjoactorNetObj_c_callback_824C0F70(MultiplayerObject* o
 
 // A new net object of the party's for a vehicle.
 MultiplayerObject* Vehicle_GetClass_callback_825D97B8(MultiplayerSession* party); // 0x825D97B8
-
-// Fill g_baseNetObjectClasses and g_gameNetObjectClasses. Static initialisers on the Xbox; here Network_InitSessions
-// calls them, since they need the heap.
-void UsesStr_objNetObj_c();        // 0x82CEF4F0
-void UsesStr_banjoactorNetObj_c(); // 0x82CF06C8

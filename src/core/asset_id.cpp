@@ -206,7 +206,7 @@ float AssetType_SumOfVersions()
         if (info->version == -1.0f)
             continue;
 
-        // Two accumulators, as the Xbox build unrolls the loop, so the rounding matches.
+        // Two accumulators, as the compiler unrolled the loop, so the rounding matches.
         float even = 0.0f;
         float odd = 0.0f;
         float last = info->version + total;
@@ -232,7 +232,7 @@ float AssetType_GetVersion(uint32_t type)
     return info->version;
 }
 
-// 0x82BF3E08. The Xbox returns a leftover register for an unknown name; its only callers pass known ones.
+// 0x82BF3E08. For an unknown name the game returns a leftover register; its only callers pass known ones.
 float BundleDatabase_util_82BF3E08(const char* typeName)
 {
     for (uint32_t type = 0; type < AssetType_Count; ++type)

@@ -7,19 +7,11 @@
 #include "core/memory.h"
 #include "core/texture_pools.h"
 #include "core/thread_registry.h"
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 namespace
 {
 constexpr uint32_t kPhysicalProtect = 0x404; // PAGE_READWRITE | PAGE_WRITECOMBINE
-
-// The Xbox keeps these in .bss; the port zeroes a low-heap block, as the exe image sits above 4 GB.
-uint8_t (*AllocHeaderBlocks())[8]
-{
-    void* const blocks = platform::PhysicalAlloc(kThreadSlotCount * 8, 16, 0);
-    std::memset(blocks, 0, kThreadSlotCount * 8);
-    return static_cast<uint8_t (*)[8]>(blocks);
-}
 
 // 0x824E3AD0, shared by many tables.
 void DoNothing(void*, void*)
@@ -53,7 +45,7 @@ union MemoryLoadContext
 };
 } // namespace
 
-uint8_t (*const g_bundleHeaderBlocks)[8] = AllocHeaderBlocks(); // 0x82DE9340
+uint8_t g_bundleHeaderBlocks[kThreadSlotCount][8]; // 0x82DE9340
 
 // 0x82DE9418. Each thread slot's last memory-load errors; nothing reads them.
 uint32_t g_memoryLoadErrors[kThreadSlotCount][2];
@@ -96,7 +88,7 @@ void* BundleSections_ReallocData(void*, void* block, uint32_t size)
 // 0x822997C8. Every thread slot has one 8-byte header block, whatever the size asked.
 void* BundleSections_AllocHeader(void*, uint32_t, uint32_t)
 {
-    return g_bundleHeaderBlocks[ThreadRegistry_GetSlot(platform::CurrentThreadId())];
+    return g_bundleHeaderBlocks[ThreadRegistry_GetSlot(GetCurrentThreadId())];
 }
 
 // 0x82299988
@@ -108,7 +100,7 @@ void* BundleSections_AllocGpu(void*, uint32_t size, uint32_t alignment)
 // 0x82299998
 void BundleSections_FreeGpu(void*, void* block)
 {
-    platform::PhysicalFree(block);
+    XPhysicalFree(block);
 }
 
 // 0x82299800. Small textures come from the texture pools when the load reserved them.
@@ -145,7 +137,7 @@ void BundleSections_FreeTextureGpu(void*, void* block)
     if (pooled)
         TexturePools_Free(block);
     else
-        platform::PhysicalFree(block);
+        XPhysicalFree(block);
 }
 
 // 0x822999A0. The host's open callback; it opens nothing and returns 0.
@@ -164,37 +156,29 @@ uint32_t MemoryBundleSource_Read(uintptr_t source, uint32_t offset, uint32_t siz
 }
 
 // 0x82299AE8. Loads the Caff at *data, then points *data at its first .data symbol.
-// A failed load returns null with the outputs zeroed; the Xbox carries on with the Caff the load freed.
+// The load isn't checked: after a failed one it carries on with the Caff the load freed.
 Caff* BundleDatabase_LoadFromMemory(void** data, uint32_t* dataSize, uint32_t* gpuSize, void** unk3, bool freeData)
 {
-    const int32_t slot = ThreadRegistry_GetSlot(platform::CurrentThreadId());
+    const int32_t slot = ThreadRegistry_GetSlot(GetCurrentThreadId());
     MemoryLoadContext context = {};
     context.source.data = static_cast<const uint8_t*>(*data);
     g_memoryLoadErrors[slot][0] = 0;
-    Caff* caff = nullptr;
-    const uint32_t errors = Caff_Load("memoryFile", UsesStr_memoryFile_callback, &context, &caff, 1);
+    Caff* caff;
+    Caff_Load("memoryFile", UsesStr_memoryFile_callback, &context, &caff, 1);
     if (freeData)
     {
         Mem_Free(*data);
         *data = nullptr;
     }
-
-    *unk3 = nullptr;
-    if (errors)
-    {
-        *data = nullptr;
-        *dataSize = 0;
-        *gpuSize = 0;
-        return nullptr;
-    }
     Caff_SymbolAddress(caff, 1, data);
     *dataSize = Caff_SectionSize(caff, ".data");
     *gpuSize = Caff_SectionSize(caff, ".gpu");
+    *unk3 = nullptr;
     return caff;
 }
 
 // 0x82299BC0
 void UsesStr_memoryFile_callback(Caff*, void*, uint32_t errors)
 {
-    g_memoryLoadErrors[ThreadRegistry_GetSlot(platform::CurrentThreadId())][0] = errors;
+    g_memoryLoadErrors[ThreadRegistry_GetSlot(GetCurrentThreadId())][0] = errors;
 }

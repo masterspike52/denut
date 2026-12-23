@@ -406,7 +406,7 @@ void DataRef_helper_823814A8(RenderSpatial* spatial, const Matrix44* view, const
     }
 }
 
-// 0x82381778. The Xbox compares with v77, which it never sets here; it is taken as 0.
+// 0x82381778. Compares with v77, which nothing in it sets; it is taken as 0.
 int32_t Frustum_ClassifyAabb(const Vec4* planes, const Vec4& min, const Vec4& max)
 {
     bool outside = false;
@@ -508,7 +508,7 @@ bool SpatialGrid_CellContainsBox(const SpatialGrid* grid, const Vec4* extent, co
              high.z > max.z);
 }
 
-// 0x823828A8. The Xbox clamps from below with v77, which it never sets here; it is taken as 0.
+// 0x823828A8. Clamps from below with v77, which nothing in it sets; it is taken as 0.
 void SpatialGrid_PointToCell(const SpatialGrid* grid, const Vec4* point, int32_t* x, int32_t* y, int32_t* z)
 {
     const float cx = std::floor((point->x - grid->boundsLow.x) * grid->inverseCellSize.x);

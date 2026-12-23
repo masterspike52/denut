@@ -214,7 +214,7 @@ GaragePreviewer::~GaragePreviewer()
 
 // 0x825BD810 is the deleting form: the dtor, then Mem_Free.
 
-// 0x825BD8B0. The model view starts empty, tilted forward; modelCentre is a register the Xbox never sets, zero here.
+// 0x825BD8B0. The model view starts empty, tilted forward; modelCentre gets a register nothing sets.
 int32_t GaragePreviewer::OnInit(const void*)
 {
     XuiElementGetChildById(object, u"preview", &preview);
@@ -253,7 +253,7 @@ void GaragePreviewer::vf6(float frameTime)
     view->centre = modelCentre;
 }
 
-// 0x825BDA70. A block with no size asset prints a value the Xbox never sets; 0 stands in for it here.
+// 0x825BDA70. A block with no size asset prints a size nothing sets.
 void GaragePreviewer_c_SetBlock(GaragePreviewer* scene, const AssetId* block, bool show)
 {
     scene->block = *block;
@@ -291,7 +291,7 @@ void GaragePreviewer_c_SetBlock(GaragePreviewer* scene, const AssetId* block, bo
     scene->modelView->hasTint = 1;
 
     char16_t size[256] = {};
-    uint32_t packed = 0;
+    uint32_t packed;
     if (asset->cellsAsset)
     {
         const auto* const data = static_cast<const uint32_t*>(Asset_Get(&asset->cellsAsset, 1));
@@ -454,7 +454,7 @@ void* EditorDisplay::vf21()
     return Mem_Alloc_wrapper_825C9488(this);
 }
 
-// 0x825B3F10. The Xbox prints the key with "%s_%ls" into 64 bytes; the texts are ASCII, narrowed one by one here.
+// 0x825B3F10. The original prints the key with "%s_%ls" into 64 bytes; the texts are ASCII.
 void EditorDisplay_c_LocalizeTexts(EditorDisplay* scene)
 {
     constexpr const char* kSection = "editordisplay"; // off_82D8C000[0]
@@ -1966,9 +1966,7 @@ int32_t GarageBlueprintsDisplay::vf13(void* source, int32_t, uint8_t)
 
     if (mode != kBlueprintsNone)
     {
-        // The Xbox reads the bench vehicle's block count without checking there is one.
-        const Entity* const bench = slot.benchVehicle;
-        const uint32_t blocks = bench ? bench->blockCount : 0;
+        const uint32_t blocks = slot.benchVehicle->blockCount; // without checking there is one
         PlayCue(this, 26);
         IngameView_ShowLoadVehicle(player, GarageBlueprintsDisplay_c_OnVehicleChosen, this, static_cast<uint32_t>(mode),
                                    select,

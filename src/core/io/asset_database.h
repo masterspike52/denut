@@ -58,7 +58,7 @@ public:
     virtual bool vf17() = 0; // FileManager_Resolve can skip databases that return false
     virtual AssetFileReader* vf18(IoFile* file, void* unk, int32_t priority) = 0;
     virtual void vf19(AssetFileReader* object) = 0;
-    // unk is the write request's value for the fetch callback, a pointer on the Xbox.
+    // unk is the write request's value for the fetch callback, a pointer.
     virtual AssetDatabaseTask* vf20(const AssetKey* key, uintptr_t unk, uint32_t unk2, IoFile** outFile) = 0;
     virtual void vf21(AssetDatabaseTask* task) = 0;
     virtual AssetDatabaseTask* vf22(const AssetKey* key, IoFile** file) = 0;
@@ -123,6 +123,10 @@ public:
     RecursiveLock lock = {}; // held from Start until the index is parsed
 };
 
+// Inlined in Mount, the bundle loaders, Movie_OpenAndStart and Localization_Init: 0 when the path is a file, otherwise
+// why it isn't; kErrorDirectory for a directory.
+constexpr uint32_t kErrorDirectory = 267; // ERROR_DIRECTORY
+uint32_t AssetDatabase_FileStatus(const char* path);
 void AssetDatabase_BuildAssetPath(char* out, const AssetId* id, const char* device,
                                   const char* directory);                   // 0x8228C3A8
 uint32_t AssetDatabase_Mount(const char* directory, uint8_t id, const char* device); // 0x8228C278

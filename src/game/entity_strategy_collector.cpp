@@ -125,8 +125,7 @@ static bool entityStrategyCollector_Slot5_helper(const CollectorStrategy* self, 
     grid->slotsInUse[slot] = 0;
     if (!query.nearest)
         return false;
-    // The Xbox leaves what follows the object unset.
-    WorldMessageCollectedObject message{};
+    WorldMessageCollectedObject message; // what follows the object stays unset
     WorldMessage_Init(&message, kObjMsgBanjoChallengeCollectedObject);
     message.object = reinterpret_cast<WorldEntityObject*>(query.nearest);
     WorldMessages_Post(world, &message);

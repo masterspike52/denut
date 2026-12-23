@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-// Fixed-size blocks handed out from a stack of free pointers; 20 bytes on the Xbox.
+// Fixed-size blocks handed out from a stack of free pointers; 20 bytes in the game.
 struct BlockPool
 {
     uint8_t* data;
@@ -14,7 +14,7 @@ struct BlockPool
 
 BlockPool* BlockPool_Create(int32_t count, int32_t blockSize); // 0x822EDC90, every block free
 
-// A circular queue of fixed-size elements, sharing one block with its storage; 16 bytes of header on the Xbox.
+// A circular queue of fixed-size elements, sharing one block with its storage; 16 bytes of header in the game.
 // Its size stays a multiple of 16, so elements holding vectors are aligned.
 struct alignas(16) RingQueue
 {
@@ -33,7 +33,7 @@ struct RingQueueHolder
     RingQueue* queue;
 };
 
-// Inlined on the Xbox: claims the slot after the tail (the first slot when empty) and returns it.
+// Inlined at each use:claims the slot after the tail (the first slot when empty) and returns it.
 inline uint8_t* RingQueue_PushBack(RingQueue* queue)
 {
     if (queue->tail == queue->capacity)
@@ -48,13 +48,13 @@ inline uint8_t* RingQueue_PushBack(RingQueue* queue)
     return queue->data + queue->elementSize * queue->tail;
 }
 
-// Inlined on the Xbox: the head slot, or null while empty.
+// Inlined at each use:the head slot, or null while empty.
 inline uint8_t* RingQueue_Front(const RingQueue* queue)
 {
     return queue->tail == queue->capacity ? nullptr : queue->data + queue->elementSize * queue->head;
 }
 
-// Inlined on the Xbox: drops the head slot; dropping the last one empties the queue.
+// Inlined at each use:drops the head slot; dropping the last one empties the queue.
 inline void RingQueue_PopFront(RingQueue* queue)
 {
     if (queue->head == queue->tail)

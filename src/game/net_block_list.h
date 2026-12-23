@@ -8,7 +8,7 @@
 #include "game/multiplayer.h"
 #include "game/net_message.h"
 
-// A vehicle's block as its net object sends it, 52 bytes on the Xbox.
+// A vehicle's block as its net object sends it, 52 bytes in the game.
 struct VehicleBlockListEntry
 {
     uint32_t networkEnumIndex = 0; // 0x00, its network enum index
@@ -25,7 +25,7 @@ struct VehicleBlockListEntry
     uint32_t bitCount = 0; // 0x30, the bits it took when read
 };
 
-// vtable 0x82160F58, 36 bytes on the Xbox: a vehicle's blocks, each against the one before it. Its base vtable is
+// vtable 0x82160F58, 36 bytes in the game: a vehicle's blocks, each against the one before it. Its base vtable is
 // 0x8210D5B0.
 class VehicleBlockList : public NetFieldCounted
 {

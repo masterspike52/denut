@@ -65,7 +65,7 @@ public:
     using VehicleSpawner::VehicleSpawner;
     Entity* vf1() override; // 0x8254CCE8
 
-    Array* blocks = nullptr; // 0x60, the blocks, 4 bytes each on the Xbox
+    Array* blocks = nullptr; // 0x60, the blocks, 4 bytes each in the game
 };
 
 Entity* VehicleNetObj_util_8254CCE8(SplitVehicleSpawner* spawn); // 0x8254CCE8, vf1

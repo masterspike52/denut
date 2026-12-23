@@ -44,11 +44,11 @@ constexpr const char* kMatchMakingTips[] = {
 constexpr const char16_t* kVehicleTypeKeys[] = {u"AllVehicles", u"CustomVehicles", u"PresetVehicles"};
 constexpr const char16_t* kTeamPlayKeys[] = {u"Either", u"NoTeams", u"Teams"};
 
-// The Xbox indexes past a table with a value it doesn't list; here that gives no key.
+// Reads past the table for a value it doesn't list.
 template <size_t N>
 const char16_t* KeyFor(const char16_t* const (&keys)[N], uint32_t value)
 {
-    return value < N ? keys[value] : u"";
+    return keys[value];
 }
 
 std::u16string LocText(const char* key)
@@ -455,9 +455,9 @@ void MultiPlayerMenu_GameInfo_c_UpdateVehicleAndTeamTexts(MultiPlayerMenu_GameIn
             info->awaitsSlaveGame = 1;
             return;
         }
-        // The Xbox hands a null key for a mode past 1.
+        // The key is null for a mode past 1.
         const uint32_t mode = Class82159308_util_824B2008();
-        const char* const key = mode == 0 ? g_liveGameTypes.vehicleTypeZeroKey : mode == 1 ? g_liveGameTypes.vehicleTypeOneKey : "";
+        const char* const key = mode == 0 ? g_liveGameTypes.vehicleTypeZeroKey : mode == 1 ? g_liveGameTypes.vehicleTypeOneKey : nullptr;
         GameText_GetChallenge(key, text, kTextSize, 1);
         Common_util_82A25780(info->vehicleType, text);
         LocTextReader_Get(&g_multiplayerText, Multiplayer_IsTeamGame() ? "mpmenus_Teams" : "mpmenus_NoTeams", text,

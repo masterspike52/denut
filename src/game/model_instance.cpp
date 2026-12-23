@@ -45,7 +45,7 @@
 #include "game/world_clock.h"
 #include "game/worlds.h"
 #include "libraries/d3d.h"
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 float g_membraneWindStrength = 5.0f; // 0x82D9BB60
 float g_membraneWindJitter = 0.3f; // 0x82D9BB64
@@ -112,7 +112,7 @@ void IgnoreEventLeave(const AnimMixEvent*, int32_t, float, void*)
 void FreePhysical(void* block)
 {
     if (block)
-        platform::PhysicalFree(block);
+        XPhysicalFree(block);
 }
 
 // With a world that has an effect manager, it frees the effects; otherwise the array is freed here.
@@ -530,7 +530,7 @@ void Class82159308_util_82377DC0(RenderGraphInstance* instance, const Matrix44* 
     constexpr double kOneD = 1.0;   // dbl_82109838
     constexpr double kPasses = 16.0; // dbl_82109860
     constexpr int32_t kMaxPasses = 12;
-    // v77 is zero (kVecZero), so the Xbox's transform of it through matrix2 is matrix2's row 3.
+    // v77 is zero (kVecZero), so the game's transform of it through matrix2 is matrix2's row 3.
     const Vec4& p = matrix2->r[3];
     const Matrix44& m = *matrix;
     const float z = m.r[0].z * p.x + (m.r[1].z * p.y + (m.r[2].z * p.z + m.r[3].z));
@@ -616,9 +616,10 @@ void ModelMembranes_FreeBuffers(ModelMembranes* membranes)
         D3DVertexBuffer* buffer = membranes->simulationBuffers[i];
         if (!buffer)
             continue;
-        const uint32_t base = Caff_Address(buffer->data);
-        membranes->simulationPoints[i] = D3DResource_Lock(buffer, 10, 0, base, 0, base, buffer->size, 0, 0x3000000);
-        D3DResource_Unlock(membranes->simulationBuffers[i], Caff_Address(membranes->simulationBuffers[i]->data), 0);
+        const uint32_t base = D3DVertexBuffer_Address(buffer);
+        membranes->simulationPoints[i] =
+            D3DResource_Lock(buffer, 10, 0, base, 0, base, D3DVertexBuffer_Size(buffer), 0, 0x3000000);
+        D3DResource_Unlock(membranes->simulationBuffers[i], D3DVertexBuffer_Address(membranes->simulationBuffers[i]), 0);
         D3DResource_Release(membranes->simulationBuffers[i]);
         membranes->simulationBuffers[i] = nullptr;
         membranes->simulationPoints[i] = nullptr;
@@ -969,7 +970,7 @@ void CopyEffectName(char* out, const char* name)
 } // namespace
 
 // 0x82317CD0. Spawns the model's chunk 32 effects, up to 150, each by its type's name or else its asset; the count
-// is only written once some were wanted. The Xbox's r7 is unused.
+// is only written once some were wanted. The bones (r7) are unused.
 Effect** ModelInstance_CreateEffects(EffectManager* manager, const ModelChunk32* chunk, uint32_t* count, void** bones,
                                      ModelInstance* instance, float time)
 {
@@ -1081,7 +1082,7 @@ Effect** ModelInstance_CreateEffects(EffectManager* manager, const ModelChunk32*
                                                           entry);
             }
         }
-        // The Xbox keeps a failed effect's slot for the next.
+        // A failed effect's slot is kept for the next.
         effects[created] = effect;
         if (!effect)
         {
@@ -1101,7 +1102,7 @@ Effect** ModelInstance_CreateEffects(EffectManager* manager, const ModelChunk32*
             const char* const start = entry->name + bar + 1;
             if (const char* const marked = std::strstr(start, "EFFECT_"))
             {
-                // The Xbox bounds the name by the end of the name field.
+                // The name is bounded by the end of the name field.
                 if (marked + 7 >= entry->name + sizeof(entry->name) - 1)
                     effect->name[0] = '\0';
                 else
@@ -1143,13 +1144,13 @@ struct ModelChunk35Membrane
 
 void* LockBuffer(D3DVertexBuffer* buffer)
 {
-    const uint32_t base = Caff_Address(buffer->data);
-    return D3DResource_Lock(buffer, 10, 0, base, 0, base, buffer->size, 0, kLockFlags);
+    const uint32_t base = D3DVertexBuffer_Address(buffer);
+    return D3DResource_Lock(buffer, 10, 0, base, 0, base, D3DVertexBuffer_Size(buffer), 0, kLockFlags);
 }
 
 void UnlockBuffer(D3DVertexBuffer* buffer)
 {
-    D3DResource_Unlock(buffer, Caff_Address(buffer->data), 0);
+    D3DResource_Unlock(buffer, D3DVertexBuffer_Address(buffer), 0);
 }
 
 float Length3(const Vec4& v)
@@ -1494,7 +1495,7 @@ void ModelInstance_CollectModels(const ModelInstance* instance, std::set<ModelAs
 }
 
 // 0x822E36B8. Drops the mip assets of the streamed textures of every model the instance reaches, once per model
-// until it's reacquired; the Xbox checks and inserts each model twice.
+// until it's reacquired; the game checks and inserts each model twice.
 void ModelInstance_ReleaseStreamedTextures(const ModelInstance* instance)
 {
     std::set<ModelAsset*> models;
@@ -1710,7 +1711,7 @@ void SetExportStream(uint32_t* constants, const void* data, uint32_t count)
 {
     constants[0] = (D3D_GpuAddress(data) >> 2) | 0x40000000;
     constants[1] = 0x4B000000;
-    constants[2] = 0x4B072602; // the Xbox also keeps bits 0xC0F8 of an uninitialised stack word
+    constants[2] = 0x4B072602; // the game also keeps bits 0xC0F8 of an uninitialised stack word
     constants[3] = 0x4B000000 | count;
 }
 
@@ -1847,7 +1848,7 @@ void ModelMembranes_Simulate(ModelMembranes* membranes, const Vec4* winds, uint3
     SetExportStream(&device->vertexConstants203To204[4], membranes->simulationPoints[2], membranes->vertexCount & 0x7FFFFF);
     device->dirtyVertexConstants |= 0x1000;
 
-    // c205 and c206: the force, the step, a random offset, 10 and -5; c206's w is uninitialised on the Xbox.
+    // c205 and c206: the force, the step, a random offset, 10 and -5; c206's w is uninitialised in the game.
     float constants[2 * (kMaxMembranes + 1) * 4] = {};
     constants[0] = force.x;
     constants[1] = force.y;
@@ -1895,7 +1896,7 @@ void ModelMembranes_ReconstructMatrices(ModelMembranes* membranes, uint32_t inde
     SetExportStream(&device->vertexConstants203To204[0], membranes->matrices, (membranes->vertexCount & 0x1FFFFF) << 2);
     device->dirtyVertexConstants |= 0x2000;
 
-    // From c204, three rows per membrane; their w is uninitialised on the Xbox.
+    // From c204, three rows per membrane; their w is uninitialised in the game.
     float constants[kMaxMembranes * 3 * 4] = {};
     const uint32_t count = std::min(membranes->membraneCount, kMaxMembranes);
     for (uint32_t i = 0; i < count; ++i)
@@ -2078,7 +2079,7 @@ void Group8221A350_822E32A0(ModelInstance* instance, GameWorld* world)
 }
 
 // 0x822E2888. Places the instance's lights by the transform; with attachments set, those of its attachments' instances
-// too, by their first frame. The Xbox places them once per frame the attachment has, always by the first.
+// too, once per frame the attachment has but always by the first.
 void Group8221A350_822E2888(ModelInstance* instance, WorldEnvironment* environment, const Matrix44& transform,
                             int32_t attachments)
 {
@@ -2186,7 +2187,7 @@ void Common_util_82217040(ModelInstanceAttachment* attachment, int32_t buffer, c
     attachment->centre = Midpoint(low, high);
     const Vec4 d{high.x - low.x, high.y - low.y, high.z - low.z, 0.0f};
     attachment->bufferCentres[buffer] = Midpoint(low, high);
-    // The Xbox takes the length from a reciprocal square root estimate.
+    // The game takes the length from a reciprocal square root estimate.
     attachment->bufferRadii[buffer] = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z) * 0.5f;
 }
 
@@ -2258,7 +2259,7 @@ void Common_util_822E7910(ModelInstance* instance)
             attachment.baseLow = MinVec(min, attachment.baseLow);
             attachment.baseHigh = MaxVec(max, attachment.baseHigh);
 
-            // The Xbox carries the boxes through every frame in place, one after another.
+            // The boxes are carried through every frame in place, one after another.
             ModelBoxes* const boxes = model->objectState.boxes;
             for (uint32_t j = 0; boxes && j < boxes->boxCount; ++j)
             {
@@ -2281,16 +2282,13 @@ void Common_util_822E7910(ModelInstance* instance)
         attachment.initialLow = attachment.bufferLows[0];
         attachment.initialHigh = attachment.bufferHighs[0];
     }
-    // The Xbox checks the address of the child's 0x54, which is never null.
+    // Only the address of the child's 0x54 is checked, so a null child isn't caught.
     for (int32_t i = 0; i < instance->attachmentCount; ++i)
-    {
-        if (ModelInstance* const child = instance->attachments[i].instance)
-            Common_util_822E7910(child);
-    }
+        Common_util_822E7910(instance->attachments[i].instance);
 }
 
 // 0x822E73E8. Places the instance's frames by the parent's, growing each attachment's boxes by its model's bounds when
-// bounds is set, then places the attachments' own instances by their frames. The Xbox takes the instance's 0x54.
+// bounds is set, then places the attachments' own instances by their frames. The game passes the instance's 0x54.
 void ModelAttachments_Reset(ModelInstance* instance, const Matrix44* parent, bool bounds, int32_t buffer)
 {
     for (int32_t i = 0; i < instance->frameCount; ++i)
@@ -2311,16 +2309,13 @@ void ModelAttachments_Reset(ModelInstance* instance, const Matrix44* parent, boo
             Common_util_82217040(attachment, buffer, min, max);
         }
     }
-    // The Xbox checks the address of the child's 0x54, which is never null.
+    // Only the address of the child's 0x54 is checked, so a null child isn't caught.
     for (int32_t i = 0; i < instance->attachmentCount; ++i)
-    {
-        if (ModelInstance* const child = instance->attachments[i].instance)
-            ModelAttachments_Reset(child, instance->attachments[i].firstFrame, false, 0);
-    }
+        ModelAttachments_Reset(instance->attachments[i].instance, instance->attachments[i].firstFrame, false, 0);
 }
 
 // 0x822E7640. Sets frame index to its own frame through the matrix, then through extra when given, and places the
-// attachment's instance by it. The Xbox takes the instance's 0x54.
+// attachment's instance by it. The game passes the instance's 0x54.
 void WorldHook4_helper_822E7640(ModelInstance* instance, const Matrix44* matrix, int32_t index, const Matrix44* extra,
                                 int32_t buffer)
 {
@@ -2664,7 +2659,7 @@ void ModelInstance_Update(ModelInstance* instance, const Matrix44* transform, in
 }
 
 // 0x822198D0. Updates each shown attachment's instance by its frame, or at centre while firstChild is set, then steps
-// its animation player into its instance's bones. The Xbox takes the instance's 0x54.
+// its animation player into its instance's bones. The game passes the instance's 0x54.
 void ModelAttachments_Update(ModelInstance* instance, const Matrix44* transform, int32_t buffer, float dt)
 {
     for (int32_t i = 0; i < instance->steppedCount; ++i)

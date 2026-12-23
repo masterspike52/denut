@@ -358,14 +358,13 @@ void Class82159308_util_824A0F50(DrawContext* context, const Vec4* lightDirectio
     float blue[16];
     WorldEnvironment_util(4, &kDown, Vec4{kTop.x, kTop.y, kTop.z, 0.0f}, Vec4{kBottom.x, kBottom.y, kBottom.z, 0.0f},
                           red, green, blue);
-    // The Xbox scales only the first four of each into blocks of eight and leaves the rest, and ambientRest's block,
-    // as stack garbage; here they're zero.
-    Vec4 scaled[3][2] = {};
+    // Only the first four of each are scaled into the blocks of eight; the rest and ambientRest's block stay unset.
+    Vec4 scaled[3][2];
     const float* const sources[3] = {red, green, blue};
     for (int32_t i = 0; i < 3; ++i)
         scaled[i][0] = Vec4{sources[i][0] * kScale.x, sources[i][1] * kScale.y, sources[i][2] * kScale.z,
                             sources[i][3] * kScale.w};
-    const Vec4 unused = {};
+    Vec4 unused;
     const Vec4* const vector = lightDirection ? lightDirection : &kDefault;
     Class82159308_util_823743A0(context, 1, vector, vector, &kOnes, &kSecondDirection, &kZero, scaled[0], scaled[1],
                                 scaled[2], &unused);

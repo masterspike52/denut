@@ -521,7 +521,7 @@ bool Network_InitSessions_helper_826BE6E8()
     return complete;
 }
 
-// 0x82699F20. A peer's user data holds its party; the Xbox's 4 bytes are a pointer's size here.
+// 0x82699F20. A peer's user data holds its party.
 void Network_InitSessions_helper_82699F20()
 {
     const int32_t count = g_currentNetworkSettings->messageTypeCount;

@@ -154,7 +154,7 @@ void HitEffectRemoved(Effect*, void* context)
     self->hitSpeed = 0.0f;
 }
 
-// Port-only: the inlined effect that lasts, moved along while it's still the right one and made again otherwise.
+// Inlined: the effect that lasts, moved along while it's still the right one and made again otherwise.
 bool KeepEffect(GameWorld* world, const AssetId* id, Effect*& effect, bool same, const Vec4& position,
                 const Vec4& axis)
 {

@@ -83,7 +83,7 @@ const Matrix44& ProjectionMatrix(int32_t viewport)
     return slot.isActive ? slot.projection : g_projectionMatrix;
 }
 
-// The viewport's eye. Trap: without g_currentCamera the Xbox reads an uninitialised vector register; zero here.
+// The viewport's eye. Without g_currentCamera it is a vector register nothing sets, given as zero.
 Vec4 Eye(int32_t viewport)
 {
     const ViewportView& slot = g_viewportViews[viewport];
@@ -548,7 +548,7 @@ void ParticleEmitter_RenderDualTextureSprites(ParticleEmitter* emitter, bool dua
 }
 
 // 0x823295C0. Pixel constants 1 to 5: the light's direction in view space, its colour, the ambient, a half vector
-// and the emitter's colour. Trap: the Xbox flips the camera's forward through an uninitialised register; zero here.
+// and the emitter's colour. The camera's forward is flipped through a register nothing sets, taken as zero.
 void Game_shared_helper_823295C0(const ParticleEmitter* emitter, D3DDevice* device, const Matrix44* view)
 {
     const Matrix44& m = *view;
@@ -624,8 +624,8 @@ void Game_shared_822DDE98(ParticleSpriteVertex** cursor, const Vec4* position, f
     WriteSprite(cursor, width, height, axes, centre, FloatToHalf(spatial), color);
 }
 
-// 0x822DEC78. A sprite turned by all three angles (pitch, yaw, roll) in view space. Traps: the Xbox leaves the centre's
-// fourth half as uninitialised stack, zero here, and builds row 3 from an uninitialised register, taken as (0, 0, 0, 1).
+// 0x822DEC78. A sprite turned by all three angles (pitch, yaw, roll) in view space. The centre's fourth half is unset
+// stack, given as zero, and row 3 comes from a register nothing sets, taken as (0, 0, 0, 1).
 void Game_shared_822DEC78(ParticleSpriteVertex** cursor, const Vec4* position, float width, float height,
                           const float* angles, uint32_t color, int32_t viewport)
 {

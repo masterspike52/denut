@@ -177,9 +177,7 @@ void GaragePartsDisplay_util_helper_824FB1E8(Profile* player, int32_t classIndex
         block = g_garageSub1Blocks.data + g_garageSub1Blocks.elementSize * sub2;
     else if (sub1 != -1)
         block = g_garageSub1Blocks.data;
-    // The Xbox reads through a null block when both are -1.
-    if (!block)
-        return;
+    // Reads through a null block when both are -1.
     const uint32_t flag = FlagIndex(Block(*reinterpret_cast<const int32_t*>(block)).asset->unlockFlagName);
     if (flag)
     {

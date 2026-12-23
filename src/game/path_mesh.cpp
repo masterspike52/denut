@@ -44,7 +44,7 @@ constexpr const char kTokFormat[] = "tok"; // byte_82111AB8
 // The square a shape of radius 1 has, as x,y pairs (unk_82105198).
 constexpr int32_t kShapeSquare[8] = {-50, -50, -50, 50, 50, 50, 50, -50};
 
-// The first three bytes against the tag, ignoring case, as the Xbox's strnicmp.
+// The first three bytes against the tag, ignoring case: an inlined strnicmp.
 bool TagMatches(const uint8_t* data, const char* tag)
 {
     for (int32_t i = 0; i < 3; ++i)

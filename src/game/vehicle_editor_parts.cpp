@@ -425,7 +425,7 @@ bool UsesStr_enter_parts_helper_826316A8(Entity* vehicle)
         VehicleBlockGrid_UpdateWeightedCentroid(grid);
     const float half = static_cast<float>(VehicleBlockGrid_GetMaxSize(grid)) * 0.5f;
     const float scale = half != 0.0f ? 1.0f / half : 0.0f;
-    // The Xbox adds the grid's centre to the wheels' and takes it off again.
+    // The game adds the grid's centre to the wheels' and takes it off again.
     const Vec4& wheels = vehicle->driveSummary.wheelCenter;
     return -wheels.x * scale > 0.4f || -wheels.z * scale > 0.4f;
 }

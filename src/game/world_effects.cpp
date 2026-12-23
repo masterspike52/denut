@@ -6,7 +6,6 @@
 #include <cstring>
 
 #include "core/caff.h"
-#include "core/frame_timer.h"
 #include "core/io/file_requests.h"
 #include "core/io/file_streamer.h"
 #include "core/memory.h"
@@ -183,15 +182,15 @@ void Common_util_helper_824A16F0(const ModelDrawEntry* entry, const RenderFrameM
     ModelInstance* const model = entry->model;
     auto* const bones = static_cast<EntityBones*>(model->boneSlots[message->boneSlot]);
     const uint32_t saved = bones->vertexBuffer;
-    const uint32_t base = Caff_Address(buffer->data);
-    auto* const data =
-        static_cast<uint8_t*>(D3DResource_Lock(buffer, 10, 0, base, 0, base, buffer->size, 0, kLockFlags));
+    const uint32_t base = D3DVertexBuffer_Address(buffer);
+    auto* const data = static_cast<uint8_t*>(
+        D3DResource_Lock(buffer, 10, 0, base, 0, base, D3DVertexBuffer_Size(buffer), 0, kLockFlags));
     std::memset(data, 0, size);
     Matrix44 bone;
     Class82004438_util_82211A40(&bone, bones, entry->bone);
     const Matrix44 transposed = Matrix44_Transpose(bone);
     std::memcpy(data + static_cast<size_t>(entry->bone) * sizeof(Matrix44), &transposed, sizeof(transposed));
-    D3DResource_Unlock(buffer, Caff_Address(buffer->data), 0);
+    D3DResource_Unlock(buffer, D3DVertexBuffer_Address(buffer), 0);
 
     Common_util_822E8258(&model->objectValues, kBoneValue, 1);
     bones->vertexBuffer = Caff_Address(buffer);
@@ -260,7 +259,7 @@ int32_t ScreenBlurEffect::vf1(float frameTime, int32_t index)
 
 namespace
 {
-// The fetch constant's clamp fields for both axes set to 1, as the Xbox's inline sampler state setters do.
+// The fetch constant's clamp fields for both axes set to 1, as the inlined sampler state setters do.
 void SetSamplerClamp1(D3DDevice* device, uint32_t sampler, uint64_t pendingMask)
 {
     uint32_t& fetch = device->fetchConstants[sampler][0];
@@ -270,7 +269,7 @@ void SetSamplerClamp1(D3DDevice* device, uint32_t sampler, uint64_t pendingMask)
     device->dirtyFetchConstants |= pendingMask;
 }
 
-// The Xbox's fctidz: truncated to 64 bits, then the low word kept.
+// fctidz: truncated to 64 bits, then the low word kept.
 uint32_t TruncateToWord(float value)
 {
     return static_cast<uint32_t>(static_cast<int64_t>(value));
@@ -313,7 +312,7 @@ void CalloutSpriteEffect_ResolveAndSetRenderState(D3DDevice* device, int32_t ski
         device->dirtyStates |= 0x20800;
         device->depthStencil &= ~4u;
         device->dirtyStates |= 0x800;
-        // Both the tiled and the untiled branch on the Xbox make the same call.
+        // Both the tiled and the untiled branch make the same call.
         Display_GetTileCount();
         D3DDevice_Resolve(device, 0, nullptr, viewport ? ScreenCorruptionEffect_util(viewport) : &g_fullScreenCopy, nullptr, 0,
                           0, nullptr, 1.0f, 0, nullptr);
@@ -337,7 +336,7 @@ void CalloutSpriteEffect_ResolveAndSetRenderState(D3DDevice* device, int32_t ski
 
 namespace
 {
-// The Xbox's vctuxs: truncated toward zero and saturated to the unsigned range, NaN giving 0.
+// vctuxs: truncated toward zero and saturated to the unsigned range, NaN giving 0.
 uint32_t ToUint32Saturated(float value)
 {
     if (!(value > 0.0f))
@@ -366,7 +365,7 @@ uint32_t PackQuadDirection(const Vec4& direction)
     return (z << 21) | ((y & 0x7FF) << 10) | (x & 0x3FF);
 }
 
-// The Xbox clamps the directions to registers v74 and v75, which nothing sets; taken as -1 and 1.
+// The game clamps the directions to registers v74 and v75, which nothing sets; taken as -1 and 1.
 Vec4 ClampQuadDirection(const Vec4& v)
 {
     return Vec4{std::clamp(v.x, -1.0f, 1.0f), std::clamp(v.y, -1.0f, 1.0f), std::clamp(v.z, -1.0f, 1.0f),
@@ -385,7 +384,7 @@ Vec4 ScaleByInverseLength(const Vec4& v, float lengthSq)
     return Vec4{v.x * scale, v.y * scale, v.z * scale, v.w * scale};
 }
 
-// Port-only: what both corner writers inline; middle takes the place of v's whole part when given.
+// What both corner writers inline; middle takes the place of v's whole part when given.
 void WriteCornerQuad(const GameWorld* world, QuadList* list, const Vec4* corners, const float* value,
                      const float* uvs, float duration, const uint8_t* middle)
 {
@@ -468,7 +467,7 @@ int32_t vehicleBlockWheel_InitClass_callback_helper_82300900(GameWorld* world, Q
     return 1;
 }
 
-// 0x82300560. The Xbox scales both axes by the reciprocal square root estimate, unrefined; v's whole part is
+// 0x82300560. Scales both axes by the reciprocal square root estimate, unrefined; v's whole part is
 // dropped and the value goes in its byte.
 int32_t Class82003088_vf4_helper_82300560(GameWorld* world, QuadList* list, const Vec4* normal,
                                           const Vec4* direction, const Vec4* point, const float* uvs, float a,
@@ -634,11 +633,11 @@ bool CreateDecalBuffer(QuadList* list)
     list->vertexBuffer = D3DDevice_CreateVertexBuffer(size, 0, 0);
     if (!list->vertexBuffer)
         return false;
-    const uint32_t base = Caff_Address(list->vertexBuffer->data);
-    list->vertices = static_cast<QuadListVertex*>(
-        D3DResource_Lock(list->vertexBuffer, 10, 0, base, 0, base, list->vertexBuffer->size, 0, kDecalLockFlags));
+    const uint32_t base = D3DVertexBuffer_Address(list->vertexBuffer);
+    list->vertices = static_cast<QuadListVertex*>(D3DResource_Lock(
+        list->vertexBuffer, 10, 0, base, 0, base, D3DVertexBuffer_Size(list->vertexBuffer), 0, kDecalLockFlags));
     std::memset(list->vertices, 0, size);
-    D3DResource_Unlock(list->vertexBuffer, Caff_Address(list->vertexBuffer->data), 0);
+    D3DResource_Unlock(list->vertexBuffer, D3DVertexBuffer_Address(list->vertexBuffer), 0);
     return true;
 }
 } // namespace
@@ -880,9 +879,9 @@ struct TwoUvVertex
 } // namespace
 
 // 0x82311F68. Kind 1 has ten thin lines at random heights, kind 2 four thick ones spread down the screen; kinds past
-// 2 leave staticTexture as Mem_Alloc gave it on the Xbox, which the port makes null.
+// 2 leave staticTexture as Mem_Alloc gave it.
 ScreenCorruptionEffect::ScreenCorruptionEffect(GameWorld* world, bool endsWhenTold, float length, uint32_t kind, int32_t slot)
-    : LinkedWorldObject(world, kCorruptionType), timeLeft(length), elapsedTime(0.0f), staticTexture(nullptr), corruptionKind(kind),
+    : LinkedWorldObject(world, kCorruptionType), timeLeft(length), elapsedTime(0.0f), corruptionKind(kind),
       onlySlot(slot), endsWhenTold(endsWhenTold), isStopped(0)
 {
     for (Block& block : blockState.blocks)
@@ -892,7 +891,7 @@ ScreenCorruptionEffect::ScreenCorruptionEffect(GameWorld* world, bool endsWhenTo
     lineState.shakeY = 0.0f;
     if (kind == 1)
     {
-        // The Xbox first sets line 0 to (0, 0.09, 0), which the loop then writes over.
+        // The game first sets line 0 to (0, 0.09, 0), which the loop then writes over.
         staticTexture = LoadCorruptionStatic();
         lineState.lineCount = 10.0f;
         int32_t i = 0;
@@ -1728,7 +1727,7 @@ struct EmissionEvent
     uint8_t unused[3];
 };
 
-// The length of x to z; 0 for a zero vector, as the Xbox's refined reciprocal square root gives.
+// The length of x to z; 0 for a zero vector, as the refined reciprocal square root gives.
 float Length3(const Vec4& v)
 {
     const float lengthSq = v.x * v.x + v.y * v.y + v.z * v.z;
@@ -1742,7 +1741,7 @@ Vec4 Normalise3(const Vec4& v)
     return lengthSq == 0.0f ? Vec4{0.0f, 0.0f, 0.0f, 0.0f} : Scale(v, 1.0f / std::sqrt(lengthSq));
 }
 
-// The Xbox's fsel pair: below 0 gives 0, 1 or more gives 1.
+// An fsel pair: below 0 gives 0, 1 or more gives 1.
 float Clamp01(float value)
 {
     const float low = value >= 0.0f ? value : 0.0f;
@@ -1859,7 +1858,7 @@ int32_t FlameParticlesEffect::vf1(float frameTime, int32_t index)
         float strength = static_cast<float>(live) * 0.02f; // flt_82100640
         if (strength - 1.0f >= 0.0f)
             strength = 1.0f;
-        lightPosition = Add(Scale(Sub(center, lightPosition), Frame_ShareOver(0.4f, frameTime)), lightPosition);
+        lightPosition = Add(Scale(Sub(center, lightPosition), 0.4f), lightPosition);
         WorldEnvironmentLight& light = environment->lights[environment->lightOfHandle[lightHandle]];
         light.position = lightPosition;
         light.hasChanged = 1;
@@ -1880,7 +1879,7 @@ int32_t FlameParticlesEffect::vf1(float frameTime, int32_t index)
         }
     }
     flags &= ~4u;
-    // The Xbox makes this same copy 128 times over.
+    // The game makes this same copy 128 times over.
     SlotValues& slot = slotValues[index];
     std::memcpy(slot.particles, particles, sizeof(particles));
     slot.oldestParticle = oldestParticle;
@@ -2050,7 +2049,7 @@ namespace
 constexpr int32_t kChargeUpType = 21;
 constexpr int kChargeUpRings = 3;
 
-// x less the whole number fctid gives after taking just under a half: its fraction, as the Xbox works it out.
+// x less the whole number fctid gives after taking just under a half: its fraction.
 float WrapUnit(float x)
 {
     constexpr double kJustUnderHalf = 0.49999999; // dbl_82109918
@@ -2069,7 +2068,7 @@ ColourVertex* PutQuad(ColourVertex* vertex, const Vec4& centre, const Vec4& acro
 }
 } // namespace
 
-// 0x82301548. The Xbox gets both textures whether or not their names are found.
+// 0x82301548. Gets both textures whether or not their names are found.
 ChargeUpEffect::ChargeUpEffect(GameWorld* world, Entity* target, float scale)
     : LinkedWorldObject(world, kChargeUpType), followedEntity(target), effectScale(scale), ringPhase(0.0f), fadeLevel(0.0f), sparkPhase(0.0f),
       isStopped(0)
@@ -2448,7 +2447,7 @@ namespace
 {
 constexpr int32_t kZapperType = 19;
 
-// p through all four of m's rows, as the Xbox's three multiply-adds give it.
+// p through all four of m's rows, as three multiply-adds give it.
 Vec4 TransformPoint(const Matrix44& m, const Vec4& p)
 {
     return Vec4{m.r[0].x * p.x + (m.r[1].x * p.y + (m.r[2].x * p.z + m.r[3].x)),
@@ -2827,9 +2826,8 @@ void PollenEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     D3DDevice_GetViewport(device, &viewport);
     for (uint32_t tile = 0; tile < Display_GetTileCount(); ++tile)
     {
-        // The Xbox adds the tile's top; here pixel positions are the whole screen's already.
         const float left = static_cast<float>(-static_cast<int32_t>(viewport.x));
-        const float top = static_cast<float>(-static_cast<int32_t>(viewport.y));
+        const float top = static_cast<float>(static_cast<int32_t>(g_screenTiles[tile].y1 - viewport.y));
         ParticleEmitterObject_util(device, 3u << (tile * 2), 0);
         device->pixelConstant2[0] = left;
         device->pixelConstant2[1] = top;
@@ -3057,7 +3055,7 @@ int32_t ButterfliesEffect::vf1(float frameTime, int32_t index)
             ButterfliesEffect_vf1_helper(&butterflies[i], frameTime);
             widen(butterflies[i].position);
         }
-        // The Xbox only starts waiting again when isShown's address is null, so it never does.
+        // The game only starts waiting again when isShown's address is null, so it never does.
         destinationTimeLeft -= frameTime;
         break;
     default:
@@ -3277,7 +3275,7 @@ int32_t TightropeEffect::vf1(float frameTime, int32_t index)
                 Joint& joint = joints[k];
                 jointVelocities[k] = jointVelocities[k] - joint.height * frameTime * 15.0f;
                 joint.height = jointVelocities[k] * frameTime + joint.height;
-                jointVelocities[k] *= Frame_KeepOver(0.97f, frameTime);
+                jointVelocities[k] *= 0.97f;
                 const float target = static_cast<float>(k) * kThird;
                 const float step = (target - joint.along) * frameTime * 0.4f;
                 float move = target - joint.along;
@@ -3411,7 +3409,7 @@ float RegionAngle(int32_t i)
 }
 } // namespace
 
-// 0x8230AF18. The Xbox stores a constant register to center; it's taken to be zero, like the base's.
+// 0x8230AF18. The game stores a constant register to center; it's taken to be zero, like the base's.
 RegionWalls::RegionWalls(GameWorld* world, const AssetId* texture, float depth, int32_t kind,
                              const Vec4& colour, const Vec4& rimColour)
     : LinkedWorldObject(world, kRegionType)
@@ -3621,8 +3619,7 @@ void RegionWalls_vf4_helper(const RegionWalls* effect, DrawContext* context, int
     const float left = static_cast<float>(-static_cast<int32_t>(viewport.x));
     for (int32_t i = 0; i < static_cast<int32_t>(Display_GetTileCount()); ++i)
     {
-        // The Xbox adds the tile's top; here pixel positions are the whole screen's already.
-        const float top = static_cast<float>(-static_cast<int32_t>(viewport.y));
+        const float top = static_cast<float>(g_screenTiles[i].y1 - static_cast<int32_t>(viewport.y));
         ParticleEmitterObject_util(device, 3u << (2 * i), 0);
         device->pixelConstant3[0] = left;
         device->pixelConstant3[1] = top;
@@ -3729,7 +3726,7 @@ void RegionWalls_vf4_helper_8230BE50(const RegionWalls* effect, D3DDevice* devic
     }
     else if (effect->shapeKind == 1)
     {
-        // The Xbox also takes each step's sine and cosine here, unused.
+        // The game also takes each step's sine and cosine, unused.
         constexpr int kBoxVertices = 10;
         vertex = static_cast<RegionRimVertex*>(
             D3DDevice_BeginVertices(device, kRegionStrip, kBoxVertices, sizeof(RegionRimVertex)));
@@ -4329,7 +4326,7 @@ void CalloutSpriteEffect::vf4(const RenderFrameMessage* message, int32_t slot)
                     at.x = l > 0.0f ? at.x * 0.5f + 0.5f : at.x * 0.5f - 0.5f;
                 if (b - t < 1.0f)
                     at.y = t > 0.0f ? at.y * 0.5f - 0.5f : at.y * 0.5f + 0.5f;
-                // The Xbox takes z from the stack word after x and y, the rect's x2.
+                // Takes z from the stack word after x and y, the rect's x2.
                 at.z = std::bit_cast<float>(rect.x2);
             }
         }
@@ -4622,7 +4619,7 @@ int32_t HologramEffect::vf1(float frameTime, int32_t index)
     values.modelView = modelView;
     if (shownEntity && hasBonePosition)
     {
-        // The Xbox doesn't check the bone for -1 here.
+        // Doesn't check the bone for -1.
         const Vec4 moved = Sub(startBonePosition, HologramBonePosition(shownEntity, Common_util_82219C48(shownEntity, kHologramBone)));
         values.modelView.r[3].x += moved.x;
         values.modelView.r[3].y += moved.y;
@@ -4683,9 +4680,8 @@ void HologramEffect_vf4_helper(ModelInstance* model, const RenderFrameMessage* m
     message->drawContext->usesOwnLights = 0;
 }
 
-// 0x82309968. Draws the slot's model, or its texture and digits, into the 128x128 target and resolves it; then the
-// ray and the picture rise over its point, sized by distance and faded in and out with distance and toward the
-// screen's centre. The Xbox's colour clear hands the old viewport's y as the stencil value (0 here).
+// 0x82309968. Draws the slot's model, or its texture and digits, into the 128x128 target, then the ray and the picture
+// over its point, sized and faded by distance. The colour clear's stencil is left in its register from the viewport's y.
 void HologramEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kTriangleList = 4;
@@ -4985,15 +4981,15 @@ Matrix44 FrozenCrystalRotation(const float* angles)
 }
 } // namespace
 
-// 0x8249A728. With no shape the reach is 1 and the particles' height is left unset on the Xbox (0 here).
+// 0x8249A728. With no shape the reach is 1 and the particles' height is left unset.
 FxEffectFrozen::FxEffectFrozen(GameWorld* world, Entity* vehicle, float duration, const Vec4& at)
     : LinkedWorldObject(world, kFrozenType), crystals{}, shatterEffects{}, unk50C{}, followedTransform{}, particleShape{}, frozenVehicle(vehicle),
       frozenEntity(nullptr), timeLeft(duration), elapsedTime(0.0f), crystalModel(nullptr), crystalCount(0), endsWithTime(0), unk579{}, particleEffects{},
       slotCrystals{}, unk714{}, crystalTransforms{}
 {
     center = vehicle->position;
-    Vec4 min{};
-    Vec4 max{};
+    Vec4 min;
+    Vec4 max;
     const float reach =
         Vehicle_util_82235310(vehicle, &min, &max, false) ? std::sqrt(max.z * max.z + max.x * max.x) : 1.0f;
     particleShape = Vec4{reach * 0.5f, max.y, reach * 0.5f, 0.0f};
@@ -5075,7 +5071,7 @@ void FxEffectFrozen_SpawnParticles(FxEffectFrozen* effect)
 }
 
 // 0x8249B410. A vehicle with 25 blocks' worth or fewer tries every block, else each at 25 in that many. The entity's
-// path also keeps its radius in a static the Xbox never reads.
+// path also keeps its radius in a static the game never reads.
 void UsesStr_fxEffectFrozenShatter(FxEffectFrozen* effect, const Vec4& at, float duration)
 {
     constexpr float kJitter = 0.6f;     // flt_8210050C
@@ -5267,7 +5263,7 @@ void FxEffectFrozen::vf3(const RenderFrameMessage* message)
 }
 
 // 0x8249AE78. Draws each shown crystal turned, scaled and placed in the entity's space, in mode 4 and then mode 8,
-// with only the colour channels written. The Xbox's row 3 select mask is v35 | v67, taken as w alone.
+// with only the colour channels written. Row 3's select mask is v35 | v67, taken as w alone.
 void FxEffectFrozen::vf4(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint64_t kColourWriteDirty = 1ull << 37;
@@ -5745,10 +5741,6 @@ void GravityGunBeam_shared(GravityGunBeam* effect, GravityGunBeam::Strand* stran
     constexpr int kEased = 6;
     constexpr int kSpacing = 3;
     const bool step = frameTime > 0.0f;
-    const float eased = Frame_ShareOver(kEase, frameTime);
-    const float drifted = Frame_KeepOver(kDrift, frameTime);
-    if (step) // the drift stays as wide when it's picked more often
-        wobble *= std::sqrt((1.0f - kDrift) / (1.0f + kDrift) * (1.0f + drifted) / (1.0f - drifted));
     GravityGunBeam::Point* const points = strand->points;
     drawn->points[0] = points[0].target;
     drawn->points[kStrandPoints - 1] = points[kStrandPoints - 1].target;
@@ -5758,12 +5750,12 @@ void GravityGunBeam_shared(GravityGunBeam* effect, GravityGunBeam::Strand* stran
         if (step)
         {
             if (effect->followMode == 1)
-                point.position = Add(Scale(Sub(point.target, point.position), eased), point.position);
+                point.position = Add(Scale(Sub(point.target, point.position), kEase), point.position);
             else if (effect->followMode == 2)
                 point.position = point.target;
             const Vec4 pull = Sub(point.target, point.position);
             if (Dot3(pull, point.velocity) < 0.0f)
-                point.velocity = Scale(point.velocity, Frame_KeepOver(0.5f, frameTime));
+                point.velocity = Scale(point.velocity, 0.5f);
             Vec4 velocity = Add(Scale(pull, Length3(pull) * frameTime * kSpring), point.velocity);
             velocity.x = std::max(std::min(velocity.x, kMaxSpeed), -kMaxSpeed);
             velocity.y = std::max(std::min(velocity.y, kMaxSpeed), -kMaxSpeed);
@@ -5794,7 +5786,7 @@ void GravityGunBeam_shared(GravityGunBeam* effect, GravityGunBeam::Strand* stran
                 const float a = (wobble + wobble) * RandomUnit() - wobble;
                 const float b = (wobble + wobble) * RandomUnit() - wobble;
                 const Vec4 offset = Add(Scale(over, a), Scale(across, b));
-                drift[j] = Add(Scale(Sub(drift[j], offset), drifted), offset);
+                drift[j] = Add(Scale(Sub(drift[j], offset), kDrift), offset);
             }
             out[j] = Add(at, drift[j]);
         }
@@ -5988,7 +5980,7 @@ const Matrix44* FirstBoneMatrix(const Entity* entity)
     return bone == -1 ? nullptr : &entity->animPlayer->boneMatrices[bone];
 }
 
-// The longest of the matrix's x, y and z columns; the Xbox's lengths are refined reciprocal square root estimates.
+// The longest of the matrix's x, y and z columns; the lengths are refined reciprocal square root estimates.
 float LargestColumnScale(const Matrix44& m)
 {
     const float x = std::sqrt(m.r[0].x * m.r[0].x + m.r[1].x * m.r[1].x + m.r[2].x * m.r[2].x);
@@ -6194,7 +6186,7 @@ void EntityGenerateEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         auto* vertex = static_cast<GenerateVertex*>(D3DDevice_BeginVertices(device, kQuadList, 4 * batch, 8));
         if (!vertex)
             continue;
-        // The place carries over between batches; u only steps past drawn squares, as on the Xbox.
+        // The place carries over between batches; u only steps past drawn squares.
         while (row < kGridSide && batch > 0)
         {
             for (; column < kGridSide && batch > 0; ++column, ++delay)
@@ -6326,7 +6318,7 @@ void EntityGenerateEffect_util_helper(Entity* entity, Vec4* middle, float* radiu
     }
     const Vec4 origin = bone->r[3];
     const Vec4 offset = Sub(entity->sphereCentre, origin);
-    // The Xbox adds x, y and z from registers it never set to the turned offset; they're taken as zero here.
+    // Adds x, y and z from registers nothing sets to the turned offset; they're taken as zero.
     const Vec4 unset{0.0f, 0.0f, 0.0f, 1.0f};
     const Vec4 turned = Add(Add(Add(Scale(bone->r[0], offset.x), Scale(bone->r[1], offset.y)),
                                 Scale(bone->r[2], offset.z)),
@@ -6443,7 +6435,7 @@ int32_t SelectEffect_util(ModelDrawEntry* entries, int32_t count, const Vec4* fr
     D3DResource_Release(surface);
     const D3DViewport viewport{0, 0, desc.width, desc.height, 1.0f, 0.0f};
     D3DDevice_SetViewport(device, &viewport);
-    // The Xbox passes the stencil in a register it never set; 0 here.
+    // The stencil goes in a register nothing sets, taken as 0.
     if (flags & 1)
         D3DDevice_Clear(device, 0, nullptr, 0x30, 0, 0.0f, 0, false);
     else
@@ -6711,7 +6703,7 @@ void EntityBreakUpEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         auto* vertex = static_cast<GenerateVertex*>(D3DDevice_BeginVertices(device, kQuadList, 4 * batch, 8));
         if (!vertex)
             continue;
-        // The place carries over between batches; u only steps past drawn squares, as on the Xbox.
+        // The place carries over between batches; u only steps past drawn squares.
         while (row < kBreakSide && batch > 0)
         {
             for (; column < kBreakSide && batch > 0; ++column, ++particle)

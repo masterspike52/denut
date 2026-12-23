@@ -5,7 +5,7 @@
 
 #include "libraries/xam.h"
 
-// The engine's own prints; the port leaves out most of the calls to them.
+// The engine's own prints; most of the calls to them are only noted in comments.
 
 uint8_t g_printsWarnings;
 

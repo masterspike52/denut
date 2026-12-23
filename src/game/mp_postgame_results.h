@@ -12,7 +12,7 @@ struct ResultsSceneParams;
 struct UIManager_16C;
 struct Profile;
 
-// The MultiPlayerPostGameResults scene (scene 86, vtable 0x82154FB0), 592 bytes on the Xbox: a game's or a series'
+// The MultiPlayerPostGameResults scene (scene 86, vtable 0x82154FB0), 592 bytes in the game: a game's or a series'
 // standings, with the way back to the lobby, the party up and the replay save. Offsets are the Xbox's.
 struct MultiPlayerPostGameResults : UIScene
 {

@@ -236,7 +236,7 @@ struct ScriptHandle
         } entity; // the entity kinds
     };
     // 0x280, after the union at 0x240; entity words 7, 10, 18 and 22 keep 0x1D8, 0x1E8, 0x1C4 and 0x214 bytes of
-    // their own here. Their pools' elements are that much bigger on the Xbox.
+    // their own, and their pools' elements are that much bigger.
     union
     {
         uint8_t spawnExtra[0x214]; // 0x280

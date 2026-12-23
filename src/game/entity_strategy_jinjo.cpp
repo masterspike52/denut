@@ -133,7 +133,7 @@ static void entityStrategyJinjo_shared(JinjoStrategy* self, int32_t status, int3
     if (!self->freeingObject || !self->lockup)
         return;
     GameWorld* const world = entity->world;
-    LockupJinjoMessage lockup{}; // the Xbox leaves isQuiet unset when it isn't quiet
+    LockupJinjoMessage lockup; // isQuiet stays unset when it isn't quiet
     if (quiet)
     {
         if (status == kStatusLockedUp)

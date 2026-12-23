@@ -55,7 +55,7 @@ public:
     NetObjKey unk1B0_key = kNoNetObjKey;           // 0x1B0
 };
 
-// Its Xbox slot 21, which gives a bool where MultiplayerObject's gives nothing: whether no key is left to find.
+// Its slot 21, which gives a bool where MultiplayerObject's gives nothing: whether no key is left to find.
 bool VehicleNetObj_vf21(const VehicleNetObj* net); // 0x825F26C8
 
 void VehicleNetObj_ResetState(VehicleNetObj* net); // 0x825F1AB0

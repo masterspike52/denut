@@ -12,13 +12,13 @@
 // Type 2, the props: avatars that take damage, stick to attach points and break into others. The classes deriving
 // from it keep their fields after its Entity_AC0Props (game/entity.h).
 
-struct WorldMessagePropDestroyed : WorldMessage // objMsgId_Scene_PropDestroyed, 16 bytes on the Xbox
+struct WorldMessagePropDestroyed : WorldMessage // objMsgId_Scene_PropDestroyed, 16 bytes in the game
 {
     Entity* prop;     // 0x04, the prop
     GameWorld* world; // 0x08, its world
     int32_t unk0C;    // 0x0C, its params' 0x1D3
 };
-struct WorldMessageAttachPointTags : WorldMessage // objMsgId_Banjo_Avatar_GetAttachPointTags, 12 bytes on the Xbox
+struct WorldMessageAttachPointTags : WorldMessage // objMsgId_Banjo_Avatar_GetAttachPointTags, 12 bytes in the game
 {
     uint32_t attachTag;     // 0x04, the prop's own tag
     int32_t attachDistance; // 0x08, and how near it has to be

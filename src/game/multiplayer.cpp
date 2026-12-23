@@ -727,40 +727,37 @@ void SharedVf0_util_helper_8269C670(PartyMatchProbes* block)
         MatchSearch_util_826A6BB8(&ref, nullptr);
         return;
     }
-    // The Xbox reads the session without checking there is one.
-    if (MatchSearch* const session = ref.search)
+    MatchSearch* const session = ref.search; // read without checking there is one
+    for (auto it = session->matches.begin(); it != session->matches.end();)
     {
-        for (auto it = session->matches.begin(); it != session->matches.end();)
-        {
-            FoundMatch* const match = it->get();
-            bool unreached = false;
-            int32_t answers = 0;
-            float total = 0.0f;
-            float lowest = 1.0f;
-            const auto take = [&](const std::vector<MatchProbe>& probes) {
-                const auto found = std::find_if(probes.begin(), probes.end(),
-                                                [match](const auto& probe) { return probe.matchNumber == match->matchNumber; });
-                if (found == probes.end() || found->quality <= 0.0f)
-                {
-                    unreached = true;
-                    return;
-                }
-                ++answers;
-                total += found->quality;
-                if (lowest >= found->quality)
-                    lowest = found->quality;
-            };
-            for (const MachineMatchProbes& entry : block->remoteProbes)
-                take(entry.probes);
-            take(block->localProbes);
-            if (unreached)
+        FoundMatch* const match = it->get();
+        bool unreached = false;
+        int32_t answers = 0;
+        float total = 0.0f;
+        float lowest = 1.0f;
+        const auto take = [&](const std::vector<MatchProbe>& probes) {
+            const auto found = std::find_if(probes.begin(), probes.end(),
+                                            [match](const auto& probe) { return probe.matchNumber == match->matchNumber; });
+            if (found == probes.end() || found->quality <= 0.0f)
             {
-                it = session->matches.erase(it);
-                continue;
+                unreached = true;
+                return;
             }
-            match->probeScore = std::clamp((total / static_cast<float>(answers) + lowest) * 0.5f, 0.0f, 1.0f);
-            ++it;
+            ++answers;
+            total += found->quality;
+            if (lowest >= found->quality)
+                lowest = found->quality;
+        };
+        for (const MachineMatchProbes& entry : block->remoteProbes)
+            take(entry.probes);
+        take(block->localProbes);
+        if (unreached)
+        {
+            it = session->matches.erase(it);
+            continue;
         }
+        match->probeScore = std::clamp((total / static_cast<float>(answers) + lowest) * 0.5f, 0.0f, 1.0f);
+        ++it;
     }
     block->localProbes.clear();
     block->remoteProbes.clear();
@@ -1965,7 +1962,7 @@ const uint8_t* PeerBytes(const NetFieldPeerValues* values, uint32_t peer)
                              : reinterpret_cast<const uint8_t*>(&values->contents[peer]);
 }
 
-// Compares up to the first byte that differs, as the Xbox does.
+// Compares up to the first byte that differs.
 bool SameBytes(const uint8_t* a, const uint8_t* b, size_t count)
 {
     return std::memcmp(a, b, count) == 0;
@@ -3177,7 +3174,7 @@ bool Common_util_82693B60(MultiplayerObject* player)
     return !Common_util_helper_8268E788(Common_util_8226C170(), player);
 }
 
-// 0x826939F0. The map lookup is range-checked as the Xbox's is.
+// 0x826939F0. The map lookup is range-checked.
 bool Common_util_826939F0(MultiplayerObject* player, MultiplayerObject* other)
 {
     constexpr int32_t kNotListed = 2;

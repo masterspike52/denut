@@ -373,7 +373,7 @@ void InfoPointDisplay_Open(InfoPointView* views, Profile* player, int32_t infoPo
     Common_util_82552580(player, "back");
 }
 
-// 0x82558388. The Xbox doesn't check for an empty stack's entry either.
+// 0x82558388
 void InfoPointDisplay_Close(InfoPointView* views, Profile* player)
 {
     InfoPointView* const view = &views[Player_SlotFromController(player)];

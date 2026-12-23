@@ -1715,18 +1715,14 @@ void LevelElement6_Run(LevelElement* element, GameWorld* world, uint32_t)
         const AssetId* entry = list;
         for (int32_t i = 0; i < index; ++i)
             entry = AidList_Next(&list, entry);
-        // The Xbox reads address 0 when the list isn't there.
-        asset = entry ? *entry : 0;
+        asset = *entry; // reads address 0 when the list isn't there
         if (list)
             Asset_Release(const_cast<AssetId*>(list));
     }
 
-    // The element's next one, looked up by id; the Xbox reads address 8 when the later lookups find nothing.
-    auto next = [lists](uint16_t id) -> uint16_t {
-        const LevelElement* const found = LevelElements_FindById(lists, id);
-        return found ? found->linkedElementId : 0;
-    };
-    const uint16_t destinationId = next(element->id);
+    // Only this first lookup is checked; the later ones read address 8 when they find nothing.
+    const LevelElement* const own = LevelElements_FindById(lists, element->id);
+    const uint16_t destinationId = own ? own->linkedElementId : 0;
     Vec4 destination;
     float destinationAngles[3];
     if (destinationId)
@@ -1744,7 +1740,8 @@ void LevelElement6_Run(LevelElement* element, GameWorld* world, uint32_t)
 
     const int32_t found = String_CompareNoCase_wrapper(self->droneActionName);
     const auto action = static_cast<uint16_t>(found == -1 ? 0 : found);
-    const bool chain = action && element->linkedElementId && next(element->linkedElementId) != 0;
+    const bool chain = action && element->linkedElementId &&
+                       LevelElements_FindById(lists, element->linkedElementId)->linkedElementId != 0;
 
     const Vec4 position = {element->position[0], element->position[1], element->position[2], 0.0f};
     Object* const object = EntityAvatarShowDownTownPoliceSpawner_util_823A3060(
@@ -1758,7 +1755,8 @@ void LevelElement6_Run(LevelElement* element, GameWorld* world, uint32_t)
     if (element->sitsOnBase || self->placesByBase)
         Common_util_82549510(object);
     if (chain)
-        LevelElement6_Run_helper(object, lists, next(element->linkedElementId), action);
+        LevelElement6_Run_helper(object, lists,
+                                 LevelElements_FindById(lists, element->linkedElementId)->linkedElementId, action);
 }
 
 // 0x82364D30. Spawns the element's effect, endless, at its position with w 0 and y turned by its angles.
@@ -1780,7 +1778,7 @@ void LevelElement30_Run(LevelElement* element, GameWorld* world, uint32_t)
     block.placementFlags[1] = 1;
     block.placedPosition = position;
     block.position = position;
-    // The Xbox's axis is v40 | v72; v40 isn't set, so it's taken as v72, the y axis.
+    // The axis is v40 | v72, the y axis; nothing sets v40.
     const Vec4 up{kVecUnitY.x, kVecUnitY.y, kVecUnitY.z, kVecUnitY.w};
     const Vec4 direction = Vector3_RotateByEuler(element->anglesAndScale, up);
     block.placedAxis = direction;
@@ -2212,7 +2210,7 @@ void LevelElement19_Run(LevelElement* element, GameWorld* world, uint32_t)
 }
 
 // 0x824F5308. Without a player value, spawns its three objects and the blueprint's vehicle, which keeps them.
-// The Xbox runs Common_util_82549510 on the first object without checking one was made.
+// Common_util_82549510 runs on the first object without checking one was made.
 void LevelElement21_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElement21*>(element);
@@ -2233,8 +2231,7 @@ void LevelElement21_Run(LevelElement* element, GameWorld* world, uint32_t)
     };
 
     Object* const first = spawnObject(&self->firstAsset, &self->firstStrategyAsset);
-    if (first)
-        Common_util_82549510(first);
+    Common_util_82549510(first);
     keep(first);
     Object* const second = spawnObject(&self->secondAsset, &self->secondStrategyAsset);
     keep(second);
@@ -2515,10 +2512,13 @@ void LevelElement25_Run(LevelElement* element, GameWorld* world, uint32_t)
     for (const AssetId* id = list; id && *id; id = id[1] ? id + 1 : nullptr)
         ++count;
 
-    // The Xbox spins forever on a list whose first id is 0; this stops instead.
+    // Spins forever on a list whose first id is 0.
     int32_t index = 0;
-    for (const AssetId* id = list; id && *id; id = id[1] ? id + 1 : nullptr)
+    const AssetId* id = list;
+    while (id)
     {
+        if (!*id)
+            continue;
         Vec4 position = LoadPoint(element->position);
         if (count > 1)
         {
@@ -2534,9 +2534,9 @@ void LevelElement25_Run(LevelElement* element, GameWorld* world, uint32_t)
         LevelElement18_util(world, id, &position, element->anglesAndScale, 0, element->id, element->linkedElementId, element->gameRef,
                             element->staysAfterGame, 0);
         ++index;
+        id = id[1] ? id + 1 : nullptr;
     }
-    if (first)
-        Asset_Release(const_cast<AssetId*>(first));
+    Asset_Release(const_cast<AssetId*>(first));
 }
 
 // 0x824F4B08
@@ -3362,8 +3362,8 @@ bool WorldHook4_util_821F47C0(const LevelFillers* block, Vec4* out)
     return true;
 }
 
-// 0x82510D08. Whether the point is in the entry's turned box, grown by the margin on each side. The Xbox's last
-// matrix row comes from a vector register it doesn't set here; taken as (0, 0, 0, 1).
+// 0x82510D08. Whether the point is in the entry's turned box, grown by the margin on each side. The last matrix
+// row is a vector register nothing sets.
 bool Common_util_82510D08(const Element47Entry* entry, const Vec4& margin, const Vec4& point)
 {
     float sa;

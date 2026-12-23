@@ -251,7 +251,7 @@ public:
     int32_t resultCount = 0;             // 0x1C, the results used
     uint32_t includedFlags = 4;          // 0x20, the material flags it takes
     uint32_t excludedFlags = 0;          // 0x24, those it excludes
-    Vec4 from{};                         // 0x28, from; the Xbox keeps a pointer here and in to
+    Vec4 from{};                         // 0x28, from; the game keeps pointers for this and to
     Vec4 to{};                           // 0x2C, to
 };
 

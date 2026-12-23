@@ -36,7 +36,7 @@ namespace
 // unk_8210715C: the emitter count of each of the world's six particle emitter tables.
 constexpr int32_t kEmitterTableSizes[kParticleEmitterTables] = {20, 5, 5, 30, 10, 5};
 
-// The level asset, or 3 when there is none; the Xbox prints that the scene asset isn't set.
+// The level asset, or 3 when there is none; the game prints that the scene asset isn't set.
 uint32_t SceneAssetOrDefault(const GameWorld* world)
 {
     return world->assetId ? world->assetId : 3;
@@ -109,7 +109,7 @@ void InitEffects(GameWorld* world)
     manager->world = world;
     manager->nextEffectId = 1;
     manager->lastCleanupTime = world->clock.time;
-    constexpr size_t kPlanktonSystem = 19; // 0x78 on the Xbox
+    constexpr size_t kPlanktonSystem = 19; // at 0x78
     manager->systems[kPlanktonSystem] = new Plankton(manager);
     world->effectManager = manager;
 }
@@ -137,8 +137,8 @@ void InitLightProbes(GameWorld* world)
 }
 } // namespace
 
-// 0x8238F8D8. The block comes zeroed, so the Xbox's stores of zero are left out; it reads two vector registers
-// nothing set for baseGravity and gravity, which stay zero here.
+// 0x8238F8D8. The block comes zeroed, so the game's stores of zero are left out; baseGravity and gravity come from two
+// vector registers nothing sets, taken as zero.
 GameWorld* World_Create(const AssetId* id, int32_t state)
 {
     auto* const world = new (Mem_AllocZeroed(sizeof(GameWorld))) GameWorld;

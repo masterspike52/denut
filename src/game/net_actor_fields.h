@@ -7,7 +7,7 @@
 
 // The fields of the actors', players' and avatars' net objects, over an entity's, with their descriptions.
 
-// vtable 0x82116958, 1648 bytes on the Xbox: an actor's descriptions, made into ActorNetFields.
+// vtable 0x82116958, 1648 bytes in the game: an actor's descriptions, made into ActorNetFields.
 struct ActorNetFieldDescs : AvatarNetFieldDescs
 {
     ~ActorNetFieldDescs() override; // 0x8235B0A8; 0x8235B330 deletes
@@ -41,7 +41,7 @@ public:
 };
 void FnTable8211699C_shared(MultiplayerObject* net, NetField* field, bool beforeChange); // 0x8227EF48
 
-// vtable 0x8211694C, 1232 bytes on the Xbox: an actor's fields.
+// vtable 0x8211694C, 1232 bytes in the game: an actor's fields.
 class ActorNetFields : public AvatarNetFields
 {
 public:
@@ -54,14 +54,14 @@ public:
     ActorEnabledField isEnabled;  // 0x48C, "Enabled"
 };
 
-// vtable 0x82116A44, 1384 bytes on the Xbox: a prop's descriptions, no more than an entity's.
+// vtable 0x82116A44, 1384 bytes in the game: a prop's descriptions, no more than an entity's.
 struct PropNetFieldDescs : AvatarNetFieldDescs
 {
     ~PropNetFieldDescs() override; // 0x8235B6F8 deletes
     void vf1() override;           // 0x823703B0
 };
 
-// vtable 0x82142BF4, 2000 bytes on the Xbox: a player's actor's descriptions, made into BanjoactorNetFields.
+// vtable 0x82142BF4, 2000 bytes in the game: a player's actor's descriptions, made into BanjoactorNetFields.
 struct BanjoactorNetFieldDescs : ActorNetFieldDescs
 {
     ~BanjoactorNetFieldDescs() override; // 0x824B7B90; 0x824B7D60 deletes
@@ -73,7 +73,7 @@ struct BanjoactorNetFieldDescs : ActorNetFieldDescs
     NetDefBool_c isInGarage;                 // 0x778, "Is in garage"
 };
 
-// vtable 0x82142BE8, 1456 bytes on the Xbox: a player's actor's fields.
+// vtable 0x82142BE8, 1456 bytes in the game: a player's actor's fields.
 class BanjoactorNetFields : public ActorNetFields
 {
 public:
@@ -87,7 +87,7 @@ public:
     NetByteField isInGarage{0};                 // 0x578, "Is in garage"
 };
 
-// vtable 0x82142E50, 1480 bytes on the Xbox: a hoop's descriptions, made into BallNetFields.
+// vtable 0x82142E50, 1480 bytes in the game: a hoop's descriptions, made into BallNetFields.
 struct HoopNetFieldDescs : AvatarNetFieldDescs
 {
     ~HoopNetFieldDescs() override; // 0x824B87D8; 0x824B8828 deletes
@@ -96,7 +96,7 @@ struct HoopNetFieldDescs : AvatarNetFieldDescs
     NetDefU8_c hoopScore; // 0x568, "Hoop Score", 0 to 127
 };
 
-// vtable 0x82142E64, 2104 bytes on the Xbox: a projectile's descriptions, made into ProjectileNetFields.
+// vtable 0x82142E64, 2104 bytes in the game: a projectile's descriptions, made into ProjectileNetFields.
 struct ProjectileNetFieldDescs : AvatarNetFieldDescs
 {
     ProjectileNetFieldDescs();           // 0x824B8880
@@ -113,7 +113,7 @@ struct ProjectileNetFieldDescs : AvatarNetFieldDescs
     NetDefS32_c subState;                                       // 0x7D0, "Sub State", 0 to 3
 };
 
-// vtable 0x82142E58, 1488 bytes on the Xbox: a projectile's fields.
+// vtable 0x82142E58, 1488 bytes in the game: a projectile's fields.
 class ProjectileNetFields : public AvatarNetFields
 {
 public:

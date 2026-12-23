@@ -4,7 +4,6 @@
 #include <cmath>
 #include <new>
 
-#include "core/frame_timer.h"
 #include "core/math.h"
 #include "core/thread_context.h"
 #include "game/actuator.h"
@@ -68,7 +67,7 @@ void BlimpAction::operator delete(void* p, std::size_t size)
     FreeAction(p, size);
 }
 
-// 0x82335C28. The Xbox wraps this in the Havok monitor's "TtBlimp" timer.
+// 0x82335C28. Timed by the Havok monitor as "TtBlimp", which is left out.
 void BlimpAction::ApplyAction(const HavokStepInfo* step)
 {
     constexpr float kMostPush = 1000.0f;
@@ -80,7 +79,7 @@ void BlimpAction::ApplyAction(const HavokStepInfo* step)
         targetPush = cameraModeGame_util_8221EEB8(Vec4{}, 0.0f, angle, banjoland::Random() * kMostPush);
         timeSincePick = 0.0f;
     }
-    push = Vec4_AddScaled(push, Vec4_Sub(targetPush, push), Frame_ShareOver(kClosing, step->deltaTime, kXboxStepRate));
+    push = Vec4_AddScaled(push, Vec4_Sub(targetPush, push), kClosing);
     const Vec4 force = Vec4_AddScaled(push, showdown_town::kUnitY, lift);
     Common_util_82256130(entity, step->deltaTime, &force);
 }
@@ -104,7 +103,7 @@ void DoorSpringAction::operator delete(void* p, std::size_t size)
     FreeAction(p, size);
 }
 
-// 0x82336810. The Xbox wraps this in the Havok monitor's "TtDoor Spring" timer.
+// 0x82336810. Timed by the Havok monitor as "TtDoor Spring", which is left out.
 void DoorSpringAction::ApplyAction(const HavokStepInfo* step)
 {
     const float turn = -HavokConstraint_Results(hinge)[5];
@@ -134,7 +133,7 @@ void FlowerSpringAction::operator delete(void* p, std::size_t size)
     FreeAction(p, size);
 }
 
-// 0x82337028. The Xbox only runs the Havok monitor's timer here.
+// 0x82337028. It only runs the Havok monitor's timer, which is left out.
 void FlowerSpringAction::ApplyAction(const HavokStepInfo*)
 {
 }
@@ -171,7 +170,7 @@ void GravityModifierAction::operator delete(void* p, std::size_t size)
     FreeAction(p, size);
 }
 
-// 0x82337270. The Xbox wraps this in the Havok monitor's "TtGravityModifier" timer.
+// 0x82337270. Timed by the Havok monitor as "TtGravityModifier", which is left out.
 void GravityModifierAction::ApplyAction(const HavokStepInfo* step)
 {
     if (!isActive)
@@ -193,7 +192,7 @@ void GravityModifierAction::ApplyAction(const HavokStepInfo* step)
         Common_util_82256130(body, step->deltaTime, &force);
 }
 
-// 0x82337438. The Xbox gives it no name.
+// 0x82337438. It gets no name.
 HoverAction::HoverAction(void* body, void* owner) : HavokUnaryAction(body, 0)
 {
     this->owner = owner;
@@ -216,7 +215,7 @@ void HoverAction::operator delete(void* p, std::size_t size)
     FreeAction(p, size);
 }
 
-// 0x82337548. The Xbox wraps this in the Havok monitor's "TtHover" timer.
+// 0x82337548. Timed by the Havok monitor as "TtHover", which is left out.
 void HoverAction::ApplyAction(const HavokStepInfo* step)
 {
     void* const body = entity;
@@ -264,14 +263,13 @@ void HoverAction::ApplyAction(const HavokStepInfo* step)
     }
 }
 
-// 0x823394E8
+// 0x823394E8. It leaves speed unset.
 RotateAction::RotateAction(HavokReferencedObject* hinge) : HavokArrayAction(0)
 {
     constexpr float kMostForce = 1000000.0f;
     constexpr float kTau = 0.8f;
     constexpr float kNoLimit = 1.0e14f;
     this->hinge = hinge;
-    speed = 0.0f; // left as it is on the Xbox
     name = "Rotate";
     void* const motor = HavokVelocityMotor_New(-kMostForce, kMostForce, kTau, 1.0f);
     hkpLimitedHingeConstraintData_SetMotor(hinge, motor);
@@ -285,7 +283,7 @@ void RotateAction::operator delete(void* p, std::size_t size)
     FreeAction(p, size);
 }
 
-// 0x82339618. The Xbox wraps this in the Havok monitor's "TtRotate" timer.
+// 0x82339618. Timed by the Havok monitor as "TtRotate", which is left out.
 void RotateAction::ApplyAction(const HavokStepInfo*)
 {
     for (int32_t i = 0; i < entityCount; ++i)
@@ -334,7 +332,7 @@ void VortexAction::operator delete(void* p, std::size_t size)
     FreeAction(p, size);
 }
 
-// 0x8233BFD8. The Xbox wraps this in the Havok monitor's "TtVortex" timer.
+// 0x8233BFD8. Timed by the Havok monitor as "TtVortex", which is left out.
 void VortexAction::ApplyAction(const HavokStepInfo* step)
 {
     const Vec4 centre = HavokEntity_Position(owner);
@@ -395,7 +393,7 @@ void WeightPlatformAction::operator delete(void* p, std::size_t size)
     FreeAction(p, size);
 }
 
-// 0x8233C350. The Xbox wraps this in the Havok monitor's "TtWeight Platform" timer.
+// 0x8233C350. Timed by the Havok monitor as "TtWeight Platform", which is left out.
 void WeightPlatformAction::ApplyAction(const HavokStepInfo* step)
 {
     const float offset = HavokConstraint_Results(constraint)[15];

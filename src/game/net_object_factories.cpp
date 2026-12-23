@@ -223,46 +223,44 @@ MultiplayerObject* Vehicle_GetClass_callback_825D97B8(MultiplayerSession* party)
     return block ? new (block) VehicleNetObj(party) : nullptr;
 }
 
-// 0x82CEF4F0
-void UsesStr_objNetObj_c()
-{
-    g_baseNetObjectClasses[0] = {"objNetObj_c", UsesStr_objNetObj_c_callback, MultiRef_callback_8235F6C8,
-                       UsesStr_objNetObj_c_callback_8235F530, new ObjNetFieldDescs(), 2, 1, 0};
-    g_baseNetObjectClasses[1] = {"avatarNetObj_c", UsesStr_objNetObj_c_callback_8235F580, MultiRef_callback_8235F6C8,
-                       UsesStr_objNetObj_c_callback_8235F5D0, new AvatarNetFieldDescs(), 3, 8, 0};
-    g_baseNetObjectClasses[2] = {"actorNetObj_c", UsesStr_objNetObj_c_callback_8235F620, MultiRef_callback_8235F6C8,
-                       UsesStr_objNetObj_c_callback_8235F740, new ActorNetFieldDescs(), 4, 1, 0};
-    g_baseNetObjectClasses[3] = {"propsNetObj_c", UsesStr_objNetObj_c_callback_8235F790, MultiRef_callback_8235F6C8,
-                       UsesStr_objNetObj_c_callback_8235F808, new PropNetFieldDescs(), 5, 8, 0};
-    g_baseNetObjectClasses[4] = {"liveNetObj_c", UsesStr_objNetObj_c_callback_8235F870, nullptr,
-                       UsesStr_objNetObj_c_callback_8235F8D8, new LiveNetFieldDescs(), 6, 1, 0};
-    g_baseNetObjectClasses[5] = {"liveGroupNetObj_c", UsesStr_objNetObj_c_callback_8235F928, nullptr,
-                       UsesStr_objNetObj_c_callback_8235F9C8, new LobbyNetFieldDescs(), 7, 1, 0};
-}
+// 0x82E1BA80, made by the static initialiser at 0x82CEF4F0
+NetObjectClassInfo g_baseNetObjectClasses[6] = {
+    {"objNetObj_c", UsesStr_objNetObj_c_callback, MultiRef_callback_8235F6C8, UsesStr_objNetObj_c_callback_8235F530,
+     new ObjNetFieldDescs(), 2, 1, 0},
+    {"avatarNetObj_c", UsesStr_objNetObj_c_callback_8235F580, MultiRef_callback_8235F6C8,
+     UsesStr_objNetObj_c_callback_8235F5D0, new AvatarNetFieldDescs(), 3, 8, 0},
+    {"actorNetObj_c", UsesStr_objNetObj_c_callback_8235F620, MultiRef_callback_8235F6C8,
+     UsesStr_objNetObj_c_callback_8235F740, new ActorNetFieldDescs(), 4, 1, 0},
+    {"propsNetObj_c", UsesStr_objNetObj_c_callback_8235F790, MultiRef_callback_8235F6C8,
+     UsesStr_objNetObj_c_callback_8235F808, new PropNetFieldDescs(), 5, 8, 0},
+    {"liveNetObj_c", UsesStr_objNetObj_c_callback_8235F870, nullptr, UsesStr_objNetObj_c_callback_8235F8D8,
+     new LiveNetFieldDescs(), 6, 1, 0},
+    {"liveGroupNetObj_c", UsesStr_objNetObj_c_callback_8235F928, nullptr, UsesStr_objNetObj_c_callback_8235F9C8,
+     new LobbyNetFieldDescs(), 7, 1, 0},
+};
 
-// 0x82CF06C8
-void UsesStr_banjoactorNetObj_c()
-{
-    g_gameNetObjectClasses[0] = {"banjoactorNetObj_c", banjoactorNetObj_c_Create, MultiRef_callback_8235F6C8,
-                       UsesStr_banjoactorNetObj_c_callback_824C05B8, new BanjoactorNetFieldDescs(), 8, 16, 0};
-    g_gameNetObjectClasses[1] = {"vehicleNetObj_c", UsesStr_banjoactorNetObj_c_callback_824C0608, MultiRef_callback_8235F6C8,
-                       UsesStr_banjoactorNetObj_c_callback_824C0658, new VehicleNetFieldDescs(), 9, 8, 1};
-    g_gameNetObjectClasses[2] = {"vehicleBlockNetObj_c", VehicleBlockNetObject_Create, MultiRef_callback_8235F6C8,
-                       UsesStr_banjoactorNetObj_c_callback_824C0760, new VehicleBlockNetFieldDescs(), 10, 255, 0};
-    g_gameNetObjectClasses[3] = {"vehicleBlockWeaponNetObj_c", WeaponBlockNetObject_Create, MultiRef_callback_8235F6C8,
-                       WeaponBlockNetFields_Create, new WeaponBlockNetFieldDescs(), 11, 255, 0};
-    g_gameNetObjectClasses[4] = {"entityAvatarBallNetObj_c", EntityAvatarBallNetObj_Create, MultiRef_callback_8235F6C8,
-                       BallNetFields_Create, new BallNetFieldDescs(), 12, 8, 1};
-    g_gameNetObjectClasses[5] = {"entityAvatarProjectileNetObj_c", EntityAvatarProjectileNetObj_Create, MultiRef_callback_8235F6C8,
-                       UsesStr_banjoactorNetObj_c_callback_824C0AD0, new ProjectileNetFieldDescs(), 13, 128, 0};
-    g_gameNetObjectClasses[6] = {"entityAvatarBuggyNetObj_c", EntityAvatarBuggyNetObj_Create, MultiRef_callback_8235F6C8,
-                       BuggyNetFields_Create, new BuggyNetFieldDescs(), 14, 8, 0};
-    g_gameNetObjectClasses[7] = {"entityAvatarHoopNetObj_c", EntityAvatarHoopNetObj_Create, MultiRef_callback_8235F6C8,
-                       BallNetFields_Create, new HoopNetFieldDescs(), 15, 1, 0};
-    g_gameNetObjectClasses[8] = {"vehicleBlockWeaponNetObjControls_c", VehicleBlockWeaponNetObjControls_Create, nullptr,
-                       UsesStr_banjoactorNetObj_c_callback_824C0D58, new WeaponControlsNetFieldDescs(), 16, 31, 0};
-    g_gameNetObjectClasses[9] = {"gameLiveGroupNetObj_c", UsesStr_banjoactorNetObj_c_callback_824C0DA8, nullptr,
-                       UsesStr_banjoactorNetObj_c_callback_824C0E58, new MatchLobbyNetFieldDescs(), 17, 1, 0};
-    g_gameNetObjectClasses[10] = {"challengeManNetObj_c", LevelGameObject_Create, nullptr,
-                        UsesStr_banjoactorNetObj_c_callback_824C0F70, new LevelGameNetFieldDescs(), 18, 1, 0};
-}
+// 0x82E289B0, made by the static initialiser at 0x82CF06C8
+NetObjectClassInfo g_gameNetObjectClasses[11] = {
+    {"banjoactorNetObj_c", banjoactorNetObj_c_Create, MultiRef_callback_8235F6C8,
+     UsesStr_banjoactorNetObj_c_callback_824C05B8, new BanjoactorNetFieldDescs(), 8, 16, 0},
+    {"vehicleNetObj_c", UsesStr_banjoactorNetObj_c_callback_824C0608, MultiRef_callback_8235F6C8,
+     UsesStr_banjoactorNetObj_c_callback_824C0658, new VehicleNetFieldDescs(), 9, 8, 1},
+    {"vehicleBlockNetObj_c", VehicleBlockNetObject_Create, MultiRef_callback_8235F6C8,
+     UsesStr_banjoactorNetObj_c_callback_824C0760, new VehicleBlockNetFieldDescs(), 10, 255, 0},
+    {"vehicleBlockWeaponNetObj_c", WeaponBlockNetObject_Create, MultiRef_callback_8235F6C8,
+     WeaponBlockNetFields_Create, new WeaponBlockNetFieldDescs(), 11, 255, 0},
+    {"entityAvatarBallNetObj_c", EntityAvatarBallNetObj_Create, MultiRef_callback_8235F6C8, BallNetFields_Create,
+     new BallNetFieldDescs(), 12, 8, 1},
+    {"entityAvatarProjectileNetObj_c", EntityAvatarProjectileNetObj_Create, MultiRef_callback_8235F6C8,
+     UsesStr_banjoactorNetObj_c_callback_824C0AD0, new ProjectileNetFieldDescs(), 13, 128, 0},
+    {"entityAvatarBuggyNetObj_c", EntityAvatarBuggyNetObj_Create, MultiRef_callback_8235F6C8, BuggyNetFields_Create,
+     new BuggyNetFieldDescs(), 14, 8, 0},
+    {"entityAvatarHoopNetObj_c", EntityAvatarHoopNetObj_Create, MultiRef_callback_8235F6C8, BallNetFields_Create,
+     new HoopNetFieldDescs(), 15, 1, 0},
+    {"vehicleBlockWeaponNetObjControls_c", VehicleBlockWeaponNetObjControls_Create, nullptr,
+     UsesStr_banjoactorNetObj_c_callback_824C0D58, new WeaponControlsNetFieldDescs(), 16, 31, 0},
+    {"gameLiveGroupNetObj_c", UsesStr_banjoactorNetObj_c_callback_824C0DA8, nullptr,
+     UsesStr_banjoactorNetObj_c_callback_824C0E58, new MatchLobbyNetFieldDescs(), 17, 1, 0},
+    {"challengeManNetObj_c", LevelGameObject_Create, nullptr, UsesStr_banjoactorNetObj_c_callback_824C0F70,
+     new LevelGameNetFieldDescs(), 18, 1, 0},
+};

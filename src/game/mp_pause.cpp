@@ -5,6 +5,7 @@
 #include <string>
 
 #include "core/io/file_streamer.h"
+#include "core/string_util.h"
 #include "game/challenge_select.h"
 #include "game/during_challenge.h"
 #include "game/entity.h"
@@ -39,14 +40,11 @@ Profile* Owner(const UIScene* scene)
     return scene->userIndex == kSharedSlot ? g_session.players[0] : Profile_FindLocal(scene->userIndex);
 }
 
-// The "multiplayerpause_<text>" key, narrowed and cut to 63 characters as the Xbox's 64-byte printf does.
+// The "multiplayerpause_<text>" key, printed into 64 bytes.
 std::string Key(const char16_t* text)
 {
-    std::string key = std::string(kKeySection) + "_";
-    for (const char16_t* c = text; *c; ++c)
-        key += static_cast<char>(*c);
-    if (key.size() > kKeySize - 1)
-        key.resize(kKeySize - 1);
+    char key[kKeySize];
+    String_Printf(key, sizeof(key), "%s_%ls", kKeySection, text);
     return key;
 }
 } // namespace

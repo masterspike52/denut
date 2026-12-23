@@ -692,8 +692,7 @@ void AssetStreamerHook_util_82556A50(float x, float y, float scale, int32_t alph
     RestoreShaders(device, shaders);
     D3DDevice_SetTexture(device, 0, nullptr, SamplerBit(0));
     D3DDevice_SetDepthStencilSurface(device, depth);
-    if (depth)
-        D3DResource_Release(depth);
+    D3DResource_Release(depth);
     D3DDevice_SetViewport(device, &savedViewport);
 }
 
@@ -1013,8 +1012,7 @@ void Render_DrawTextureScaledAt(float x, float y, float scale, const TextureReco
     D3DDevice_SetStateBit31(device, saved.bit31);
     D3DDevice_SetTexture(device, 0, nullptr, SamplerBit(0));
     D3DDevice_SetDepthStencilSurface(device, depth);
-    if (depth)
-        D3DResource_Release(depth);
+    D3DResource_Release(depth);
     SetViewport(device, 0, 0, g_displaySettings.width, g_displaySettings.height, 0.0f, 1.0f);
 }
 
@@ -1023,7 +1021,7 @@ void Render_DrawTextureScaledAt(float x, float y, float scale, const TextureReco
 void StatusDial_UpdateNeedle_helper(StatusDial* dial)
 {
     constexpr float kBandAngle = 1.2566371f; // a fifth of a turn
-    constexpr int kMaxVertices = 60;         // 45 on the Xbox
+    constexpr int kMaxVertices = 45;
     D3DDevice* const device = g_device;
     const SavedStates saved = SaveStates(device);
     const uint32_t saved2E5C = device->colourWriteMask;
@@ -1102,10 +1100,8 @@ void StatusDial_UpdateNeedle_helper(StatusDial* dial)
     D3DDevice_SetTexture(device, 1, nullptr, SamplerBit(1));
     D3DDevice_SetRenderTarget(device, 0, target);
     D3DDevice_SetDepthStencilSurface(device, depth);
-    if (target)
-        D3DResource_Release(target);
-    if (depth)
-        D3DResource_Release(depth);
+    D3DResource_Release(target);
+    D3DResource_Release(depth);
     D3DDevice_SetViewport(device, &savedViewport);
 }
 

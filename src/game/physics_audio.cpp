@@ -743,7 +743,7 @@ int32_t PhysicsWaterAudio_PlaySplash(CollisionSoundState* state, int32_t slots, 
     }
 
     int32_t slot = -1;
-    int32_t least = 1; // whole on the Xbox too, so only a slot under 1 can be taken over
+    int32_t least = 1; // a whole number, so only a slot under 1 can be taken over
     bool replace = false;
     int32_t i = 0;
     for (; i < slots; ++i)

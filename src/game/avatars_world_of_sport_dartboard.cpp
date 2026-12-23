@@ -393,7 +393,7 @@ void EntityAvatarWorldOfSportDartboardPlatform_GetClass_callback_helper(Entity* 
     }
 }
 
-// 0x824323D0. The Xbox also takes the yaw the platform tips toward, which it never uses.
+// 0x824323D0. The game also takes the yaw the platform tips toward, which it never uses.
 void EntityAvatarWorldOfSportDartboardPlatform_GetClass_callback_helper_824323D0(Entity* entity)
 {
     constexpr float kLeastWeight = 0.001f;

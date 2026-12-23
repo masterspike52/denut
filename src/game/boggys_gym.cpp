@@ -2,7 +2,6 @@
 
 #include <initializer_list>
 #include <memory>
-#include <string>
 
 #include "core/asset_key.h"
 #include "core/block_pool.h"
@@ -98,16 +97,13 @@ void Resume(BoggysGym* scene)
     j_XuiElementSetUserFocus(scene->object, scene->userIndex);
 }
 
-// The Xbox prints "<section>_<text>" into 64 bytes with "%s_%ls"; the texts are ASCII, narrowed one by one here.
+// Replaces the element's text, a key, with the section's text for it; inlined at each use.
 void LocalizeText(BoggysGym* scene, void* element, char16_t* text)
 {
-    std::string key = std::string(kSection) + "_";
-    for (const char16_t* c = Common_util_82A257D0(element); *c; ++c)
-        key += static_cast<char>(*c);
-    if (key.size() > kKeySize - 1)
-        key.resize(kKeySize - 1);
     text[0] = 0;
-    LocTextReader_Get(&scene->texts, key.c_str(), text, kTextSize, 1);
+    char key[kKeySize];
+    String_Printf(key, sizeof(key), "%s_%ls", kSection, Common_util_82A257D0(element));
+    LocTextReader_Get(&scene->texts, key, text, kTextSize, 1);
     Common_util_82A25780(element, text);
 }
 } // namespace
@@ -197,7 +193,6 @@ int32_t BoggysGym::OnInit(const void*)
     settings = static_cast<const BoggysGymSettings*>(Asset_Get(&id, 1));
 
     Profile* const player = ScenePlayer(this);
-    // The Xbox doesn't check for no avatar.
     const EntityAC8* const mind = PlayerAvatar(player)->body;
     BoggysGym_c_UpdateUpgradeDisplay(this, kSpeed, mind->gymLevels[kSpeed]);
     BoggysGym_c_UpdateUpgradeDisplay(this, kStrength, mind->gymLevels[kStrength]);
@@ -239,7 +234,6 @@ int32_t BoggysGym::vf13(void* source, int32_t, uint8_t)
 // 0x825CC618. Puts the cursor on the focused upgrade and has Boggy talk about it.
 int32_t Class8215F7D0_vf1_helper(BoggysGym* scene, void* source)
 {
-    // The Xbox doesn't check for no avatar.
     const EntityAC8* const mind = PlayerAvatar(ScenePlayer(scene))->body;
     if (scene->hadSelectionChange)
         Audio_PlayCueFromTable(g_frontendSounds, kFocusCue);
@@ -283,7 +277,6 @@ void BoggysGym_c_PurchaseUpgrade(BoggysGym* scene, uint32_t kind)
 {
     Profile* const first = g_session.players[0];
     Profile* const player = ScenePlayer(scene);
-    // The Xbox doesn't check for no avatar.
     Entity* const avatar = PlayerAvatar(player);
     EntityAC8* const mind = avatar->body;
     const BoggysGymSettings* const settings = scene->settings;

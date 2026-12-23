@@ -312,12 +312,12 @@ void R1_Audio_AudioSubmixVoice_c_PrepareChannelMapData(AudioSubmixVoice_c* voice
         // The Xbox warns on an unknown type.
         if (static_cast<uint32_t>(effect->type) < 2)
         {
-            void* memory = R1_Audio_Alloc(sizeof(AudioSpecialEffectLinePass_c)); // 124 bytes on the Xbox
+            void* memory = R1_Audio_Alloc(sizeof(AudioSpecialEffectLinePass_c)); // 124 bytes in the game
             voice->specialEffect = memory ? new (memory) AudioSpecialEffectLinePass_c(effect) : nullptr;
         }
         else if (effect->type == 3)
         {
-            void* memory = R1_Audio_Alloc(sizeof(AudioSpecialEffectUseSpeaker_c)); // 128 bytes on the Xbox
+            void* memory = R1_Audio_Alloc(sizeof(AudioSpecialEffectUseSpeaker_c)); // 128 bytes in the game
             voice->specialEffect = memory ? new (memory) AudioSpecialEffectUseSpeaker_c(effect) : nullptr;
         }
         else
@@ -950,7 +950,7 @@ void R1_Audio_AudioCluster_c_Update_helper(AudioCluster_c* cluster)
 // 0x8225CE78. The Xbox reports running out of memory.
 AudioOcclusionQuery* R1_Audio_AudioSubmixVoiceManager_c_AllocCluster(AudioOcclusionQueue* queue)
 {
-    void* memory = R1_Audio_Alloc(sizeof(AudioOcclusionQuery)); // 0x50 bytes on the Xbox
+    void* memory = R1_Audio_Alloc(sizeof(AudioOcclusionQuery)); // 0x50 bytes in the game
     if (!memory)
     {
         R1_Audio_OutOfMemory(R1_Audio_util_82222610(), nullptr);

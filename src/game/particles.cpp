@@ -23,7 +23,6 @@
 #include "game/game_main.h"
 #include "game/input.h"
 #include "game/level_script.h"
-#include "game/loading_screen.h"
 #include "game/model_instance.h"
 #include "game/multiplayer.h"
 #include "game/r1_audio.h"
@@ -33,7 +32,6 @@
 #include "game/world_effects.h"
 #include "game/world_query.h"
 #include "libraries/havok.h"
-#include "physics/description.h"
 
 namespace
 {
@@ -78,7 +76,7 @@ constexpr uint16_t kParticleFrameRuns = 0x4;
 constexpr uint16_t kParticleHasLife = 0x8;
 constexpr uint32_t kEmitterFlagScriptByDistance = 0x4000;
 
-// The last particle collision, at 0x82DF0C70 on the Xbox.
+// The last particle collision, at 0x82DF0C70.
 struct ParticleHit
 {
     int32_t hitKind;     // 0x00, 0 none, 1 the world, 2 the camera's near plane
@@ -201,7 +199,7 @@ float RandomUnit()
     return value - 1.0f;
 }
 
-// Whether a roll comes in under the chance; as on the Xbox, a NaN chance always does.
+// Whether a roll comes in under the chance; a NaN chance always does.
 bool Roll(float chance)
 {
     return !(RandomUnit() >= chance);
@@ -509,7 +507,7 @@ void ParticleEmitter_UpdateParticles(GameWorld* world, ParticleEmitter* emitter,
 {
     emitter->boundsLow = emitter->position;
     emitter->boundsHigh = emitter->position;
-    // Uninitialised on the Xbox, and a hit leaves hits as the particle before set it.
+    // The game leaves both uninitialised, and a hit leaves hits as the particle before set it.
     int32_t hit = 0;
     int32_t hits = 0;
     for (uint16_t i = 0; i < emitter->capacity; ++i)
@@ -566,7 +564,7 @@ bool ParticleEmitter_UpdateParticle(GameWorld* world, Particle* particle, float 
     *hits = particle->hitCount;
     ParticleColorFade_Update(&particle->colorFade, time);
     Approach(&particle->radius, particle->targetRadius, &particle->radiusSpeed, time);
-    // The Xbox passes no time here; f1 still holds it from the fade.
+    // The game sets no time for this call; f1 still holds it from the fade.
     if (particle->runningFlags & kParticleOscillates)
         SineOscillator3_Update(&particle->oscillator, time);
     if (particle->runningFlags & kParticleRangesRun)
@@ -584,7 +582,7 @@ bool ParticleEmitter_UpdateParticle(GameWorld* world, Particle* particle, float 
         {
             if (!emitter->nearScript)
             {
-                // The Xbox stores the find before this one, so a single 7006 record leaves nearScript null.
+                // This stores the find before the last one, so a single 7006 record leaves nearScript null.
                 const auto* record = static_cast<const uint8_t*>(particle->script);
                 const void* found = nullptr;
                 for (;;)
@@ -647,7 +645,6 @@ HavokReferencedObject* RigidBody_CreateFixed(const HavokReferencedObject* shape,
     constexpr int8_t kMotionFixed = 7;
     constexpr int32_t kBodySize = 0x200;
     constexpr int32_t kBodyMemoryClass = 45;
-    LoadingScreen_RunBeside([shape] { physics::PrepareShape(shape); });
     HavokRigidBodyCinfo info;
     hkpRigidBodyCinfo_ctor(&info);
     info.collisionFilterInfo = 1;
@@ -1362,7 +1359,7 @@ constexpr ScriptRecordSize kScriptRecordSizes[] = {
     {8026, 0xC},  {8027, 0x10},
 };
 
-// The size the Xbox steps over a record by; for a type the table lacks it reads the word before the table, 1.0f's
+// The size the game steps over a record by; for a type the table lacks it reads the word before the table, 1.0f's
 // bits, and runs off.
 uint32_t ScriptRecordSizeOf(int32_t type)
 {
@@ -1470,7 +1467,7 @@ void SetFlag(uint32_t* flags, uint32_t flag, bool on)
     *flags = on ? *flags | flag : *flags & ~flag;
 }
 
-// The upper end of a range in degrees, a turn on when it's under the lower end; the Xbox's two compares differ only
+// The upper end of a range in degrees, a turn on when it's under the lower end; the game's two compares differ only
 // for a NaN, which turnOnNaN covers.
 float UpperAngle(float low, float high, bool turnOnNaN)
 {
@@ -1567,7 +1564,7 @@ void World_shared_82324A38(ParticleEmitter* emitter, void* script, const AssetId
     emitter->definitionAssets[0] = Asset_Get(&spawn->emitterScriptId, 0);
     if (!emitter->definitionAssets[0])
         return;
-    // Without an 8017 record the Xbox hands Asset_Get a null id.
+    // Without an 8017 record Asset_Get is given a null id.
     const auto* create = static_cast<const EmitterCreateRecord*>(ParticleDef_FindChunk(emitter->definitionAssets[0], 8017));
     emitter->definitionAssets[1] = Asset_Get(create ? &create->particleScriptId : nullptr, 0);
     if (const auto* draw = static_cast<const EmitterDrawRecord*>(ParticleDef_FindChunk(emitter->definitionAssets[0], 8015)))
@@ -1583,7 +1580,7 @@ void World_shared_82324A38(ParticleEmitter* emitter, void* script, const AssetId
 ParticleEmitter* ParticleEmitter_Create(ParticleManager* emitters, void* script, const AssetId* id,
                                         uint16_t count, const Vec4* position, const float* angles)
 {
-    // Room for one particle more than it has, as on the Xbox.
+    // Room for one particle more than it has.
     const size_t size = sizeof(ParticleEmitter) + sizeof(Particle) * (static_cast<size_t>(count) + 1);
     auto* const emitter = static_cast<ParticleEmitter*>(Mem_Alloc(static_cast<uint32_t>(size)));
     std::memset(emitter, 0, size);
@@ -1724,13 +1721,14 @@ int32_t ParticleEmitterObject::vf1(float, int32_t)
     return isReleased;
 }
 
-// 0x8230E410. The Xbox passes its own third register through as the viewport; the port's vf3 has none.
+// 0x8230E410. The viewport is whatever its caller left in the third register, as vf3 isn't given one.
 void ParticleEmitterObject::vf3(const RenderFrameMessage* message)
 {
     CalloutSpriteEffect_ResolveAndSetRenderState(message->drawContext->device, 0, nullptr);
 }
 
-// 0x8230E420. Draws the emitter when its particles' box is in view. The Xbox also passes a zeroed byte the test never reads.
+// 0x8230E420. Draws the emitter when its particles' box is in view. The game also passes the test a zeroed byte it
+// never reads.
 void ParticleEmitterObject::vf4(const RenderFrameMessage* message, int32_t)
 {
     if (ParticleEmitterObject_util_82A03D50(&g_cameraFrustum, &emitter->boundsLow, &emitter->boundsHigh) != 0)
@@ -2098,20 +2096,18 @@ int32_t ParticleManager_SpawnFromAsset(ParticleManager* emitters, const AssetId*
     return emitters->lastEmitterIndex;
 }
 
-float g_lastHitSoundTime; // 0x82E198A0, when a particle hit sound last played; its frame on the Xbox
+uint32_t g_lastHitSoundFrame; // 0x82E198A0, the frame a particle hit sound last played
 
-// 0x823265B0. Plays the emitter's hit sound (secondHitSfx when useSecondCue, else hitSfx) at most every 6 of the
-// Xbox's frames, then spawns its hit effect at the particle.
+// 0x823265B0. Plays the emitter's hit sound (secondHitSfx when useSecondCue, else hitSfx) at most every 6 frames,
+// then spawns its hit effect at the particle.
 void World_util_helper_823265B0(GameWorld* world, ParticleEmitter* emitter, Particle* particle, bool useSecondCue)
 {
     const uint32_t* const cue = useSecondCue ? &emitter->secondHitSfx : &emitter->hitSfx;
-    constexpr float kLeastWait = 5.5f / kXboxFrameRate;
-    const float now = Time_SinceStartup();
-    if (*cue && now - g_lastHitSoundTime > kLeastWait)
+    if (*cue && g_frameCount - g_lastHitSoundFrame > 5)
     {
         Audio_PlayCueHash(cue, world->audioWorkspace, 1.0f);
         Common_util_822617F0(nullptr, cue, nullptr, &particle->position, world->audioWorkspace, false, nullptr, 1.0f);
-        g_lastHitSoundTime = now;
+        g_lastHitSoundFrame = g_frameCount;
     }
     if (emitter->hitFx)
         World_util_helper_823A9218(emitter->manager->world, &emitter->hitFx, &particle->position);
@@ -2385,7 +2381,7 @@ int32_t World_shared_8232A7E8(GameWorld* world, Particle* particle)
             std::memcpy(&roll, &bits, sizeof(roll));
             if (roll - 1.0f >= r->chance)
                 break;
-            // The Xbox reads the cue from the roll's stack slot, so it is the roll's bits and names no real cue.
+            // The cue is read from the roll's stack slot, so it is the roll's bits and names no real cue.
             uint32_t cue = bits;
             Audio_CueExists(cue);
             if (cue)
@@ -2460,7 +2456,7 @@ int32_t World_shared_8232A7E8(GameWorld* world, Particle* particle)
                 break;
             if (Roll(r->hit.chance))
             {
-                // The Xbox passes a stack slot nothing in this function writes.
+                // The game passes a stack slot nothing in this function writes.
                 const Vec4 position{};
                 avatar_util_821CB3B0(&r->rumbleId, &position, 1.0f, 0xFFFFFFFF);
             }
@@ -2677,7 +2673,7 @@ void World_util_helper_82326CD8(const ParticleEmitter* emitter, Vec4* out)
         const float a = Random_AngleInRange(emitter->shapeLowAngles[0], emitter->shapeHighAngles[0]);
         const float b = Random_AngleInRange(emitter->shapeLowAngles[1], emitter->shapeHighAngles[1]);
         const float distance = edge ? 1.0f : RandomUnit();
-        // The Xbox's base is v77, the zero vector.
+        // The base is v77, the zero vector.
         *out = VecMul(cameraModeGame_util_8221EEB8(Vec4{0.0f, 0.0f, 0.0f, 0.0f}, a, b, distance), size);
         break;
     }

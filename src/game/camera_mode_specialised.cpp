@@ -561,7 +561,7 @@ void cameraModeSpecialised_Slot6(Object* object, PlayerCamera* camera, WorldPad*
         cameraModeSpecialised_util_822CEF20(&camera->appliedView, &view, dt);
         if (!self->staysBehind)
         {
-            // The Xbox stores a register nothing here sets over the turned position; the one before it is kept.
+            // What goes over the turned position is a register nothing sets.
             const Vec4 position = view.position;
             float angles[3];
             QuaternionToAngles(view.rotation, angles);

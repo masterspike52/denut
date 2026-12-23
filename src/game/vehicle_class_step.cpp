@@ -238,7 +238,7 @@ void UsesStr_vehiclerewindtexture(Entity* vehicle)
         vehicle->hasReplayPose = 0;
         AssetId texture;
         NamedAssets_Find("vehiclerewindtexture", &texture);
-        // The Xbox passes the unset v77 as the position, which goes unused with an entity given.
+        // The position is v77, which nothing sets; it goes unused with an entity given.
         vehicle->rewindHologram = new HologramEffect(vehicle->world, vehicle, &texture, nullptr, nullptr, nullptr, 0.0f, 10.0f,
                                              200.0f, 1.5f, 6.0f, Vec4{}, 1, 0, 0);
         UsesStr_vehiclerewindtexture_helper(vehicle, true);

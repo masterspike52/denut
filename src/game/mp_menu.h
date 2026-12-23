@@ -27,7 +27,7 @@ void MultiPlayerMenu_c_SetPartyListMode(UIManager_B4* menu, uint32_t mode); // 0
 // Names the party list's caption after the party's lock when that changed, or when forced.
 void MultiPlayerMenu_c_UpdateMyPartyCaption(UIManager_B4* menu, bool force); // 0x82570B90
 
-// One of the custom series save slots, 100 bytes on the Xbox.
+// One of the custom series save slots, 100 bytes in the game.
 struct SeriesSlot
 {
     AssetId unversionedAsset; // 0x00, "aid_multiplayerseries_<n>"
@@ -42,7 +42,7 @@ struct SeriesSlot
     uint8_t wasRead;         // 0x62, set once it's been read
 };
 
-// A save slot's loaded data, 8 bytes on the Xbox.
+// A save slot's loaded data, 8 bytes in the game.
 struct SeriesSlotData
 {
     void* buffer;    // 0x00, the buffer Storage_LoadAssetAsync fills
@@ -51,7 +51,7 @@ struct SeriesSlotData
 
 constexpr int kSeriesSlots = 10;
 
-// The "MultiPlayerMenu_PrivateCustomSeriesLoadSaveList_c" list (vtable 0x82153068), 228 bytes on the Xbox: the series
+// The "MultiPlayerMenu_PrivateCustomSeriesLoadSaveList_c" list (vtable 0x82153068), 228 bytes in the game: the series
 // save slots, to load from or save to. Offsets are the Xbox's.
 class MultiPlayerMenu_PrivateCustomSeriesLoadSaveList_c : public XuiClassList
 {
@@ -96,7 +96,7 @@ void MultiPlayerMenu_SerializeSeries(const MultiPlayerMenu_PrivateCustomSeriesLo
 bool MultiPlayerMenu_PrivateCustomSeriesLoadSaveList_c_LoadSelectedSeries(void* list, Profile* player); // 0x8257D900
 bool MultiPlayerMenu_PrivateCustomSeriesLoadSaveList_c_OnLoadConfirmNo(void* list, Profile* player);    // 0x8257D9B0
 
-// The "MultiPlayerMenu_PrivateCustomSeriesLoadSavePreviewList_c" list (vtable 0x821530C8), 52 bytes on the Xbox: the
+// The "MultiPlayerMenu_PrivateCustomSeriesLoadSavePreviewList_c" list (vtable 0x821530C8), 52 bytes in the game: the
 // games of the load/save list's current slot.
 class MultiPlayerMenu_PrivateCustomSeriesLoadSavePreviewList_c : public XuiClassList
 {
@@ -120,7 +120,7 @@ public:
 int32_t MultiPlayerMenu_PrivateCustomSeriesLoadSavePreviewList_c_CreateInstance(void* object,
                                                                                 void** instance); // 0x8256AA18
 
-// The custom series load/save panel (vtable 0x82153128), UIManager_B4::loadSave, 76 bytes on the Xbox: the slot list
+// The custom series load/save panel (vtable 0x82153128), UIManager_B4::loadSave, 76 bytes in the game: the slot list
 // and its preview, brought in and taken out by its timeline.
 class UIManager_B4_350
 {

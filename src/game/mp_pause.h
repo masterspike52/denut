@@ -5,7 +5,7 @@
 #include "game/app.h"
 #include "game/localization.h"
 
-// The MultiPlayerPause scene (scene 84, vtable 0x82153FF0), 256 bytes on the Xbox: the pause screen after a
+// The MultiPlayerPause scene (scene 84, vtable 0x82153FF0), 256 bytes in the game: the pause screen after a
 // challenge, with the way back to the lobby or the main menu. Offsets are the Xbox's.
 struct MultiPlayerPause : UIScene
 {

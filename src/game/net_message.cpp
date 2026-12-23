@@ -19,7 +19,7 @@
 
 namespace
 {
-// The type table's bit for the type; the check is signed, so a negative type reads before the table, as on the Xbox.
+// The type table's bit for the type; the check is signed, so a negative type reads before the table.
 bool Allowed(int32_t type, uint32_t bit)
 {
     return type < 26 && (kNetMessageTypes[type].partyStates & bit);

@@ -15,7 +15,7 @@ uint32_t AssetKey::GetType() const
 }
 
 // 0x8228FD10
-AssetKey* AssetKey::CopyTo(uint32_t, void* memory) const
+AssetKey* AssetKey::CopyTo(uintptr_t, void* memory) const
 {
     if (!memory)
         return nullptr;
@@ -23,12 +23,12 @@ AssetKey* AssetKey::CopyTo(uint32_t, void* memory) const
 }
 
 // 0x8228FC58
-AssetKey* AssetKey::Clone(uint32_t unk) const
+AssetKey* AssetKey::Clone(uintptr_t allocHint) const
 {
-    return CopyTo(unk, IoAllocBlock(sizeof(AssetKey)));
+    return CopyTo(allocHint,IoAllocBlock(sizeof(AssetKey)));
 }
 
-// 0x82A6AA10; 8 on the Xbox, where callers use it to size copies.
+// 0x82A6AA10; 8 in the game. Callers use it to size copies.
 uint32_t AssetKey::Size() const
 {
     return sizeof(AssetKey);

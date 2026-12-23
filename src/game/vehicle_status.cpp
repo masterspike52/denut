@@ -4,7 +4,6 @@
 #include <cmath>
 #include <new>
 
-#include "assets/d3d_texture.h"
 #include "core/inline_array.h"
 #include "core/memory.h"
 #include "game/actor_net_states.h"
@@ -33,6 +32,7 @@
 #include "game/vehicle_spawn.h"
 #include "game/world_effects.h"
 #include "game/worlds.h"
+#include "libraries/d3d_resources.h"
 
 using namespace vehicle_core;
 
@@ -303,7 +303,7 @@ void Vehicle_GetClass_callback_helper_825FA950(Entity* vehicle, void* message)
             StopSound(&vehicle->statusEmitter);
             StopSound(&vehicle->rustEmitter);
         }
-        // As on the Xbox the end is the one from before the removals.
+        // The end is the one from before the removals.
         Entity** const end = InlineArray_End<Entity*>(vehicle->rustBalls);
         for (Entity** ball = InlineArray_Begin<Entity*>(vehicle->rustBalls); ball < end; ++ball)
         {
@@ -386,7 +386,7 @@ void Vehicle_UpdateEMPSparks(Entity* vehicle, float dt)
         {
             AssetId id;
             NamedAssets_Find("fxEMPDisabledVehicleSparks", &id);
-            // The Xbox's axis is v40 | v72; v40 isn't set, so it's taken as v72, the y axis.
+            // The axis is v40 | v72; nothing sets v40, so it's taken as v72, the y axis.
             const Vec4 up{0.0f, 1.0f, 0.0f, 0.0f};
             const Vec4 position = vehicle->blocks[static_cast<int32_t>(pick)].block->transform.r[3];
             EffectSpawnBlock params{};

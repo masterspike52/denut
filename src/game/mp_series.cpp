@@ -226,7 +226,7 @@ int32_t GameLiveSeriesVDT::vf2()
     return 8;
 }
 
-// 0x824E4FA8. The game count's brace is left open, as on the Xbox.
+// 0x824E4FA8. The game count's brace is left open.
 std::string GameLiveSeriesVDT::vf3(int32_t)
 {
     std::ostringstream text;

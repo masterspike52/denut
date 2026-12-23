@@ -225,9 +225,10 @@ WorldDrawEntry* EntityAvatarAirGate_Slot12(Entity* entity, void* const* localPla
             *entry->frames = frame;
             entry->flags[slot ^ 1] |= kDrawHidden;
 
-            float colour[4]; // the Xbox puts the alpha in the entry too, past the tint
+            float colour[4];
             Color_UnpackArgb(state.colour, colour);
             std::copy(colour, colour + 3, entry->tint);
+            entry->unk4C = colour[3];
             entry->flags[slot] |= kDrawTinted;
             if (state.isShown)
                 entry->flags[slot] |= kDrawLit;
@@ -402,7 +403,7 @@ void EntityAvatarTimedGate_GetSize(ObjectSizes* sizes)
     sizes->paramsSize = sizeof(EntityAvatarTimedGateParams);
 }
 
-// 0x8242E770. The Xbox leaves the phantom, the action and the water's body to the handler.
+// 0x8242E770. The phantom, the action and the water's body are left to the handler.
 int32_t EntityAvatarTimedGate_Init(Object* object, const ObjCreateParams* params)
 {
     Entity_AC0TimedGate& own = TimedGate(AsEntity(object));

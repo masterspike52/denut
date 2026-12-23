@@ -7,7 +7,6 @@
 #include "game/multiplayer.h"
 #include "game/named_assets.h"
 #include "game/net_message.h"
-#include "game/net_object_factories.h"
 #include "game/network.h"
 #include "game/network_enum.h"
 #include "game/party_party.h"
@@ -44,8 +43,6 @@ StatsNetParty& StatsParty()
 // 0x824B4180
 void Network_InitSessions()
 {
-    UsesStr_objNetObj_c();
-    UsesStr_banjoactorNetObj_c();
     g_networkSettings.unk94 = 0.1f;
     g_networkSettings.isDebugMode = 0;
     std::fill(std::begin(g_networkSettings.unk98), std::end(g_networkSettings.unk98), 0.0f);

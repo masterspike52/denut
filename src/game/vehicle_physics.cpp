@@ -100,7 +100,7 @@ Vec4 KeepW(const Vec4& v, const Vec4& keep)
     return Vec4{v.x, v.y, v.z, keep.w};
 }
 
-// The Xbox's reciprocal square root scale, without a zero check.
+// The reciprocal square root scale, without a zero check.
 Vec4 ScaleToUnit(const Vec4& v)
 {
     return Scale(v, 1.0f / std::sqrt(Dot3(v, v)));
@@ -163,7 +163,7 @@ HavokArray ArrayMake(int32_t size)
     return array;
 }
 
-// A part in the thread memory with one reference, as the Xbox's inlined hkReferencedObject constructor leaves it.
+// A part in the thread memory with one reference, as the inlined hkReferencedObject constructor leaves it.
 template <typename T, typename... Args>
 T* NewHavok(int32_t memoryClass, Args... args)
 {
@@ -915,7 +915,7 @@ void VehicleWheelCollide82115B80::CollideWheels(float deltaTime, VehicleInstance
                     contact.shapeKey = 0xFFFFFFFFu;
                     contact.entity = HavokWorld_FixedBody(HavokPhantom_World(phantom));
                     contact.suspensionLength = std::fmax(info.hardpoint.y - height, 0.0f);
-                    // The Xbox writes this into v69, the (0, -1, 0) constant register, keeping its w.
+                    // The game writes this into v69, the (0, -1, 0) constant register, keeping its w.
                     contact.normal = Vec4{0.0f, -1.0f, 0.0f, contact.normal.w};
                     contact.point = Vec4{info.rayEnd.x, height, info.rayEnd.z, 0.0f};
                     contact.friction = 0.01f;
@@ -947,7 +947,7 @@ void VehicleWheelCollide82115B80::CollideWheels(float deltaTime, VehicleInstance
                     if (contact.entity)
                     {
                         contact.friction = HavokEntity_Friction(contact.entity);
-                        // The Xbox reads the material off the cast's own root collidable and key.
+                        // Reads the material off the cast's own root collidable and key.
                         const MeshMaterialPhysics* const materials = car->materials;
                         const void* const shape = HavokCdBody_Shape(collector.castRoot);
                         const HavokMeshMaterial* material = nullptr;
@@ -1548,7 +1548,7 @@ void VehicleSpringArray821159F4::ClearMatchingContacts(const VehicleSpringContac
 }
 
 // 0x8233B858. Each spring casts its ray, pushes along itself while within its limits, and drags the body along the
-// ground by its friction; the ground gets the push back. The Xbox times it as "TtSpringArray".
+// ground by its friction; the ground gets the push back. The game times it with the Havok monitor as "TtSpringArray".
 void VehicleSpringArray821159F4::ApplyAction(const HavokStepInfo* step)
 {
     touchingCount = 0;
@@ -2012,7 +2012,7 @@ void Vehicle_util_helper_82535438(const VehicleFixedParams* fixed, VehiclePhysic
             g0->forward = Vec3_Normalize(Add(Scale(Sub(g1->forward, g0->forward), 0.5f), g0->forward));
             g0->suspensionDirection = Vec3_Normalize(Vec3_Cross(g0->forward, g1->axle));
             g0->hasMerged = 1;
-            // The Xbox scales the sum by 2.0 (0x820FF0B0), not by a half.
+            // The game scales the sum by 2.0 (0x820FF0B0), not by a half.
             g0->center = Scale(Add(g0->center, g1->center), 2.0f);
             summary.wheelCenter = g0->center;
             InlineArray_Remove_822ED9F0(&lists->wheelGroups, g1);

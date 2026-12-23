@@ -15,7 +15,7 @@ struct LevelScript;
 struct PlayerCamera;
 struct WorldPad;
 
-// The right stick's state PlayerCamera keeps for its modes, 36 bytes on the Xbox.
+// The right stick's state PlayerCamera keeps for its modes, 36 bytes in the game.
 struct PlayerCameraStick
 {
     int32_t isHeld;          // 0x00, set while the stick's button (0x80) is held
@@ -29,7 +29,7 @@ struct PlayerCameraStick
     float sinceRight;        // 0x20, and past 0.9
 };
 
-// A placement of the camera, 0x70 bytes on the Xbox.
+// A placement of the camera, 0x70 bytes in the game.
 struct PlayerCameraView
 {
     Vec4 position;       // 0x00, the position
@@ -76,7 +76,7 @@ struct PlayerCameraProbe
     uint8_t unk16A[6];
 };
 
-// An entry of a PlayerCamera's mode table, 36 bytes on the Xbox.
+// An entry of a PlayerCamera's mode table, 36 bytes in the game.
 struct PlayerCameraModeEntry
 {
     char name[0x20];  // 0x00, the mode's name, from off_82D9CCB8
@@ -111,7 +111,7 @@ struct PlayerCameraDistance
 };
 static_assert(sizeof(PlayerCameraDistance) == 0x10);
 
-// The camera PlayerCamera_Create (0x822BFC38) makes for a player, or for a replay; 0x5A0 bytes on the Xbox.
+// The camera PlayerCamera_Create (0x822BFC38) makes for a player, or for a replay; 0x5A0 bytes in the game.
 struct PlayerCamera
 {
     int32_t modeCount;                // 0x00, the entries in modeTable

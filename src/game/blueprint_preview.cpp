@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <iterator>
 #include <vector>
 
 #include "core/asset_key.h"
@@ -46,7 +45,7 @@ constexpr int32_t kGridSide = 20;
 constexpr uint32_t kGridCells = kGridSide * kGridSide * kGridSide;
 constexpr uint32_t kNoColour = 0xFFFFFFFF;
 
-// Block params, by their Xbox offsets.
+// Block params, by their offsets.
 constexpr uint32_t kOffsetSetup = 0x98;  // the kBlockModelSetups entry
 constexpr uint32_t kOffsetModel = 0x124; // the model's id
 constexpr uint32_t kOffsetCells = 0x12C; // the id of the asset with the cells and parts
@@ -150,7 +149,7 @@ void SetDeclaration(D3DDevice* device, D3DVertexDeclaration* declaration)
     device->dirtyStates |= 0x80000;
 }
 
-// The Xbox writes one byte of stencilMasks, counted from the high end, then dirties it.
+// Writes one byte of stencilMasks, counted from the high end, then dirties it.
 void Set2900Byte(D3DDevice* device, uint32_t index, uint8_t value)
 {
     const uint32_t shift = (3 - index) * 8;
@@ -220,11 +219,10 @@ void Unreferenced_826298C8(const ObjCreateParams* params, ModelInstance* instanc
     for (int slot = 1; slot < 4; ++slot)
     {
         auto* const to = static_cast<EntityBones*>(instance->boneSlots[slot]);
-        // The Xbox copies to or from null when a slot has no bones.
+        // Copies to or from null when a slot has no bones.
         void* const dest = to->hasNoBones ? nullptr : to->matrices;
         const void* const source = bones->hasNoBones ? nullptr : bones->matrices;
-        if (dest && source)
-            std::memcpy(dest, source, static_cast<size_t>(to->boneCount) * sizeof(Matrix44));
+        std::memcpy(dest, source, static_cast<size_t>(to->boneCount) * sizeof(Matrix44));
     }
 }
 
@@ -463,10 +461,9 @@ ModelInstance* ComponentSelection_util(const ObjCreateParams* params, int32_t un
     const auto* const bounds = static_cast<const float*>(Chunks(instance)->chunks[kModelBoundsSlot]);
     *centre = Vec4{bounds[1], bounds[2], bounds[3], 0.0f};
     *radius = bounds[4];
-    // The Xbox doesn't bound the index; past the table it reads whatever follows.
-    const uint32_t setup = ParamWord(params, kOffsetSetup);
-    if (setup < std::size(kBlockModelSetups) && kBlockModelSetups[setup])
-        kBlockModelSetups[setup](params, instance, unk, radius, centre);
+    // The index isn't checked; past the table it reads whatever follows.
+    if (const BlockModelSetup setup = kBlockModelSetups[ParamWord(params, kOffsetSetup)])
+        setup(params, instance, unk, radius, centre);
     return instance;
 }
 
@@ -534,7 +531,7 @@ int32_t UsesStr_blueprintPaperTexture_helper(BlueprintPreview* preview)
                 block.angles[2] = record->angles[2];
                 block.colour = record->hasColour ? record->colour : kNoColour;
                 block.isHighlighted = 0;
-                // Without a cells asset the Xbox leaves the corners as the allocation had them.
+                // Without a cells asset the corners stay as the allocation had them.
                 if (*ParamAsset(params, kOffsetCells))
                 {
                     void* const cells = Asset_Get(ParamAsset(params, kOffsetCells), 1);
@@ -626,7 +623,7 @@ int32_t UsesStr_blueprintPaperTexture_helper(BlueprintPreview* preview)
     return 1;
 }
 
-// 0x82498210. The Xbox reads the first block even with none, and leaves the centre's w as the stack had it.
+// 0x82498210. Reads the first block even with none, and the centre's w is whatever the stack had.
 float entityMindPlayer_util_82498210(const BlueprintPreview* preview, Vec4* centre)
 {
     const BlueprintPreview::Block* const blocks = preview->blocks;
@@ -647,7 +644,11 @@ float entityMindPlayer_util_82498210(const BlueprintPreview* preview, Vec4* cent
     }
     const Vec4 min{static_cast<float>(low[0]), static_cast<float>(low[1]), static_cast<float>(low[2]), 0.0f};
     const Vec4 max{static_cast<float>(high[0]), static_cast<float>(high[1]), static_cast<float>(high[2]), 0.0f};
-    *centre = Vec4{(min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f, (min.z + max.z) * 0.5f, 0.0f};
+    Vec4 middle;
+    middle.x = (min.x + max.x) * 0.5f;
+    middle.y = (min.y + max.y) * 0.5f;
+    middle.z = (min.z + max.z) * 0.5f;
+    *centre = middle;
     const float dx = max.x - min.x;
     const float dy = max.y - min.y;
     const float dz = max.z - min.z;
@@ -807,7 +808,7 @@ void entityMindPlayer_callback_helper(BlueprintPreview* preview)
         Vec4 b = TransformPoint(Scale(reach, -1.0f), view);
         a = Scale(a, kNear / a.z);
         b = Scale(b, kNear / b.z);
-        // The Xbox takes the x scale and offset from the y extent and the y ones from the x extent.
+        // The x scale and offset come from the y extent and the y ones from the x extent.
         const float invY = 1.0f / (b.y - a.y);
         const float invX = 1.0f / (b.x - a.x);
         const Matrix44 projection{{{0.2f * invY, 0.0f, 0.0f, 0.0f},

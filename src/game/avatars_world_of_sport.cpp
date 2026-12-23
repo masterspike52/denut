@@ -1,7 +1,10 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <memory>
+#include <new>
 #include <numbers>
+#include <vector>
 
 #include "core/asset_id.h"
 #include "core/inline_array.h"
@@ -898,16 +901,19 @@ const ObjectClass* EntityPropsTestTrackHurdle_GetClass()
     return &objectClass;
 }
 
-// 0x82443BC8. The Xbox also makes an empty vector at 0xAC4, which nothing ever fills or reads.
+// 0x82443BC8
 int32_t EntityPropsTestTrackHurdle_Init(Object* object, const ObjCreateParams*)
 {
-    AsEntity(object)->testTrackHurdle.isBroken = 0;
+    Entity_AC0TestTrackHurdle& own = AsEntity(object)->testTrackHurdle;
+    new (own.unused) std::vector<void*>;
+    own.isBroken = 0;
     return 1;
 }
 
-// 0x82443C28. On the Xbox it frees that vector.
-void EntityPropsTestTrackHurdle_Destroy(Object*)
+// 0x82443C28
+void EntityPropsTestTrackHurdle_Destroy(Object* object)
 {
+    std::destroy_at(reinterpret_cast<std::vector<void*>*>(AsEntity(object)->testTrackHurdle.unused));
 }
 
 // 0x82443C80

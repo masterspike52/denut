@@ -64,9 +64,6 @@ int32_t ObjectClass_ReturnOne(Args...)
 
 extern std::set<Object*> g_networkedObjects; // the objects Object_DestroyAndFree erases while isNetworked is set
 
-// Port-only: runs the class getter at that Xbox address (ObjectTypeRecord::getterAddress); null for one not ported yet.
-const ObjectClass* ObjectClass_FromGetter(uint32_t getter);
-
 void obj_GetSize(ObjectSizes* sizes);                              // 0x8236A348
 int32_t obj_Init(Object* object, const ObjCreateParams* params);    // 0x822645D0
 void obj_Destroy(Object* object);                                  // 0x821BFBA8
@@ -158,7 +155,7 @@ struct AvatarParams : ObjCreateParams
 };
 static_assert(sizeof(AvatarParams) == 0x1C0);
 
-// One entry of the sorted class name index ObjectTypes_BuildIndex makes, 12 bytes on the Xbox.
+// One entry of the sorted class name index ObjectTypes_BuildIndex makes, 12 bytes in the game.
 struct ObjectTypeIndexEntry
 {
     const char* name;
@@ -166,12 +163,12 @@ struct ObjectTypeIndexEntry
     uint32_t unk08;
 };
 
-// A type in a block of the class registry, 12 bytes on the Xbox.
+// A type in a block of the class registry, 12 bytes in the game.
 struct ObjectTypeRecord
 {
     const char* name;
-    int32_t parent;         // the type this one derives from
-    uint32_t getterAddress; // 0x08, the Xbox address of the class's getter; the getters aren't ported yet
+    int32_t parent;                 // the type this one derives from
+    const ObjectClass* (*getClass)(); // 0x08, the class's getter; null for type 0
 };
 
 // A block of consecutive types, first to end; ObjectTypes_BuildIndex links the second.

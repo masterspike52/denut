@@ -41,8 +41,8 @@ int32_t Common_util_82241C30(WorldQuery* entry, const Vec4* from, Vec4* to, uint
 // Everything the ray hits through layer 16, one result per entity; gives how many.
 int32_t World_CastRayWithLayer(GameWorld* world, const Vec4* from, const Vec4* to, WorldQueryResult* results,
                                const WorldQueryIgnored* ignore, uint32_t layers); // 0x82345CD0
-// Port-only: a ray against what overlaps the aabb phantom, through its filter info 2; the nearest surface of material
-// flag 4 goes to hit.
+// Inlined in 0x823FC410: a ray against what overlaps the aabb phantom, through its filter info 2; the nearest surface
+// of material flag 4 goes to hit.
 bool World_PhantomRayHit(HavokAabbPhantom* phantom, const Vec4& from, const Vec4& to, CastHit* hit);
 int32_t World_SphereCastWithLayer(GameWorld* world, const Vec4* from, Vec4* to, float radius, uint32_t mask,
                                   uint32_t exclude, int32_t noRecord, int32_t stop, CastHit* hit,
@@ -52,8 +52,8 @@ int32_t World_SphereCastWithLayer(GameWorld* world, const Vec4* from, Vec4* to, 
 int32_t World_SphereOverlapWithLayer(GameWorld* world, const Vec4* point, float radius, uint32_t mask,
                                      uint32_t exclude, int32_t stop, WorldQueryResult* results,
                                      const WorldQueryIgnored* ignore, uint32_t layers); // 0x823460C0
-// Port-only: a linear cast into the collector; results gets what it touches at its start, one per entity. Gives how
-// many.
+// Inlined in 0x82342D28: a linear cast into the collector; results gets what it touches at its start, one per entity.
+// Gives how many.
 int32_t World_LinearCastStarts(void* physics, const HavokCollidable* collidable, const HavokLinearCastInput* input,
                                HavokCdPointCollector* collector, WorldQueryResult* results,
                                const WorldQueryIgnored* ignore);

@@ -73,7 +73,7 @@ void ResetValues(MultiplayerOption* option, const int32_t* values, uint32_t coun
     option->values = NewValues(values, count);
 }
 
-// The menu the option copies to and from; the port casts to the list's own class, whose layout differs from the Xbox's.
+// The menu the option copies to and from, as the list's own class.
 template <typename Menu>
 Menu* Source(MultiplayerOption* option)
 {

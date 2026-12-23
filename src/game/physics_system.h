@@ -5,7 +5,7 @@
 #include "core/math.h"
 #include "libraries/havok.h"
 
-// The game's own hkpPhysicsSystem (vtable 0x82115F7C, 68 bytes on the Xbox): it holds a reference to all it lists.
+// The game's own hkpPhysicsSystem (vtable 0x82115F7C, 68 bytes in the game): it holds a reference to all it lists.
 class GamePhysicsSystem final : public HavokPhysicsSystemBase
 {
 public:

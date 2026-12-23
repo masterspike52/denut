@@ -256,7 +256,7 @@ void FxEMPInstance_Render(FxEMPInstance* instance, float time, const Matrix44* v
 class FxGravityGunInstance final : public EffectInstance
 {
 public:
-    // The Xbox leaves isFading and lastUpdateTime as Mem_Alloc gives them; they start at 0 here.
+    // Leaves isFading and lastUpdateTime as Mem_Alloc gives them.
     FxGravityGunInstance(Effect* effect, int32_t lit);    // 0x8232E890, loading the strips' textures when lit
     int32_t vf1(int32_t param, uintptr_t value) override; // 0x8232F2F8, 7 shows it and 13 lets it fade
     ~FxGravityGunInstance() override;                     // 0x8232E9C8, its deleting form 0x8232E970
@@ -264,12 +264,12 @@ public:
     Vec4 originTrail[50]; // 0x10, the effect's origin at each update, newest first
     Vec4 backTrail[50];   // 0x330, 1.5 back along its axis from there
     uint8_t unk650[0x960];
-    uint8_t isFading = 0;        // 0xFB0, set by parameter 13: fading
+    uint8_t isFading;            // 0xFB0, set by parameter 13: fading
     int32_t ribbonPointCount;    // 0xFB4, the ribbon's points, at most 8
     int32_t stripPointCount;     // 0xFB8, the strips' points, at most 50
     int32_t stripPointLimit;     // 0xFBC, 50 while shown, counting down while fading
     int32_t fadeUpdateCount;     // 0xFC0, the updates since it began fading
-    float lastUpdateTime = 0.0f; // 0xFC4, the time of the last update
+    float lastUpdateTime;        // 0xFC4, the time of the last update
     int32_t isElectric;          // 0xFC8, set for type 8
     float stripScroll;           // 0xFCC, the strips' texture scroll
     int32_t lightHandle;         // 0xFD0, the light's handle in the world's environment, or -1
@@ -291,7 +291,7 @@ public:
     void vf7(float, uint32_t) override {}
     void vf8(float time, uint32_t viewport) override; // 0x8226B9C0
 
-    uint8_t hasActiveInstance = 0; // 0x0C, set when vf3 updated a shown instance; the Xbox leaves it unset at first
+    uint8_t hasActiveInstance; // 0x0C, set when vf3 updated a shown instance; unset at first
 };
 
 // Once per new time: pushes the origin onto the trails, or fades them; places the light for type 8.
@@ -455,10 +455,10 @@ public:
     void vf7(float, uint32_t) override {}
     void vf8(float time, uint32_t viewport) override; // 0x8231A008
 
-    // The Xbox leaves lastUpdateTime and anyFlashing as Mem_Alloc gives them; they start at 0 here.
-    float lastUpdateTime = 0.0f; // 0x0C, the time of the last vf3
+    // The constructor leaves lastUpdateTime and anyFlashing as Mem_Alloc gives them.
+    float lastUpdateTime;        // 0x0C, the time of the last vf3
     TextureRecord* sparkTexture; // 0x10, electricsparktexture
-    uint8_t anyFlashing = 0;     // 0x14, set when the last vf3 left an instance flashing
+    uint8_t anyFlashing;         // 0x14, set when the last vf3 left an instance flashing
 };
 
 // Counts down to the next flash and starts it with a light, or keeps the light on the origin with a random brightness
@@ -604,7 +604,7 @@ public:
     uint32_t colour;                  // 0x10, the colour
     int32_t arcsInBursts;             // 0x14, set to arc in bursts, with pauses and a sound
     GameWorld* ownerWorld;            // 0x18, the manager's world
-    uint8_t isArcing = 0;             // 0x1C, set while arcing; the Xbox's is unset until an update with otherEnd set
+    uint8_t isArcing;                 // 0x1C, set while arcing; unset until an update with otherEnd set
     uint8_t isShown;                  // 0x1D, shown, set at first
     FxElectricBoltInstance* otherEnd; // 0x20, the instance at the bolt's other end, or null
     float textureOffset;              // 0x24, the bolts' texture offset, random each update
@@ -632,10 +632,11 @@ public:
     void vf7(float, uint32_t) override {}
     void vf8(float time, uint32_t viewport) override; // 0x8223BF50
 
-    float lastUpdateTime = 0.0f; // 0x0C, the time of the last vf3
-    TextureRecord* boltTexture;  // 0x10, electricbolt
-    TextureRecord* glowTexture;  // 0x14, gravityGunTexture
-    uint8_t anyArcing = 0;       // 0x18, set when the last vf3 left an end arcing; the Xbox leaves it unset at first
+    // EffectManager_CreateEffectOfType leaves lastUpdateTime and anyArcing as Mem_Alloc gives them.
+    float lastUpdateTime;       // 0x0C, the time of the last vf3
+    TextureRecord* boltTexture; // 0x10, electricbolt
+    TextureRecord* glowTexture; // 0x14, gravityGunTexture
+    uint8_t anyArcing;          // 0x18, set when the last vf3 left an end arcing
 };
 
 // Makes an end of a bolt and links the first older end with the same a and b to it.

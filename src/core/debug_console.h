@@ -1,26 +1,18 @@
 #pragma once
 
-// The debug console. Every sink in the shipped table (0x82D9C930) is null or an empty function, so printing to it only
-// formats into a buffer nothing reads; the port keeps the functions for their callers and drops the output.
+#include <cstdarg>
 
-// 0x8229A018. Prints an error, in red.
-inline void DebugConsole_PrintError(const char*, ...)
-{
-}
+struct RecursiveLock;
 
-// 0x82222348. Prints a warning, in yellow.
-inline void meFileReadNow_util(const char*, ...)
-{
-}
+extern RecursiveLock g_consoleLock; // 0x82DE9800
 
-// 0x822DD9C0. Prints to a channel.
-// 0x822DD7F8 is the part the three share.
-inline void DebugConsole_Print(int, const char*, ...)
-{
-}
+// The debug console. Every sink in the shipped table (0x82D9C928) is null or an empty function, so what's printed to
+// it only ends up in a buffer nothing reads.
+void DebugConsole_PrintError(const char* format, ...);                    // 0x8229A018, in orange
+void meFileReadNow_util(const char* format, ...);                         // 0x82222348, in red
+void DebugConsole_Print(int channel, const char* format, ...);            // 0x822DD9C0
+void DebugConsole_VPrintf(int channel, const char* format, va_list args); // 0x822DD7F8, what the three share
 
-// 0x822DDB70. Sends the text to an attached debugger.
-// 0x822DDA08 is the sending.
-inline void Debug_Printf(const char*, ...)
-{
-}
+// Sends the text to an attached debugger.
+void Debug_Printf(const char* format, ...);           // 0x822DDB70
+void Debug_VPrintf(const char* format, va_list args); // 0x822DDA08

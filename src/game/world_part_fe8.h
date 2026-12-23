@@ -63,7 +63,7 @@ extern AssetId g_scorchDecalPixelShaderId;  // fxVolumetricDecalRenderBackground
 extern AssetId g_scorchMarkTextureId;       // fxScorchMarkTexture
 extern D3DTexture g_unusedSceneCopyView; // Common_util_82208B50's memory seen as format 0x18280186; nothing reads it
 // Looks up the decal assets, makes the cull shader and empties the entry list.
-void WorldPartFE8_Init(GameWorld* world); // 0x82331598, given world+0xFE8 on the Xbox
+void WorldPartFE8_Init(GameWorld* world); // 0x82331598, given world+0xFE8
 void Level_Destroy_helper_82331950(WorldPartFE8_Entry* entry); // 0x82331950, frees it and its decals
 struct WorldPartFF0;
 void Level_Destroy_helper_82332388(WorldPartFF0* wind); // 0x82332388, releases its resources and sprite sets

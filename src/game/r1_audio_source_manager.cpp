@@ -925,7 +925,7 @@ void R1_Audio_AudioSoundSourceManager_c_FindStopCandidates(AudioSoundSourceManag
 }
 
 // 0x82B57ED0. Room for one more 3d sound: stops the farthest sound of each higher priority, from the highest down,
-// then with steal one of the same priority. The Xbox traps when every priority is higher; the loop stops there.
+// then with steal one of the same priority. The Xbox's checked iterator traps if every priority is higher.
 bool R1_Audio_util_82B57ED0(AudioSoundSourceManager_c* manager, AudioSoundSource_c* source, int32_t priority,
                             bool steal)
 {
@@ -1029,7 +1029,7 @@ void R1_Audio_AudioSoundSourceManager_c_UpdatePlayingSoundSources(AudioSoundSour
 }
 
 // 0x821CADA0. Deletes each stopping source once it has nothing left.
-// The Xbox warns on a null entry and never moves past it, as here.
+// The Xbox warns on a null entry; it never moves past one.
 void R1_Audio_AudioSoundSourceManager_c_UpdateStoppingSoundSources(AudioSoundSourceManager_c* manager)
 {
     for (auto it = manager->stoppingSources.begin(); it != manager->stoppingSources.end();)

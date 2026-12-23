@@ -1,9 +1,7 @@
 #include "game/havok_block_pool.h"
 
-#include <cstring>
-
 #include "core/memory.h"
-#include "platform/low_heap.h"
+#include "libraries/xam.h"
 
 HavokBlockPool* g_havokBlockPool; // 0x82DF1D24
 
@@ -12,29 +10,11 @@ namespace
 constexpr uint32_t kRangeSize = 0x900000;
 constexpr uint32_t kBinRangeSize = 0x180000;
 constexpr uint32_t kPageSize = 0x10000;
-constexpr uint32_t kCommitFlags = 0x20001000; // MEM_COMMIT | MEM_LARGE_PAGES
 constexpr int kBinCount = 6;
 constexpr uint32_t kMaxBlockSize = 0x80;
 
 void DoNothing(void*, uint32_t) // 0x824E3AD0
 {
-}
-
-void PushBlock(HavokBlockPoolBin* bin, uint8_t* block)
-{
-    std::lock_guard<std::mutex> lock(bin->listLock);
-    std::memcpy(block, &bin->freeBlocks, sizeof(uint32_t));
-    bin->freeBlocks = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(block));
-}
-
-void* PopBlock(HavokBlockPoolBin* bin)
-{
-    std::lock_guard<std::mutex> lock(bin->listLock);
-    if (!bin->freeBlocks)
-        return nullptr;
-    auto* const block = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(bin->freeBlocks));
-    std::memcpy(&bin->freeBlocks, block, sizeof(uint32_t));
-    return block;
 }
 } // namespace
 
@@ -42,18 +22,19 @@ void* PopBlock(HavokBlockPoolBin* bin)
 HavokBlockPool::HavokBlockPool()
     : pageCallback(DoNothing)
 {
-    // The Xbox reserves the range with VirtualAlloc and commits each page as a bin takes it.
-    uint8_t* range = static_cast<uint8_t*>(platform::low_heap::Alloc(kRangeSize, kPageSize));
+    uint8_t* range =
+        static_cast<uint8_t*>(VirtualAlloc(nullptr, kRangeSize, kMemReserve | kMemLargePages, kPageReadWrite));
     rangeStart = range;
     rangeEnd = range + kRangeSize;
     uint32_t blockSize = 4;
     for (HavokBlockPoolBin& bin : bins)
     {
+        RtlInitializeCriticalSection(&bin.lock);
         bin.nextPage = range;
         bin.rangeStart = range;
         bin.blockSize = blockSize;
         bin.rangeEnd = range + kBinRangeSize;
-        bin.commitFlags = kCommitFlags;
+        bin.commitFlags = kMemCommit | kMemLargePages;
         bin.pageSize = kPageSize;
         bin.blocksPerPage = kPageSize / blockSize;
         blockSize *= 2;
@@ -76,7 +57,7 @@ HavokBlockPool::HavokBlockPool()
 // 0x8228A6B0
 HavokBlockPool::~HavokBlockPool()
 {
-    platform::low_heap::Free(rangeStart);
+    VirtualFree(rangeStart, 0, kMemRelease);
 }
 
 void HavokBlockPool::operator delete(void* p)
@@ -92,22 +73,27 @@ void* HavokBlockPool_Refill(HavokBlockPoolBin* bin, HavokBlockPoolCallback callb
         callback(nullptr, 0);
         return nullptr;
     }
-    std::lock_guard<std::mutex> lock(bin->mutex);
-    void* block = PopBlock(bin);
+    RtlEnterCriticalSection(&bin->lock);
+    void* block = InterlockedPopEntrySList(&bin->freeBlocks);
     if (!block && bin->nextPage != bin->rangeEnd)
     {
-        uint8_t* const page = bin->nextPage;
+        auto* const page =
+            static_cast<uint8_t*>(VirtualAlloc(bin->nextPage, bin->pageSize, bin->commitFlags, kPageReadWrite));
         callback(page, bin->pageSize);
-        for (uint32_t i = 0; i < bin->blocksPerPage; ++i)
+        if (page)
         {
-            uint8_t* const p = page + bin->blockSize * i;
-            if (i)
-                PushBlock(bin, p);
-            else
-                block = p;
+            for (uint32_t i = 0; i < bin->blocksPerPage; ++i)
+            {
+                uint8_t* const p = page + bin->blockSize * i;
+                if (i)
+                    InterlockedPushEntrySList(&bin->freeBlocks, reinterpret_cast<XSListEntry*>(p));
+                else
+                    block = p;
+            }
+            bin->nextPage += bin->pageSize;
         }
-        bin->nextPage += bin->pageSize;
     }
+    RtlLeaveCriticalSection(&bin->lock);
     return block;
 }
 
@@ -119,7 +105,7 @@ void* HavokSystem_Alloc(uint32_t size, int32_t alignment)
     if (pool && size <= kMaxBlockSize)
     {
         HavokBlockPoolBin* const bin = &pool->bins[pool->binOfSize[size]];
-        void* block = PopBlock(bin);
+        void* block = InterlockedPopEntrySList(&bin->freeBlocks);
         if (!block)
             block = HavokBlockPool_Refill(bin, pool->pageCallback);
         return block;
@@ -141,5 +127,5 @@ void HavokSystem_Free(void* block)
     }
     const auto bin = static_cast<uint32_t>(kBinCount * static_cast<uint64_t>(p - pool->rangeStart) /
                                            static_cast<uint64_t>(pool->rangeEnd - pool->rangeStart));
-    PushBlock(&pool->bins[bin], p);
+    InterlockedPushEntrySList(&pool->bins[bin].freeBlocks, static_cast<XSListEntry*>(block));
 }

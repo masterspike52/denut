@@ -6,13 +6,13 @@
 #include "core/math.h"
 #include "libraries/havok.h"
 
-// "Magnetic attract to action" (vtable 0x82115874, 112 bytes on the Xbox): pulls its bodies towards a point along the
+// "Magnetic attract to action" (vtable 0x82115874, 112 bytes in the game): pulls its bodies towards a point along the
 // field of a loop of current around it.
 class HavokActionMagnetic final : public HavokArrayAction
 {
 public:
     HavokActionMagnetic(const Vec4& position, const Vec4& direction, float radius, float strength, float speed,
-                  float range); // inlined on the Xbox
+                  float range); // inlined in the game
     static void operator delete(void* p, std::size_t size); // the deleting destructor is 0x82338018
     void ApplyAction(const HavokStepInfo* step) override;   // 0x82338088
 
@@ -27,7 +27,7 @@ public:
     int32_t skipsAxisSide; // 0x64, set to leave alone what is on the axis's side
 };
 
-// "JiggyBank" (vtable 0x82115808, 128 bytes on the Xbox): pulls its bodies in around an axis, each pushed off one of
+// "JiggyBank" (vtable 0x82115808, 128 bytes in the game): pulls its bodies in around an axis, each pushed off one of
 // the others picked in turn.
 class HavokActionJiggyBank final : public HavokArrayAction
 {

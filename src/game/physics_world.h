@@ -11,7 +11,7 @@
 struct GameWorld;
 struct WorldPhysics;
 
-// The world's broadphase border (vtable 0x8211E7F0, 72 bytes on the Xbox): bodies that leave the world's box are
+// The world's broadphase border (vtable 0x8211E7F0, 72 bytes in the game): bodies that leave the world's box are
 // queued here, and both lists are emptied once a physics step is done.
 struct WorldBorder final : HavokBroadPhaseBorder
 {
@@ -28,7 +28,7 @@ struct WorldBorder final : HavokBroadPhaseBorder
     int32_t leftBodyCapacity;  // 0x44, its capacity and flags
 };
 
-// 0x6E0 in a world's 0x6D0 block (vtable 0x82115A88, 40 bytes on the Xbox): the breakable bodies' parts, and the
+// 0x6E0 in a world's 0x6D0 block (vtable 0x82115A88, 40 bytes in the game): the breakable bodies' parts, and the
 // references to broken-off parts World_Update hands out once and clears.
 struct BreakOffPartsRegistry final : HavokBreakOffPartsListener
 {
@@ -47,7 +47,7 @@ struct BreakOffPartsRegistry final : HavokBreakOffPartsListener
     int32_t brokenPartCapacity; // 0x24, its capacity and flags
 };
 
-// The world's TOI resource manager (vtable 0x82115FA4, 12 bytes on the Xbox): it hands the solver scratch memory
+// The world's TOI resource manager (vtable 0x82115FA4, 12 bytes in the game): it hands the solver scratch memory
 // from the thread's Havok stack.
 class StackToiResourceMgr final : public HavokToiResourceMgr
 {
@@ -63,7 +63,7 @@ public:
     int32_t scratchSize = 0x20000; // 0x08, the scratch memory's size
 };
 
-// The world's collision listener (vtable 0x82115C8C, 212 bytes on the Xbox): contact points get the friction and
+// The world's collision listener (vtable 0x82115C8C, 212 bytes in the game): contact points get the friction and
 // restitution of their mesh materials (materials) or their bodies.
 class SurfaceContactListener final : public HavokObject, public HavokCollisionListener
 {
@@ -71,9 +71,9 @@ public:
     explicit SurfaceContactListener(const MeshMaterialPhysics* materials); // inlined in Physics_CreateHavokWorld
     static void operator delete(void* p, std::size_t size);
     void vf0(HavokContactPointAddedEvent* event) override; // 0x823456A0, Class82115C98_vf0
-    void vf1(void*) override {}                            // DoNothing on the Xbox
-    void vf2(void*) override {}                            // DoNothing on the Xbox
-    void vf3(void*) override {}                            // DoNothing on the Xbox
+    void vf1(void*) override {}                            // 0x824E3AD0, DoNothing
+    void vf2(void*) override {}                            // 0x824E3AD0, DoNothing
+    void vf3(void*) override {}                            // 0x824E3AD0, DoNothing
 
     MeshMaterialPhysics materials[25]; // 0x0C, the world's physics.surfaceMaterials copied
 };
@@ -84,7 +84,7 @@ struct WorldSurfaceListenerEvent
     void* constraint; // 0x00
 };
 
-// A world's physics.surfaceListener (vtable 0x8211E818, 4 bytes on the Xbox; its base's vf0 is pure). No caller of
+// A world's physics.surfaceListener (vtable 0x8211E818, 4 bytes in the game; its base's vf0 is pure). No caller of
 // vf0 is known.
 class WorldSurfaceListener
 {

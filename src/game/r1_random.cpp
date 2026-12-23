@@ -1,16 +1,16 @@
 #include "game/r1_random.h"
 
-#include <mutex>
+#include "libraries/xam.h"
 
 R1RandomR250 g_r250Random;     // 0x82DE7B58
 R1RandomRanmar g_ranmarRandom; // 0x82DE7F78
 
 namespace
 {
-std::recursive_mutex s_r250Lock;   // 0x82DE7B38, the R250 lock
-std::recursive_mutex s_ranmarLock; // 0x82DE7F58, the RANMAR lock
-bool g_r250Ready = false;          // the Xbox allocates a TLS slot (dword_82D883A0) the first time
-bool g_ranmarReady = false;        // likewise dword_82D883A4
+XCriticalSection s_r250Lock;   // 0x82DE7B38, the R250 lock
+XCriticalSection s_ranmarLock; // 0x82DE7F58, the RANMAR lock
+bool g_r250Ready = false;      // the Xbox allocates a TLS slot (dword_82D883A0) the first time
+bool g_ranmarReady = false;    // likewise dword_82D883A4
 
 constexpr int32_t kR250Wrap = 249;
 constexpr uint32_t kR250Tap = 103;
@@ -19,19 +19,19 @@ constexpr uint32_t kR250Tap = 103;
 class OptionalLock
 {
 public:
-    OptionalLock(std::recursive_mutex& mutex, bool take) : mutex_(take ? &mutex : nullptr)
+    OptionalLock(XCriticalSection& target, bool take) : section(take ? &target : nullptr)
     {
-        if (mutex_)
-            mutex_->lock();
+        if (section)
+            RtlEnterCriticalSection(section);
     }
     ~OptionalLock()
     {
-        if (mutex_)
-            mutex_->unlock();
+        if (section)
+            RtlLeaveCriticalSection(section);
     }
 
 private:
-    std::recursive_mutex* mutex_;
+    XCriticalSection* section;
 };
 } // namespace
 
@@ -41,6 +41,7 @@ void R1_Audio_AudioSystem_c_Init_helper_82C4ECF8()
     if (g_r250Ready)
         return;
     g_r250Ready = true;
+    RtlInitializeCriticalSection(&s_r250Lock);
     g_r250Random.usesLock = 1;
     R1_Audio_AudioSystem_c_Init_helper_82C4EBF0(1, &g_r250Random);
     g_r250Random.isSeeded = 1;
@@ -52,6 +53,7 @@ void R1_Audio_AudioSystem_c_Init_helper_82C4F398()
     if (g_ranmarReady)
         return;
     g_ranmarReady = true;
+    RtlInitializeCriticalSection(&s_ranmarLock);
     g_ranmarRandom.usesLock = 1;
     R1_Audio_AudioSystem_c_Init_helper_82C4ED60(1802, 9373, &g_ranmarRandom);
     g_ranmarRandom.isSeeded = 1;
@@ -131,7 +133,7 @@ int32_t Common_util_helper_82C4EA58(R1RandomR250* state)
 {
     OptionalLock lock(s_r250Lock, state->usesLock != 0);
     state->history[state->writeIndex] ^= state->history[state->tapIndex];
-    // 0x829FB270. abs, with 0x80000000 staying negative as on the Xbox.
+    // 0x829FB270. abs, with 0x80000000 staying negative.
     const uint32_t raw = state->history[state->writeIndex];
     const int32_t value = static_cast<int32_t>(static_cast<int32_t>(raw) < 0 ? 0u - raw : raw);
     if (++state->writeIndex == kR250Wrap)

@@ -71,7 +71,7 @@ std::string Key(const char (&key)[N])
     return std::string(key, strnlen(key, N));
 }
 
-// The Xbox narrows with sprintf_s's "%S"; characters past Latin-1 become '?' here.
+// The original narrows with sprintf_s's "%S".
 std::string Narrow(const std::u16string& text)
 {
     std::string narrow;
@@ -122,13 +122,13 @@ LiveChallenge* MultiPlayerMenu_util(uint32_t id)
     return g_liveChallengesById.at(id);
 }
 
-// 0x824ACFC0. The Xbox traps on an empty list.
+// 0x824ACFC0. Traps on an empty list, dividing by its size.
 const char16_t* UsesStr_mpmenus_ComponentOptionsSummary_helper()
 {
     std::srand(static_cast<unsigned>(SystemClock_GetInstance()->GetMicroseconds()));
     const auto count = static_cast<uint32_t>(g_liveLoadingTexts.size());
     const auto pick = static_cast<uint32_t>(std::rand());
-    return g_liveLoadingTexts.at(count ? pick % count : 0).c_str();
+    return g_liveLoadingTexts.at(pick % count).c_str();
 }
 
 // 0x824AD2D8. Each "%S" past the first character becomes "%s" for the printf, which takes up to four parts.

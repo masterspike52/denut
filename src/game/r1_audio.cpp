@@ -9,6 +9,7 @@
 #include <new>
 
 #include "core/allocator.h"
+#include "core/recursive_lock.h"
 #include "core/string_util.h"
 #include "game/entity.h"
 #include "game/r1_random.h"
@@ -150,7 +151,7 @@ AudioWorkspaceManager_c* R1_Audio_util_82222D18()
 {
     if (!g_workspaceManagerInstance)
     {
-        void* memory = R1_Audio_Alloc(sizeof(AudioWorkspaceManager_c)); // 0x9C bytes on the Xbox
+        void* memory = R1_Audio_Alloc(sizeof(AudioWorkspaceManager_c)); // 0x9C bytes in the game
         g_workspaceManagerInstance = memory ? new (memory) AudioWorkspaceManager_c() : nullptr;
         if (!g_workspaceManagerInstance)
             R1_Audio_OutOfMemory(R1_Audio_util_82222610(), nullptr);
@@ -163,7 +164,7 @@ AudioCategoryManager_c* R1_Audio_util_82272818()
 {
     if (!g_categoryManagerInstance)
     {
-        void* memory = R1_Audio_Alloc(sizeof(AudioCategoryManager_c)); // 0x98 bytes on the Xbox
+        void* memory = R1_Audio_Alloc(sizeof(AudioCategoryManager_c)); // 0x98 bytes in the game
         g_categoryManagerInstance = memory ? new (memory) AudioCategoryManager_c() : nullptr;
         if (!g_categoryManagerInstance)
             R1_Audio_OutOfMemory(R1_Audio_util_82222610(), nullptr);
@@ -176,7 +177,7 @@ AudioWavebankManager_c* R1_Audio_util_82274E60()
 {
     if (!g_wavebankManagerInstance)
     {
-        void* memory = R1_Audio_Alloc(sizeof(AudioWavebankManager_c)); // 0x54 bytes on the Xbox
+        void* memory = R1_Audio_Alloc(sizeof(AudioWavebankManager_c)); // 0x54 bytes in the game
         g_wavebankManagerInstance = memory ? new (memory) AudioWavebankManager_c() : nullptr;
         if (!g_wavebankManagerInstance)
             R1_Audio_OutOfMemory(R1_Audio_util_82222610(), nullptr);
@@ -189,7 +190,7 @@ std::vector<AudioSoundbank_c*>* R1_Audio_GetSoundbankVector()
 {
     if (!g_soundbanks)
     {
-        void* memory = R1_Audio_Alloc(sizeof(std::vector<AudioSoundbank_c*>)); // 0x50 bytes on the Xbox
+        void* memory = R1_Audio_Alloc(sizeof(std::vector<AudioSoundbank_c*>)); // 0x50 bytes in the game
         g_soundbanks = memory ? R1_Audio_AudioSystem_c_Init_helper_82B62DB8(memory) : nullptr;
         if (!g_soundbanks)
             R1_Audio_OutOfMemory(R1_Audio_util_82222610(), nullptr);
@@ -221,7 +222,7 @@ void Class82005280_vf2_helper_82B62E90(std::vector<AudioSoundbank_c*>* soundbank
     soundbanks->reserve(soundbanks->size() + count);
     for (uint32_t i = 0; i < count; ++i)
     {
-        void* memory = R1_Audio_Alloc(sizeof(AudioSoundbank_c)); // 0x2C bytes on the Xbox
+        void* memory = R1_Audio_Alloc(sizeof(AudioSoundbank_c)); // 0x2C bytes in the game
         soundbanks->push_back(memory ? new (memory) AudioSoundbank_c(&descs[i], id) : nullptr);
     }
 }
@@ -281,7 +282,7 @@ void R1_Audio_AudioSoundbank_c_Stop(AudioSoundbank_c* soundbank)
 void R1_Audio_AudioSoundbank_c_AudioSoundbank_c_helper(AudioSystem_c* system, const AudioCueDesc* desc,
                                                        AudioSoundbank_c* soundbank, AssetId id)
 {
-    void* memory = R1_Audio_Alloc(sizeof(AudioCueInfo_c)); // 0x2C0 bytes on the Xbox
+    void* memory = R1_Audio_Alloc(sizeof(AudioCueInfo_c)); // 0x2C0 bytes in the game
     AudioCueInfo_c* info = memory ? new (memory) AudioCueInfo_c(desc, soundbank, id) : nullptr;
     if (!info)
     {
@@ -294,7 +295,7 @@ void R1_Audio_AudioSoundbank_c_AudioSoundbank_c_helper(AudioSystem_c* system, co
 // 0x82B4C540. Builds a cue outside any soundbank and files it by cue id.
 void AudioSystem_c::vf6(const AudioCueDesc2* desc)
 {
-    void* memory = R1_Audio_Alloc(sizeof(AudioCueInfo_c)); // 0x2C0 bytes on the Xbox
+    void* memory = R1_Audio_Alloc(sizeof(AudioCueInfo_c)); // 0x2C0 bytes in the game
     AudioCueInfo_c* info = memory ? new (memory) AudioCueInfo_c(desc) : nullptr;
     if (!info)
     {
@@ -820,7 +821,7 @@ void AudioSystem_c::Init(const AudioManagerConfig* config)
 
     R1_Audio_AudioSystem_c_Init_helper_82C4F398();
     R1_Audio_AudioSystem_c_Init_helper_82C4ECF8();
-    // getReverb is built with the object; the Xbox initialises its critical section here.
+    RtlInitializeCriticalSection(&notificationLock);
     unk5C = 0;
     systemVolume = 1.0f;
     R1_Audio_util_82270BE8(&notifications);
@@ -1256,7 +1257,8 @@ uint32_t AudioSystem_c::vf29()
 uint32_t AudioSystem_c::GetSoundChannelNum(uint32_t cue)
 {
     const auto it = cues->find(cue);
-    return it != cues->end() ? it->second->channelCount : 0;
+    const AudioCueInfo_c* const info = it != cues->end() ? it->second : nullptr;
+    return info->channelCount;
 }
 
 // 0x82B49BB0. Whether the slider's hash is among the cue's; the Xbox warns when the cue is unknown.
@@ -1353,7 +1355,7 @@ void R1_Audio_util_82B59FD0(AudioWavebankManager_c* manager, AssetId id)
     manager->wavebanks.shrink_to_fit(); // the Xbox copies the vector and swaps the copy in
 }
 
-// A queued XACT notification; 40 bytes on the Xbox.
+// A queued XACT notification; 40 bytes in the game.
 struct AudioNotificationNode : AudioNotificationLink
 {
     XactNotification notification; // 0x08, the 29 bytes XACT gave
@@ -1368,7 +1370,7 @@ AudioNotificationNode s_notificationNodes[kNotificationSlots]; // 0x82DB73A0, th
 void R1_Audio_audioSystemNotificationCallback(const XactNotification* notification)
 {
     AudioSystem_c* system = R1_Audio_util_82222610();
-    std::lock_guard lock(system->notificationLock);
+    ScopedCriticalSection lock(&system->notificationLock);
 
     uint32_t slot = s_nextNotificationSlot;
     for (uint32_t tries = 0; tries < kNotificationSlots; ++tries)
@@ -1425,7 +1427,7 @@ void R1_Audio_AudioSystem_c_NotificationTick(AudioSystem_c* system, bool doWork)
 
     AudioNotificationLink* node;
     {
-        std::lock_guard lock(system->notificationLock);
+        ScopedCriticalSection lock(&system->notificationLock);
         node = system->notifications.next;
         if (node)
         {
@@ -1459,7 +1461,7 @@ void R1_Audio_AudioSystem_c_NotificationTick(AudioSystem_c* system, bool doWork)
             {
                 R1_Audio_AudioSystem_c_DispatchCueNotification(system, &static_cast<AudioNotificationNode*>(later)->notification);
                 R1_Audio_AudioSystem_c_NotificationTick_helper(later);
-                std::lock_guard lock(system->notificationLock);
+                ScopedCriticalSection lock(&system->notificationLock);
                 static_cast<AudioNotificationNode*>(later)->isUsed = 0;
             }
             else
@@ -1480,14 +1482,14 @@ void R1_Audio_AudioSystem_c_NotificationTick(AudioSystem_c* system, bool doWork)
         if (next)
             next->previous = nullptr;
         {
-            std::lock_guard lock(system->notificationLock);
+            ScopedCriticalSection lock(&system->notificationLock);
             static_cast<AudioNotificationNode*>(node)->isUsed = 0;
         }
         node = next;
     }
 }
 
-// 0x822568D8. A destroyed cue's notification goes nowhere here; the Xbox warns on it while the cue
+// 0x822568D8. A destroyed cue's notification goes nowhere; the Xbox warns on it while the cue
 // is still live, and on notifications for unknown cues.
 void R1_Audio_AudioSystem_c_DispatchCueNotification(AudioSystem_c*, const XactNotification* notification)
 {
@@ -1798,7 +1800,7 @@ AudioWorkspace_c* AudioWorkspaceManager_c::CreateWorkspaceObject(uint32_t worksp
 {
     if (workspaces.count(workspace))
         return nullptr;
-    void* memory = R1_Audio_Alloc(sizeof(AudioWorkspace_c)); // 0x88 bytes on the Xbox
+    void* memory = R1_Audio_Alloc(sizeof(AudioWorkspace_c)); // 0x88 bytes in the game
     AudioWorkspace_c* created = memory ? R1_Audio_AudioWorkspace_c_AudioWorkspace_c(memory, workspace) : nullptr;
     if (created)
         workspaces[workspace] = created;
@@ -1816,7 +1818,7 @@ uint32_t AudioWorkspaceManager_c::CreateWorkspace()
         if (++nextWorkspaceId != 0xFFFFFFFF)
             workspace = nextWorkspaceId;
     }
-    void* memory = R1_Audio_Alloc(sizeof(AudioWorkspace_c)); // 0x88 bytes on the Xbox
+    void* memory = R1_Audio_Alloc(sizeof(AudioWorkspace_c)); // 0x88 bytes in the game
     AudioWorkspace_c* created = memory ? R1_Audio_AudioWorkspace_c_AudioWorkspace_c(memory, workspace) : nullptr;
     if (created)
         workspaces[workspace] = created;
@@ -2270,17 +2272,14 @@ AudioSubmixVoiceManager_c::~AudioSubmixVoiceManager_c()
 }
 
 // 0x82207E50. Deletes the voices that can go, taking clusters from the sound sources, and updates the rest.
-// The Xbox warns on a null entry and never steps past it; the port skips it.
+// The Xbox warns on a null entry; it never steps past one, so it loops there forever.
 void R1_Audio_AudioSubmixVoiceManager_c_Update(AudioSubmixVoiceManager_c* manager, float frameTime)
 {
     for (auto it = manager->clusters.begin(); it != manager->clusters.end();)
     {
         AudioCluster_c* cluster = it->second;
         if (!cluster)
-        {
-            ++it;
             continue;
-        }
         if (R1_Audio_AudioSubmixVoice_c_CanBeDeleted(cluster))
         {
             manager->workspace->sourceManager->vf52(it->first);
@@ -2297,10 +2296,7 @@ void R1_Audio_AudioSubmixVoiceManager_c_Update(AudioSubmixVoiceManager_c* manage
     {
         AudioSubmixVoice_c* voice = it->second;
         if (!voice)
-        {
-            ++it;
             continue;
-        }
         if (R1_Audio_AudioSubmixVoice_c_CanBeDeleted(voice))
         {
             delete voice;
@@ -2455,7 +2451,7 @@ int32_t AudioListenerManager_c::vf10(int32_t listener, int32_t owner, int32_t re
         return -1;
     if (owner == -1)
         owner = listener;
-    void* memory = R1_Audio_Alloc(sizeof(AudioListener)); // 0xA4 bytes on the Xbox
+    void* memory = R1_Audio_Alloc(sizeof(AudioListener)); // 0xA4 bytes in the game
     AudioListener* created =
         memory ? new (memory) AudioListener(workspace, listener, owner, reverb, reverbLevel) : nullptr;
     if (!created)
@@ -2657,7 +2653,7 @@ bool AudioPathManager_c::CreateAudioPath(int32_t path, int32_t type, int32_t beh
 {
     if (paths.count(path))
         return false;
-    void* memory = R1_Audio_Alloc(sizeof(AudioPath_c)); // 0x100 bytes on the Xbox
+    void* memory = R1_Audio_Alloc(sizeof(AudioPath_c)); // 0x100 bytes in the game
     AudioPath_c* created = memory ? new (memory) AudioPath_c() : nullptr;
     if (!created)
     {
@@ -2756,19 +2752,16 @@ void R1_Audio_AudioPathManager_c_ProcessPath(AudioPathManager_c* manager, int32_
 {
     const int32_t count = static_cast<int32_t>(nodes->size());
     const int32_t linkCount = static_cast<int32_t>(links->size());
-    std::vector<int32_t> order(std::max(count, 2));
+    std::vector<int32_t> order(count);
     int32_t type;
     if (linkCount == count)
     {
-        // The Xbox traps on an empty group; a one-node loop overruns its buffer, here it stops.
-        if (links->empty())
-            return;
-        type = 1;
+        type = 1; // an empty group traps, and a one-node loop overruns the order
         auto last = links->begin();
         order[0] = (*last)->firstNode;
         order[1] = (*last)->secondNode;
         int32_t current = order[1];
-        for (int32_t filled = 2; filled < count;)
+        for (int32_t filled = 2; filled != count;)
         {
             bool found = false;
             for (auto it = links->begin(); it != links->end() && !found; ++it)
@@ -2796,9 +2789,7 @@ void R1_Audio_AudioPathManager_c_ProcessPath(AudioPathManager_c* manager, int32_
         type = 0;
         if (linkCount <= 1)
         {
-            if (links->empty())
-                return; // the Xbox traps reading the missing link
-            order[0] = links->front()->firstNode;
+            order[0] = links->front()->firstNode; // a single node has no link, so this traps
             order[1] = links->front()->secondNode;
         }
         else
@@ -3510,7 +3501,7 @@ void Class82005280_vf2_helper(AudioWavebankManager_c* manager, const AudioWaveba
     manager->wavebanks.reserve(manager->wavebanks.size() + count);
     for (; count; --count, ++descs)
     {
-        void* memory = R1_Audio_Alloc(sizeof(AudioWavebank_c)); // 0xA0 bytes on the Xbox
+        void* memory = R1_Audio_Alloc(sizeof(AudioWavebank_c)); // 0xA0 bytes in the game
         manager->wavebanks.push_back(memory ? new (memory) AudioWavebank_c(descs, directory, id) : nullptr);
     }
 }

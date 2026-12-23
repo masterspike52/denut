@@ -70,8 +70,7 @@ EntityAC8_6F8_54::EntityAC8_6F8_54(const HavokCharacterRigidBodyCinfo* info)
     listener->maxForce = info->maxForce;
     listener->maxSlopeCosine = maxSlopeCosine;
     listener->gripsLeaningContacts = 0;
-    listener->heldBody = nullptr;
-    listener->lightlyPushedBody = nullptr; // the Xbox leaves it as it is
+    listener->heldBody = nullptr; // lightlyPushedBody stays as it is
     listener->gripLeanFrom = 0.0f;
     listener->gripLeanTo = 1.0f;
     contactListener = listener;

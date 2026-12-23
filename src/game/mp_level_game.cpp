@@ -843,7 +843,7 @@ constexpr int32_t kObjMsgAvatarSetEnclosedArea = 59; // objMsgId_Avatar_SetEnclo
 constexpr int32_t kSpawnedEntity = 2;
 constexpr int32_t kVehicleKinds[] = {2, 4, 8};
 
-struct WorldMessageSetEnclosedArea : WorldMessage // 8 bytes on the Xbox
+struct WorldMessageSetEnclosedArea : WorldMessage // 8 bytes in the game
 {
     int32_t area; // 0x04, the area, 0 for none
 };
@@ -1322,7 +1322,7 @@ constexpr int32_t kFailCue = 24;
 constexpr int32_t kFinishedFlagSet = 4;
 constexpr float kTimeCounterScale = 10000.0f;
 
-// objMsgId_Actor_MoodReaction, 16 bytes on the Xbox.
+// objMsgId_Actor_MoodReaction, 16 bytes in the game.
 struct MoodMessage : WorldMessage
 {
     int32_t mood; // 0x04
@@ -1330,7 +1330,7 @@ struct MoodMessage : WorldMessage
     int32_t actsOut; // 0x0C
 };
 
-// What WorldHook4_helper_82509188 sorts, 12 bytes on the Xbox.
+// What WorldHook4_helper_82509188 sorts, 12 bytes in the game.
 struct PlaceEntry
 {
     WorldLevel* level;
@@ -1369,8 +1369,8 @@ void WorldHook4_callback_825038F0(GameWorld* context, Profile* player)
     reinterpret_cast<WorldLevel*>(context)->playersDone[Session_LookupPlayerValue(player)] = 1;
 }
 
-// 0x825536E0. Replaces the player's countdown with the end one, style 4 for a first place and 5 otherwise. The Xbox
-// r7 slot is unused and the params' replayGame is left unset (0 in the port).
+// 0x825536E0. Replaces the player's countdown with the end one, style 4 for a first place and 5 otherwise. The
+// fifth argument, r7, is unused and the params' replayGame is left unset.
 void WorldHook4_helper_825536E0(Profile* player, bool first, WorldLevel* level, int32_t medal, bool byScore,
                                 const char* name, int32_t unk2, float value)
 {
@@ -1985,9 +1985,9 @@ void WorldHook4_util_824FF978(WorldLevel* level)
     level->playsMovieAfterDialog = 0;
     if (level->queuesEndDialog)
     {
-        // With no type 1 record the Xbox reads the dialog id from address 0xD4.
+        // With no type 1 record this reads the dialog id from address 0xD4.
         const ChallengeGameRecord* const record = StartRecord(level);
-        if (record && record->endDialogId && g_session.players[0])
+        if (record->endDialogId && g_session.players[0])
             Common_util_823F0890(level->world->level->dialogQueue, &record->endDialogId, nullptr, g_session.players[0], "",
                                  1, nullptr, 0, nullptr, 0, 0, 0, 0);
         level->queuesEndDialog = 0;
@@ -2049,19 +2049,19 @@ void WorldHook4_helper_82503C70(WorldLevel* level)
         const Entity* const entity = level->playerEntities[value];
         if (!entity || !Common_util_82206CB0(entity))
             continue;
-        // With no type 1 record the Xbox reads the dialog id from address 0xC8 or 0xCC.
+        // With no type 1 record this reads the dialog id from address 0xC8 or 0xCC.
         const ChallengeGameRecord* const record = StartRecord(level);
         const AssetId* id = nullptr;
         const char* suffix = "";
         if (level->playerScores[value].result == 1)
         {
-            id = record ? &record->passDialogId : nullptr;
+            id = &record->passDialogId;
             const int32_t place = level->playerScores[value].medal;
             suffix = place <= 1 ? "a" : place == 2 ? "c" : "e";
         }
         else
         {
-            id = record ? &record->failDialogId : nullptr;
+            id = &record->failDialogId;
         }
         if (id && *id)
             level->resultDialogId = Common_util_823F0890(queue, id, nullptr, player, suffix, 1, nullptr, 0, nullptr, 0, 0, 0, 0);
@@ -2413,7 +2413,7 @@ constexpr int32_t kCombineFirst = 0; // 0x82501CD0's modes; 2 and 3 are these wi
 constexpr int32_t kCombineAny = 1;
 constexpr int32_t kCombineNone = 4;
 
-// objMsgId_Banjo_Challenge_TimerExpired, 8 bytes on the Xbox.
+// objMsgId_Banjo_Challenge_TimerExpired, 8 bytes in the game.
 struct TimerExpiredMessage : WorldMessage
 {
     int32_t isPass; // 0x04, clear when the time running out is a fail

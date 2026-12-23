@@ -83,14 +83,14 @@ public:
     }
 };
 
-// vtable 0x821166C8, 88 bytes on the Xbox: a position in 32nds, each axis as a sign bit, set from 0 up, and 15 bits.
+// vtable 0x821166C8, 88 bytes in the game: a position in 32nds, each axis as a sign bit, set from 0 up, and 15 bits.
 class NetDefQuantisedVector3OneToAll_c : public NetDefPackedBitsOneToAll_c<1, 15, 1, 15, 1, 15>
 {
 public:
     std::string vf3(int32_t html, const NetFieldValue* value) override; // 0x8235D2D0
 };
 
-// vtable 0x82116774, 88 bytes on the Xbox: a rotation, 8 bits for the angle's 256ths of a half turn and then the
+// vtable 0x82116774, 88 bytes in the game: a rotation, 8 bits for the angle's 256ths of a half turn and then the
 // axis as NetQuat_WriteAxis writes it.
 class NetDefUnitQuat2OneToAll_c : public NetDefBits_c<25>
 {
@@ -104,7 +104,7 @@ std::string NetAxisFloatMagnitudeVector3_ToString(const float* v, const std::str
 // The 22 bits of a packed vector field's value.
 uint32_t NetAxisFloatMagnitudeVector3_Bits(const NetFieldValue* value);
 
-// 88 bytes on the Xbox: a vector packed in 22 bits, which Unpack reads.
+// 88 bytes in the game: a vector packed in 22 bits, which Unpack reads.
 template <void (*Unpack)(uint32_t packed, float* out)>
 class NetAxisFloatMagnitudeVector3_c : public NetDefPackedBitsOneToAll_c<22>
 {
@@ -119,7 +119,7 @@ public:
 using NetDefVec3Mag7 = NetAxisFloatMagnitudeVector3_c<NetVec3Mag7_Unpack>; // vtable 0x82116824
 using NetDefVec3Mag6 = NetAxisFloatMagnitudeVector3_c<NetVec3Mag6_Unpack>; // vtable 0x82116880
 
-// vtable 0x82116B40, 88 bytes on the Xbox: a bool field, sent as one bit, false to start.
+// vtable 0x82116B40, 88 bytes in the game: a bool field, sent as one bit, false to start.
 class NetDefBool_c : public NetFieldDesc
 {
 public:
@@ -130,7 +130,7 @@ public:
     std::string vf3(int32_t unk, const NetFieldValue* value) override;                           // 0x8269ACA0
 };
 
-// vtable 0x82116B70, 96 bytes on the Xbox: a byte field from minByte to maxByte, sent less minByte in minWord bits.
+// vtable 0x82116B70, 96 bytes in the game: a byte field from minByte to maxByte, sent less minByte in minWord bits.
 class NetDefU8_c : public NetFieldDesc
 {
 public:
@@ -141,7 +141,7 @@ public:
     std::string vf3(int32_t unk, const NetFieldValue* value) override;                           // 0x8269ABA8
 };
 
-// vtable 0x82116B60, 104 bytes on the Xbox: a word field from minWord to maxWord. With minByte set it's sent in as
+// vtable 0x82116B60, 104 bytes in the game: a word field from minWord to maxWord. With minByte set it's sent in as
 // few bits as it needs, else less minWord in bitCount bits.
 class NetDefU32_c : public NetFieldDesc
 {
@@ -155,7 +155,7 @@ public:
     uint32_t bitCount = 32; // 0x64, the bits while minByte is 0
 };
 
-// vtable 0x82116B50, 104 bytes on the Xbox: NetDefU32_c's signed twin, its variable size sign-extended.
+// vtable 0x82116B50, 104 bytes in the game: NetDefU32_c's signed twin, its variable size sign-extended.
 class NetDefS32_c : public NetFieldDesc
 {
 public:
@@ -168,7 +168,7 @@ public:
     uint32_t bitCount = 32; // 0x64
 };
 
-// vtable 0x82116B90, 88 bytes on the Xbox: a counted object field, sent as its type then itself, none to start.
+// vtable 0x82116B90, 88 bytes in the game: a counted object field, sent as its type then itself, none to start.
 class NetDefVariable_c : public NetFieldDesc
 {
 public:
@@ -179,7 +179,7 @@ public:
     std::string vf3(int32_t html, const NetFieldValue* value) override;                          // 0x8269B138
 };
 
-// vtable 0x82116C2C, 88 bytes on the Xbox: a net object's key, packed in four bytes as NetObjID_FromPacked reads it.
+// vtable 0x82116C2C, 88 bytes in the game: a net object's key, packed in four bytes as NetObjID_FromPacked reads it.
 class NetDefNetObjID_c : public NetDefBits_c<32>
 {
 public:
@@ -215,7 +215,7 @@ void NetDef_SetNoKey(NetDefNetObjID_c* desc);
 // period, the whole chain takes the lesser.
 void Group8267B198(NetFieldDesc* desc, NetFieldDesc* parent); // 0x8267B198
 
-// vtable 0x8211657C, 52 bytes on the Xbox: a net object class's descriptions, of scope kind 1. Without fields of its
+// vtable 0x8211657C, 52 bytes in the game: a net object class's descriptions, of scope kind 1. Without fields of its
 // own it's the Stats party's "Global".
 struct LiveNetFieldDescs : NetFieldBlockDesc
 {
@@ -224,7 +224,7 @@ struct LiveNetFieldDescs : NetFieldBlockDesc
     void vf1() override {}         // 0x824E3AD0
 };
 
-// vtable 0x82116D8C, 764 bytes on the Xbox: the Stats party's "Player" fields, made into PlayerNetFields.
+// vtable 0x82116D8C, 764 bytes in the game: the Stats party's "Player" fields, made into PlayerNetFields.
 struct PlayerNetFieldDescs : LiveNetFieldDescs
 {
     PlayerNetFieldDescs(); // 0x82361468
@@ -241,7 +241,7 @@ struct PlayerNetFieldDescs : LiveNetFieldDescs
     NetDefBool_c isGuest;           // 0x2A4, "Is Guest"
 };
 
-// vtable 0x82116AE8, 228 bytes on the Xbox: the base party's machine fields, "Migration state" (3, 1 and 1 bits)
+// vtable 0x82116AE8, 228 bytes in the game: the base party's machine fields, "Migration state" (3, 1 and 1 bits)
 // and "Migration new session" (a flag, an XnKid and an XnKey).
 struct MachineNetFieldDescs : NetFieldBlockDesc
 {

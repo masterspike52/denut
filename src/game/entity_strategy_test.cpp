@@ -96,10 +96,14 @@ static int32_t entityStrategyTestPC_Init(Object* object, const ObjCreateParams* 
     return 1;
 }
 
-// 0x82494518. The Xbox only frees the first, as it reads the next one after clearing the link.
+// 0x82494518. Only frees the first, as it reads the next one from the freed link after clearing it.
 static void entityStrategyTestPC_Destroy(Object* object)
 {
-    ForgetUsed(Self(object));
+    for (WorldLink* link = Self(object)->usedVehicles.next; link; link = link->next)
+    {
+        UnlinkWorldLink(link);
+        Mem_Free(link);
+    }
 }
 
 // 0x82494950. Finds a new target, near enough for targetRange and its search's radius.

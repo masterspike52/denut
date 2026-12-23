@@ -1080,7 +1080,7 @@ void IngameLoadVehicleDisplay_c_SetStatusDials(IngameLoadVehicleDisplay* display
     }
 }
 
-// 0x825C4C08. The Xbox prints the key with "%s_%ls" into 64 bytes; the texts are ASCII, narrowed one by one here.
+// 0x825C4C08. The original prints the key with "%s_%ls" into 64 bytes; the texts are ASCII.
 void IngameLoadVehicleDisplay_c_SetLocalizedLabels(IngameLoadVehicleDisplay* display)
 {
     constexpr const char* kSection = "editordisplay"; // off_82D8C000[0]

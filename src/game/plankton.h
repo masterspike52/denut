@@ -3,7 +3,7 @@
 #include "game/effect_manager.h"
 
 // The effect manager's system at 0x78: two plankton effects per viewport that follow its camera, kept 15 under the
-// water's surface. Vtable 0x8200330C, 24 bytes on the Xbox.
+// water's surface. Vtable 0x8200330C, 24 bytes in the game.
 class Plankton final : public EffectSystem
 {
 public:

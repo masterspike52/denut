@@ -10,6 +10,7 @@ CaffSectionType g_caffDataSectionType;
 uint8_t g_caffSectionTypeCount;
 CaffHost g_caffHost;
 int32_t g_caffLoadsInFlight; // 0x82DA8BE0
+void (*g_caffHostSourceHook)(void* allocContext, uint32_t* hostSource);
 
 namespace
 {
@@ -117,28 +118,65 @@ uint32_t ReadEnd(uint32_t start, uint32_t fileSize, uint32_t size, uint32_t offs
     return size < fileSize ? ((end + offset - size + 67) & ~3u) - offset + size : end;
 }
 
-// As Caff_NeedsSwap: the Xbox swaps deltas that aren't big-endian, the port those that are.
+// As Caff_NeedsSwap: a delta that isn't big-endian is swapped.
 bool DeltaNeedsSwap(const CaffDeltaHeader* header)
 {
-    return header->bigEndian == 1;
+    return header->bigEndian != 1;
 }
 
-// Port only: a failure while the delta's info loads also frees the Caff it patches, which the Xbox leaks.
-uint32_t FailDelta(Caff* delta)
+// Inlined into the read steps: reads one stream or section, in place when the host's readAndExpand does it, and
+// runs the step. An async host runs it later, so the last result is handed back.
+uint32_t ReadPart(CaffAsyncHost* host, Caff* caff, bool inPlace, uint32_t offset, uint32_t size, uint32_t dest,
+                  uint32_t fileSize, CaffStep step, uint32_t lastResult)
 {
-    Caff* base = delta->deltaBase;
-    delta->deltaBase = nullptr;
-    base->deltaBase = nullptr;
-    Caff_Free(base);
-    return Group829FFF50(delta, delta->callback);
+    const uintptr_t source = AllocContext(caff);
+    uint8_t* block = Caff_Pointer(dest);
+    if (caff->flags & kCaffAsync)
+    {
+        if (inPlace)
+            host->readAndExpand(source, offset, size, block, fileSize, step, caff);
+        else
+            host->read(source, offset, size, block, step, caff);
+        return lastResult;
+    }
+    const uint32_t status = inPlace ? g_caffHost.readAndExpand(source, offset, size, block, fileSize)
+                                    : g_caffHost.read(source, offset, size, block);
+    return step(host, caff, status);
 }
 
-// Reads one stream or section, in place when the host's readAndExpand does it.
-uint32_t HostRead(const Caff* caff, bool inPlace, uint32_t offset, uint32_t size, uint32_t dest, uint32_t fileSize)
+// Inlined into the expand steps, as ReadPart. A host without expand goes straight to the step.
+uint32_t ExpandPart(CaffAsyncHost* host, Caff* caff, uint32_t from, uint32_t size, uint32_t to, uint32_t fileSize,
+                    CaffStep step, uint32_t lastResult)
 {
-    if (inPlace)
-        return g_caffHost.readAndExpand(AllocContext(caff), offset, size, Caff_Pointer(dest), fileSize);
-    return g_caffHost.read(AllocContext(caff), offset, size, Caff_Pointer(dest));
+    uint32_t status = 0;
+    if (caff->flags & kCaffAsync)
+    {
+        if (host->expand)
+        {
+            host->expand(AllocContext(caff), from, size, to, fileSize, step, caff);
+            return lastResult;
+        }
+    }
+    else if (g_caffHost.expand)
+    {
+        status = g_caffHost.expand(AllocContext(caff), from, size, to, fileSize);
+    }
+    return step(host, caff, status);
+}
+
+// Inlined into Caff_LoadFinish and Caff_LoadDeltaBase: closes the source and counts the load out.
+void CloseHost(CaffAsyncHost* host, Caff* caff)
+{
+    if (caff->flags & kCaffAsync)
+    {
+        if (host->close)
+            host->close(AllocContext(caff));
+        --host->loadsInFlight;
+        return;
+    }
+    if (g_caffHost.close && g_caffHost.close(AllocContext(caff)))
+        caff->errors |= kCaffErrorClose;
+    --g_caffLoadsInFlight;
 }
 } // namespace
 
@@ -157,8 +195,7 @@ void CaffStream_Init(CaffStream* stream, CaffCallback callback, void* allocConte
     stream->remaining = sizeof(CaffHeader);
 }
 
-// 0x82C4F668 (ReturnConst_40, the Xbox CaffStream's 40 bytes). Its only caller, BundleReader_Begin, sizes a
-// CaffStream with it, so the port returns the native size.
+// 0x82C4F668 (ReturnConst_40), 40 in the game. Its only caller, BundleReader_Begin, sizes a CaffStream with it.
 uint32_t CaffStream_Size()
 {
     return sizeof(CaffStream);
@@ -389,10 +426,10 @@ uint32_t Caff_Checksum(const void* data, uint32_t size)
     return hash;
 }
 
-// 0x829FFB88. The Xbox swaps files without the big-endian flag; this little-endian port swaps those with it.
+// 0x829FFB88. A file without the big-endian flag is swapped to the Xbox's byte order.
 bool Caff_NeedsSwap(const Caff* caff)
 {
-    return (caff->header->flags & kCaffBigEndian) != 0;
+    return (caff->header->flags & kCaffBigEndian) == 0;
 }
 
 // 0x82A00FC0
@@ -401,12 +438,11 @@ bool Caff_IsLoaded(const Caff* caff)
     return (caff->flags & kCaffLoaded) != 0;
 }
 
-// 0x829FF478. The Xbox clears the block even when the allocation failed; the port skips that.
+// 0x829FF478. Writes through null when the allocation fails.
 void* Caff_AllocateZeroed(void* context, uint32_t size)
 {
     void* block = g_caffDataSectionType.allocate(context, size, 4);
-    if (block)
-        std::memset(block, 0, size);
+    std::memset(block, 0, size);
     return block;
 }
 
@@ -901,10 +937,15 @@ void Caff_SymbolInfo(const Caff* caff, uint32_t id, CaffSymbolInfo* out)
     }
 }
 
-// 0x82A00EB0. The Xbox zeroes byte 4 for a strcmp and puts it back; a 4-byte compare is the same test.
-bool Caff_HasCaffMagic(const void* data)
+// 0x82A00EB0. Ends the magic with a zero for the compare, then puts the byte back.
+bool Caff_HasCaffMagic(void* data)
 {
-    return std::memcmp(data, kCaffMagic, 4) == 0;
+    auto* magic = static_cast<char*>(data);
+    const char next = magic[4];
+    magic[4] = '\0';
+    const bool same = !std::strcmp(magic, kCaffMagic);
+    magic[4] = next;
+    return same;
 }
 
 // 0x829FF4D8
@@ -962,26 +1003,42 @@ uint32_t Caff_Load(const char* name, CaffCallback callback, void* allocContext, 
 {
     ++g_caffLoadsInFlight;
     const uint32_t flags = g_caffHost.readAndExpand && alignment <= 1 ? kCaffAlignedReads : 0;
-    return Caff_LoadBegin(name, callback, allocContext, out, flags, alignment ? alignment : 1, false);
+    return Caff_LoadBegin(nullptr, name, callback, allocContext, out, flags, alignment ? alignment : 1, false);
 }
 
-// 0x82A00CF0. reuse keeps *out when it already has a delta base. The Xbox first asks a hook at 0x82DA8BE4
-// for Caff::hostSource; nothing ever sets the hook.
-uint32_t Caff_LoadBegin(const char* name, CaffCallback callback, void* allocContext, Caff** out, uint32_t flags,
-                        uint32_t alignment, bool reuse)
+// 0x82A00CF0. reuse keeps *out when it already has a delta base; otherwise the hook may give Caff::hostSource.
+uint32_t Caff_LoadBegin(CaffAsyncHost* host, const char* name, CaffCallback callback, void* allocContext, Caff** out,
+                        uint32_t flags, uint32_t alignment, bool reuse)
 {
+    uint32_t hostSource = 0;
+    if (!reuse && g_caffHostSourceHook)
+        g_caffHostSourceHook(allocContext, &hostSource);
+
     Caff* caff = reuse ? *out : nullptr;
     if (Caff_CreateForStream(name, callback, allocContext, &caff, flags, alignment))
-        return Group829FFF50(caff, callback);
+        return Group829FFF50(host, caff, callback);
     *out = caff;
-    caff->hostSource = 0;
-    const uint32_t status = g_caffHost.open ? g_caffHost.open(HostSource(caff), caff->name) : 0;
-    return Caff_LoadReadHeader(caff, status);
+    caff->hostSource = hostSource;
+
+    uint32_t status = 0;
+    if (caff->flags & kCaffAsync)
+    {
+        if (host->open)
+        {
+            host->open(HostSource(caff), caff->name, Caff_LoadReadHeader, caff);
+            return 0;
+        }
+    }
+    else if (g_caffHost.open)
+    {
+        status = g_caffHost.open(HostSource(caff), caff->name);
+    }
+    return Caff_LoadReadHeader(host, caff, status);
 }
 
 // 0x829FFF50. Ends a failed load: frees the Caff and reports its errors, or kCaffErrorNoCaff without one.
-// The port counts the load out without a Caff too, and doesn't run close twice; the Xbox does neither.
-uint32_t Group829FFF50(Caff* caff, CaffCallback callback)
+// Without a Caff the load is never counted out, so g_caffLoadsInFlight stays above 0.
+uint32_t Group829FFF50(CaffAsyncHost* host, Caff* caff, CaffCallback callback)
 {
     uint32_t errors = kCaffErrorNoCaff;
     uintptr_t source = 0;
@@ -989,51 +1046,64 @@ uint32_t Group829FFF50(Caff* caff, CaffCallback callback)
     {
         errors = caff->errors;
         source = HostSource(caff);
-        if (!(errors & kCaffErrorOpen) && !(caff->flags & kCaffHostEnded) && g_caffHost.close &&
-            g_caffHost.close(AllocContext(caff)))
-            errors |= kCaffErrorClose;
+        if (caff->flags & kCaffAsync)
+        {
+            if (host->close)
+                host->close(AllocContext(caff));
+            --host->loadsInFlight;
+        }
+        else
+        {
+            if (!(errors & kCaffErrorOpen) && g_caffHost.close && g_caffHost.close(AllocContext(caff)))
+                errors |= kCaffErrorClose;
+            --g_caffLoadsInFlight;
+        }
         Caff_Free(caff);
     }
-    --g_caffLoadsInFlight;
     if (callback)
         callback(nullptr, reinterpret_cast<void*>(source), errors);
     return errors;
 }
 
 // 0x82A00C18
-uint32_t Caff_LoadReadHeader(Caff* caff, uint32_t status)
+uint32_t Caff_LoadReadHeader(CaffAsyncHost* host, Caff* caff, uint32_t status)
 {
     if (status)
         caff->errors |= kCaffErrorOpen;
     if (caff->errors)
-        return Group829FFF50(caff, caff->callback);
+        return Group829FFF50(host, caff, caff->callback);
 
     const uint32_t offset = caff->readOffset;
     const uint32_t size = AlignUp(static_cast<uint32_t>(sizeof(CaffHeader)), caff->alignment);
     caff->readOffset += size;
-    return Caff_LoadOnHeaderRead(caff, g_caffHost.read(HostSource(caff), offset, size, caff->header));
+    if (caff->flags & kCaffAsync)
+    {
+        host->read(HostSource(caff), offset, size, caff->header, Caff_LoadOnHeaderRead, caff);
+        return 0;
+    }
+    return Caff_LoadOnHeaderRead(host, caff, g_caffHost.read(HostSource(caff), offset, size, caff->header));
 }
 
 // 0x82A00B30. A "CAFD" file is a delta, which goes on to load the Caff it patches.
-uint32_t Caff_LoadOnHeaderRead(Caff* caff, uint32_t status)
+uint32_t Caff_LoadOnHeaderRead(CaffAsyncHost* host, Caff* caff, uint32_t status)
 {
     if (status)
         caff->errors |= kCaffErrorHeaderRead;
     if (caff->errors)
-        return Group829FFF50(caff, caff->callback);
+        return Group829FFF50(host, caff, caff->callback);
 
     caff->flags |= kCaffHeaderRead;
     if (!std::strncmp(caff->header->magic, kCaffMagic, 4))
-        return Caff_LoadReadStreams(caff);
+        return Caff_LoadReadStreams(host, caff);
     if (!std::strncmp(caff->header->magic, kCaffDeltaMagic, 4))
-        return Caff_LoadOnDeltaHeader(caff);
+        return Caff_LoadOnDeltaHeader(host, caff);
     caff->errors |= kCaffErrorBadHeader;
-    return Group829FFF50(caff, caff->callback);
+    return Group829FFF50(host, caff, caff->callback);
 }
 
 // 0x82A008D8. A part smaller than its fileSize is read near the end of its block, unless the host reads in place.
-// The last read's step may free the Caff, so the loop stops there; the Xbox reads the freed header once more.
-uint32_t Caff_LoadReadStreams(Caff* caff)
+// The last read's step frees the Caff when the load fails, and the loop still looks at the freed header.
+uint32_t Caff_LoadReadStreams(CaffAsyncHost* host, Caff* caff)
 {
     Caff* delta = caff->deltaBase;
     if (Caff_CheckHeader(caff))
@@ -1041,16 +1111,15 @@ uint32_t Caff_LoadReadStreams(Caff* caff)
     else
         caff->flags |= kCaffHeaderChecked;
     if (caff->errors)
-        return Group829FFF50(caff, caff->callback);
+        return Group829FFF50(host, caff, caff->callback);
     if (Caff_AllocateStreams(caff))
     {
         caff->errors |= kCaffErrorInfoAlloc;
-        return Group829FFF50(caff, caff->callback);
+        return Group829FFF50(host, caff, caff->callback);
     }
 
-    CaffHeader* header = caff->header;
     caff->pendingStreams = 0;
-    for (const CaffStreamInfo& info : header->streams)
+    for (const CaffStreamInfo& info : caff->header->streams)
     {
         if (info.paddedSize)
             ++caff->pendingStreams;
@@ -1058,13 +1127,13 @@ uint32_t Caff_LoadReadStreams(Caff* caff)
     if (!caff->pendingStreams)
     {
         caff->pendingStreams = 1;
-        return Caff_LoadOnStreamsRead(caff, 0);
+        return Caff_LoadOnStreamsRead(host, caff, 0);
     }
 
-    uint32_t reads = caff->pendingStreams;
+    uint32_t result = 0;
     for (uint32_t i = 0; i < kCaffStreamCount; ++i)
     {
-        const CaffStreamInfo& info = header->streams[i];
+        const CaffStreamInfo& info = caff->header->streams[i];
         const uint32_t size = info.paddedSize;
         if (!size)
             continue;
@@ -1074,16 +1143,13 @@ uint32_t Caff_LoadReadStreams(Caff* caff)
         if (info.size < info.fileSize && !inPlace)
             dest = TailAddress(dest, info.fileSize, info.size);
         caff->readOffset += size;
-        const uint32_t result =
-            Caff_LoadOnStreamsRead(caff, HostRead(caff, inPlace, offset, size, dest, info.fileSize));
-        if (!--reads)
-            return result;
+        result = ReadPart(host, caff, inPlace, offset, size, dest, info.fileSize, Caff_LoadOnStreamsRead, result);
     }
-    return 0;
+    return result;
 }
 
 // 0x82A006C8. Runs the host's expand on each stream read smaller than its fileSize.
-uint32_t Caff_LoadOnStreamsRead(Caff* caff, uint32_t status)
+uint32_t Caff_LoadOnStreamsRead(CaffAsyncHost* host, Caff* caff, uint32_t status)
 {
     Caff* delta = caff->deltaBase;
     if (status)
@@ -1091,16 +1157,15 @@ uint32_t Caff_LoadOnStreamsRead(Caff* caff, uint32_t status)
     if (--caff->pendingStreams)
         return caff->errors;
     if (caff->errors)
-        return Group829FFF50(caff, caff->callback);
+        return Group829FFF50(host, caff, caff->callback);
 
     caff->flags |= kCaffStreamsRead;
     UsesStr_CAFF_helper_829FF758(caff);
 
-    CaffHeader* header = caff->header;
     caff->pendingStreams = 0;
-    if (header->compressed)
+    if (caff->header->compressed)
     {
-        for (const CaffStreamInfo& info : header->streams)
+        for (const CaffStreamInfo& info : caff->header->streams)
         {
             if (info.size < info.fileSize)
                 ++caff->pendingStreams;
@@ -1109,26 +1174,22 @@ uint32_t Caff_LoadOnStreamsRead(Caff* caff, uint32_t status)
     if (!caff->pendingStreams || (caff->flags & kCaffAlignedReads))
     {
         ++caff->pendingStreams;
-        return Caff_LoadReadSections(caff, 0);
+        return Caff_LoadReadSections(host, caff, 0);
     }
 
-    uint32_t steps = caff->pendingStreams;
+    uint32_t result = 0;
     for (uint32_t i = 0; i < kCaffStreamCount; ++i)
     {
-        const CaffStreamInfo& info = header->streams[i];
+        const CaffStreamInfo& info = caff->header->streams[i];
         if (info.size >= info.fileSize)
             continue;
         const uint32_t deltaOffset = DeltaOffset(delta, i + 1);
         const uint32_t from =
             TailAddress(info.data + info.offset, info.fileSize, info.size) - info.offset + deltaOffset;
         const uint32_t to = info.data + deltaOffset;
-        const uint32_t expandStatus =
-            g_caffHost.expand ? g_caffHost.expand(AllocContext(caff), from, info.size, to, info.fileSize) : 0;
-        const uint32_t result = Caff_LoadReadSections(caff, expandStatus);
-        if (!--steps)
-            return result;
+        result = ExpandPart(host, caff, from, info.size, to, info.fileSize, Caff_LoadReadSections, result);
     }
-    return 0;
+    return result;
 }
 
 // 0x829FF758. Each stream's first offset bytes came with the read before it, at the end of the header or of
@@ -1160,7 +1221,7 @@ void UsesStr_CAFF_helper_829FF758(Caff* caff)
 }
 
 // 0x82A00420
-uint32_t Caff_LoadReadSections(Caff* caff, uint32_t status)
+uint32_t Caff_LoadReadSections(CaffAsyncHost* host, Caff* caff, uint32_t status)
 {
     Caff* delta = caff->deltaBase;
     if (status)
@@ -1168,19 +1229,18 @@ uint32_t Caff_LoadReadSections(Caff* caff, uint32_t status)
     if (--caff->pendingStreams)
         return caff->errors;
     if (caff->errors)
-        return Group829FFF50(caff, caff->callback);
+        return Group829FFF50(host, caff, caff->callback);
 
     caff->flags |= kCaffStreamsFinished;
     Caff_ParseInfo(caff, delta == nullptr, false);
     if (Caff_AllocateSections(caff, false))
     {
         caff->errors |= kCaffErrorSectionAlloc;
-        return Group829FFF50(caff, caff->callback);
+        return Group829FFF50(host, caff, caff->callback);
     }
 
-    CaffHeader* header = caff->header;
     caff->pendingSections = 0;
-    for (uint32_t i = 0; i < header->sectionCount; ++i)
+    for (uint32_t i = 0; i < caff->header->sectionCount; ++i)
     {
         if (caff->sections[i].paddedSize)
             ++caff->pendingSections;
@@ -1188,12 +1248,11 @@ uint32_t Caff_LoadReadSections(Caff* caff, uint32_t status)
     if (!caff->pendingSections)
     {
         caff->pendingSections = 1;
-        return Caff_LoadOnSectionsRead(caff, 0);
+        return Caff_LoadOnSectionsRead(host, caff, 0);
     }
 
-    // As in Caff_LoadReadStreams, the loop stops at the last read.
-    uint32_t reads = caff->pendingSections;
-    for (uint32_t i = 0; i < header->sectionCount; ++i)
+    uint32_t result = 0;
+    for (uint32_t i = 0; i < caff->header->sectionCount; ++i)
     {
         const CaffSection& section = caff->sections[i];
         const uint32_t size = section.paddedSize;
@@ -1205,16 +1264,14 @@ uint32_t Caff_LoadReadSections(Caff* caff, uint32_t status)
         if (section.size < section.fileSize && !inPlace)
             dest = TailAddress(dest, section.fileSize, section.size);
         caff->readOffset += size;
-        const uint32_t result =
-            Caff_LoadOnSectionsRead(caff, HostRead(caff, inPlace, offset, size, dest, section.fileSize));
-        if (!--reads)
-            return result;
+        result = ReadPart(host, caff, inPlace, offset, size, dest, section.fileSize, Caff_LoadOnSectionsRead, result);
     }
-    return 0;
+    return result;
 }
 
-// 0x82A001D8. Runs the host's expand on each section read smaller than its fileSize.
-uint32_t Caff_LoadOnSectionsRead(Caff* caff, uint32_t status)
+// 0x82A001D8. Runs the host's expand on each section read smaller than its fileSize. The loop goes on over the
+// rest after the last step, which has shrunk or freed them by then.
+uint32_t Caff_LoadOnSectionsRead(CaffAsyncHost* host, Caff* caff, uint32_t status)
 {
     Caff* delta = caff->deltaBase;
     if (status)
@@ -1222,7 +1279,7 @@ uint32_t Caff_LoadOnSectionsRead(Caff* caff, uint32_t status)
     if (--caff->pendingSections)
         return caff->errors;
     if (caff->errors)
-        return Group829FFF50(caff, caff->callback);
+        return Group829FFF50(host, caff, caff->callback);
 
     caff->flags |= kCaffSectionsRead;
     UsesStr_CAFF_helper_829FF888(caff);
@@ -1240,10 +1297,10 @@ uint32_t Caff_LoadOnSectionsRead(Caff* caff, uint32_t status)
     if (!caff->pendingSections || (caff->flags & kCaffAlignedReads))
     {
         ++caff->pendingSections;
-        return Caff_LoadFinish(caff, 0);
+        return Caff_LoadFinish(host, caff, 0);
     }
 
-    uint32_t steps = caff->pendingSections;
+    uint32_t result = 0;
     for (uint32_t i = 0; i < header->sectionCount; ++i)
     {
         const CaffSection& section = caff->sections[i];
@@ -1253,14 +1310,10 @@ uint32_t Caff_LoadOnSectionsRead(Caff* caff, uint32_t status)
         const uint32_t data = section.data + section.dataPadding;
         const uint32_t from =
             TailAddress(data + section.offset, section.fileSize, section.size) - section.offset + deltaOffset;
-        const uint32_t expandStatus = g_caffHost.expand ? g_caffHost.expand(AllocContext(caff), from, section.size,
-                                                                         data + deltaOffset, section.fileSize)
-                                                      : 0;
-        const uint32_t result = Caff_LoadFinish(caff, expandStatus);
-        if (!--steps)
-            return result;
+        result = ExpandPart(host, caff, from, section.size, data + deltaOffset, section.fileSize, Caff_LoadFinish,
+                            result);
     }
-    return 0;
+    return result;
 }
 
 // 0x829FF888. As UsesStr_CAFF_helper_829FF758, for the sections; the first takes its bytes from the last stream.
@@ -1295,30 +1348,28 @@ void UsesStr_CAFF_helper_829FF888(Caff* caff)
     }
 }
 
-// 0x82A00048. The Xbox counts a load failing here out twice and goes on after a failed patch; the port doesn't.
-uint32_t Caff_LoadFinish(Caff* caff, uint32_t status)
+// 0x82A00048. Goes on after a failed patch. A load that fails here is closed and counted out twice, the second
+// time by Group829FFF50.
+uint32_t Caff_LoadFinish(CaffAsyncHost* host, Caff* caff, uint32_t status)
 {
     if (status)
         caff->errors |= kCaffErrorSectionExpand;
     if (--caff->pendingSections)
         return caff->errors;
     if (caff->errors)
-        return Group829FFF50(caff, caff->callback);
+        return Group829FFF50(host, caff, caff->callback);
 
     caff->flags |= kCaffSectionsFinished;
-    if (caff->deltaBase && CaffDelta_Apply(caff))
-        return Group829FFF50(caff, caff->callback);
+    if (caff->deltaBase)
+        CaffDelta_Apply(caff);
     Caff_ShrinkInfo(caff);
     Caff_ParseInfo(caff, true, true);
     Caff_ShrinkSections(caff);
     Caff_ApplyFixups(caff);
     Caff_FreeFixups(caff);
-    if (g_caffHost.close && g_caffHost.close(AllocContext(caff)))
-        caff->errors |= kCaffErrorClose;
-    caff->flags |= kCaffHostEnded;
+    CloseHost(host, caff);
     if (caff->errors)
-        return Group829FFF50(caff, caff->callback);
-    --g_caffLoadsInFlight;
+        return Group829FFF50(host, caff, caff->callback);
 
     caff->flags |= kCaffLoaded | kCaffWholeFileLoaded;
     Caff_CountSymbols(caff);
@@ -1330,7 +1381,7 @@ uint32_t Caff_LoadFinish(Caff* caff, uint32_t status)
 
 // 0x82A01A90. Moves the delta's header and the info that came with it into a delta Caff, then reads the rest.
 // The header read stands in for AlignUp(59) bytes here, though it read AlignUp(120); both match from 128 up.
-uint32_t Caff_LoadOnDeltaHeader(Caff* caff)
+uint32_t Caff_LoadOnDeltaHeader(CaffAsyncHost* host, Caff* caff)
 {
     auto* header = reinterpret_cast<CaffDeltaHeader*>(caff->header);
     if (std::strncmp(header->magic, kCaffDeltaMagic, 4) ||
@@ -1339,7 +1390,7 @@ uint32_t Caff_LoadOnDeltaHeader(Caff* caff)
     else
         caff->flags |= kCaffDeltaHeaderChecked;
     if (caff->errors)
-        return Group829FFF50(caff, caff->callback);
+        return Group829FFF50(host, caff, caff->callback);
 
     if (DeltaNeedsSwap(header))
     {
@@ -1359,17 +1410,17 @@ uint32_t Caff_LoadOnDeltaHeader(Caff* caff)
     if (Caff_CreateForDelta(caff, extra, caff, &caff->deltaBase))
     {
         caff->errors |= kCaffErrorDeltaAlloc;
-        return Group829FFF50(caff, caff->callback);
+        return Group829FFF50(host, caff, caff->callback);
     }
 
-    // The Caff starts over for the patched file. The port keeps kCaffOwnsSelf, which the Xbox drops and so leaks it.
+    // The Caff starts over for the patched file. That drops kCaffOwnsSelf, so Caff_Free never frees its block.
     Caff* delta = caff->deltaBase;
     delta->deltaInHand = inHand;
     delta->alignment = caff->alignment;
     delta->readOffset = caff->readOffset;
     caff->readOffset = 0;
     caff->errors = 0;
-    caff->flags = kCaffOwnsSelf | (delta->flags & kCaffAlignedReads);
+    caff->flags = delta->flags & (kCaffAsync | kCaffAlignedReads);
 
     auto* info = reinterpret_cast<uint8_t*>(delta->deltaHeader);
     std::memcpy(info, header, headerSize);
@@ -1379,16 +1430,21 @@ uint32_t Caff_LoadOnDeltaHeader(Caff* caff)
     std::memcpy(dest, reinterpret_cast<const uint8_t*>(header) + headerSize, inHand);
 
     if (!toRead)
-        return Caff_LoadOnDeltaInfoRead(delta, 0);
+        return Caff_LoadOnDeltaInfoRead(host, delta, 0);
     const uint32_t offset = delta->readOffset;
     delta->readOffset += toRead;
-    const uint32_t status =
-        g_caffHost.read(AllocContext(caff), offset, AlignUp(toRead, caff->alignment), dest + inHand);
-    return Caff_LoadOnDeltaInfoRead(delta, status);
+    const uint32_t size = AlignUp(toRead, caff->alignment);
+    if (caff->flags & kCaffAsync)
+    {
+        host->read(AllocContext(delta), offset, size, dest + inHand, Caff_LoadOnDeltaInfoRead, delta);
+        return 0;
+    }
+    const uint32_t status = g_caffHost.read(AllocContext(caff), offset, size, dest + inHand);
+    return Caff_LoadOnDeltaInfoRead(host, delta, status);
 }
 
-// 0x82A00FD0. size is what the info needs past its header. The delta gets the Caff's errors, flags and callback.
-// The Xbox takes the allocation context from base->hostSource, which is never set; the port uses the host source.
+// 0x82A00FD0. size is what the info needs past its header. The delta gets the Caff's errors, flags and callback,
+// and its allocation context from base->hostSource, which is never set.
 uint32_t Caff_CreateForDelta(Caff* caff, uint32_t size, Caff* base, Caff** out)
 {
     *out = nullptr;
@@ -1405,7 +1461,7 @@ uint32_t Caff_CreateForDelta(Caff* caff, uint32_t size, Caff* base, Caff** out)
     delta->errors = caff->errors;
     delta->flags = caff->flags;
     delta->callback = caff->callback;
-    delta->allocContext = reinterpret_cast<void*>(HostSource(base));
+    delta->allocContext = Caff_Pointer(base->hostSource);
     delta->name = delta->nameBuffer;
     String_CopyTruncated(delta->nameBuffer, sizeof(delta->nameBuffer), caff->name);
     delta->deltaHeader = reinterpret_cast<CaffDeltaHeader*>(delta + 1);
@@ -1413,48 +1469,43 @@ uint32_t Caff_CreateForDelta(Caff* caff, uint32_t size, Caff* base, Caff** out)
     return 0;
 }
 
-// 0x82A01990. Expands a compressed info in place.
-uint32_t Caff_LoadOnDeltaInfoRead(Caff* delta, uint32_t status)
+// 0x82A01990. Expands a compressed info in place. A failure from here on only frees the delta, not the Caff it
+// patches.
+uint32_t Caff_LoadOnDeltaInfoRead(CaffAsyncHost* host, Caff* delta, uint32_t status)
 {
     if (status)
         delta->errors |= kCaffErrorDeltaInfoRead;
     if (delta->errors)
-        return FailDelta(delta);
+        return Group829FFF50(host, delta, delta->callback);
 
     delta->flags |= kCaffDeltaInfoRead;
     const CaffDeltaHeader* header = delta->deltaHeader;
-    uint32_t expandStatus = 0;
-    if (header->compressed && header->infoSize < header->infoFullSize && g_caffHost.expand)
-    {
-        const uint32_t info = Caff_Address(header) + static_cast<uint32_t>(sizeof(CaffDeltaHeader));
-        const uint32_t from = info + header->infoFullSize - header->infoSize + kDeltaPadding;
-        expandStatus =
-            g_caffHost.expand(AllocContext(delta), from, header->infoSize, info, header->infoFullSize);
-    }
-    return Caff_LoadDeltaBase(delta, expandStatus);
+    if (!header->compressed || header->infoSize >= header->infoFullSize)
+        return Caff_LoadDeltaBase(host, delta, 0);
+    const uint32_t info = Caff_Address(header) + static_cast<uint32_t>(sizeof(CaffDeltaHeader));
+    const uint32_t from = info + header->infoFullSize - header->infoSize + kDeltaPadding;
+    return ExpandPart(host, delta, from, header->infoSize, info, header->infoFullSize, Caff_LoadDeltaBase, 0);
 }
 
 // 0x82A01850. With the delta read, loads the Caff it patches through the same Caff, from the start of the source.
-// The Xbox counts the load out here as well as when the patched Caff finishes; the port only does the latter.
-uint32_t Caff_LoadDeltaBase(Caff* delta, uint32_t status)
+// Counts the load out here as well as when the patched Caff finishes.
+uint32_t Caff_LoadDeltaBase(CaffAsyncHost* host, Caff* delta, uint32_t status)
 {
     if (status)
         delta->errors |= kCaffErrorDeltaExpand;
     if (delta->errors)
-        return FailDelta(delta);
+        return Group829FFF50(host, delta, delta->callback);
 
     delta->flags |= kCaffDeltaParsed;
     CaffDelta_ParseInfo(delta);
-    if (g_caffHost.close && g_caffHost.close(AllocContext(delta)))
-        delta->errors |= kCaffErrorClose;
-    delta->flags |= kCaffHostEnded;
+    CloseHost(host, delta);
     if (delta->errors)
-        return FailDelta(delta);
+        return Group829FFF50(host, delta, delta->callback);
 
     delta->flags |= kCaffLoaded | kCaffWholeFileLoaded;
     Caff* base = delta->deltaBase;
     base->hostSource = 0;
-    return Caff_LoadBegin(base->name, base->callback, base->allocContext, &delta->deltaBase, base->flags,
+    return Caff_LoadBegin(host, base->name, base->callback, base->allocContext, &delta->deltaBase, base->flags,
                           base->alignment, true);
 }
 
@@ -1570,7 +1621,9 @@ uint32_t CaffDelta_Apply(Caff* caff)
         info.paddedSize = 0;
     }
 
-    // The Xbox swaps the old header back to the file's order first and leaves it so when the delta keeps it.
+    // The old header goes back to the file's order and stays so when the delta keeps it.
+    if (Caff_NeedsSwap(caff))
+        Caff_SwapHeader(caff);
     const CaffDeltaRecord& headerRecord = delta->deltaRecords[kHeaderRecord];
     if (headerRecord.type == kCaffDeltaNew)
     {

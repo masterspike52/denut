@@ -12,7 +12,7 @@ struct RendererLights;
 struct RendererLightChanges;
 struct RendererLight;
 
-// A growing array of ints, 20 bytes on the Xbox.
+// A growing array of ints, 20 bytes in the game.
 struct RenderIntVector
 {
     int32_t* first;       // 0x00, the ints
@@ -30,7 +30,7 @@ struct SpatialGridCell
     int32_t frustumStates[4]; // 0x00
 };
 
-// Cells over the level's box, one cell high; 96 bytes on the Xbox.
+// Cells over the level's box, one cell high; 96 bytes in the game.
 struct SpatialGrid
 {
     Vec4 boundsLow;       // 0x00, the box's min
@@ -46,7 +46,7 @@ struct SpatialGrid
     uint8_t unk58[8];
 };
 
-// A grid's cell size and overlap, 32 bytes on the Xbox.
+// A grid's cell size and overlap, 32 bytes in the game.
 struct SpatialGridSpacing
 {
     Vec4 cellSize; // 0x00, the cell size
@@ -55,7 +55,7 @@ struct SpatialGridSpacing
 };
 extern const SpatialGridSpacing kGridSpacings[3]; // 100, 200 and 1000 units, overlapping by 0.33
 
-// An occluder box of the level model, 176 bytes on the Xbox.
+// An occluder box of the level model, 176 bytes in the game.
 struct RenderOccluder
 {
     Vec4 boundsLow;   // 0x00, its bounds' min
@@ -86,7 +86,7 @@ struct ModelShadowBalls
     ModelShadowBall balls[1]; // 0x04
 };
 
-// A frustum the grids are sorted against, 272 bytes on the Xbox.
+// A frustum the grids are sorted against, 272 bytes in the game.
 struct RenderSpatialFrustum
 {
     Vec4 planes[6];  // 0x00, its planes, frustum's with the distances negated back
@@ -102,7 +102,7 @@ struct RenderOcclusionBlock
     float depths[64]; // 0x08, by row
 };
 // The view's software depth buffer the occluders are drawn into: 24 by 12 blocks over 192 by 96 pixels, depths 0 to
-// 256. 224 bytes on the Xbox.
+// 256. 224 bytes in the game.
 struct RenderOcclusionBuffer
 {
     Matrix44 view;                // 0x00, the view
@@ -169,7 +169,7 @@ void Array28_RadixSortU16Key(RendererDrawItem* items, RendererDrawItem* scratch,
 void DataRef_helper_82378018(RendererShadowBalls* balls, const RendererDrawItems* items,
                              const RendererFrameBuffer* buffer, int32_t viewport); // 0x82378018
 
-// 0x30 in a renderer, one per viewport: the level's grids, frustums and occluders. 0x5CC0 bytes on the Xbox.
+// 0x30 in a renderer, one per viewport: the level's grids, frustums and occluders. 0x5CC0 bytes in the game.
 struct RenderSpatial
 {
     Vec4 levelLow;  // 0x00, the level model's box min

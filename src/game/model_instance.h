@@ -3,9 +3,9 @@
 #include <cstdint>
 #include <set>
 
-#include "assets/d3d_buffer.h"
 #include "core/inline_array.h"
 #include "core/math.h"
+#include "libraries/d3d_resources.h"
 
 class AnimPlayer;
 struct Effect;
@@ -13,7 +13,7 @@ struct ModelInstance;
 
 struct EntityAnimSlots;
 
-// Something attached to a model instance, 352 bytes on the Xbox.
+// Something attached to a model instance, 352 bytes in the game.
 struct ModelInstanceAttachment
 {
     ModelInstance* instance;         // 0x00
@@ -76,7 +76,7 @@ struct StreamedTextureUser
     uint16_t textureIndex; // 0x04
 };
 
-// One of StreamedTexture::attachmentUsers's entries, 8 bytes on the Xbox: an attachment using the texture.
+// One of StreamedTexture::attachmentUsers's entries, 8 bytes in the game: an attachment using the texture.
 struct StreamedTexture_34
 {
     ModelInstanceAttachment* attachment; // 0x00
@@ -92,7 +92,7 @@ constexpr uint8_t kStreamedTextureTopQueued = 0x20;  // on g_textureReleaseQueue
 constexpr uint8_t kStreamedTextureNear = 0x40;       // World_Update_helper_822D9E38 found a camera near enough
 constexpr uint8_t kStreamedTextureInCell = 0x80;     // in the world grid cell a viewport's camera is in
 
-// A texture loaded as a "mip" asset with an optional "top" asset of its biggest levels, 76 bytes on the Xbox.
+// A texture loaded as a "mip" asset with an optional "top" asset of its biggest levels, 76 bytes in the game.
 // Keyed in g_streamedTextures by nameId and made from g_streamedTexturePool's blocks.
 struct StreamedTexture
 {
@@ -191,7 +191,7 @@ struct RenderGraphInstanceData
     uint32_t lodLevels[2];      // 0x40, per slot: a word per ModelAsset_10_54_144, the level it's at
     uint32_t vertexBufferBlock; // 0x48, a block whose word at 0x38 Group82BC3470 sets to a vertex buffer for the draws
 };
-// One entry of ModelChunks::renderGraph per graph texture, 12 bytes on the Xbox.
+// One entry of ModelChunks::renderGraph per graph texture, 12 bytes in the game.
 struct ModelAsset_10_60
 {
     int32_t isMissing;                // 0x00, set when "missingTexture" stands in for it
@@ -199,7 +199,7 @@ struct ModelAsset_10_60
     StreamedTexture* streamedTexture; // 0x08, for a "mip" or "top" texture
 };
 
-// What ModelInstance_Measure fills and InstanceMemory_Allocate allocates, 56 bytes on the Xbox.
+// What ModelInstance_Measure fills and InstanceMemory_Allocate allocates, 56 bytes in the game.
 struct ModelInstanceMemory
 {
     uint8_t* cachedBlock;     // 0x00, the physical block, for .gpucached sections
@@ -218,7 +218,7 @@ struct ModelInstanceMemory
     uint32_t gpuAlignment;    // 0x34, gpuBlock's alignment
 };
 
-// One membrane of a model instance, 96 bytes on the Xbox.
+// One membrane of a model instance, 96 bytes in the game.
 struct ModelMembrane
 {
     Vec4 axes[3];          // 0x00, the rows ModelMembranes_ReconstructMatrices sends; w unread
@@ -237,7 +237,7 @@ struct ModelMembrane
 };
 static_assert(sizeof(ModelMembrane) == 96);
 
-// 0x1C in a model instance, 56 bytes on the Xbox; the GPU steps the membranes by memory export.
+// 0x1C in a model instance, 56 bytes in the game; the GPU steps the membranes by memory export.
 struct ModelMembranes
 {
     D3DVertexBuffer* matrixBuffer;         // 0x00, the matrices ModelMembranes_ReconstructMatrices exports
@@ -287,7 +287,7 @@ extern D3DPixelShader* g_membraneDummyPixelShader;        // "drawModelMembranes
 extern TextureAsset* g_membraneNoiseAsset;                // "fx2DNoiseTexture"
 extern D3DTexture* g_membraneNoiseTexture;                // g_membraneNoiseAsset's D3D texture
 
-// One bone of a skeleton, 52 bytes on the Xbox.
+// One bone of a skeleton, 52 bytes in the game.
 struct SkeletonBone
 {
     float parentOffset[3]; // 0x00, its offset from its parent
@@ -370,7 +370,7 @@ using RenderGraphEmitterUpdate = void (*)(const RenderGraphEmitterDesc* desc, Re
                                           RenderGraphEmitter* emitter, float dt, void* context);
 using RenderGraphChannelRead = float (*)(const float* channel);
 
-// One emitter of a RenderGraphEffects, 160 bytes on the Xbox; offsetUChannel to uvTurnChannel are the anim
+// One emitter of a RenderGraphEffects, 160 bytes in the game; offsetUChannel to uvTurnChannel are the anim
 // channels driving it.
 struct RenderGraphEmitter
 {
@@ -431,7 +431,7 @@ float GetF32_8C(const RenderGraphEmitter* emitter);       // 0x82BC4B70
 float GetF32_90(const RenderGraphEmitter* emitter);       // 0x82BC4B78
 float GetF32_94(const RenderGraphEmitter* emitter);       // 0x82BC4B80
 
-// What RenderGraphInstance_Create makes; offsets in comments are the Xbox's.
+// What RenderGraphInstance_Create makes; offsets in comments are the game's.
 struct RenderGraphInstance
 {
     const ModelAsset_10_54* graph;   // 0x00, the graph
@@ -660,7 +660,7 @@ struct ModelInstance_13C
     ModelBoxes* boxes;                  // 0x0C, what ModelBones_Init builds from boxGrids
 };
 
-// Offsets in comments are the Xbox's; only the fields decompiled code touches.
+// Offsets in comments are the game's; only the fields decompiled code touches.
 struct ModelInstance
 {
     ModelAsset* asset;   // 0x00, the model asset
@@ -758,11 +758,11 @@ void ModelAttachments_Measure(ModelAsset* asset, ModelInstanceMemory* memory, ui
 void ModelAttachments_InitAttachment(ModelInstance* instance, ModelInstanceAttachment* attachment,
                                      const AssetId* ids, const ModelAttachmentDesc* desc,
                                      ModelInstanceMemory* memory, uint8_t freeWhenUnused,
-                                     GameWorld* world); // 0x822E7EA8, the Xbox takes the instance's 0x54
+                                     GameWorld* world); // 0x822E7EA8, given the instance's 0x54
 void ModelAttachments_Init(ModelInstance* instance, ModelInstanceMemory* memory, uint8_t freeWhenUnused,
-                           GameWorld* world); // 0x822E6AF8, takes the instance's 0x54 on the Xbox
-void Common_util_822E7848(ModelInstance* instance, const Matrix44* matrix); // 0x822E7848, takes its 0x54 on the Xbox
-void Common_util_822E7910(ModelInstance* instance);                         // 0x822E7910, takes its 0x54 on the Xbox
+                           GameWorld* world); // 0x822E6AF8, given the instance's 0x54
+void Common_util_822E7848(ModelInstance* instance, const Matrix44* matrix); // 0x822E7848, given its 0x54
+void Common_util_822E7910(ModelInstance* instance);                         // 0x822E7910, given its 0x54
 struct GameWorld;
 // The world gives the effect manager the instance's effects come from; null for the current world's.
 ModelInstance* ModelInstance_Create(const AssetId* id, uint8_t freeWhenUnused, ModelInstanceMemory* memory,
@@ -792,19 +792,19 @@ bool ModelInstance_SkeletonBoneCount(const ModelAsset_10_54* graph);            
 void ModelLights_SetTransform(ModelInstanceEffects* effects, const Matrix44* transform); // 0x822E5620
 void ModelInstance_SetTintColor(ModelInstance* instance, const float* color); // 0x822E2630, four floats
 ModelInstanceAttachment* ModelAttachments_FindByName(ModelInstance* instance,
-                                                     const char* name); // 0x822E6FE0, takes its 0x54 on the Xbox
-void WorldHook4_util_822E70A8(ModelInstance* instance, int32_t on); // 0x822E70A8, takes its 0x54 on the Xbox
+                                                     const char* name); // 0x822E6FE0, given its 0x54
+void WorldHook4_util_822E70A8(ModelInstance* instance, int32_t on); // 0x822E70A8, given its 0x54
 void Game_util_82244020(const Matrix44& m, const Vec4& min, const Vec4& max, Vec4* outMin,
                         Vec4* outMax); // 0x82244020
 void Common_util_82217040(ModelInstanceAttachment* attachment, int32_t buffer, const Vec4& min,
                           const Vec4& max); // 0x82217040
 void ModelAttachments_Reset(ModelInstance* instance, const Matrix44* parent, bool bounds,
-                            int32_t buffer); // 0x822E73E8, takes its 0x54 on the Xbox
+                            int32_t buffer); // 0x822E73E8, given its 0x54
 void WorldHook4_helper_822E7640(ModelInstance* instance, const Matrix44* matrix, int32_t index, const Matrix44* extra,
-                                int32_t buffer); // 0x822E7640, takes its 0x54 on the Xbox
+                                int32_t buffer); // 0x822E7640, given its 0x54
 void ModelInstance_Update(ModelInstance* instance, const Matrix44* transform, int32_t buffer, float dt); // 0x82219790
 void ModelAttachments_Update(ModelInstance* instance, const Matrix44* transform, int32_t buffer,
-                             float dt); // 0x822198D0, takes its 0x54 on the Xbox
+                             float dt); // 0x822198D0, given its 0x54
 struct GameWorld;
 void Banjobg_util(ModelInstance* instance, GameWorld* world); // 0x822E2780
 void Group8221A350_822E32A0(ModelInstance* instance, GameWorld* world); // 0x822E32A0

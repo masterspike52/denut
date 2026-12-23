@@ -344,17 +344,15 @@ void j_Vehicle_IntegrateState_helper(Entity* entity, GameWorld*)
         own.isBlocked = 1;
 }
 
-// 0x822EE3A8. The Xbox doesn't stop at the eight there's room for.
+// 0x822EE3A8. It doesn't stop at the eight there's room for.
 void EntityAvatarShowDownTownPoliceSpawner_GetClass_callback_helper_822EE3A8(Entity* entity,
                                                                              const LevelElementLists* lists,
                                                                              uint16_t id)
 {
     Entity_AC0ActorGenerator& own = Generator(entity);
-    while (id && own.pointCount < static_cast<int32_t>(std::size(own.points)))
+    while (id)
     {
         const LevelElement* const element = LevelElements_FindById(lists, id);
-        if (!element)
-            return;
         const LevelElement* const next = LevelElements_FindById(lists, element->linkedElementId);
         if (next && next->type == kElementPathPoint)
             return;

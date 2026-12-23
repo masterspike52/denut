@@ -158,19 +158,17 @@ void EntityAvatarIncidentalButterfly_HandleMessage(Object* object, void* message
     }
 }
 
-// 0x82404390. Without a model the Xbox writes through a null draw entry.
+// 0x82404390. Without a model it writes through a null draw entry.
 WorldDrawEntry* EntityAvatarIncidentalButterfly_Slot12(Entity* entity, void* const* localPlayers,
                                                                     WorldDrawList* list)
 {
     const Entity_AC0IncidentalButterfly& own = entity->incidentalButterfly;
-    if (!entity->model)
-        return nullptr;
     for (int32_t i = 0; i < own.butterflyCount; ++i)
     {
         const Butterfly& butterfly = own.butterflies[i];
+        WorldDrawEntry* const entry = entity->model ? Common_util_82219FD8(entity, localPlayers, list) : nullptr;
         const Vec4 size = {butterfly.size, butterfly.size, butterfly.size, 0.0f};
-        *Common_util_82219FD8(entity, localPlayers, list)->frames =
-            Frame(size, Quat_Normalize(Quat_FromEuler(butterfly.angles)), butterfly.position);
+        *entry->frames = Frame(size, Quat_Normalize(Quat_FromEuler(butterfly.angles)), butterfly.position);
     }
     return nullptr;
 }

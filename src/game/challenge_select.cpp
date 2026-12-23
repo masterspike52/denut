@@ -110,8 +110,7 @@ void ChallengeSelect::vf5()
     }
 }
 
-// 0x8255E768. Fills the list from the autobegin list and looks the title up by its own text. The Xbox prints the
-// key with "%s_%ls" into 64 bytes; the texts are ASCII, narrowed one by one here.
+// 0x8255E768. Fills the list from the autobegin list and looks the title up by its own text.
 int32_t ChallengeSelect::OnInit(const void*)
 {
     XuiElementGetChildById(object, u"backButton", &backButton);
@@ -129,14 +128,11 @@ int32_t ChallengeSelect::OnInit(const void*)
     }
     Common_util_823B2130(list, list->itemCount);
 
-    std::string key = std::string(kTitleSection) + "_";
-    for (const char16_t* c = Common_util_82A257D0(titleText); *c; ++c)
-        key += static_cast<char>(*c);
-    if (key.size() > kKeySize - 1)
-        key.resize(kKeySize - 1);
-    auto caption = std::make_unique<char16_t[]>(kCaptionSize);
-    LocTextReader_Get(&locText, key.c_str(), caption.get(), kCaptionSize, 1);
-    Common_util_82A25780(titleText, caption.get());
+    char16_t caption[kCaptionSize] = {};
+    char key[kKeySize];
+    String_Printf(key, kKeySize, "%s_%ls", kTitleSection, Common_util_82A257D0(titleText));
+    LocTextReader_Get(&locText, key, caption, kCaptionSize, 1);
+    Common_util_82A25780(titleText, caption);
     return 1;
 }
 

@@ -7,7 +7,7 @@
 
 // The fields of the lobbies' net objects and of a level's multiplayer game object, with their descriptions.
 
-// vtable 0x821169E4, 1052 bytes on the Xbox: a lobby's descriptions, made into LobbyNetFields.
+// vtable 0x821169E4, 1052 bytes in the game: a lobby's descriptions, made into LobbyNetFields.
 struct LobbyNetFieldDescs : LiveNetFieldDescs
 {
     ~LobbyNetFieldDescs() override; // 0x8235B3E0; 0x8235B648 deletes
@@ -31,7 +31,7 @@ public:
 // The player object whose key the field holds takes the field's place as its player value.
 void LobbyUserIdField_vf3_helper(MultiplayerObject* lobby, NetField* field); // 0x823576F0
 
-// vtable 0x821169D8, 892 bytes on the Xbox: a lobby's fields. Its LobbyNetObject watches the first eight.
+// vtable 0x821169D8, 892 bytes in the game: a lobby's fields. Its LobbyNetObject watches the first eight.
 class LobbyNetFields : public NetObjectFields
 {
 public:
@@ -50,7 +50,7 @@ inline LobbyNetFields* LobbyFields(const MultiplayerObject* lobby)
     return static_cast<LobbyNetFields*>(lobby->fields);
 }
 
-// vtable 0x82142E78, 1516 bytes on the Xbox: the match's lobby's descriptions, with its settings.
+// vtable 0x82142E78, 1516 bytes in the game: the match's lobby's descriptions, with its settings.
 struct MatchLobbyNetFieldDescs : LobbyNetFieldDescs
 {
     ~MatchLobbyNetFieldDescs() override; // 0x824B8DA8; 0x824B90D8 deletes
@@ -74,7 +74,7 @@ public:
 };
 void FnTable82142E80_shared(MultiplayerObject* lobby, NetField* field, bool setLocally); // 0x824B18E0
 
-// vtable 0x82142E6C, 1184 bytes on the Xbox: the match's lobby's fields.
+// vtable 0x82142E6C, 1184 bytes in the game: the match's lobby's fields.
 class MatchLobbyNetFields : public LobbyNetFields
 {
 public:
@@ -94,7 +94,7 @@ inline MatchLobbyNetFields* MatchLobbyFields(const MultiplayerObject* lobby)
     return static_cast<MatchLobbyNetFields*>(lobby->fields);
 }
 
-// vtable 0x82142DC4, 1596 bytes on the Xbox: a level's multiplayer game's descriptions, made into LevelGameNetFields.
+// vtable 0x82142DC4, 1596 bytes in the game: a level's multiplayer game's descriptions, made into LevelGameNetFields.
 struct LevelGameNetFieldDescs : LiveNetFieldDescs
 {
     LevelGameNetFieldDescs();           // 0x824B7EC0
@@ -133,7 +133,7 @@ public:
 };
 void TeamScorerField_vf3_helper(MultiplayerObject* game, NetField* field); // 0x823D7090
 
-// vtable 0x82142BFC, 1156 bytes on the Xbox: a level's multiplayer game's fields.
+// vtable 0x82142BFC, 1156 bytes in the game: a level's multiplayer game's fields.
 class LevelGameNetFields : public NetObjectFields
 {
 public:

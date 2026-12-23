@@ -18,7 +18,7 @@ struct MultiPlayerLoading_Tip
     uint8_t wasShown = 0;   // 0x28, set once one was shown
 };
 
-// The MultiPlayerLoading_c scene (scene 96, vtable 0x8214E108), 304 bytes on the Xbox: the lobby's status, the game
+// The MultiPlayerLoading_c scene (scene 96, vtable 0x8214E108), 304 bytes in the game: the lobby's status, the game
 // info and tips while a game loads, and a series' scores on Y. Offsets are the Xbox's.
 struct MultiPlayerLoading_c : UIScene
 {
@@ -43,7 +43,7 @@ struct MultiPlayerLoading_c : UIScene
     int32_t tipPage = 0;                // 0xE8, the tips' page: 1 options, 2 and 3 the game's texts, 4 random tips
     uint8_t unkEC[4];
     uint64_t openTime = 0;        // 0xF0, the milliseconds it opened at
-    MultiPlayerLoading_Tip tip; // 0xF8, 48 bytes on the Xbox
+    MultiPlayerLoading_Tip tip; // 0xF8, 48 bytes in the game
     uint8_t showsSeriesResults = 0;       // 0x128, set while the series results are shown
     uint8_t unk129[7];
 };

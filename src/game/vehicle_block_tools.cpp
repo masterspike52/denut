@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <iterator>
 
-#include "core/frame_timer.h"
 #include "core/inline_array.h"
 #include "game/anim_player.h"
 #include "game/avatar_projectile.h"
@@ -1152,7 +1151,7 @@ int32_t vehicleBlockLiquidSquirter_Init(Object* object, const ObjCreateParams* c
     self->landSound = params->landSound;
     self->emptySound = params->emptySound;
     self->tankEffect = LocatorList_FindByName(&self->model->effects, "liquidTank");
-    self->tankInstance = self->tankEffect ? self->tankEffect->instance : nullptr; // the Xbox reads through a null one
+    self->tankInstance = self->tankEffect->instance; // through null without one
     return 1;
 }
 

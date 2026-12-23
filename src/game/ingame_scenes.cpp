@@ -348,8 +348,6 @@ void SharedVf3_util_helper_82553B78(int32_t points, const Vec4& position)
     {
         const uint32_t slot = App_50_Top(g_app->layoutStack)->playerSlots[i];
         const Profile* const player = Session_GetLocalPlayerInSlot(slot, false);
-        if (!player)
-            continue;
         const MultiPlayerCollectPointsParams params{position, points, static_cast<int32_t>(slot), {}};
         App_OpenScene(g_app, kCollectPointsScene, &params, static_cast<uint32_t>(player->padIndex), 0,
                       static_cast<uint32_t>(points), static_cast<uint32_t>(points), 0, 0);
@@ -611,7 +609,7 @@ void RegisterScene(const char16_t* name, int32_t (*create)(void* object, void** 
 }
 } // namespace
 
-// 0x825A3A00. The Xbox returns the last XuiScene class found; whether it was found is what's kept here.
+// 0x825A3A00. The original returns the last XuiScene class found itself, not only whether it was found.
 int32_t IngameAll_RegisterClasses()
 {
     RegisterScene(u"IngameAll", IngameAll_CreateInstance, g_ingameAllClass, g_ingameAllBaseClass);

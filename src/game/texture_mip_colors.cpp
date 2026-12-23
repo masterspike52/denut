@@ -75,7 +75,7 @@ void FillBlocks(uint8_t* data, const uint8_t* block, uint32_t blockSize, uint32_
     }
 }
 
-// 0x82BC4D80. Fills blocks of the format, big-endian as the Xbox keeps them, with a level's colour.
+// 0x82BC4D80. Fills blocks of the format, big-endian as the GPU reads them, with a level's colour.
 void TextureResource_shared(uint8_t* data, uint32_t format, uint32_t columns, uint32_t rows, uint32_t rowPitch,
                             uint32_t level)
 {

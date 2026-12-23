@@ -250,8 +250,7 @@ void EntityAvatarCPUGamePlayCreatorLocator_Slot6(Entity* entity, GameWorld* worl
     avatar_Slot6(entity, world);
 }
 
-// 0x82402910. When it goes itself the Xbox hands Common_util_82384340 its wantedVehicle's address rather than the
-// vehicle.
+// 0x82402910
 void EntityAvatarCPUGamePlayCreatorLocator_HandleMessage(Object* object, void* message)
 {
     Entity* const entity = AsEntity(object);
@@ -279,8 +278,9 @@ void EntityAvatarCPUGamePlayCreatorLocator_HandleMessage(Object* object, void* m
         }
         else if (removed.object == object)
         {
+            // Passes the address of wantedVehicle rather than the vehicle.
             if (own.wantedVehicle && !own.wantedVehicle->removalLink.prev)
-                Common_util_82384340(own.wantedVehicle, 0);
+                Common_util_82384340(reinterpret_cast<Entity*>(&own.wantedVehicle), 0);
             if (own.shapePhantom)
             {
                 FreePhantom(removed.world, own.shapePhantom);

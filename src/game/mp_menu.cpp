@@ -45,17 +45,14 @@ constexpr int32_t kConnected = 5;
 constexpr int32_t kPushSound = 6;
 } // namespace
 
-// 0x8256CBF8. The Xbox prints the name with "%s_%ls" into 64 bytes; the keys are ASCII, narrowed one by one here.
+// 0x8256CBF8
 const char16_t* MultiPlayerMenu_c_GetMenuText(UIManager_B4* menu, const char16_t* key, uint8_t unk)
 {
-    std::string name = std::string(kMenuSection) + "_";
-    for (const char16_t* c = key; *c; ++c)
-        name += static_cast<char>(*c);
-    if (name.size() > kKeySize - 1)
-        name.resize(kKeySize - 1);
-    if (!LocTextReader_Get(&menu->texts, name.c_str(), menu->menuText, 0x100, unk))
+    char name[kKeySize];
+    String_Printf(name, sizeof(name), "%s_%ls", kMenuSection, key);
+    if (!LocTextReader_Get(&menu->texts, name, menu->menuText, 0x100, unk))
     {
-        const std::string prefixed = "frontend__" + name;
+        const std::string prefixed = std::string("frontend__") + name;
         LocTextReader_Get(&g_liveChallengeText, prefixed.c_str(), menu->menuText, 0x100, unk);
     }
     return menu->menuText;
@@ -124,7 +121,7 @@ bool Group8256DB38_8256DD90(void* menu, Profile*)
     return true;
 }
 
-// 0x8256FDE8. Mode 2 hides the friends list twice, as the Xbox does.
+// 0x8256FDE8. Mode 2 hides the friends list twice.
 void MultiPlayerMenu_c_SetPartyListMode(UIManager_B4* menu, uint32_t mode)
 {
     void* const focus = XuiElementGetUserFocus(menu->userIndex);
@@ -215,7 +212,7 @@ bool HasAsset(const AssetIdList* list, AssetId id)
     return false;
 }
 
-// What FrontEnd_util hands each slot load, 8 bytes on the Xbox.
+// What FrontEnd_util hands each slot load, 8 bytes in the game.
 struct SeriesSlotRequest
 {
     uint32_t slot;    // 0x00, the slot
@@ -425,7 +422,7 @@ void MultiPlayerMenu_DeserializeSeriesSlot(Profile* profile, BitStream* stream, 
     slot->wasRead = 1;
 }
 
-// 0x8257B1D8. Each list is walked once, so no two random entries draw the same challenge; the Xbox traps when one
+// 0x8257B1D8. Each list is walked once, so no two random entries draw the same challenge; it traps when one
 // runs out.
 void Group8257B1D8(UIManager_B4_318* menu)
 {

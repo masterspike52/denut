@@ -5,13 +5,13 @@
 #include <cstdint>
 #include <deque>
 #include <map>
-#include <mutex>
 #include <string>
 #include <vector>
 
 #include "core/asset_id.h"
 #include "core/caff.h"
 #include "game/audio_main.h"
+#include "libraries/xam.h"
 
 // The R1 audio engine: the game's layer over XACT and XAudio.
 
@@ -68,7 +68,7 @@ struct AudioCueParamDesc
 };
 static_assert(sizeof(AudioCueParamDesc) == 0x10);
 
-// A point of a cue's distance volume curve; 8 bytes on the Xbox.
+// A point of a cue's distance volume curve; 8 bytes in the game.
 struct AudioCuePair
 {
     float distance; // 0x00, the distance
@@ -109,7 +109,7 @@ struct AudioCueDesc
 };
 static_assert(sizeof(AudioCueDesc) == 0xB4);
 
-// The cue AudioSystem_c::vf6 adds, outside any soundbank; 0xAC bytes on the Xbox.
+// The cue AudioSystem_c::vf6 adds, outside any soundbank; 0xAC bytes in the game.
 struct AudioCueDesc2
 {
     const char* name;              // 0x00, the cue's name, hashed for its id
@@ -139,7 +139,7 @@ struct AudioCueDesc2
     float filterScale;                 // 0xA8
 };
 
-// A cue parameter as AudioCueInfo_c keeps it; 40 bytes on the Xbox.
+// A cue parameter as AudioCueInfo_c keeps it; 40 bytes in the game.
 struct AudioCueParam
 {
     std::string category; // 0x00, the name
@@ -148,8 +148,8 @@ struct AudioCueParam
     float fadeOutTime;    // 0x24
 };
 
-// vtable 0x820B0E20; 0x2C0 bytes on the Xbox. A cue, by id in AudioSystem_c::cues.
-// Each constructor leaves some members unset on the Xbox; here they start at 0.
+// vtable 0x820B0E20; 0x2C0 bytes in the game. A cue, by id in AudioSystem_c::cues.
+// Each constructor leaves some members unset in the game; they are given as 0.
 class AudioCueInfo_c
 {
 public:
@@ -204,7 +204,7 @@ struct AudioSoundbankDesc
 };
 static_assert(sizeof(AudioSoundbankDesc) == 0x18);
 
-// 0x2C bytes on the Xbox, no vtable. Holds a copy of the soundbank data XACT plays from.
+// 0x2C bytes in the game, no vtable. Holds a copy of the soundbank data XACT plays from.
 class AudioSoundbank_c
 {
 public:
@@ -252,7 +252,7 @@ public:
     virtual ~AudioPathListenerInterface() = default; // 0x82B631A0, the deleting destructor
 };
 
-// vtable 0x82005280; 0x200 bytes on the Xbox. R1_Audio_util_82222610 makes the one instance.
+// vtable 0x82005280; 0x200 bytes in the game. R1_Audio_util_82222610 makes the one instance.
 class AudioSystem_c : public AudioSystemInterface
 {
 public:
@@ -325,7 +325,7 @@ public:
     std::vector<AudioSoundbank_c*>* soundbanks = nullptr; // 0x64, R1_Audio_GetSoundbankVector's object
     AudioCategoryManager_c* categoryManager = nullptr;   // 0x68, R1_Audio_util_82272818's object
     AudioWorkspaceManager_c* workspaceManager = nullptr; // 0x6C
-    std::recursive_mutex notificationLock;               // 0x70, an RTL_CRITICAL_SECTION on the Xbox
+    XCriticalSection notificationLock;                   // 0x70, held around notifications
     AudioNotificationLink notifications;                 // 0x8C, the XACT notifications waiting for NotificationTick
     float channelAzimuths[13] = {};                      // 0x94, angles in radians set by the constructor
     uint8_t x3dAudioHandle[0x14] = {};                   // 0xC8, the X3DAudio handle
@@ -379,7 +379,7 @@ public:
     uint8_t zeroesCentre = 0;        // 0x1FC
 };
 
-// vtable 0x82003DF8; 0x9C bytes on the Xbox. The Xbox warns on every unknown workspace id.
+// vtable 0x82003DF8; 0x9C bytes in the game. The Xbox warns on every unknown workspace id.
 class AudioWorkspaceManager_c : public AudioWorkspaceManagerInterface
 {
 public:
@@ -466,7 +466,7 @@ public:
     virtual void* vf5(uint32_t size) = 0; // allocates
 };
 
-// An effect parameter's range and default; vtable 0x820B97C0, 0x14 bytes on the Xbox.
+// An effect parameter's range and default; vtable 0x820B97C0, 0x14 bytes in the game.
 class AudioDSPEffectParam_c
 {
 public:
@@ -486,7 +486,7 @@ void R1_Audio_AudioDSPEffectParam_c_Update(AudioDSPEffectParam_c* param, IXAudio
 void R1_Audio_AudioDSPEffectParam_c_Update_thunk(AudioDSPEffectParam_c* param, IXAudioSubmixVoice* voice,
                                                  uint32_t effect, uint32_t index);           // 0x82B6CFD0
 
-// An effect XAudio runs on a voice, and its parameters; vtable 0x820B9198, 0x18 bytes on the Xbox.
+// An effect XAudio runs on a voice, and its parameters; vtable 0x820B9198, 0x18 bytes in the game.
 class AudioDSPEffect_c
 {
 public:
@@ -648,7 +648,7 @@ int32_t Unreferenced_82B6AE98(void* info, uint32_t* size); // 0x82B6AE98, info i
 int32_t AudioPeakMeter_Create(const XAudioEffectCreateInfo* info, XAudioEffectAllocator* allocator,
                              void** effect);                                      // 0x82B6B1A8
 
-// A chain of effects the DSP manager made for a voice; 0x14 bytes on the Xbox.
+// A chain of effects the DSP manager made for a voice; 0x14 bytes in the game.
 struct AudioDSPManager_c_60
 {
     int32_t id;                        // 0x00, its id
@@ -691,7 +691,7 @@ public:
     virtual ~AudioDSPManagerInterface() = default; // 0x82B5EE00, slot 6: the deleting destructor
 };
 
-// A workspace's effects, effect chains and reverb voices; vtable 0x820B6158, 0x8C8 bytes on the Xbox.
+// A workspace's effects, effect chains and reverb voices; vtable 0x820B6158, 0x8C8 bytes in the game.
 class AudioDSPManager_c : public AudioDSPManagerInterface
 {
 public:
@@ -744,7 +744,7 @@ extern const XAudioVoiceEffectChain kReverbVoiceEffectChain; // 0x820B5820
 extern const uint8_t kReverbEffectIndex;
 const XAudioVoiceEffectChain* R1_Audio_AudioSubmixVoiceReverb_c_Create_helper(const AudioDSPManager_c* manager); // 0x82B5EE80
 
-// What AudioOcclusionQueue queues: a cluster's entry; 0x50 bytes on the Xbox.
+// What AudioOcclusionQueue queues: a cluster's entry; 0x50 bytes in the game.
 struct AudioOcclusionQuery
 {
     float listenerPosition[3] = {}; // 0x00, the listener's position
@@ -909,7 +909,7 @@ struct AudioSpecialEffectSpeaker
     float volume;      // 0x0C, the volume now
 };
 
-// A special effect on a mono voice's speakers; vtable 0x820B97AC, 0x7C bytes on the Xbox.
+// A special effect on a mono voice's speakers; vtable 0x820B97AC, 0x7C bytes in the game.
 class AudioSpecialEffect
 {
 public:
@@ -929,7 +929,7 @@ public:
     float speakerAngles[6];                // 0x64, the speaker angles, then 360
 };
 
-// A sound passing from one side to the other; vtable 0x820B991C, 0x7C bytes on the Xbox.
+// A sound passing from one side to the other; vtable 0x820B991C, 0x7C bytes in the game.
 class AudioSpecialEffectLinePass_c : public AudioSpecialEffect
 {
 public:
@@ -940,7 +940,7 @@ public:
     void vf3(XAudioChannelMapEntry* entries) override;                     // 0x82B6D1B0
 };
 
-// A sound from one speaker; vtable 0x820B9AF4, 0x80 bytes on the Xbox.
+// A sound from one speaker; vtable 0x820B9AF4, 0x80 bytes in the game.
 class AudioSpecialEffectUseSpeaker_c : public AudioSpecialEffect
 {
 public:
@@ -961,7 +961,7 @@ struct AudioSubmixVoice_c_638
 };
 
 // The base of submix voices: an XAudio submix voice and its channel maps; vtable 0x820B94C0.
-// Slots 1 to 20, 23 and 24 are pure on the Xbox; here they default to what most voices do.
+// Slots 1 to 20, 23 and 24 are pure in the game; the bodies given are what most voices do.
 class AudioSubmixVoice_c
 {
 public:
@@ -1035,7 +1035,7 @@ void R1_Audio_ReverbVoice_SetOwner(AudioSubmixVoice_c* voice, int32_t owner);   
 void R1_Audio_ReverbVoice_ClearOwner(AudioSubmixVoice_c* voice);                   // 0x82B6BC00
 uint8_t GetU8_678(const AudioSubmixVoice_c* voice);                                // 0x82B6BBE8
 
-// A submix voice with a volume, a reverb send and a fading filter; vtable 0x82004920, 0x6A8 bytes on the Xbox.
+// A submix voice with a volume, a reverb send and a fading filter; vtable 0x82004920, 0x6A8 bytes in the game.
 class AudioSubmixVoiceVolume_c : public AudioSubmixVoice_c
 {
 public:
@@ -1085,7 +1085,7 @@ public:
     float lastVolume = 1.0f;  // 0x688, the volume before
 };
 
-// A submix voice X3DAudio positions; vtable 0x820B9B98, 0x6A4 bytes on the Xbox.
+// A submix voice X3DAudio positions; vtable 0x820B9B98, 0x6A4 bytes in the game.
 class AudioSubmixVoice3d_c : public AudioSubmixVoice_c
 {
 public:
@@ -1122,7 +1122,7 @@ public:
 X3DAudioListener* Class82005668_util(AudioListenerManager_c* manager, int32_t listener); // 0x82203260
 int32_t R1_Audio_AudioSubmixVoice3d_c_Update_helper(const AudioListenerManager_c* manager, uint32_t index); // 0x8223A5D0
 
-// A 3d voice the sounds near each other share; vtable 0x820047E8, 0x734 bytes on the Xbox.
+// A 3d voice the sounds near each other share; vtable 0x820047E8, 0x734 bytes in the game.
 class AudioCluster_c : public AudioSubmixVoice3d_c
 {
 public:
@@ -1154,7 +1154,7 @@ public:
 
 void R1_Audio_AudioCluster_c_Update_helper(AudioCluster_c* cluster); // 0x82207170
 
-// A reverb voice: two XAudio reverbs it crossfades between; vtable 0x820048B8, 0xB4C bytes on the Xbox.
+// A reverb voice: two XAudio reverbs it crossfades between; vtable 0x820048B8, 0xB4C bytes in the game.
 class AudioSubmixVoiceReverb_c : public AudioSubmixVoice_c
 {
 public:
@@ -1196,7 +1196,7 @@ public:
     float fadeStep = 0.0f;                           // 0xB48, the fade's step
 };
 
-// A workspace's submix voices and clusters; vtable 0x820B6C48, 0x1F0 bytes on the Xbox.
+// A workspace's submix voices and clusters; vtable 0x820B6C48, 0x1F0 bytes in the game.
 class AudioSubmixVoiceManager_c
 {
 public:
@@ -1222,7 +1222,7 @@ struct AudioWorkspaceSound
     void* handle;   // 0x04, the cue handle
 };
 
-// A workspace; 0x88 bytes on the Xbox. R1_Audio_AudioWorkspace_c_AudioWorkspace_c builds it.
+// A workspace; 0x88 bytes in the game. R1_Audio_AudioWorkspace_c_AudioWorkspace_c builds it.
 struct AudioWorkspace_c
 {
     AudioSystem_c* system;                    // 0x00, the system its warnings go to
@@ -1244,7 +1244,7 @@ struct AudioWorkspace_c
     uint8_t updatesManagers;                  // 0x85, vf17 updates its managers while set
 };
 
-// A listener; vtable 0x820B7C44, 0xA4 bytes on the Xbox.
+// A listener; vtable 0x820B7C44, 0xA4 bytes in the game.
 class AudioListener
 {
 public:
@@ -1270,7 +1270,7 @@ public:
     uint8_t hasMoved;              // 0xA2, moved or turned at the last update
 };
 
-// vtable 0x8200383C; 0xA0 bytes on the Xbox. The listeners by id.
+// vtable 0x8200383C; 0xA0 bytes in the game. The listeners by id.
 class AudioListenerManager_c : public AudioPathListenerInterface
 {
 public:
@@ -1304,7 +1304,7 @@ struct AudioPathNodeDesc
     float variableValue; // 0x0C
 };
 
-// What AudioPathManager_c's vf3 to vf5 gather for CreateAvailablePaths: 0x14, 8 and 0x20 bytes on the Xbox.
+// What AudioPathManager_c's vf3 to vf5 gather for CreateAvailablePaths: 0x14, 8 and 0x20 bytes in the game.
 struct AudioPathNodeInfo
 {
     float position[3];   // 0x00
@@ -1324,7 +1324,7 @@ struct AudioPathGroupInfo
     int32_t secondEndKind; // 0x1C, its kind; -1 until vf5 sets the second end
 };
 
-// A path of positions that sets a value; vtable 0x820B7D64, 0x100 bytes on the Xbox.
+// A path of positions that sets a value; vtable 0x820B7D64, 0x100 bytes in the game.
 class AudioPath_c
 {
 public:
@@ -1359,7 +1359,7 @@ bool R1_Audio_AudioPath_c_IsUnreferenced(const AudioPath_c* path);              
 void R1_Audio_AudioPath_c_MarkForDelete(AudioPath_c* path);                                // 0x82B67168
 void R1_Audio_AudioPath_c_AddNode(AudioPath_c* path, const float* position, float value);  // 0x82B680E8
 
-// vtable 0x82003438; 0x24C bytes on the Xbox. The Xbox warns on unknown path ids and null entries.
+// vtable 0x82003438; 0x24C bytes in the game. The Xbox warns on unknown path ids and null entries.
 class AudioPathManager_c : public AudioPathListenerInterface
 {
 public:
@@ -1391,7 +1391,7 @@ void R1_Audio_AudioPathManager_c_ProcessPath(AudioPathManager_c* manager, int32_
                                              std::vector<AudioPathLinkInfo*>* links,
                                              const AudioPathGroupInfo* ends); // 0x82B654B0
 
-// One duck on a category: its volume goes from startVolume to targetVolume over duration seconds. 24 bytes on the Xbox.
+// One duck on a category: its volume goes from startVolume to targetVolume over duration seconds. 24 bytes in the game.
 struct AudioCategoryDuck
 {
     uint32_t id;            // 0x00, the id AudioCategoryManager_c's vf1 and vf2 return
@@ -1402,7 +1402,7 @@ struct AudioCategoryDuck
     uint8_t pausesWhenDone; // 0x14, pause the category once the duck is done
 };
 
-// vtable 0x820B0580; 0x88 bytes on the Xbox. A category's fade and ducks.
+// vtable 0x820B0580; 0x88 bytes in the game. A category's fade and ducks.
 class AudioCategoryEntry_c
 {
 public:
@@ -1420,7 +1420,7 @@ public:
     std::vector<AudioCategoryDuck> ducks; // 0x38
 };
 
-// vtable 0x820B0564; 0x98 bytes on the Xbox. Fades and ducks XACT's categories by name.
+// vtable 0x820B0564; 0x98 bytes in the game. Fades and ducks XACT's categories by name.
 class AudioCategoryManager_c
 {
 public:
@@ -1449,7 +1449,7 @@ struct AudioWavebankDesc
 };
 static_assert(sizeof(AudioWavebankDesc) == 0x10);
 
-// vtable 0x820B73DC; 0xA0 bytes on the Xbox. state is the state: 0 to open, 1 error, 2 opening, 3 open,
+// vtable 0x820B73DC; 0xA0 bytes in the game. state is the state: 0 to open, 1 error, 2 opening, 3 open,
 // 4 reading, 5 preparing, 6 ready and 7 unloading.
 class AudioWavebank_c
 {
@@ -1478,7 +1478,7 @@ public:
     std::string unk84;             // 0x84
 };
 
-// vtable 0x820B263C; 0x54 bytes on the Xbox.
+// vtable 0x820B263C; 0x54 bytes in the game.
 class AudioWavebankManager_c : public AudioWavebankManagerInterface
 {
 public:

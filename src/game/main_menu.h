@@ -5,7 +5,7 @@
 #include "game/app.h"
 #include "game/localization.h"
 
-// The MainMenu scene (scene 76, vtable 0x8214D970), 288 bytes on the Xbox: the frontend's main menu. Offsets are
+// The MainMenu scene (scene 76, vtable 0x8214D970), 288 bytes in the game: the frontend's main menu. Offsets are
 // the Xbox's.
 struct MainMenu : UIScene
 {
@@ -39,7 +39,7 @@ struct MainMenu : UIScene
     uint8_t unk118[8];
 };
 
-// The MainMenuMultiPlayer_c scene (scene 83, vtable 0x8214DA50), 272 bytes on the Xbox: picks contest or co-op
+// The MainMenuMultiPlayer_c scene (scene 83, vtable 0x8214DA50), 272 bytes in the game: picks contest or co-op
 // before the multiplayer frontend. Offsets are the Xbox's.
 struct MainMenuMultiPlayer_c : UIScene
 {

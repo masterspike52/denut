@@ -60,17 +60,16 @@ PlayerNetObject::PlayerNetObject(MultiplayerSession* party, Profile* profile, bo
     Common_shared_82693788(this);
 }
 
-// 0x82692BD8. Without the owner's peer the Xbox hands the profile maker a null address; the port gives zeros.
+// 0x82692BD8. Without the owner's peer the profile maker gets a null address.
 PlayerNetObject::PlayerNetObject(const RemoteObjectParams* params) : MultiplayerObject(params)
 {
-    ProfileCreateArg address{};
-    if (const NetPeer* const peer = Network_FindPeer(static_cast<uint32_t>(this->fields->owner->peerId)))
-        std::memcpy(&address, &peer->xnAddress, sizeof(address));
+    const NetPeer* const peer = Network_FindPeer(static_cast<uint32_t>(this->fields->owner->peerId));
+    const auto* const address = peer ? reinterpret_cast<const ProfileCreateArg*>(&peer->xnAddress) : nullptr;
     PlayerNetFields* const fields = Fields();
     uint64_t xuid;
     fields->xuid()->vf15(&xuid);
     const auto user = static_cast<uint8_t>(fields->userIndex()->vf14());
-    profile = FnTable821007C8_util_826C9028(Common_util_82693270(this), &xuid, user, &address);
+    profile = FnTable821007C8_util_826C9028(Common_util_82693270(this), &xuid, user, address);
     profile->remoteHasGamercard = static_cast<uint8_t>(fields->hasGamercard()->vf14());
     Common_shared_82693788(this);
 }

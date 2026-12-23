@@ -295,7 +295,7 @@ int32_t MultiPlayerLoading_c::vf13(void*, int32_t key, uint8_t user)
     return UsesStr_mpmenus_wouldyouliketocancelthisgame(lobbyList, key, user) ? 1 : 0;
 }
 
-// 0x82568E80. Compared in 32 bits, as the Xbox does.
+// 0x82568E80. Compares in 32 bits.
 bool MultiPlayerLoading_IsMinTimeElapsed(const MultiPlayerLoading_Tip* tip)
 {
     const auto now = static_cast<uint32_t>(NowMs());

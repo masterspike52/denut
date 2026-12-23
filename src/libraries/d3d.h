@@ -230,10 +230,10 @@ void D3DDevice_Resolve(D3DDevice* device, uint32_t flags, const void* sourceRect
                        const void* parameters); // 0x821FC7A0
 void D3DDevice_Swap_822554F8(D3DDevice* device, void* frontBuffer, const void* parameters); // 0x822554F8
 void Common_util_82258778(D3DDevice* device, int32_t unk);                                // 0x82258778
-// BeginTiling (reNut's renut_gpu_funcs.toml): stores the tiles, clears them unless asked not to, starts tiling.
+// BeginTiling: stores the tiles, clears them unless asked not to, starts tiling.
 void Game_util_helper_82246798(D3DDevice* device, uint32_t tileCount, const D3DRect* tiles,
                                const Vec4* clearColor); // 0x82246798
-// EndTiling (reNut's renut_gpu_funcs.toml): resolves the tiles into the texture and ends tiling.
+// EndTiling: resolves the tiles into the texture and ends tiling.
 void LoadingScreen_util_helper(D3DDevice* device, D3DTexture* texture, const Vec4* clearColor); // 0x821E17C0
 void D3DDevice_SetPredication(D3DDevice* device, uint32_t mask); // 0x821F9A48
 // Given two mask bits per screen tile before each tile's draws, then 0 once they're done.

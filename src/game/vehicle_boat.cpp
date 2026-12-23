@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "core/frame_timer.h"
 #include "core/inline_array.h"
 #include "game/actuator.h"
 #include "game/entity_math.h"
@@ -69,7 +68,7 @@ Vec4 Sandwich(const Vec4& q, const Vec4& v)
     return QuatMul(q, QuatMul(Vec4{v.x, v.y, v.z, 0.0f}, Vec4{-q.x, -q.y, -q.z, q.w}));
 }
 
-// 2((w*w - 0.5)v + (q.v)q + w(q x v)): v turned by q too, as the Xbox inlines Havok's.
+// 2((w*w - 0.5)v + (q.v)q + w(q x v)): v turned by q too, Havok's, inlined.
 Vec4 RotateDir(const Vec4& q, const Vec4& v)
 {
     const Vec4 r = Add(Scale(Cross(q, v), q.w), Add(Scale(q, Dot3(q, v)), Scale(v, q.w * q.w - 0.5f)));
@@ -170,7 +169,7 @@ VehicleBoat1068::VehicleBoat1068(Entity* vehicle)
     NamedAssets_Find("fxBlobsVehicleWake", &wakeEffect);
 }
 
-// 0x825DC698. The listener is left to vf3; the Xbox frees the boat here too.
+// 0x825DC698, whose deleting form also frees the boat. The listener is left to vf3.
 VehicleBoat1068::~VehicleBoat1068()
 {
     unk134 = 0;
@@ -335,8 +334,7 @@ void VehicleBoat1068::vf7(float deltaTime)
     const Entity_18E8_08* const driver = Driver(vehicle);
     VehicleBoatListener* const listener = this->listener;
 
-    constexpr float kShortestStep = 0.0001f; // a 30th on the Xbox, where no frame is shorter
-    surfacingRate = (submergedVolume - listener->submergedVolume) / std::max(deltaTime, kShortestStep);
+    surfacingRate = (submergedVolume - listener->submergedVolume) / std::max(deltaTime, 0.033333335f);
     submergedVolume = listener->submergedVolume;
     listener->throttle = throttle;
     listener->steeringAngle = steeringAngle;
@@ -436,7 +434,7 @@ float VehicleBoat1068::vf9(int32_t, const Vec4* a, const Vec4* b, const Vec4* c,
     return throttle;
 }
 
-// 0x82266748. The Xbox measures the zeroed up as well, which never passes its 0.001.
+// 0x82266748. The game measures the zeroed up as well, which never passes its 0.001.
 void Class82003548_vf9_helper_82266748(const Vec4* v, Vec4* up, Vec4* level, Vec4* out)
 {
     const Vec4 whole = *v;
@@ -674,8 +672,7 @@ void DataRef_helper_825DDB08(VehicleBoatListener* listener, void* body, const Ma
     if (!row)
         return;
 
-    listener->smoothedSpeed +=
-        (speed * kMilesPerHour - listener->smoothedSpeed) * Frame_ShareOver(0.1f, deltaTime, kXboxStepRate);
+    listener->smoothedSpeed = speed * kMilesPerHour * 0.1f + listener->smoothedSpeed * 0.9f;
     float turn = Math_Remap(listener->smoothedSpeed, row->lowTurnSpeed, row->highTurnSpeed, row->lowSpeedTurn, row->highSpeedTurn) * listener->steeringAngle;
     if (flat * kMilesPerHour < 8.0f || (listener->propulsion == 2 && listener->wheelsTouch))
         listener->turnStrength = std::max(listener->turnStrength - deltaTime, listener->throttle);

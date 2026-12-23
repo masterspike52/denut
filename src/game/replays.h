@@ -17,7 +17,7 @@ struct Replays_Album;
 struct Replays_Friends;
 struct Replays_Upload;
 
-// One slot of the replay album list, 324 bytes on the Xbox; offsets in comments are the Xbox's.
+// One slot of the replay album list, 324 bytes in the game; offsets in comments are the Xbox's.
 struct ReplayAlbumItem
 {
     int32_t entry;          // 0x00, the album entry, -1 for an empty slot
@@ -38,7 +38,7 @@ struct ReplayAlbumItem
     int32_t thumbnailLoadState; // 0x140, its thumbnail data's load, the same
 };
 
-// The "Replays_Album" list (vtable 0x82157ED0), 96 bytes on the Xbox: a page of 6 slots at a time.
+// The "Replays_Album" list (vtable 0x82157ED0), 96 bytes in the game: a page of 6 slots at a time.
 struct Replays_Album : XuiClassList
 {
     Replays_Album();           // 0x8259CF10
@@ -66,7 +66,7 @@ struct Replays_Album : XuiClassList
     void* replayAsset = nullptr; // 0x5C, the replay asset it loaded
 };
 
-// One item of the friends' replays list, 56 bytes on the Xbox; offsets in comments are the Xbox's.
+// One item of the friends' replays list, 56 bytes in the game; offsets in comments are the Xbox's.
 struct ReplayFriendsItem
 {
     int32_t entry = -1;            // 0x00, the listing entry, -1 for none
@@ -80,7 +80,7 @@ struct ReplayFriendsItem
     uint64_t senderXuid = 0;         // 0x30, the sender's XUID
 };
 
-// The "Replays_Friends" list (vtable 0x82157F48), 132 bytes on the Xbox: the replays friends sent, 3 at a time.
+// The "Replays_Friends" list (vtable 0x82157F48), 132 bytes in the game: the replays friends sent, 3 at a time.
 struct Replays_Friends : XuiClassList
 {
     Replays_Friends();           // 0x8259DD28
@@ -117,7 +117,7 @@ struct Replays_Friends : XuiClassList
     void* corruptTexture;             // 0x80, the "photosandvideostex_corrupt" texture asset
 };
 
-// The "Replays_Upload" list (vtable 0x82157FA8), 96 bytes on the Xbox: the friends a replay can be sent to.
+// The "Replays_Upload" list (vtable 0x82157FA8), 96 bytes in the game: the friends a replay can be sent to.
 struct Replays_Upload : XuiClassList
 {
     Replays_Upload(); // inlined into Replays_Upload_CreateInstance
@@ -136,7 +136,7 @@ struct Replays_Upload : XuiClassList
     LocTextReader locText;             // 0x3C, "frontend_loctext"'s "frontend" section
 };
 
-// The replay album scene (scene 31, vtable 0x82157E70), 1088 bytes on the Xbox; offsets in comments are the Xbox's.
+// The replay album scene (scene 31, vtable 0x82157E70), 1088 bytes in the game; offsets in comments are the Xbox's.
 struct Replays : UIScene
 {
     Replays();           // 0x825993A8

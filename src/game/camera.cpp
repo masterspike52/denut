@@ -636,11 +636,11 @@ bool Viewport_GetSplitScreenRect(uint32_t viewport, float* left, float* right, f
 // 0x821D7CA0. The viewport's rectangle in display pixels, kept within the texture's top level.
 void Viewport_GetSplitScreenPixelRect(uint32_t viewport, D3DRect* rect, D3DTexture* texture)
 {
-    // The Xbox leaves the edges unset for a viewport the layout hasn't got.
-    float left = 0.0f;
-    float right = 0.0f;
-    float top = 0.0f;
-    float bottom = 0.0f;
+    // The edges stay unset for a viewport the layout hasn't got.
+    float left;
+    float right;
+    float top;
+    float bottom;
     Viewport_GetSplitScreenRect(viewport, &left, &right, &top, &bottom);
 
     const float width = static_cast<float>(static_cast<int32_t>(g_displaySettings.width));

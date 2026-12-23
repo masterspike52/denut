@@ -24,7 +24,7 @@ struct EntityAudioPoint10;
 class MrPatchAction final : public HavokArrayAction
 {
 public:
-    MrPatchAction(const std::vector<void*>& bodies, int32_t bearsWeight); // inlined on the Xbox
+    MrPatchAction(const std::vector<void*>& bodies, int32_t bearsWeight); // inlined in 0x8240BBD0
     static void operator delete(void* p, std::size_t size); // the deleting destructor is 0x8240A6C0
     void ApplyAction(const HavokStepInfo* step) override;   // 0x8240CB20
 

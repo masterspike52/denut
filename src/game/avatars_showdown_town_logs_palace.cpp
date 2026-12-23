@@ -1,6 +1,5 @@
 #include "game/avatars_showdown_town_logs_palace.h"
 
-#include "assets/d3d_texture.h"
 #include "core/caff.h"
 #include "core/io/file_manager.h"
 #include "core/memory.h"
@@ -112,7 +111,7 @@ void AddShapeEntry(GameWorld* world)
         ++shape;
     if (shape >= world->levelShapes.end)
         return;
-    Vec4 position{}; // left as it was on the Xbox for a type past the polygon's
+    Vec4 position; // left unset for a type past the polygon's
     if (shape->type <= kLevelShapePolygon)
         position = shape->center;
     position.y += 1.5f;
@@ -353,8 +352,8 @@ bool EntityAvatarShowDownTownLOGsPalace_shared(Entity* entity)
         Common_util_82384340(own.stageObject, 0);
         own.stageObject = nullptr;
     }
-    // Once all are done the Xbox reads an asset id past stages, which is isObjectIndicatorShown.
-    if (FourthIsTaken(own) || own.stage >= kObjects)
+    // Once all are done this reads an asset id past stages, which is isObjectIndicatorShown in the game.
+    if (FourthIsTaken(own))
         return false;
     auto* const params = static_cast<AvatarParams*>(Asset_AllocCopy(&own.stages[own.stage].objectAsset));
     if (!params)

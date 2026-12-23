@@ -1,11 +1,8 @@
 #include "game/loading_screen.h"
 
 #include <algorithm>
-#include <chrono>
-#include <future>
 
 #include "core/notify.h"
-#include "core/thread_registry.h"
 #include "game/app.h"
 #include "game/audio.h"
 #include "game/font_renderer.h"
@@ -17,7 +14,7 @@
 #include "game/transitions.h"
 #include "libraries/d3d.h"
 #include "libraries/font_cache.h"
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 int32_t g_backgroundSkipsColourClear; // 0x82E180D4
 int32_t g_keepAliveBlockCount;        // 0x82E180E8
@@ -58,19 +55,6 @@ bool LoadingScreen_ShouldPump()
     return g_transitionIsLoading || g_frameCountdown > 0;
 }
 
-void LoadingScreen_RunBeside(const std::function<void()>& work)
-{
-    const bool isMainThread = ThreadRegistry_GetSlot(platform::CurrentThreadId()) == 0;
-    if (!isMainThread || g_isKeepAliveRunning || !g_loadingScreenReady || !LoadingScreen_ShouldPump())
-    {
-        work();
-        return;
-    }
-    const std::future<void> done = std::async(std::launch::async, work);
-    while (done.wait_for(std::chrono::milliseconds(1)) != std::future_status::ready)
-        LoadingScreen_KeepAlive();
-}
-
 // 0x8220B5E8
 void LoadingScreen_KeepAlive()
 {
@@ -91,7 +75,7 @@ void LoadingScreen_KeepAlive()
 
     if (LoadingScreen_ShouldPump() && !g_isStartingTransition && !g_isUpdatingTransitions && !g_isLoadingPumping && !g_keepAliveBlockCount)
     {
-        const uint32_t now = platform::TickCount();
+        const uint32_t now = GetTickCount();
         const uint32_t elapsed = now - static_cast<uint32_t>(g_lastLoadingPumpTime);
         if (elapsed >= kKeepAliveIntervalMs)
         {
@@ -125,7 +109,7 @@ void LoadingScreen_KeepAlive()
                 g_lastLoadingPumpTime = static_cast<int32_t>(now);
             }
 
-            platform::YieldThread();
+            SwitchToThread();
             g_isLoadingPumping = 0;
         }
     }

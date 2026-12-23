@@ -719,7 +719,7 @@ bool Group8221A350_824EB430(Challenges* garage, Profile* player, const AssetId* 
 void UsesStr_skip_to_workshop_helper(Challenges* garage, Profile* player, const AssetId* id)
 {
     ChallengesSlot& slot = Slot(garage, player);
-    const Vec4 position{}; // the Xbox passes whatever v77 holds
+    const Vec4 position{}; // v77, which nothing sets
     VehicleSpawner spawn(garage->world, &position, nullptr);
     spawn.player = player;
     Entity* const vehicle = FnTable821007C8_util_8254CB50(&spawn);
@@ -890,7 +890,7 @@ void GaragePartsDisplay_util_824EB910(Challenges* garage, Profile* player, int32
         }
     }
 
-    // The Xbox passes the base in a vector register it never set; taken as zero.
+    // The base is a vector register nothing sets.
     const float distance = kDistances[slot.cameraDistanceStep];
     const Vec4 offset =
         cameraModeGame_util_8221EEB8(Vec4{}, kPitches[slot.cameraPitchStep], kYaws[slot.cameraYawStep] + yaw, distance);

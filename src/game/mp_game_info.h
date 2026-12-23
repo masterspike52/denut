@@ -11,7 +11,7 @@
 struct MultiPlayerMenu_GameInfo_ComponentOptionsList_c;
 struct LiveChallenge;
 
-// The MultiPlayerMenu_GameInfo_c scene (scene 98, vtable 0x82151840), 448 bytes on the Xbox: the game, playlist or
+// The MultiPlayerMenu_GameInfo_c scene (scene 98, vtable 0x82151840), 448 bytes in the game: the game, playlist or
 // series being set up, a page at a time. Offsets are the Xbox's.
 struct MultiPlayerMenu_GameInfo_c : UIScene
 {
@@ -69,7 +69,7 @@ struct MultiPlayerMenu_GameInfo_c : UIScene
     int32_t doneFrame = 0;  // 0x1BC, the frame that marks it done
 };
 
-// The "MultiPlayerMenu_GameInfo_ComponentOptionsList_c" list (vtable 0x821518A0), 56 bytes on the Xbox: an icon per
+// The "MultiPlayerMenu_GameInfo_ComponentOptionsList_c" list (vtable 0x821518A0), 56 bytes in the game: an icon per
 // component kind it's given. Offsets are the Xbox's.
 struct MultiPlayerMenu_GameInfo_ComponentOptionsList_c : XuiClassList
 {

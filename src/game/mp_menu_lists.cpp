@@ -379,11 +379,11 @@ bool UIManager_B4_2FC::vf28()
     return true;
 }
 
-// 0x825786A0. The Xbox reads before the table without a current item; this gives "".
+// 0x825786A0. Reads before the table without a current item.
 const char* UIManager_B4_2FC::vf29()
 {
     const int32_t current = XuiSend_XM_2007(object);
-    return current >= 0 ? kNetworkTips[current] : "";
+    return kNetworkTips[current];
 }
 
 // 0x82578758
@@ -510,11 +510,11 @@ bool UIManager_B4_304::vf28()
     return true;
 }
 
-// 0x8257F8A0. The Xbox reads listedTypes[-1] without a current item; this gives "".
+// 0x8257F8A0. Reads listedTypes[-1] without a current item.
 const char* UIManager_B4_304::vf29()
 {
     const int32_t current = XuiSend_XM_2007(object);
-    return current >= 0 ? kSeriesTips[listedTypes[current]] : "";
+    return kSeriesTips[listedTypes[current]];
 }
 
 // The vtable holds 0x825782F8 itself here.
@@ -669,11 +669,11 @@ bool UIManager_B4_300::vf28()
     return true;
 }
 
-// 0x82578308. The Xbox reads listedTypes[-1] without a current item; this gives "".
+// 0x82578308. Reads listedTypes[-1] without a current item.
 const char* UIManager_B4_300::vf29()
 {
     const int32_t current = XuiSend_XM_2007(object);
-    return current >= 0 ? kTypeTips[listedTypes[current]] : "";
+    return kTypeTips[listedTypes[current]];
 }
 
 // 0x825782F8
@@ -792,11 +792,11 @@ bool UIManager_B4_30C::vf28()
     return true;
 }
 
-// 0x82577BD0. The Xbox reads before the table without a current item; this gives "".
+// 0x82577BD0. Reads before the table without a current item.
 const char* UIManager_B4_30C::vf29()
 {
     const int32_t current = XuiSend_XM_2007(object);
-    return current >= 0 ? kPlaylistTips[current] : "";
+    return kPlaylistTips[current];
 }
 
 // 0x82577C08
@@ -1215,11 +1215,11 @@ bool MultiPlayerMenu_AdvancedOptionsMenu_c::vf28()
     return true;
 }
 
-// 0x825711C8. The Xbox reads listedMenus[-1] without a current item; this gives "".
+// 0x825711C8. Reads listedMenus[-1] without a current item.
 const char* MultiPlayerMenu_AdvancedOptionsMenu_c::vf29()
 {
     const int32_t current = XuiSend_XM_2007(object);
-    return current >= 0 ? kAdvancedTips[listedMenus[current]] : "";
+    return kAdvancedTips[listedMenus[current]];
 }
 
 // 0x826B9BD0
@@ -1553,12 +1553,10 @@ const char* MultiPlayerMenu_MainMenu_c::vf29()
     return IsHost(g_partyParty) ? kMainHostTips[kind] : kMainGuestTips[kind];
 }
 
-// 0x82575D30. The Xbox reads before g_mainMenuItemKinds without a current item; this gives "".
+// 0x82575D30. Reads before g_mainMenuItemKinds without a current item.
 const char16_t* MultiPlayerMenu_MainMenu_c::vf31()
 {
     const int32_t current = XuiSend_XM_2007(object);
-    if (current < 0)
-        return u"";
     return MultiPlayerMenu_c_GetMenuText(menu, kMainKeys[g_mainMenuItemKinds[current]], 1);
 }
 
@@ -2180,10 +2178,12 @@ size_t CountInCategory(const UIManager_B4_318* menu, uint32_t category)
                                              [category](const ChallengeEntry& entry) { return entry.category == category; }));
 }
 
-// The Xbox reads through a null category while its hasChallenges is clear; this reads the category itself.
+// Reads through a null category while its hasChallenges is clear.
 void ShowCategoryFull(uint32_t category)
 {
-    UI_ShowMessageWithArg(UIManager_Get(), kMessageCategoryFull, g_liveChallengeCategories[category].name);
+    const LiveChallengeCategory& entry = g_liveChallengeCategories[category];
+    const LiveChallengeCategory* const shown = entry.hasChallenges ? &entry : nullptr;
+    UI_ShowMessageWithArg(UIManager_Get(), kMessageCategoryFull, shown->name);
 }
 
 // Inlined into the removals: the entry goes, the lists follow, and the options take the focus once none are left.
@@ -2876,12 +2876,11 @@ void MultiPlayerMenu_FriendsList_c_SetRowStatus(UIManager_B4_330* list, const UI
     ListItem_SetImageAsset(item, 0, icons[row->icon]);
 }
 
-// 0x82572A30. Measures a row once from the first two under the top one. Without a top item the Xbox would ask for
-// row -1; this stops instead.
+// 0x82572A30. Measures a row once from the first two under the top one. Without a top item it asks for row -1.
 void MultiPlayerMenu_FriendsList_c_LayoutRows(UIManager_B4_330* list)
 {
     const int32_t top = MatchSearch_util_82570D48(list->object);
-    if (list->rows.size() <= 1 || top < 0)
+    if (list->rows.size() <= 1)
         return;
     Vec4 position;
     XuiElementGetPosition(XuiSend_XM_2009(list->object, top), &position);

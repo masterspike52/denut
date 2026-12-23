@@ -129,7 +129,7 @@ uint32_t LooseAssetLoader::Poll(FileManager*, IoResult* out)
 }
 
 // 0x82294690
-AssetState* LooseAssetLoader::CreateState(const AssetKey*, uint32_t, void* memory)
+AssetState* LooseAssetLoader::CreateState(const AssetKey*, uintptr_t, void* memory)
 {
     if (!memory)
         return nullptr;
@@ -178,7 +178,7 @@ uint32_t StreamedAssetLoader::Poll(FileManager*, IoResult* out)
 }
 
 // 0x82294828
-AssetState* StreamedAssetLoader::CreateState(const AssetKey*, uint32_t, void* memory)
+AssetState* StreamedAssetLoader::CreateState(const AssetKey*, uintptr_t, void* memory)
 {
     if (!memory)
         return nullptr;

@@ -186,17 +186,17 @@ float ShownTime(float limit, float t)
     return limit != 0.0f ? limit - t : t;
 }
 
-// The current script; with a world but no level the Xbox reads offset 0x1D0 of nothing.
+// The current script; a world with no level gives address 0x1D0.
 const LevelScript* Script()
 {
     GameWorld* const world = g_uiWorld ? g_uiWorld
                                                     : (g_currentWorldSlot ? g_currentWorldSlot->world : nullptr);
     if (!world)
         return Level_CurrentScript();
-    return world->level ? &world->level->script : nullptr;
+    return &world->level->script;
 }
 
-// The Xbox prints "<section>_<text>" into 64 bytes with "%s_%ls"; the texts are ASCII, narrowed one by one here.
+// The original prints "<section>_<text>" into 64 bytes with "%s_%ls"; the texts are ASCII.
 void LocalizeText(void* element, char16_t* text)
 {
     std::string key = std::string(kSection) + "_";

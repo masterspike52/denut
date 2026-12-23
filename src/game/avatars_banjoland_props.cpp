@@ -95,7 +95,7 @@ int32_t EntityAvatarBanjolandChristmasTreeLight_Init(Object* object, const ObjCr
     return 1;
 }
 
-// 0x823F3D30. The Xbox would set needsNewSpeed again for an offset that isn't a number; nothing else does.
+// 0x823F3D30. Only an offset that isn't a number has it pick a new speed again.
 void EntityAvatarBanjolandChristmasTreeLight_UpdateNodeTransform(const RenderGraphEmitterDesc*, RenderGraphEffects*,
                                                                  RenderGraphEmitter* emitter, float dt, void* context)
 {
@@ -128,6 +128,8 @@ void EntityAvatarBanjolandChristmasTreeLight_UpdateNodeTransform(const RenderGra
                 own.currentSpeed = (speed - speed * 0.5f) * Random() + speed * 0.5f;
             }
             emitter->offsetU = WrapOne(own.currentSpeed * dt + emitter->offsetU);
+            if (std::isnan(emitter->offsetU))
+                own.needsNewSpeed = 1;
         }
     }
     Matrix_Translation(&emitter->uvTransform, emitter->offsetU, 0.0f, 0.0f);

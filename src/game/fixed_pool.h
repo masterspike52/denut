@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-// A block of a ChunkedArena; 32 bytes of header on the Xbox, the storage follows it.
+// A block of a ChunkedArena; 32 bytes of header in the game, the storage follows it.
 struct ArenaChunk
 {
     ArenaChunk* previous; // 0x00, the chunk added before this one
@@ -22,7 +22,7 @@ struct ChunkedArena
     int32_t zeroesChunks;    // 0x28, chunks are allocated zeroed, and allocations aren't cleared
 };
 
-// Fixed-size blocks: freed blocks are reused first, new ones come from the arena. 60 bytes on the Xbox.
+// Fixed-size blocks: freed blocks are reused first, new ones come from the arena. 60 bytes in the game.
 struct FixedPool
 {
     int32_t elementSize;
@@ -32,8 +32,8 @@ struct FixedPool
     uint8_t** oldestFree; // 0x38, the oldest one's
 };
 
-// The Xbox keeps a free block's link at +4, after its in-use word; a native pointer needs the next 8 bytes.
-constexpr uint32_t kFixedPoolLinkOffset = sizeof(void*);
+// Where a free block's link is: after its in-use word.
+constexpr uint32_t kFixedPoolLinkOffset = 4;
 
 void FixedBuffer_Init(ChunkedArena* arena, int32_t size);                                  // 0x821B4748
 void* ChunkedArena_Alloc(ChunkedArena* arena, int32_t size, bool clear, int32_t alignment); // 0x822EDA58

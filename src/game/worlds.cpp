@@ -8,11 +8,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
-#include <mutex>
 #include <new>
 #include <vector>
 
-#include "assets/content.h"
 #include "core/array.h"
 #include "core/asset_id.h"
 #include "core/string_util.h"
@@ -119,7 +117,6 @@
 #include "libraries/xam.h"
 #include "libraries/xmedia.h"
 #include "libraries/xui.h"
-#include "platform/platform.h"
 
 WorldSlot g_worldSlots[kWorldSlotCount];                                    // 0x82E18154
 int32_t g_placementShuffleCount;                                            // 0x82E0B6FC
@@ -141,7 +138,7 @@ WorldPendingTaskLink g_pendingTasks;                                        // 0
 void (*g_worldScriptIdHook)(AssetId* id);                                   // 0x82E0B5B0
 void (*g_worldScriptHook)(void* script);                                    // 0x82E0B5B4
 
-// The Xbox steps back 0x38 from the link; here it's the native offset of sceneLink.
+// The link is at 0x38 in the object.
 SceneListObject* SceneListObject::FromLink(Link* link)
 {
     return reinterpret_cast<SceneListObject*>(reinterpret_cast<uint8_t*>(link) -
@@ -277,7 +274,7 @@ void World_Update_helper_821DB5B0(WorldQuery* entry, void* event)
 
 namespace
 {
-// The Xbox size of each message type, from the {name, size} table at 0x821051F8.
+// The size of each message type, from the {name, size} table at 0x821051F8.
 constexpr uint8_t kObjMsgSizes[kObjMsgTypeCount] = {
     4,    4,    4,    4,    8,    8,    8,    0xC,  4,    8,    0x14, 0x10, 8,    4,    4,    0x40, 0x20,
     0x10, 4,    4,    8,    4,    4,    0xC,  0x50, 8,    0x30, 8,    8,    0xC,  0x20, 0x30, 0x10, 8,
@@ -342,7 +339,7 @@ void PostWorldJob(GameWorld* world)
     WorldNavigation& job = world->navigation;
     auto* message = static_cast<JobMessage*>(Mem_AllocZeroed(64));
     message->type = kJobUnknown15;
-    message->senderSlot = ThreadRegistry_GetSlot(platform::CurrentThreadId());
+    message->senderSlot = ThreadRegistry_GetSlot(GetCurrentThreadId());
     message->queueIndex = kWorldJobQueue;
     message->args[0] = reinterpret_cast<uintptr_t>(&job);
     message->args[1] = reinterpret_cast<uintptr_t>(job.stepQueries.data);
@@ -350,7 +347,7 @@ void PostWorldJob(GameWorld* world)
     message->args[3] = reinterpret_cast<uintptr_t>(job.findQueries.data);
     message->args[4] = job.findQueries.count;
     std::atomic_thread_fence(std::memory_order_release);
-    platform::QueuePush(g_jobQueues[kWorldJobQueue], message);
+    XLockFreeAddToQueue(g_jobQueues[kWorldJobQueue], message);
 }
 
 // State 1 only: hands out the shape references, sets gravity, and steps the world's objects.
@@ -392,7 +389,7 @@ void UpdatePlaying(GameWorld* world)
 // Begins the 0x524 objects and the 0x888 array, then steps and empties both.
 void UpdateSceneObjects(GameWorld* world)
 {
-    World_StepState_helper_823848A0(world); // inlined on the Xbox
+    World_StepState_helper_823848A0(world); // inlined
     World_StepState_helper_82394308(world); // likewise
     InlineArray& actors = world->updatedObjects;
 
@@ -414,7 +411,7 @@ void UpdateSceneObjects(GameWorld* world)
             if (actor->skipsUpdate)
                 continue;
             actor->stepTime = actor->timeScale * WorldFrameTime(actorWorld);
-            // The Xbox doesn't set f1 for this call; the port passes stepTime.
+            // The game doesn't set f1 for this call, so it holds whatever was there; stepTime is the nearest.
             actor->vf5(actorWorld, actor->stepTime);
         }
         actors.count = 0;
@@ -540,12 +537,16 @@ void World_Update_helper_8238B5C0(GameWorld* world, EnclosedArea* group)
         {
             if (entry->box != box)
                 continue;
-            auto* other = InlineArray_Begin<EnclosedAreaSegment>(world->enclosedAreaSegments);
-            while (other < entriesEnd && other->owner != entry)
-                ++other;
-            // The Xbox writes these through null when no entry points back.
-            if (other == entriesEnd)
-                continue;
+            // Null, and still written through, when no entry points back.
+            EnclosedAreaSegment* other = nullptr;
+            for (auto* it = InlineArray_Begin<EnclosedAreaSegment>(world->enclosedAreaSegments); it < entriesEnd; ++it)
+            {
+                if (it->owner == entry)
+                {
+                    other = it;
+                    break;
+                }
+            }
             other->box = nullptr;
             other->area = nullptr;
             other->end = entry->end;
@@ -675,7 +676,7 @@ void World_Update_helper_8238B718(GameWorld* world, EnclosedArea* group,
             Entity* const object = item->entity;
             if (EnclosedBoxContains(box, object->position))
             {
-                item->overlapState = 1; // overwritten with 2 below, as on the Xbox
+                item->overlapState = 1; // overwritten with 2 below
             }
             else if (EnclosedBoxFacing(box, object->position) > box->planeDistance)
             {
@@ -696,7 +697,7 @@ void World_Update_helper_8238B718(GameWorld* world, EnclosedArea* group,
                     message.box = box;
                     reinterpret_cast<WorldActorObject*>(object)->vf3(&message);
                     InlineArray_Remove(&box->occupants, item);
-                    // The Xbox then sets the item before to 2, which it already is (or writes before the array).
+                    item[-1].overlapState = 2; // already 2, or in front of the array for the first item
                     continue;
                 }
             }
@@ -720,7 +721,6 @@ void World_Update_helper_8238B718(GameWorld* world, EnclosedArea* group,
             continue;
         }
 
-        // The Xbox reads the entity's world here.
         auto* const owner = reinterpret_cast<GameWorld*>(object->world);
         if (!owner || object != owner->background)
         {
@@ -732,7 +732,7 @@ void World_Update_helper_8238B718(GameWorld* world, EnclosedArea* group,
             continue;
         if (!owner || object != owner->background)
             *static_cast<Entity**>(InlineArray_Push(&group->members)) = object;
-        // The Xbox reads owner->background here without the null check.
+        // Read without the null check made above.
         if (object != owner->background)
         {
             WorldMessageInEnclosedAccessPoint message;
@@ -1044,8 +1044,7 @@ void World_shared_821BDA30(WorldPhysics* block, GameWorld* world)
         {
             hkpWorld_AddEntity(physics, *body, 1);
             WorldMessageBody message;
-            WorldMessage_Init(&message, kObjMsgAvatarSceneInsertHavok);
-            message.body = *body; // the Xbox leaves this unset, but nothing queues a body here
+            WorldMessage_Init(&message, kObjMsgAvatarSceneInsertHavok); // its body isn't filled in
             if (auto* const owner = static_cast<Entity*>(HavokEntity_UserData(*body)))
                 SendToOwner(owner, &message);
         }
@@ -1160,12 +1159,12 @@ void World_shared(WorldPhysics* block, GameWorld* world, float frameTime)
     t_threadContext.pendingReplies = 5;
     auto* message = static_cast<JobMessage*>(Mem_AllocZeroed(64));
     message->type = kJobPhysicsStep;
-    message->senderSlot = ThreadRegistry_GetSlot(platform::CurrentThreadId());
+    message->senderSlot = ThreadRegistry_GetSlot(GetCurrentThreadId());
     message->queueIndex = kWorldJobQueue;
     message->values[0] = frameTime;
     message->values[1] = 0.016666668f;
     std::atomic_thread_fence(std::memory_order_release);
-    platform::QueuePush(g_jobQueues[kWorldJobQueue], message);
+    XLockFreeAddToQueue(g_jobQueues[kWorldJobQueue], message);
 }
 
 // 0x8239FEA8. Stops and empties every entry, and empties both stacks and the start list.
@@ -1666,7 +1665,7 @@ void Common_util_helper_823A0708(WorldMusic* block, bool a, bool b)
 }
 
 // 0x823A0040. Stops the top entry of a stack, frees it and lifts its ducks; returns -1.
-// The Xbox passes only the stack and reads its depth just after it.
+// The game passes only the stack and reads its depth just after it.
 int32_t Common_util_823A0040(WorldMusic* block, int32_t* stack, int32_t* depth)
 {
     MusicTrack& top = block->tracks[stack[*depth - 1]];
@@ -1702,7 +1701,7 @@ int32_t Common_util_823A0040(WorldMusic* block, int32_t* stack, int32_t* depth)
 }
 
 // 0x821ECEB8. Pushes a cue on musicStack and queues it to start; the top is reused when it plays the
-// same cue. The Xbox's r5 slot is the volume's and is otherwise unused.
+// same cue. r5 is the volume's slot and is otherwise unused.
 int32_t ScriptCommand_util(WorldMusic* block, const uint32_t* cue, float volume, uint8_t duckA)
 {
     if (block->musicDepth > 0)
@@ -1899,7 +1898,7 @@ void World_StepState(GameWorld* world)
     }
 }
 
-// 0x8226B848, given world+0x508 on the Xbox. Moves each waiting 0x510 object to the front of the 0x508 list and the
+// 0x8226B848, given world+0x508. Moves each waiting 0x510 object to the front of the 0x508 list and the
 // end of the 0x520 list, then tells it which world it is in.
 void World_shared_8226B848(GameWorld* world, GameWorld* insertWorld)
 {
@@ -1927,7 +1926,7 @@ void World_shared_8226B848(GameWorld* world, GameWorld* insertWorld)
     }
 }
 
-// 0x82268DD0, given world+0x7F8 on the Xbox. Inserts each object waiting on the 0x8D4 list into objectsWorld's scene,
+// 0x82268DD0, given world+0x7F8. Inserts each object waiting on the 0x8D4 list into objectsWorld's scene,
 // adds it to the 0x7FC and 0x888 arrays and announces it.
 void World_shared_82268DD0(GameWorld* world)
 {
@@ -2049,7 +2048,7 @@ void World_Update(GameWorld* world)
         clock.renderTime += clockTime;
         clock.lastFrame = ++clock.frameCount;
     }
-    // The Xbox then searches the slots for this world as the active one and discards the result.
+    // Then the game searches the slots for this world as the active one and discards the result.
 }
 
 // 0x82202B58. Deletes retired objects whose count runs out, then steps the buckets and the pending list.
@@ -2219,8 +2218,8 @@ Vec4 Normalize3(const Vec4& v)
 }
 } // namespace
 
-// 0x8238ED50. The defaults come from unk_82D99320, which nothing else reads. The Xbox's base for both directions
-// is a leftover vector register, taken as zero.
+// 0x8238ED50. The defaults come from unk_82D99320, which nothing else reads. The base for both directions is a
+// vector register nothing sets, taken as zero.
 void WorldEnvironment_InitLights(WorldEnvironment* environment)
 {
     constexpr float kDegrees = 0.017453292f; // flt_820FF5C0
@@ -2259,7 +2258,7 @@ void WorldEnvironment_InitLights(WorldEnvironment* environment)
 void avatar_util_822EDF50(SortedBoxes* block, int32_t index)
 {
     SortedBox& entry = block->boxes[index];
-    entry.lowCorner = {}; // v45 | v77 on the Xbox, taken as zero
+    entry.lowCorner = {}; // v45 | v77, which nothing sets, taken as zero
     entry.highCorner = {};
     entry.userValues[0] = entry.userValues[1] = entry.userValues[2] = entry.userValues[3] = 0;
     entry.isUsed = 0;
@@ -2509,7 +2508,7 @@ void WorldEnvironment_UpdateBlend(WorldEnvironment* environment)
     record.blendedDesaturation = record.desaturation * s + record.targetDesaturation * t;
     for (int i = 0; i < 4; ++i)
         record.blendedWaterFogValues[i] = record.targetWaterFogValues[i] * t + record.waterFogValues[i] * s;
-    // The Xbox truncates the to block's 0xDC float into the int at 0x130.
+    // Truncates the to block's 0xDC float into the int at 0x130.
     record.unk130 = static_cast<int32_t>(record.targetDesaturation);
 }
 
@@ -2519,7 +2518,7 @@ void Group8221EEB8(WorldEnvironment* environment, uint32_t color0, uint32_t colo
                    uint32_t color2, GameWorld*, uint32_t color3, float f1, float f2, float f3, float f4,
                    float f5, float f6, float f7, float f8, float f9, float f10, float f11, float f12, float f13)
 {
-    // The Xbox's base is v45 | v77, taken as zero as elsewhere; it makes the same direction twice.
+    // The base is v45 | v77, which nothing sets, taken as zero; the game makes the same direction twice.
     const Vec4 direction = cameraModeGame_util_8221EEB8(Vec4{0.0f, 0.0f, 0.0f, 0.0f}, angles[0], angles[1], 1.0f);
     WorldEnvironmentRecord& record = environment->records[1];
     record = environment->records[0];
@@ -2592,7 +2591,7 @@ void WorldEnvironment_Apply_helper(float intensity)
     top.w = 0.0f;
     bottom.w = 0.0f;
 
-    // The Xbox's direction is a vector it never sets; the port passes zero.
+    // The direction is a vector the game never sets, taken as zero.
     const Vec4 direction{};
     WorldEnvironment_util(kShOrder, &direction, top, bottom, constants.ambientRed, constants.ambientGreen, constants.ambientBlue);
 
@@ -2616,7 +2615,7 @@ void WorldMessage_Init(void* message, int32_t type)
 }
 
 // 0x82394020. Unless g_scriptEventFilter turns it down, appends a copy of the message to the list with the position
-// (zero when null) and the two values. The Xbox doesn't check the allocation.
+// (zero when null) and the two values. The allocation isn't checked.
 void World_util_82394020(ScriptEventList* list, const void* message, const Vec4* position, float lifetime, float radius)
 {
     if (!g_scriptEventFilter || !g_scriptEventFilter(list, static_cast<const int32_t*>(message)))
@@ -2707,14 +2706,14 @@ void CloseIntroScenes(WorldMovie& movie)
 } // namespace
 
 // 0x823937A8. Makes and starts the world's movie. With DLC owned, the DLC level intro is read from the first player's
-// storage unless it's installed in the content folder, as denut_install does; anything else is opened from disc.
+// storage when it holds it; anything else is opened from disc.
 void World_PlayMovie(GameWorld* world, const AssetId* id, int32_t flag, bool loop)
 {
     WorldMovie& movie = world->movie;
     movie.renderFlags = flag ? 2 : 0;
     movie.movie = Movie_Create(0);
     const AssetId dlcIntro = AssetId_FromName("aid_xmv_banjoxdlc_levelintros_dlc1", 0);
-    if (g_loadedDlcCount > 0 && Movie_SameAsset(&dlcIntro, id) && !assets::Content_Has(*id))
+    if (g_loadedDlcCount > 0 && Movie_SameAsset(&dlcIntro, id))
     {
         uint32_t size = 0;
         Profile* const player = g_session.players[0];
@@ -2792,13 +2791,13 @@ void WorldHook4_util_82393AF0(GameWorld* world, int32_t intro, int32_t skip)
         {
             bool idle;
             {
-                std::lock_guard guard(g_fileManager->lock);
+                ScopedCriticalSection guard(&g_fileManager->lock);
                 idle = g_fileManager->active.empty();
             }
             if (idle && g_fileManager->requests->IsEmpty())
                 break;
             LoadingScreen_KeepAlive();
-            platform::SleepThread(10);
+            Sleep(10);
         }
     }
     movie.wantsPause = 0;
@@ -3103,7 +3102,7 @@ void Common_shared_823843C8(Entity* entity)
     }
     if (object->removalLink.prev)
         return;
-    WorldLink* last = &world->leavingObjects; // the Xbox reads it even without a world
+    WorldLink* last = &world->leavingObjects; // read even without a world
     while (last->next)
         last = last->next;
     last->next = &object->removalLink;
@@ -3216,7 +3215,7 @@ void Common_util_822CFFC0(WorldPath* entry)
     GameWorld* const world = entry->world;
     for (WorldActorEntry* it = world->actors; it < world->actorsEnd; ++it)
         it->actor->vf3(&message);
-    // The Xbox links the first entry to the world's 0x53C as if it were an entry; here it has no previous.
+    // The game links the first entry back to the world's 0x53C as if it were an entry, so its previous is never null.
     if (entry->previous)
         entry->previous->next = entry->next;
     else
@@ -3293,7 +3292,7 @@ WorldPadList* World_AttachPad(GameWorld* world, WorldPad* pad, const char* name,
 }
 
 // 0x82395568. Removes the list the pad heads; when that was the one in use, the one before it comes back and
-// each of its pads' sample runs. A pad heading no list removes from address 0, as on the Xbox.
+// each of its pads' sample runs. A pad heading no list removes from address 0.
 void World_DetachPad(GameWorld* world, WorldPad* pad)
 {
     const bool wasCurrent = (world->padListCount ? World_CurrentPadList(world)->pad : nullptr) == pad;
@@ -3755,7 +3754,7 @@ void World_StepState_helper_8239F528(GameWorld* world)
     void* script = Asset_Get(&id, 0);
     if (script)
     {
-        Array_Push_wrapper_823A15F8(world, script, 1); // inlined on the Xbox
+        Array_Push_wrapper_823A15F8(world, script, 1); // inlined
         Common_util_82399828(&world->scriptRequests, script, &id);
         if (World_util_8225F138(&world->scriptRequests))
             script = nullptr;
@@ -3996,7 +3995,7 @@ template <typename T> void FreeBlock(T*& block)
 }
 } // namespace
 
-// 0x82391F28. The position is a leftover register on the Xbox, taken as zero.
+// 0x82391F28. The position is a register nothing sets, taken as zero.
 void World_CreateNuttyAcresBackgroundCollision(GameWorld* world)
 {
     constexpr int32_t kShapeMemoryClass = 39;
@@ -4073,7 +4072,7 @@ void World_DestroyNuttyAcresBackgroundCollision(GameWorld* world)
     if (g_triangleTreeShape)
     {
         HavokReferencedObject_RemoveReference(g_triangleTreeShape);
-        // The Xbox drops the code without a null check.
+        // The code is dropped without a null check.
         HavokReferencedObject_RemoveReference(g_triangleMoppCode);
         g_triangleTreeShape = nullptr;
         g_triangleMoppCode = nullptr;
@@ -4143,7 +4142,7 @@ void World_StepState_helper_8238F5C8(GameWorld* world)
     World_StepState_helper_8238F658(world, &id);
 }
 
-// 0x823848A0. Hands objMsgId_Scene_Begin to the 0x524 objects; the Xbox passes world + 0x508.
+// 0x823848A0. Hands objMsgId_Scene_Begin to the 0x524 objects; the game passes world + 0x508.
 void World_StepState_helper_823848A0(GameWorld* world)
 {
     if (!world->steppedSceneObjects.next)
@@ -4154,7 +4153,7 @@ void World_StepState_helper_823848A0(GameWorld* world)
         SceneListObject::FromLink40(link)->vf3(&message);
 }
 
-// 0x82394308. Hands objMsgId_Scene_Begin to the 0x888 actors without skipsUpdate; the Xbox passes world + 0x7F8.
+// 0x82394308. Hands objMsgId_Scene_Begin to the 0x888 actors without skipsUpdate; the game passes world + 0x7F8.
 void World_StepState_helper_82394308(GameWorld* world)
 {
     InlineArray& actors = world->updatedObjects;
@@ -4172,7 +4171,7 @@ void World_StepState_helper_82394308(GameWorld* world)
         World_shared_8238E848(&world->objectsWorld->physics);
 }
 
-// 0x82394398. Hands objMsgId_Scene_Prepare to every 0x888 actor; the Xbox passes world + 0x7F8.
+// 0x82394398. Hands objMsgId_Scene_Prepare to every 0x888 actor; the game passes world + 0x7F8.
 void World_StepState_helper_82394398(GameWorld* world)
 {
     InlineArray& actors = world->updatedObjects;
@@ -4207,8 +4206,7 @@ void Common_util_8238B0E8(WorldObjectHolder* objects, void* asset)
     std::memcpy(InlineArray_Push(&objects->assetHolds), &hold, objects->assetHolds.elementSize);
 }
 
-// 0x8238AB30. "effect_sfx" is {index, cue} pairs; the Xbox stores each cue at 0x1C + index * 4 unchecked, the
-// port keeps the four that land on cues.
+// 0x8238AB30. "effect_sfx" is {index, cue} pairs; each cue is stored at 0x1C + index * 4, with the index unchecked.
 WorldObjectHolder* WorldMaterials_Create(GameWorld* world)
 {
     auto* const objects = static_cast<WorldObjectHolder*>(Mem_AllocZeroed(sizeof(WorldObjectHolder)));
@@ -4230,18 +4228,9 @@ WorldObjectHolder* WorldMaterials_Create(GameWorld* world)
     if (!pairs)
         return objects;
     const uint32_t count = Asset_GetSize(const_cast<uint32_t*>(pairs)) / 8;
+    uint32_t* const cues = &objects->boltCue;
     for (uint32_t i = 0; i < count; ++i)
-    {
-        const uint32_t cue = pairs[i * 2 + 1];
-        switch (pairs[i * 2])
-        {
-        case 0: objects->boltCue = cue; break;
-        case 1: objects->prizeCue = cue; break;
-        case 2: objects->unk24 = cue; break;
-        case 3: objects->hidesAmbientEffects = static_cast<int32_t>(cue); break;
-        default: break;
-        }
-    }
+        cues[static_cast<int32_t>(pairs[i * 2])] = pairs[i * 2 + 1];
     Asset_Release(const_cast<uint32_t*>(pairs));
     return objects;
 }
@@ -4497,9 +4486,8 @@ void actor_util_8233D1F0(BreakOffPartsRegistry* block, void* part, BreakOffBody*
 }
 } // namespace
 
-// 0x8233D498. Unless the item at the key is already in a world, it takes the body's velocities and place and goes
-// into a physics system with what it holds up. Their keys leave the body's shape (type 10 or 11), the reference is
-// kept for World_Update, and the system joins the body's world either way.
+// 0x8233D498. An item not yet in a world takes the body's velocities and place, goes into a physics system with what it
+// holds up, and leaves the body's shape (type 10 or 11). The system joins the body's world either way.
 void* actor_util_helper_8233D498(BreakOffPartsRegistry* block, void* body, int32_t key)
 {
     HavokPhysicsSystem system;
@@ -4592,9 +4580,8 @@ void BreakOffPartsRegistry::operator delete(void* p)
     Mem_Free(p);
 }
 
-// 0x8233CBF8. Each contact's shape key, once, breaks its item off when the item's body is off the world and neither
-// motion type 6 nor 7: the part takes the body's velocities and place and goes into the system with what it holds
-// up. Off a body of motion type 6 or 7 the part gets an impulse against the contact's normal.
+// 0x8233CBF8. Each contact's shape key, once, breaks its item off, with what it holds up, when the item's body is off the
+// world and neither motion type 6 nor 7. Off a body of those types the part gets an impulse against the normal.
 int32_t BreakOffPartsRegistry::BreakOffSubPart(const HavokBreakOffEvent* event, std::vector<uint32_t>* keys,
                                                HavokPhysicsSystem* system)
 {
@@ -4801,7 +4788,6 @@ void World_Update_helper_82394418(EntityNode* node, GameWorld* world)
                     entity->worldBoxMax = max;
                     entity->gridEntry.min = min;
                     entity->gridEntry.max = max;
-                    // The Xbox reads the entity's world here.
                     auto* const owner = reinterpret_cast<GameWorld*>(entity->world);
                     Common_util_8222B950(&owner->objectGrid, &entity->gridEntry);
                 }
@@ -4813,7 +4799,7 @@ void World_Update_helper_82394418(EntityNode* node, GameWorld* world)
     }
 }
 
-// 0x824FEC30. A player value's end entry: online unpacked from the game object, offline from its scores. The Xbox
+// 0x824FEC30. A player value's end entry: online unpacked from the game object, offline from its scores. The game
 // hands it the level's 0x1B60; offline it tests placedPlayers's words against their own indices, not the value.
 void WorldHook4_util_helper_824FEC30(WorldLevel* level, int32_t value, bool* has, int32_t* place,
                                      int32_t* score, int32_t* pair, float* time, bool* hasFinished, bool* isInRound)
@@ -4902,7 +4888,7 @@ void WorldHook4_helper_825014D8(WorldLevel* level)
 }
 
 // 0x82503770. State 15: stops recording two seconds of world time after recordingEndTime, and offline marks the player
-// entities; once playersDone is set for all it moves to state 20. The Xbox hands it the level's 0x1B60.
+// entities; once playersDone is set for all it moves to state 20. The game hands it the level's 0x1B60.
 void WorldHook4_helper_82503770(WorldLevel* level)
 {
     GameWorld* const world = level->world;
@@ -4930,7 +4916,7 @@ void WorldHook4_helper_82503770(WorldLevel* level)
 }
 
 // 0x82507EF8. State 19: like state 15, but waits on endCountdownDone of every players entry with endCountdownShown,
-// then hides both local players' finish positions. The Xbox hands it the level's 0x1B60.
+// then hides both local players' finish positions. The game hands it the level's 0x1B60.
 void WorldHook4_helper_82507EF8(WorldLevel* level)
 {
     const auto script = [level]() -> LevelScript* {
@@ -4963,7 +4949,7 @@ void WorldHook4_helper_82507EF8(WorldLevel* level)
 }
 
 // 0x824FCE00. State 5: each taking-part player with no entity is spawned at the type 4 element whose spawnId is its
-// value (online none matches), and its score block keeps the start. The Xbox hands it the level's 0x1B60.
+// value (online none matches), and its score block keeps the start. The game hands it the level's 0x1B60.
 void WorldHook4_helper_824FCE00(WorldLevel* level)
 {
     constexpr uint16_t kElementType4 = 4;
@@ -5009,7 +4995,7 @@ void WorldHook4_helper_824FCE00(WorldLevel* level)
     }
 }
 
-// 0x82500648. State 2: begins the transition, then once loading moves to state 3 online or 4 offline. The Xbox hands
+// 0x82500648. State 2: begins the transition, then once loading moves to state 3 online or 4 offline. The game hands
 // it the level's 0x1B60.
 void WorldHook4_helper_82500648(WorldLevel* level)
 {
@@ -5033,7 +5019,7 @@ void WorldHook4_helper_82500648(WorldLevel* level)
 }
 
 // 0x825006F0. State 3: makes the level's game object once g_makesNetObjects and WorldHook4_util_82353878 allow it. The
-// Xbox hands it the level's 0x1B60.
+// game hands it the level's 0x1B60.
 void WorldHook4_shared_825006F0(WorldLevel* level)
 {
     if (!g_makesNetObjects || !WorldHook4_util_82353878() || level->netGame)
@@ -5061,7 +5047,7 @@ void ReloadScript(LevelScript* script)
 }
 } // namespace
 
-// 0x824FEDD8. Moves the multiplayer game to the state and runs what entering it does; the Xbox hands it the
+// 0x824FEDD8. Moves the multiplayer game to the state and runs what entering it does; the game hands it the
 // level's 0x1B60 and reads the world's clock at 14 and 19 before checking the world.
 void WorldHook4_util_824FEDD8(WorldLevel* level, uint32_t state)
 {
@@ -5132,7 +5118,7 @@ void WorldHook4_util_824FEDD8(WorldLevel* level, uint32_t state)
     }
 }
 
-// 0x82500780. State 4, then on to state 5; online with the world's slot at 1 it frees the results block. The Xbox
+// 0x82500780. State 4, then on to state 5; online with the world's slot at 1 it frees the results block. The game
 // uses the start record unchecked and hands it the level's 0x1B60.
 void WorldHook4_helper_82500780(WorldLevel* level)
 {
@@ -5176,7 +5162,7 @@ void WorldHook4_helper_82500780(WorldLevel* level)
 }
 
 // 0x82503978. State 20: begins the transition, then counts leaveDelay down by the world's scaled frame time while its
-// clock runs, then moves to state 21 once loading. The Xbox hands it the level's 0x1B60.
+// clock runs, then moves to state 21 once loading. The game hands it the level's 0x1B60.
 void WorldHook4_helper_82503978(WorldLevel* level)
 {
     if (!level->hasTransitionHold)
@@ -5197,7 +5183,7 @@ void WorldHook4_helper_82503978(WorldLevel* level)
 }
 
 // 0x82503E90. State 17: plays the first type 1 record's movie, if it has one, then finishes the game once the movie
-// is done. The Xbox hands it the level's 0x1B60.
+// is done. The game hands it the level's 0x1B60.
 void WorldHook4_helper_82503E90(WorldLevel* level)
 {
     if (!level->movieStarted)
@@ -5227,7 +5213,7 @@ void WorldHook4_helper_82503E90(WorldLevel* level)
 }
 
 // 0x82503B98. State 22: releases the transition hold it took, then once the transition is idle moves on: offline to
-// state 16 with playsResultDialog set or the finish without, online to state 23. The Xbox hands it the level's 0x1B60.
+// state 16 with playsResultDialog set or the finish without, online to state 23. The game hands it the level's 0x1B60.
 void WorldHook4_helper_82503B98(WorldLevel* level)
 {
     if (level->hasTransitionHold)
@@ -5254,7 +5240,7 @@ void WorldHook4_helper_82503B98(WorldLevel* level)
 }
 
 // 0x821BD590. Steps the level's multiplayer game: places each player's camera while g_isOnline is set in states
-// 6 to 17, then runs the state. The Xbox hands it the level's 0x1B60.
+// 6 to 17, then runs the state. The game hands it the level's 0x1B60.
 void WorldHook4_helper_821BD590(WorldLevel* level)
 {
     constexpr int32_t kObjMsgBanjoChallengeFullyInitialised = 249;
@@ -5297,7 +5283,7 @@ void WorldHook4_helper_821BD590(WorldLevel* level)
         break;
     case 6:
     {
-        // The Xbox reads 0x80 and 0x84 from null when no type 1 record comes before a type 0 one.
+        // Reads 0x80 and 0x84 from null when no type 1 record comes before a type 0 one.
         const ChallengeGameRecord* record = level->gameRecords;
         while (record && record->type != 1)
         {
@@ -5305,8 +5291,6 @@ void WorldHook4_helper_821BD590(WorldLevel* level)
                                          reinterpret_cast<const uint8_t*>(record) + record->size)
                                    : nullptr;
         }
-        if (!record)
-            std::abort();
         WorldHook4_util_824FCFD0(level, record->seatsPlayerInVehicle != 0 || record->playerElementId != 0);
         level->gameState = 7;
         break;
@@ -5457,7 +5441,7 @@ void World_util_helper_82397C70(ModelInstanceAttachment* attachment)
 }
 
 // 0x82397900. Queues a turning entry for each attachment under the instance made from the asset, flagging it and all
-// under it. The Xbox doesn't check the attachments' instances.
+// under it. The attachments' instances aren't checked.
 void World_util_82397900(TurningParts* block, ModelInstance* instance, const AssetId* id, float value,
                          uint32_t bone, uint32_t axis, const Matrix44* postMatrix)
 {
@@ -5732,7 +5716,7 @@ void FxFog_Destroy(FxFog* fog)
     Mem_Free(fog);
 }
 
-// 0x8239FBB0. Gives the entry a new instance of the model and sets the world's box to the model's bounds. The Xbox
+// 0x8239FBB0. Gives the entry a new instance of the model and sets the world's box to the model's bounds. The game
 // uses the instance unchecked and takes the corners' w from a register it doesn't set here.
 void ScriptCommand_util_8239FBB0(SkyModels* block, int32_t index, const AssetId* id, float value,
                                  int32_t marksStencil)
@@ -5773,7 +5757,7 @@ void ScriptCommand_util_8239FC90(SkyModels* block, int32_t index, const float* r
 }
 
 // 0x822A2A98. Whether the entity is held: its effects' holdCount is up, the game is loading, its world plays a
-// cutscene, or their settleTime is above 0. The Xbox is handed the entity's collision effects and the entity.
+// cutscene, or their settleTime is above 0. The game hands it the entity's collision effects and the entity.
 bool entityAvatarBuggy_util_822A2A98(Entity* entity)
 {
     const CollisionEffects& effects = entity->collisionInfo.effects;
@@ -5783,7 +5767,7 @@ bool entityAvatarBuggy_util_822A2A98(Entity* entity)
 }
 
 // 0x82536B18. Direction index of 13: axis tilted by coneAngle about the matrix's origin (not for 12), turned index/13
-// of a circle about axis. The Xbox's origin is an unset VMX register (v72) put through the matrix, taken as zero.
+// of a circle about axis. The origin is an unset VMX register (v72) put through the matrix, taken as zero.
 Vec4 WorldHook6_util(LevelPusher* object, uint32_t index)
 {
     constexpr uint32_t kDirections = 13;
@@ -5888,7 +5872,7 @@ namespace
 {
 constexpr int32_t kPhantomMemoryClass = 49;
 constexpr int32_t kChangerMemoryClass = 13;
-constexpr int32_t kChangerSize = 32;           // an hkpMassChangerUtil on the Xbox
+constexpr int32_t kChangerSize = 32;           // an hkpMassChangerUtil
 constexpr uint32_t kPhantomFilterInfo = 19;
 constexpr uint32_t kPropertyNoMassChange = 8201; // the shape table property; such bodies get no mass changer
 constexpr uint32_t kLayerNoMassChange = 20;
@@ -5945,7 +5929,7 @@ LevelPusherPhantom::Entry* LevelPusherPhantom::Find(const void* body)
 // 0x82350E48. A body other than referenceBody starts overlapping: it's added, or kept if it was leaving.
 void LevelPusherPhantom::vf7(const HavokCdBody* collidable)
 {
-    RecursiveLock_Enter(&lock, 1, platform::CurrentThreadId() + 1);
+    RecursiveLock_Enter(&lock, 1, GetCurrentThreadId() + 1);
     void* const body = HavokCollidable_Entity(collidable);
     if (body && body != referenceBody)
     {
@@ -5967,7 +5951,7 @@ void LevelPusherPhantom::vf7(const HavokCdBody* collidable)
 // 0x82350F60. A body other than referenceBody stops overlapping: it's marked to go at the next purge.
 void LevelPusherPhantom::vf9(const HavokCdBody* collidable)
 {
-    RecursiveLock_Enter(&lock, 1, platform::CurrentThreadId() + 1);
+    RecursiveLock_Enter(&lock, 1, GetCurrentThreadId() + 1);
     void* const body = HavokCollidable_Entity(collidable);
     if (body && body != referenceBody)
     {
@@ -6096,9 +6080,8 @@ void WorldHook6_helper_82536470(LevelPusher* object)
     hkpAabbPhantom_SetAabb(phantom, aabb);
 }
 
-// 0x825366D8. A point of the body inside the entry's cone is pushed straight away from position (toward it for a
-// negative strength) by strength times the falloff: a contact on the body's entity, and an impulse ten times that.
-// Within 25 of position, a part breaking off there takes the impulse in place of a breakable entity's body.
+// 0x825366D8. A point in the entry's cone is pushed away from position (toward it for a negative strength) by strength
+// times the falloff. Within 25 of it, a part breaking off takes the impulse in place of a breakable entity's body.
 void WorldHook6_helper_825366D8(LevelPusher* object, void* body, const Vec4* point, int32_t key)
 {
     constexpr float kPartRange = 25.0f;      // flt_820FEE04
@@ -6132,10 +6115,7 @@ void WorldHook6_helper_825366D8(LevelPusher* object, void* body, const Vec4* poi
     }
     else if (hkpRigidBody_getMass(HavokEntity_Motion(body)) > 0.0f)
     {
-        // The Xbox gives all of it every frame, however long that is.
-        const float frames = owner->frameTime * kXboxFrameRate;
-        const Vec4 push = {scaled.x * frames, scaled.y * frames, scaled.z * frames, scaled.w * frames};
-        hkpRigidBody_applyLinearImpulse(body, &push);
+        hkpRigidBody_applyLinearImpulse(body, &scaled);
     }
 }
 
@@ -6186,9 +6166,8 @@ void WorldHook6_helper_82536518(LevelPusher* object)
     }
 }
 
-// 0x825368C8. While pushing, casts a half-unit sphere along the current direction from 0.7 to 0.7 + castLength past
-// position (skipping body unless castsHitBody), noting what it hit and how far; after the 13th, averageReach is
-// their mean share of castLength. While not pushing, every direction is reset.
+// 0x825368C8. While pushing, casts a half-unit sphere along the current direction from 0.7 to 0.7 + castLength, and after
+// the 13th sets averageReach to their mean share of castLength. While not pushing, every direction is reset.
 void WorldHook6_helper_825368C8(LevelPusher* object, GameWorld* world)
 {
     constexpr uint32_t kDirections = 13;
@@ -6392,7 +6371,7 @@ int32_t EntityBodyHuman_util_82232750(WorldLevel* level, void* body, const Vec4*
     return pushed;
 }
 
-// 0x825375F8. The Xbox's Math_Remap leaves its range registers, which the second call reuses.
+// 0x825375F8. Math_Remap leaves its range registers, which the second call reuses.
 bool WorldHook6_util_825375F8(const Vec4* point, const Matrix44* matrix, float bottom, float top, float height,
                               float* falloff)
 {
@@ -6453,9 +6432,8 @@ void WorldHook6_helper(WorldLevel* level)
          it < InlineArray_End<LevelPusher*>(level->keptPushers); ++it)
     {
         LevelPusher* const object = *it;
-        // The Xbox purges before checking for a phantom, so the first step reads through a null one.
-        if (object->phantom)
-            LevelPusherPhantom_PurgeRemovedEntries(object->phantom);
+        // Purges before checking for a phantom, so the first step reads through a null one.
+        LevelPusherPhantom_PurgeRemovedEntries(object->phantom);
         if (object->phantom)
             WorldHook6_helper_82536470(object);
         else
@@ -6546,7 +6524,7 @@ void WorldHook4_helper_825376C8(LevelPusher* object)
     const Vec4 span = {top.x - low.x, top.y - low.y, top.z - low.z, top.w - low.w};
     const Vec4 point = {t * span.x + low.x, t * span.y + low.y, t * span.z + low.z, t * span.w + low.w};
     const float lengthSquared = span.x * span.x + span.y * span.y + span.z * span.z;
-    // The Xbox normalises with a reciprocal square root estimate and a refinement; a zero span stays zero.
+    // The game normalises with a reciprocal square root estimate and a refinement; a zero span stays zero.
     Vec4 force = {};
     if (lengthSquared != 0.0f)
     {
@@ -6557,9 +6535,10 @@ void WorldHook4_helper_825376C8(LevelPusher* object)
 }
 
 // 0x821B57F8. Whether the point is inside one of the world's 0x1080 boxes and over a texel of its DXT5 texture
-// with nonzero alpha; only the first box holding it is asked. The Xbox takes the world's 0x107C.
+// with nonzero alpha; only the first box holding it is asked. The game hands it the world's 0x107C.
 bool WorldHook4_helper_821B57F8(GameWorld* world, const Vec4& point)
 {
+    constexpr uint32_t kFormatDxt5 = 0x1A200154;
     for (const ScatterPatch* entry = InlineArray_Begin<ScatterPatch>(world->scatterPatches);
          entry < InlineArray_End<ScatterPatch>(world->scatterPatches); ++entry)
     {
@@ -6570,15 +6549,14 @@ bool WorldHook4_helper_821B57F8(GameWorld* world, const Vec4& point)
         const float v = entry->uvScale[1] * point.z + entry->uvOffset[1];
         if (!entry->coverageTexture || !entry->coverageBlocks)
             return false;
-        const int32_t width = entry->coverageTexture->width;
-        const int32_t height = entry->coverageTexture->height;
-        if (entry->coverageTexture->format != kDxgiBc3Unorm || !width || !height)
-            return false;
-        // fctiwz truncates and negatives become 0. The Xbox caps the result at the size, a texel past the end that its
-        // padding holds; the port has none, so it's one less here.
-        const int32_t x = std::clamp(static_cast<int32_t>(static_cast<float>(width) * u), 0, width - 1);
-        const int32_t y = std::clamp(static_cast<int32_t>(static_cast<float>(height) * v), 0, height - 1);
-        return Texture_SampleDxt5Alpha(entry->coverageBlocks, width, x, y) != 0;
+        D3DSurfaceDesc desc;
+        D3DTexture_GetLevelDesc(entry->coverageTexture, 0, &desc);
+        const auto width = static_cast<int32_t>(desc.width);
+        const auto height = static_cast<int32_t>(desc.height);
+        // Capped at the size, a texel past the end that the texture's padding holds.
+        const int32_t x = std::min(std::max(static_cast<int32_t>(static_cast<float>(width) * u), 0), width);
+        const int32_t y = std::min(std::max(static_cast<int32_t>(static_cast<float>(height) * v), 0), height);
+        return desc.format == kFormatDxt5 && Texture_SampleDxt5Alpha(entry->coverageBlocks, width, x, y) != 0;
     }
     return false;
 }
@@ -6681,9 +6659,8 @@ void World_Update_helper_8221EFE8(GameWorld** block)
     World_Update_helper_82394418(world->entityRoot, world);
 }
 
-// 0x825138C0, handed level + 0x4820 on the Xbox. Makes the hint the level's, keeping the one before in previousHint;
-// that one comes back when its timer was running, the new one's time isn't shorter and its flag isn't set unless
-// the new one's is. False when it's the same dialog.
+// 0x825138C0, handed level + 0x4820. Makes the hint the level's unless it's the same dialog; the one before comes back
+// when its timer was running, the new one's time isn't shorter and its flag isn't set unless the new one's is.
 bool SharedVf6_util_825138C0(WorldLevel* level, Profile* player, const LevelDialogHint* hint)
 {
     constexpr float kNoTime = -1.0f; // flt_820FF2E8
@@ -6714,7 +6691,7 @@ bool SharedVf6_util_825138C0(WorldLevel* level, Profile* player, const LevelDial
     return true;
 }
 
-// 0x82513AC8, handed level + 0x4820 on the Xbox. Queues the dialog for the level's player, then sets the named flag.
+// 0x82513AC8, handed level + 0x4820. Queues the dialog for the level's player, then sets the named flag.
 bool WorldHook4_helper_82513AC8(WorldLevel* level, GameWorld* world, const uint32_t* dialog)
 {
     auto* const dialogs = world->level->dialogQueue;
@@ -6765,7 +6742,9 @@ void WorldHook4(void* world)
         const float left = clock.stopTime - step;
         clock.stopTime = left <= 0.0f ? 0.0f : left;
     }
-    w->stepTicks = step * kTicksPerSecond;
+    const float ticks = step * kTicksPerSecond + w->tickRemainder;
+    w->stepTicks = static_cast<int32_t>(ticks);
+    w->tickRemainder = ticks - static_cast<float>(w->stepTicks);
 
     const float levelTime = WorldFrameTime(level->eventWorld);
     auto* const timersEnd = InlineArray_End<Element38Entry>(level->dialogEvents);
@@ -6908,12 +6887,12 @@ void WorldHook4(void* world)
     WorldClock_AdvanceTimeOfDay(&level->timeOfDay);
 }
 
-// 0x82532280. The Xbox is handed the block's 0x18.
+// 0x82532280. The game hands it the block's 0x18.
 void VehicleParams_LoadAssets(LevelTubes* params, GameWorld* world)
 {
     auto* const lists = static_cast<VehiclePhysicsLists*>(Mem_Alloc(sizeof(VehiclePhysicsLists)));
     params->physicsLists = lists;
-    // The Xbox sizes are 272, 64, 76, 68, 8, 4, 160 and 80.
+    // The sizes on the Xbox are 272, 64, 76, 68, 8, 4, 160 and 80.
     InlineArray_Init(&lists->wheels, sizeof(VehicleWheelEntry), 10, 1);
     InlineArray_Init(&lists->engines, sizeof(VehicleEngineEntry), 10, 1);
     InlineArray_Init(&lists->wings, sizeof(VehicleWingEntry), 10, 1);
@@ -6951,7 +6930,7 @@ void VehicleParams_LoadAssets(LevelTubes* params, GameWorld* world)
         params->wheelFxSettings = Asset_Get(&id, 0);
 }
 
-// 0x82532550. The Xbox takes the params from their fixedParams on; the flight to boat assets keep their pointers.
+// 0x82532550. The game hands it the params from their fixedParams on; the flight to boat assets keep their pointers.
 void VehicleParams_ReleaseAssets(LevelTubes* params)
 {
     const auto release = [](const void* asset) {
@@ -7017,7 +6996,7 @@ Vec4 FloorPlane(const Vec4* position)
 }
 } // namespace
 
-// 0x825110E8. With a box the Xbox writes the height unchecked.
+// 0x825110E8. With a box the height is written unchecked.
 void WorldHook1_callback(void* unk, const EnclosedAreaBody* body, const Vec4* position, float* height,
                          float* rate, Vec4* plane, Vec4* velocity)
 {
@@ -7665,7 +7644,7 @@ bool WorldHook8_util(D3DTexture* texture)
 // 0x82514080. Grabs the screen for the paused level script when it asks.
 void WorldHook8(void* world)
 {
-    // The Xbox doesn't check the world has a level block.
+    // Whether the world has a level block isn't checked.
     LevelScript* const script = &static_cast<GameWorld*>(world)->level->script;
     if (!script->isRecording || script->isReplay || !script->wantsScreenGrab)
         return;

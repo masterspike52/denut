@@ -1,6 +1,7 @@
 #include "game/movie.h"
 
-#include "assets/content.h"
+#include "core/io/asset_database.h"
+#include "core/io/async_file_system.h"
 #include "core/memory.h"
 #include "game/display.h"
 #include "libraries/xmedia.h"
@@ -57,12 +58,19 @@ void* Movie_Start(Movie* movie, const AssetId* intro)
     return movie->player;
 }
 
-// 0x8236A0E0. Opens the installed movie and starts it; null when it isn't there or the player can't be made.
-// The Xbox looks for it in the debug folder, then in DebugDLC.
+// 0x8236A0E0. Opens the movie's file from the debug folder, else DebugDLC, and starts it; null when neither has it
+// or the player can't be made.
 void* Movie_OpenAndStart(Movie* movie, const AssetId* id)
 {
-    const std::string path = assets::Content_GamePath(*id);
-    if (path.empty() || UsesStr_debug_helper(g_device, path.c_str(), &movie->player) < 0)
+    char path[304];
+    AssetDatabase_BuildAssetPath(path, id, g_gameRootPath, "debug\\");
+    bool found = AssetDatabase_FileStatus(path) == 0;
+    if (!found)
+    {
+        AssetDatabase_BuildAssetPath(path, id, g_gameRootPath, "DebugDLC\\");
+        found = AssetDatabase_FileStatus(path) == 0;
+    }
+    if (!found || UsesStr_debug_helper(g_device, path, &movie->player) < 0)
         return nullptr;
     return Movie_Start(movie, id);
 }

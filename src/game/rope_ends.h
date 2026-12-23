@@ -38,36 +38,36 @@ constexpr int32_t kObjMsgBanjoAvatarGrabRopeGrabbed = 228;      // objMsgId_Banj
 constexpr int32_t kObjMsgBanjoAvatarDetachRopeAvatar = 229;     // objMsgId_Banjo_Avatar_DetachRopeAvatar
 
 // The messages the ends and the rope trade; WorldMessage_Init only clears the Xbox size, so make them with {}.
-struct WorldMessageFindParentFromChildOffset : WorldMessage // 64 bytes on the Xbox
+struct WorldMessageFindParentFromChildOffset : WorldMessage // 64 bytes in the game
 {
     alignas(16) Vec4 offset; // 0x10, the offset asked about
     Entity* parent;          // 0x20, the answer: the parent
     Vec4 point;              // 0x30, and the point in its space
 };
-struct WorldMessageRopeEndEntity : WorldMessage // Attached and Detached, 12 bytes on the Xbox
+struct WorldMessageRopeEndEntity : WorldMessage // Attached and Detached, 12 bytes in the game
 {
     RopeEnd* ropeEnd;    // 0x04
     Entity* otherEntity; // 0x08, who the other side of it is
 };
-struct WorldMessageFindMagnet : WorldMessage // 48 bytes on the Xbox
+struct WorldMessageFindMagnet : WorldMessage // 48 bytes in the game
 {
     const void* phantom;        // 0x04, the phantom
     RopeEnd* ropeEnd;           // 0x08, the answer: whose it is
     alignas(16) Vec4 direction; // 0x10, the answer's direction
     Vec4 position;              // 0x20, and position
 };
-struct WorldMessageExtendedAabb : WorldMessage // 48 bytes on the Xbox
+struct WorldMessageExtendedAabb : WorldMessage // 48 bytes in the game
 {
     int32_t hasBox;          // 0x04, the answer: whether the box is set
     alignas(16) Vec4 boxMin; // 0x10, its min
     Vec4 boxMax;             // 0x20, its max
 };
-struct WorldMessageMagnetPair : WorldMessage // MagnetAttach and MagnetDetach, 12 bytes on the Xbox
+struct WorldMessageMagnetPair : WorldMessage // MagnetAttach and MagnetDetach, 12 bytes in the game
 {
     RopeEnd* ownEnd;   // 0x04, the receiver's
     RopeEnd* otherEnd; // 0x08, the other one
 };
-struct WorldMessageMagnetCheckAttach : WorldMessage // 16 bytes on the Xbox
+struct WorldMessageMagnetCheckAttach : WorldMessage // 16 bytes in the game
 {
     RopeEnd* ownEnd;   // 0x04, the receiver's
     RopeEnd* otherEnd; // 0x08, the other one
@@ -77,18 +77,18 @@ struct WorldMessageSfxFadeValue : WorldMessage // 8 bytes
 {
     float editingDuck; // 0x04
 };
-struct WorldMessageStickyBallAttach : WorldMessage // 8 bytes on the Xbox
+struct WorldMessageStickyBallAttach : WorldMessage // 8 bytes in the game
 {
     Entity* owner; // 0x04, who the ball belongs to
 };
-struct WorldMessageStickyBallCheckAttach : WorldMessage // 20 bytes on the Xbox
+struct WorldMessageStickyBallCheckAttach : WorldMessage // 20 bytes in the game
 {
     RopeEnd* ropeEnd; // 0x04
     void* body;       // 0x08, the body touched
     Entity* owner;    // 0x0C, who the ball belongs to
     int32_t mayStick; // 0x10, whether it may stick; an object that won't have it clears it
 };
-struct WorldMessageRopeCount : WorldMessage // StickyBallForceDetach and StickyBallConnection, 12 bytes on the Xbox
+struct WorldMessageRopeCount : WorldMessage // StickyBallForceDetach and StickyBallConnection, 12 bytes in the game
 {
     Entity* rope;           // 0x04, the rope
     int32_t endOrHoldCount; // 0x08, which end, or for a connection how many the ball holds
@@ -97,28 +97,28 @@ struct WorldMessageStillValid : WorldMessage // Grab_IsConnectorAttachmentStillV
 {
     int32_t isValid; // 0x04, 1; an object that lets go clears it
 };
-struct WorldMessageFindChildOffset : WorldMessage // 48 bytes on the Xbox
+struct WorldMessageFindChildOffset : WorldMessage // 48 bytes in the game
 {
     struct VehicleBlock* block; // 0x04, the block it's on, for a vehicle to answer
     alignas(16) Vec4 point; // 0x10, the point in the body's space
     Vec4 offset;            // 0x20, the answer
 };
-struct WorldMessageFindJoint : WorldMessage // Grab_FindJointToCarry, 12 bytes on the Xbox
+struct WorldMessageFindJoint : WorldMessage // Grab_FindJointToCarry, 12 bytes in the game
 {
     void* body;   // 0x04, the body
     int32_t bone; // 0x08, the answer: its bone, or -1
 };
-struct WorldMessageFindModel : WorldMessage // Grab_FindModelToCarry, 12 bytes on the Xbox
+struct WorldMessageFindModel : WorldMessage // Grab_FindModelToCarry, 12 bytes in the game
 {
     void* body;           // 0x04, the body
     ModelInstance* model; // 0x08, the answer: the model it's drawn with
 };
-struct WorldMessageRope : WorldMessage // Grab_RopeGrabbed and DetachRopeAvatar, 8 bytes on the Xbox
+struct WorldMessageRope : WorldMessage // Grab_RopeGrabbed and DetachRopeAvatar, 8 bytes in the game
 {
     Entity* rope; // 0x04, the rope
 };
 
-// What a kind 0 end is attached with; 160 bytes on the Xbox.
+// What a kind 0 end is attached with; 160 bytes in the game.
 struct RopeAttachBlock
 {
     Entity* rope;            // 0x00, the rope
@@ -167,7 +167,7 @@ struct RopeEnd
     float (*getHeldMass)(RopeEnd* end);                        // 0x40, and its mass
 };
 
-// A kind 0 end, attached by a RopeAttachBlock; 92 bytes on the Xbox.
+// A kind 0 end, attached by a RopeAttachBlock; 92 bytes in the game.
 struct RopeEndKind0 : RopeEnd
 {
     Entity* rope;                      // 0x44, the rope
@@ -185,7 +185,7 @@ void Rope_GetClass_callback_82543938(RopeEnd* end, Entity* rope, Entity* other, 
 int32_t Rope_GetClass_callback_82543948(RopeEnd* end, const Entity* entity);               // 0x82543948
 void Rope_GetClass_callback_helper_82543970(RopeEnd* end);                                 // 0x82543970
 
-// A kind 1 end, a magnet joining with another one its phantom overlaps; a towbar has one too. 144 bytes on the Xbox.
+// A kind 1 end, a magnet joining with another one its phantom overlaps; a towbar has one too. 144 bytes in the game.
 struct RopeEndKind1 : RopeEnd
 {
     RopeEndKind1* partner;             // 0x44, the one it's joined with
@@ -222,7 +222,7 @@ int32_t Rope_util_callback_82544190(RopeEnd* end, const Entity* entity);        
 void vehicleBlockTowbar_Detach(RopeEnd* end);                                    // 0x825441B8
 int32_t vehicleBlockTowbar_Attach(RopeEndKind1* end, RopeEndKind1* other);       // 0x82544380
 
-// Something a kind 2 end holds; 128 bytes on the Xbox.
+// Something a kind 2 end holds; 128 bytes in the game.
 struct RopeEndHold
 {
     int32_t isUsed;                // 0x00, set while it's used
@@ -242,7 +242,7 @@ struct RopeEndHold
     float savedAngularDamping; // 0x78
 };
 
-// A kind 2 end, a sticky ball holding up to six things it touches; 912 bytes on the Xbox.
+// A kind 2 end, a sticky ball holding up to six things it touches; 912 bytes in the game.
 struct RopeEndKind2 : RopeEnd
 {
     static constexpr int32_t kHolds = 6;

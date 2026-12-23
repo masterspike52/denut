@@ -28,7 +28,7 @@ struct XnKey
     uint8_t bytes[16]; // 0x00
 };
 
-// XNQOSINFO, 24 bytes on the Xbox: one address's QoS result.
+// XNQOSINFO, 24 bytes in the game: one address's QoS result.
 struct XnQosInfo
 {
     uint8_t flags = 0;          // 0x00, the XNET_XNQOSINFO flags: 1 complete, 2 contacted, 4 disabled, 8 data received
@@ -59,7 +59,7 @@ struct XSessionInfo
     XnKey sessionKey;   // 0x2C
 };
 
-// XINVITE_INFO, 0x54 bytes on the Xbox.
+// XINVITE_INFO, 0x54 bytes in the game.
 struct XInviteInfo
 {
     uint64_t inviteeXuid = 0; // 0x00, the invitee's XUID
@@ -69,7 +69,7 @@ struct XInviteInfo
     uint32_t fromGameInvite = 0;  // 0x50, set when it came from a game invite
 };
 
-// sockaddr_in, 16 bytes; the port and address are plain numbers here, which src/net puts in network order.
+// sockaddr_in, 16 bytes; the port and address are plain numbers, network order being the Xbox's own.
 struct SockAddrIn
 {
     uint16_t family;  // 0x00, 2, AF_INET
@@ -78,7 +78,7 @@ struct SockAddrIn
     uint8_t unk08[8];
 };
 
-// What Network_AddOrUpdatePeer takes, 80 bytes on the Xbox; SharedVf0_util_8266ABA0 clears one.
+// What Network_AddOrUpdatePeer takes, 80 bytes in the game; SharedVf0_util_8266ABA0 clears one.
 struct NetPeerAddress
 {
     int32_t kind;             // 0x00, 0 a secure XNet peer, 1 this machine by loopback queue, 2 system link broadcast
@@ -101,7 +101,7 @@ struct IntrusiveList
 void IntrusiveList_InsertAfter(IntrusiveList* list, NetMessage* message, NetMessage* after); // 0x8266A108
 void IntrusiveList_Remove(IntrusiveList* list, NetMessage* message);                           // 0x8266A178
 
-// vtable 0x82163330, 36 bytes on the Xbox: the packets a loopback peer has waiting, oldest first.
+// vtable 0x82163330, 36 bytes in the game: the packets a loopback peer has waiting, oldest first.
 class LoopbackPacketQueue
 {
 public:
@@ -117,7 +117,7 @@ bool MultiplayerPrompts_util_helper_8266A2F0(LoopbackPacketQueue* queue, uint8_t
                                              uint32_t* length); // 0x8266A2F0
 void MultiplayerPrompts_util_8266A3E8(LoopbackPacketQueue* queue, const uint8_t* data, uint32_t size); // 0x8266A3E8
 
-// A sequenced message type's numbers on one peer, 16 bytes on the Xbox; a bit per number follows it, set once
+// A sequenced message type's numbers on one peer, 16 bytes in the game; a bit per number follows it, set once
 // that one arrived. Numbers wrap at 1 << its g_messageSequenceBits bits.
 struct PeerSequenceState // 0x826753E0
 {
@@ -127,7 +127,7 @@ struct PeerSequenceState // 0x826753E0
     uint32_t newestReceived; // 0x0C, the newest received
 };
 
-// A machine the game talks to, 5032 bytes on the Xbox; NetPeer_Ctor (0x8266AA10) makes one.
+// A machine the game talks to, 5032 bytes in the game; NetPeer_Ctor (0x8266AA10) makes one.
 struct NetPeer
 {
     static void* operator new(size_t size) noexcept;
@@ -230,7 +230,7 @@ int32_t SharedVf0_util_8226BDB0();      // 0x8226BDB0, the first peer sending to
 void SharedVf0_shared_8266F4F8(const XnKid* session, const XnKid* added); // 0x8266F4F8
 
 // The transport: messages leave in packets with acks, and come back as acks or resends.
-// A packet being filled, 36 bytes on the Xbox. Messages write into the two global streams first.
+// A packet being filled, 36 bytes in the game. Messages write into the two global streams first.
 struct OutgoingPacket // 0x8266CE80
 {
     BitStream* stream = nullptr;      // 0x00, the packet
@@ -286,7 +286,7 @@ void MultiplayerPrompts_util_82675C90(int32_t peer, int32_t kind, int32_t stat, 
 void MultiplayerPrompts_util_82675DB0(int32_t type, int32_t stat, int32_t value, int32_t flagged); // 0x82675DB0
 void MultiplayerPrompts_shared_82675E70(int32_t peer, int32_t kind, int32_t value); // 0x82675E70, keeps stat 43's peak
 
-// A packet the capture keeps, 56 bytes on the Xbox.
+// A packet the capture keeps, 56 bytes in the game.
 struct CapturedPacket // 0x82675FF8
 {
     uint8_t* bytes = nullptr; // 0x00, its own copy of the bytes

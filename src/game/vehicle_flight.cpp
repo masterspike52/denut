@@ -1143,14 +1143,10 @@ int32_t VehicleFlightPlaneMode::vf2(void* body, const Matrix44* transform, int32
 
     if (takesRotation)
     {
-        // The Xbox reads before the table when no turn matches (-1); the port skips that.
-        const int32_t index = FnTable82004F20_util_82367C40(forward, side);
-        if (index >= 0)
-        {
-            const Vec4& rotation = kBlockTurns[index];
-            flight->frameRotation = rotation;
-            flight->inverseFrameRotation = Vec4{-rotation.x, -rotation.y, -rotation.z, rotation.w};
-        }
+        // Reads before the table when no turn matches (-1).
+        const Vec4& rotation = kBlockTurns[FnTable82004F20_util_82367C40(forward, side)];
+        flight->frameRotation = rotation;
+        flight->inverseFrameRotation = Vec4{-rotation.x, -rotation.y, -rotation.z, rotation.w};
     }
     return 0;
 }
@@ -1233,7 +1229,7 @@ int32_t VehicleFlightPlaneMode::vf11(void*, float* a, float*, float)
         return 0;
     }
     pitchRestTime = 0.0f;
-    *a = (1.0f - std::fabs(rollStick) * 0.0f) * pitchStick; // the Xbox scales rollStick by 0 here
+    *a = (1.0f - std::fabs(rollStick) * 0.0f) * pitchStick; // the game scales rollStick by 0
     return 1;
 }
 

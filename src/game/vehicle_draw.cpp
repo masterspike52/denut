@@ -349,9 +349,9 @@ WorldDrawEntry* Vehicle_GetClass_callback_8221D918(Entity* vehicle, void* const*
     const Vec4 colour = Common_util_82219CA0(vehicle);
     const int32_t hidden[2] = {!vehicle->isShownInSlot[0], !vehicle->isShownInSlot[1]};
 
-    // The Xbox leaves what follows the first editor unset.
-    Profile* players[2] = {};
-    VehicleEditor* editors[2] = {};
+    // What follows the first editor stays unset, and so does the editor of a slot without a player.
+    Profile* players[2];
+    VehicleEditor* editors[2];
     bool batching = true;
     for (uint32_t slot = 0; slot < 2; ++slot)
     {

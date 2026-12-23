@@ -10,7 +10,7 @@
 class BasketballHoopAction final : public HavokArrayAction
 {
 public:
-    BasketballHoopAction(); // inlined on the Xbox
+    BasketballHoopAction(); // inlined in the game
     static void operator delete(void* p, std::size_t size); // the deleting destructor is 0x823357D0
     void ApplyAction(const HavokStepInfo* step) override;   // 0x82335840, BasketballHoopAction_ApplyVortexAction
 
@@ -25,7 +25,7 @@ public:
 class HavokActionFloatAtHeight final : public HavokUnaryAction
 {
 public:
-    HavokActionFloatAtHeight(void* body, float height, float distance, float speed, float inverseTime); // inlined on the Xbox
+    HavokActionFloatAtHeight(void* body, float height, float distance, float speed, float inverseTime); // inlined in the game
     static void operator delete(void* p, std::size_t size); // the deleting destructor is 0x823367B0
     void ApplyAction(const HavokStepInfo* step) override;   // 0x823369A0, HavokActionFloatAtHeight_ApplyFloatAtHeightAction
 

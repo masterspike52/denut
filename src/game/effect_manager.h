@@ -38,26 +38,6 @@ struct EffectSpawnBlock
     uint8_t unkF4[0xC];
 };
 
-// The block with the Xbox's layout, which replays keep. Their events clear the two pointers before spawning.
-struct EffectSpawnBlockXbox
-{
-    uint8_t sharedPart[0xD4]; // 0x00, the same as the block's
-    uint32_t unkD4;
-    uint32_t boltIndex;  // 0xD8
-    uint32_t boltColour; // 0xDC
-    uint32_t ringCount;  // 0xE0
-    float bulge;         // 0xE4
-    uint32_t boneIndex;  // 0xE8
-    uint32_t unkEC;
-    uint32_t marker; // 0xF0
-    uint8_t unkF4[0xC];
-};
-static_assert(sizeof(EffectSpawnBlockXbox) == 0x100);
-static_assert(offsetof(EffectSpawnBlock, placementFlags) == 0xD0);
-// Both leave the pointers null.
-void EffectSpawnBlock_ToXbox(const EffectSpawnBlock* block, EffectSpawnBlockXbox* out);
-void EffectSpawnBlock_FromXbox(const EffectSpawnBlockXbox* block, EffectSpawnBlock* out);
-
 void EffectParams_Init(EffectSpawnBlock* block); // 0x823199F0, zeroed with the marker set
 
 class EffectSystem;

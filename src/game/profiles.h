@@ -19,7 +19,7 @@ struct ProfileVolatileData // what Game_ResetVolatileState clears
 ProfileVolatileData* BitArray_Create(uint32_t bits); // 0x822ED480, the bytes follow the header
 bool BitArray_IsRangeSet(const ProfileVolatileData* array, uint32_t first, uint32_t end); // 0x822ED4E8
 
-// 36 bytes on the Xbox, passed by value to Profile_CreateLocal and SystemClock::CreateProfile; callers pass zeros.
+// 36 bytes in the game, passed by value to Profile_CreateLocal and SystemClock::CreateProfile; callers pass zeros.
 struct ProfileCreateArg
 {
     uint8_t unk00[0x24];
@@ -186,7 +186,7 @@ extern int32_t g_corruptDlcPad;             // the pad index Mem_Free_static_82E
 extern int32_t g_storageSceneToClose;       // the last waiting scene the storage prompts gave up; -1 at start
 extern uint8_t g_isStoragePromptDone;       // set once a storage prompt has finished
 
-// What Player_LoadSave allocates and the storage prompts pass around, 32 bytes on the Xbox.
+// What Player_LoadSave allocates and the storage prompts pass around, 32 bytes in the game.
 struct PlayerSaveRequest
 {
     PlayerSaveCallback callback; // 0x00, called with context and profile when the request ends
@@ -199,7 +199,7 @@ struct PlayerSaveRequest
     int32_t isAfterDeviceRemoval; // 0x1C
 };
 
-// What Player_LoadSaveAsync queues for Player_ProcessFinishedSaveLoads, 32 bytes on the Xbox.
+// What Player_LoadSaveAsync queues for Player_ProcessFinishedSaveLoads, 32 bytes in the game.
 struct SaveLoadRequest
 {
     int32_t isFinished; // 0x00, set once the load has finished

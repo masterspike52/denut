@@ -158,7 +158,7 @@ void AudioDSPEffect_c::UpdateParamDefault(IXAudioSubmixVoice* voice, int32_t ind
 // 0x82B6BB00
 void R1_Audio_AudioDSPEffect_c_AddParam(AudioDSPEffect_c* effect, float low, float high, float value)
 {
-    void* memory = R1_Audio_Alloc(sizeof(AudioDSPEffectParam_c)); // 0x14 bytes on the Xbox
+    void* memory = R1_Audio_Alloc(sizeof(AudioDSPEffectParam_c)); // 0x14 bytes in the game
     AudioDSPEffectParam_c* param = memory ? new (memory) AudioDSPEffectParam_c() : nullptr;
     if (!param)
     {
@@ -526,7 +526,7 @@ int32_t ReturnSize84(void*, uint32_t* size)
 // 0x821C0FB0
 int32_t R1_Audio_shared_callback(const XAudioEffectCreateInfo* info, XAudioEffectAllocator* allocator, void** effect)
 {
-    void* memory = allocator->vf5(sizeof(AudioVariableFilter)); // 84 bytes on the Xbox
+    void* memory = allocator->vf5(sizeof(AudioVariableFilter)); // 84 bytes in the game
     *effect = memory ? new (memory) AudioVariableFilter(info->context) : nullptr;
     return 0;
 }
@@ -541,7 +541,7 @@ int32_t R1_Audio_shared_callback_82B6B4C0(void*, uint32_t* size)
 // 0x82B6B600
 int32_t AudioBitQuantiser_Create(const XAudioEffectCreateInfo* info, XAudioEffectAllocator* allocator, void** effect)
 {
-    void* memory = allocator->vf5(sizeof(AudioBitQuantiser)); // 20 bytes on the Xbox
+    void* memory = allocator->vf5(sizeof(AudioBitQuantiser)); // 20 bytes in the game
     *effect = memory ? new (memory) AudioBitQuantiser(info->context) : nullptr;
     return 0;
 }
@@ -725,7 +725,7 @@ int32_t AudioCompressor::vf5(void** out)
 }
 
 // 0x82B6A678. Above the threshold the gain drops by the ratio, eased by the attack and release. The
-// envelope's decibels are compared with the linear threshold (linearThreshold), as on the Xbox.
+// envelope's decibels are compared with the linear threshold (linearThreshold).
 int32_t AudioCompressor::Process(void* context)
 {
     XAudioEffectBuffer buffer;
@@ -768,7 +768,7 @@ int32_t Unreferenced_82B6A668(void*, uint32_t* size)
 // 0x82B6ACE8
 int32_t AudioCompressor_Create(const XAudioEffectCreateInfo* info, XAudioEffectAllocator* allocator, void** effect)
 {
-    void* memory = allocator->vf5(sizeof(AudioCompressor)); // 80 bytes on the Xbox
+    void* memory = allocator->vf5(sizeof(AudioCompressor)); // 80 bytes in the game
     *effect = memory ? new (memory) AudioCompressor(info->context) : nullptr;
     return 0;
 }
@@ -861,7 +861,7 @@ int32_t AudioPeakMeter::vf5(void** out)
 }
 
 // 0x82B6AFB8. Channels past the buffer's record zeros. isReady is set when the frame count reaches the
-// channel count (channelCount), as on the Xbox.
+// channel count (channelCount).
 int32_t AudioPeakMeter::Process(void* context)
 {
     XAudioEffectBuffer buffer;
@@ -916,7 +916,7 @@ int32_t AudioPeakMeter::Init(const XAudioEffectCreateInfo* info, XAudioEffectAll
     return 0;
 }
 
-// 0x82B6AE98. The meter and its three histories: 12 * (frames * channels + 4) bytes on the Xbox.
+// 0x82B6AE98. The meter and its three histories: 12 * (frames * channels + 4) bytes in the game.
 int32_t Unreferenced_82B6AE98(void* info, uint32_t* size)
 {
     const auto* createInfo = static_cast<const XAudioEffectCreateInfo*>(info);
@@ -927,7 +927,7 @@ int32_t Unreferenced_82B6AE98(void* info, uint32_t* size)
 // 0x82B6B1A8. The Xbox calls Init through a null meter when the allocation fails.
 int32_t AudioPeakMeter_Create(const XAudioEffectCreateInfo* info, XAudioEffectAllocator* allocator, void** effect)
 {
-    void* memory = allocator->vf5(sizeof(AudioPeakMeter)); // 48 bytes on the Xbox
+    void* memory = allocator->vf5(sizeof(AudioPeakMeter)); // 48 bytes in the game
     if (!memory)
         std::abort();
     auto* meter = new (memory) AudioPeakMeter();
@@ -978,7 +978,7 @@ const XAudioVoiceEffectChain* R1_Audio_AudioSystem_c_InitXAudio_helper_82B5EE60(
 AudioDSPManager_c::AudioDSPManager_c(AudioWorkspace_c* workspace)
     : system(R1_Audio_util_82222610()), workspace(workspace)
 {
-    void* memory = R1_Audio_Alloc(sizeof(AudioVariableFilterEffect)); // 0x18 bytes on the Xbox
+    void* memory = R1_Audio_Alloc(sizeof(AudioVariableFilterEffect)); // 0x18 bytes in the game
     AudioDSPEffect_c* filter =
         memory ? new (memory) AudioVariableFilterEffect(0, ReturnSize84, R1_Audio_shared_callback) : nullptr;
     if (filter)
@@ -991,7 +991,7 @@ AudioDSPManager_c::AudioDSPManager_c(AudioWorkspace_c* workspace)
     else
         R1_Audio_OutOfMemory(system, nullptr);
 
-    memory = R1_Audio_Alloc(sizeof(AudioDSPEffect_c)); // 0x18 bytes on the Xbox
+    memory = R1_Audio_Alloc(sizeof(AudioDSPEffect_c)); // 0x18 bytes in the game
     AudioDSPEffect_c* quantiser = memory ? new (memory) AudioDSPEffect_c(1, R1_Audio_shared_callback_82B6B4C0,
                                                                           AudioBitQuantiser_Create)
                                          : nullptr;
@@ -1042,7 +1042,7 @@ int32_t AudioDSPManager_c::CreateDSPChain(const std::vector<uint32_t>* effects)
     const uint32_t count = static_cast<uint32_t>(effects->size());
     if (!count)
         return -1;
-    void* memory = R1_Audio_Alloc(sizeof(AudioDSPManager_c_60)); // 0x14 bytes on the Xbox
+    void* memory = R1_Audio_Alloc(sizeof(AudioDSPManager_c_60)); // 0x14 bytes in the game
     AudioDSPManager_c_60* chain = memory ? new (memory) AudioDSPManager_c_60() : nullptr;
     if (!chain)
     {
@@ -1106,7 +1106,7 @@ void R1_Audio_AudioDSPManager_c_Init(AudioDSPManager_c* manager, uint8_t stage)
     manager->reverbVoices.reserve(manager->reverbVoiceCount);
     for (int32_t i = 0; i < manager->reverbVoiceCount; ++i)
     {
-        void* memory = R1_Audio_Alloc(sizeof(AudioSubmixVoiceReverb_c)); // 0xB4C bytes on the Xbox
+        void* memory = R1_Audio_Alloc(sizeof(AudioSubmixVoiceReverb_c)); // 0xB4C bytes in the game
         AudioSubmixVoiceReverb_c* voice = memory ? new (memory) AudioSubmixVoiceReverb_c(manager->workspace) : nullptr;
         if (!voice)
         {

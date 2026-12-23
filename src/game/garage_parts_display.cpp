@@ -390,8 +390,7 @@ int32_t GaragePartsDisplay::vf13(void* source, int32_t, uint8_t user)
         const int32_t current = XuiSend_XM_2007(list);
         if (!entries)
             return 0;
-        // The Xbox leaves the block unset without a current item.
-        AssetId block = 0;
+        AssetId block; // stays unset without a current item
         int32_t count = -1;
         if (current != kNoItem)
         {
@@ -730,7 +729,7 @@ int32_t GaragePartsDisplay_util_helper_825BC610(GaragePartsDisplay* scene, void*
     if (step)
         step = step > 0 ? 1 : -1;
     XuiClassList* const items = XuiClassList_c_FromHandle(*list);
-    // The Xbox loops for good when the move stayed on a disabled item; this stops after the one look.
+    // Loops for good when the move stayed on a disabled item.
     for (int32_t i = *index; i >= 0 && i < items->vf12(); i += step)
     {
         if (XuiSend_XM_2024(*list, i))
@@ -740,8 +739,6 @@ int32_t GaragePartsDisplay_util_helper_825BC610(GaragePartsDisplay* scene, void*
             *index = i;
             break;
         }
-        if (!step)
-            break;
     }
     if (!found && XuiSend_XM_2024(*list, move->from))
         Common_util_82570DF8(*list, move->from);

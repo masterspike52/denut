@@ -69,7 +69,7 @@ bool FirstHasFlag(int32_t flag)
     return (g_session.players[0]->flags->data[bit >> 3] & (1u << (bit & 7))) != 0;
 }
 
-// The Xbox prints "<section>_<text>" into 64 bytes with "%s_%ls"; the texts are ASCII, narrowed one by one here.
+// The original prints "<section>_<text>" into 64 bytes with "%s_%ls"; the texts are ASCII.
 void LocalizeText(void* element, char16_t* text)
 {
     std::string key = std::string(kSection) + "_";

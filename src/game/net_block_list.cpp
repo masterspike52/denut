@@ -183,7 +183,7 @@ int32_t VehicleBlockList::vf2()
     return 7;
 }
 
-// 0x825F43B8. The NetEnum column repeats the index, as on the Xbox; with no blocks there are no bits per block.
+// 0x825F43B8. The NetEnum column repeats the index; with no blocks there are no bits per block.
 std::string VehicleBlockList::vf3(int32_t html)
 {
     std::ostringstream text;

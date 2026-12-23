@@ -357,7 +357,7 @@ const EntityAnimEntry* Common_util_8229BE40(Entity* entity, const char* name, co
     return picked;
 }
 
-// 0x821C5848. The Xbox hands the mix the entry's address as animEntry; only its low 32 bits fit here.
+// 0x821C5848. Hands the mix the entry's address as animEntry.
 int32_t Common_util_821C5848(Entity* entity, const EntityAnimEntry* entry)
 {
     const float weight = entity->hasAnimWeight ? entity->animWeight : -1.0f;

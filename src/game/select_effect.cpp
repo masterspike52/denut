@@ -20,7 +20,7 @@
 #include "game/post_process.h"
 #include "libraries/d3d.h"
 #include "libraries/havok.h"
-#include "platform/platform.h"
+#include "libraries/xam.h"
 
 namespace
 {
@@ -342,7 +342,7 @@ SelectEffect::~SelectEffect()
     if (silhouetteTexture)
         Resource_UnbindAndRelease(&silhouetteTexture);
     if (outlineMemory)
-        platform::PhysicalFree(outlineMemory);
+        XPhysicalFree(outlineMemory);
     for (D3DVertexBuffer*& buffer : boneBuffers)
     {
         D3DResource_Release(buffer);
@@ -423,7 +423,7 @@ int32_t SelectEffect::vf1(float frameTime, int32_t index)
     if (shownVehicle)
     {
         const Matrix44 transform = PlacedAt(values.shownRotation, values.shownPosition);
-        // The Xbox passes 256 for shownModels's 128, running on into secondModels, which is only filled after.
+        // Passes 256 for shownModels's 128, running on into secondModels, which is only filled after.
         values.shownModelCount = Common_util_824A0A38(values.shownModels, shownVehicle, kSelectModels, 0.0f, &transform);
         values.shownMiddle = TransformPoint(transform, Scale(shownVehicle->sphereCentre, EntityScale(shownVehicle)));
         values.shownRadius = shownVehicle->sphereRadius * EntityScale(shownVehicle);
@@ -682,7 +682,7 @@ void SelectEffect_shared_8249D658(SelectEffect* effect, D3DDevice* device, D3DTe
     SetBit29C0(device, true);
     SelectEffect_DrawFullscreenTriangle(device);
     SetBit29C0(device, false);
-    // The Xbox resolves into the 512 header even for the 352 outline; both start at outlineMemory.
+    // Resolves into the 512 header even for the 352 outline; both start at outlineMemory.
     ResolveTo(device, 0x100, &effect->blocksOutlineTexture);
     SetBits2948(device, 2);
     RestoreTargets(device, saved);
@@ -891,7 +891,7 @@ void SelectEffect_BoxBlurPass(D3DDevice* device, uint32_t size, D3DTexture* sour
 {
     constexpr float kGain = 1.1f; // flt_82D8F508
     constexpr float kStep = 1.0f; // flt_82D8F50C, in texels
-    const D3DViewport viewport{0, 0, size, size, 1.0f, 0.0f}; // minZ 1, maxZ 0 as the Xbox has them
+    const D3DViewport viewport{0, 0, size, size, 1.0f, 0.0f}; // minZ 1, maxZ 0
     D3DDevice_SetViewport(device, &viewport);
     SetTexture(device, 0, source);
     device->pixelConstant9[0] = kGain;
@@ -1043,7 +1043,7 @@ int32_t SelectEffect_vf1_helper_824A0CE8(ModelDrawEntry* entries, InlineArray* b
         flags[group] = 0;
         while (entry < end && total < kSelectModels)
         {
-            flags[group] |= entry->flashes; // of every colour's, as on the Xbox
+            flags[group] |= entry->flashes; // of every colour's
             if (entry->colour != colours[group])
             {
                 ++entry;

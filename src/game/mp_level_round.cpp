@@ -905,10 +905,8 @@ void WorldHook4_helper_82504EC8(WorldLevel* level)
             end = !active || done >= active - 1;
         if (end)
         {
-            // With no player the Xbox reads past the table, into side 0's place.
-            const int32_t loser = !level->isTeamGame ? static_cast<int32_t>(last)
-                                  : last < kPlayerValues ? level->players[last].side
-                                                         : level->sides[0].place;
+            // With no player this reads past the table, into side 0's place.
+            const int32_t loser = level->isTeamGame ? level->players[last].side : static_cast<int32_t>(last);
             WorldHook4_helper_823D6FD0(game, loser);
         }
     }

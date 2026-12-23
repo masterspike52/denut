@@ -1,29 +1,29 @@
 #pragma once
 
 #include <cstdint>
-#include <mutex>
+
+#include "libraries/xam.h"
 
 // What a bin calls with each page it commits, and with null when its range is used up.
 using HavokBlockPoolCallback = void (*)(void* page, uint32_t size);
 
-// One bin of HavokBlockPool: blocks of one size carved from 64 KB pages, 0x78 bytes on the Xbox.
+// One bin of HavokBlockPool: blocks of one size carved from 64 KB pages, 0x78 bytes in the game.
 struct HavokBlockPoolBin
 {
     uint32_t blockSize;     // 0x00, the block size
     uint32_t blocksPerPage; // 0x04, blocks per page
     uint32_t pageSize;      // 0x08, the page size
-    uint32_t commitFlags;   // 0x0C, the Xbox's commit flags
+    uint32_t commitFlags;   // 0x0C, what VirtualAlloc commits a page with
     uint8_t* rangeStart;    // 0x10, the bin's range
     uint8_t* nextPage;      // 0x14, the next page to commit
     uint8_t* rangeEnd;      // 0x18, the range's end
     int32_t unk1C[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
-    uint32_t freeBlocks = 0; // 0x40, the free blocks; an SList on the Xbox, linked by 32-bit addresses here
-    std::mutex listLock;     // port-only: guards freeBlocks in place of the SList's atomics
-    std::mutex mutex;        // 0x48, a critical section on the Xbox
+    XSListHeader freeBlocks{}; // 0x40, the free blocks
+    XCriticalSection lock;     // 0x48, held while a page is committed
     int32_t unk64[4] = {-1, -1, -1, -1};
 };
 
-// 0x8228A560: six bins of 4 to 128 bytes in a 9 MB range, 1280 bytes on the Xbox.
+// 0x8228A560: six bins of 4 to 128 bytes in a 9 MB range, 1280 bytes in the game.
 class HavokBlockPool
 {
 public:

@@ -9,7 +9,7 @@ struct JobMessage;
 struct ReplaySave;
 class ReplayRecordingBase;
 
-// The compression arena, 52 bytes on the Xbox.
+// The compression arena, 52 bytes in the game.
 struct CompressionArena // 0x82E19ED0
 {
     ChunkedArena arena;  // 0x00
@@ -19,7 +19,7 @@ struct CompressionArena // 0x82E19ED0
 
 CompressionArena* Common_util_8226CBC8(); // 0x8226CBC8, made on first use
 
-// A chunk of a replay recording, 48 bytes on the Xbox; the I/O thread compresses it once it's full.
+// A chunk of a replay recording, 48 bytes in the game; the I/O thread compresses it once it's full.
 struct AsyncLoad
 {
     AsyncLoad* next;               // 0x00, the next chunk

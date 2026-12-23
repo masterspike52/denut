@@ -2,7 +2,6 @@
 
 #include <atomic>
 #include <cstring>
-#include <string_view>
 
 #include "core/array.h"
 #include "core/asset_id.h"
@@ -12,12 +11,10 @@
 #include "core/io/io_command.h"
 #include "core/memory.h"
 #include "game/anim_codec.h"
-#include "game/loading_screen.h"
 #include "game/model_instance.h"
 #include "game/model_textures.h"
 #include "libraries/d3d.h"
 #include "libraries/havok.h"
-#include "physics/description.h"
 
 AssetTypeSlot g_assetTypeSlots[kAssetTypeHandlerCount]; // 0x82DE94F0
 
@@ -50,13 +47,6 @@ CalloutRecord* LastCalloutRecord(void* data)
     while (record->hasNext)
         record = reinterpret_cast<CalloutRecord*>(reinterpret_cast<uint8_t*>(record) + record->nextOffset);
     return record;
-}
-
-// Port only: the record keeps a 32-bit address, so the load stores it here instead of through outData.
-void CalloutAsset_OnAssetLoaded(IoResult* result, void* userData)
-{
-    if (!result->status)
-        static_cast<CalloutRecord*>(userData)->loadedAsset = Caff_Address(result->buffer.load(std::memory_order_acquire));
 }
 
 void RemoveReference(HavokReferencedObject* object)
@@ -100,7 +90,7 @@ void AssetType_SetHandlers(uint32_t type, decltype(AssetTypeHandler::onLoaded) o
     handler.onReleased = onReleased;
 }
 
-// 0x822BB500. The Xbox leaves onFinished in r5 between calls, so only models and callouts get one.
+// 0x822BB500. The compiler leaves onFinished in r5 between calls, so only models and callouts get one.
 void ResourceTypes_Register()
 {
     AssetType_SetHandlers(AssetType_Anim, AnimAsset_OnLoad, nullptr, ReleasedNothing);
@@ -163,7 +153,7 @@ uint8_t entityStrategyNPC_util_helper(const TextureAsset* texture)
     return texture->kind == 4 ? texture->framesPerSecond : 0;
 }
 
-// 0x821C39E0. A frame count that's 0 as a byte divides by zero on the Xbox; frame 0 is given here.
+// 0x821C39E0. A frame count that's 0 as a byte divides by zero.
 uint32_t entityStrategyNPC_util(const TextureAsset* texture, float time)
 {
     const float rate = static_cast<float>(entityStrategyNPC_util_helper(texture));
@@ -171,10 +161,10 @@ uint32_t entityStrategyNPC_util(const TextureAsset* texture, float time)
         return 0;
     const uint8_t frames = static_cast<uint8_t>(Common_util_821C3A78(texture));
     const uint32_t frame = static_cast<uint32_t>(static_cast<int64_t>(rate * time));
-    return frames ? frame % frames : 0;
+    return frame % frames;
 }
 
-// 0x822DBBB8. A kind 6 texture binds whatever was on the Xbox's stack; null is bound here.
+// 0x822DBBB8. The game doesn't set d3dTexture first, so a kind 6 texture binds whatever was on the stack.
 void TextureResource_BindToSampler(const TextureAsset* texture, uint32_t sampler, D3DDevice* device)
 {
     D3DTexture* d3dTexture = nullptr;
@@ -182,27 +172,59 @@ void TextureResource_BindToSampler(const TextureAsset* texture, uint32_t sampler
     D3DDevice_SetTexture(device, sampler, d3dTexture, (1ull << 63) >> (sampler + 32));
 }
 
-// 0x822DBC18. Binds the frame's texture header; kind 6 as above. The Xbox steps from the first one, as its headers sit
-// one after another, where the port follows kind 4's list and has nothing else with a header a frame.
+// 0x822DBC18. Binds the frame's texture header, the frames' headers sitting one after another; kind 6 as above.
 void TextureResource_BindSubTextureToSampler(const TextureAsset* texture, uint32_t sampler, int32_t frame,
                                              D3DDevice* device)
 {
-    D3DTexture* d3dTexture = nullptr;
-    TextureResource_D3DTexture(texture, &d3dTexture);
-    if (texture->kind == 4)
-        d3dTexture = CaffAt<D3DTexture>(CaffAt<const uint32_t>(texture->textureHeader)[frame]);
-    D3DDevice_SetTexture(device, sampler, d3dTexture, (1ull << 63) >> (sampler + 32));
+    D3DTexture* first = nullptr;
+    TextureResource_D3DTexture(texture, &first);
+    D3DDevice_SetTexture(device, sampler, first + frame, (1ull << 63) >> (sampler + 32));
 }
 
-// 0x82BC4B88. The Xbox fills the asset's D3D texture headers first, which the port's loader has done already
-// (assets/textures.h). Paints the texture's levels if that's asked for.
+// 0x82BC4B88. Fills the asset's D3D texture headers, then paints its levels if that's asked for.
 void TextureResource_Init(void*, const TextureAsset* texture)
 {
+    uint32_t baseSize = 0;
+    D3DTexture* const header = CaffAt<D3DTexture>(texture->textureHeader);
+    switch (texture->kind)
+    {
+    case 0:
+        XGSetTextureHeader(texture->width, texture->height, texture->levelCount, 0, texture->format, 0,
+                           texture->baseData, texture->mipData, 0, header, &baseSize, nullptr);
+        break;
+    case 2:
+        TextureResource_util_827E2D78(texture->width, texture->levelCount, 0, texture->format, 1, texture->baseData,
+                                      texture->mipData, header, &baseSize, nullptr);
+        break;
+    case 3:
+        XGSetTextureHeaderInternal_wrapper_827E2E48(texture->width, texture->height, texture->frameCount,
+                                                    texture->levelCount, 0, texture->format, 0, texture->baseData,
+                                                    texture->mipData, header, &baseSize, nullptr);
+        break;
+    case 4:
+    {
+        const uint32_t* const headers = CaffAt<const uint32_t>(texture->textureHeader);
+        const uint32_t* const bases = CaffAt<const uint32_t>(texture->frameBaseData);
+        const uint32_t* const mips = CaffAt<const uint32_t>(texture->frameMipData);
+        const uint32_t* const widths = CaffAt<const uint32_t>(texture->frameWidths);
+        const uint32_t* const heights = CaffAt<const uint32_t>(texture->frameHeights);
+        const uint32_t* const levels = CaffAt<const uint32_t>(texture->frameLevelCounts);
+        for (uint32_t i = 0; i < texture->frameCount; ++i)
+            XGSetTextureHeader(widths[i], heights[i], levels[i], 0, texture->format, 0, bases[i], mips[i], 0,
+                               CaffAt<D3DTexture>(headers[i]), nullptr, nullptr);
+        break;
+    }
+    case 5:
+        XGSetTextureHeaderInternal_wrapper(texture->width, texture->height, texture->frameCount, texture->levelCount,
+                                           0, texture->format, 0, texture->baseData, texture->mipData, 0, header,
+                                           &baseSize, nullptr);
+        break;
+    }
     if (const int32_t which = TextureResource_Init_helper())
         TextureResource_Init_helper_82BC64F8(texture, which);
 }
 
-// 0x82BC5468. The Xbox size of the texture's record for its kind; 0 for kinds 1 and 6.
+// 0x82BC5468. The size of the texture's record for its kind; 0 for kinds 1 and 6.
 uint32_t TextureResource_RecordSize(const TextureAsset* texture)
 {
     switch (texture->kind)
@@ -226,26 +248,39 @@ void TextureResource_TakeMipLevels(TextureAsset* texture, const TextureAsset* fr
 {
     if (!texture->levelCount)
         return;
+    D3DTexture* const header = CaffAt<D3DTexture>(texture->textureHeader);
     switch (texture->kind)
     {
     case 0:
+        XGSetTextureHeader(texture->width, texture->height, from->levelCount, 0, texture->format, 0,
+                           texture->baseData, from->mipData, 0, header, nullptr, nullptr);
+        break;
     case 2:
-    case 5:
-        D3DTexture_TakeMips(CaffAt<D3DTexture>(texture->textureHeader), CaffAt<const D3DTexture>(from->textureHeader));
+        TextureResource_util_827E2D78(texture->width, from->levelCount, 0, texture->format, 0, texture->baseData,
+                                      from->mipData, header, nullptr, nullptr);
         break;
     case 4:
     {
         const uint32_t* const headers = CaffAt<const uint32_t>(texture->textureHeader);
-        const uint32_t* const fromHeaders = CaffAt<const uint32_t>(from->textureHeader);
+        const uint32_t* const bases = CaffAt<const uint32_t>(texture->frameBaseData);
+        const uint32_t* const mips = CaffAt<const uint32_t>(from->frameMipData);
+        const uint32_t* const widths = CaffAt<const uint32_t>(texture->frameWidths);
+        const uint32_t* const heights = CaffAt<const uint32_t>(texture->frameHeights);
         const uint32_t* const fromLevels = CaffAt<const uint32_t>(from->frameLevelCounts);
         uint32_t* const levels = CaffAt<uint32_t>(texture->frameLevelCounts);
         for (uint32_t i = 0; i < texture->frameCount; ++i)
         {
-            D3DTexture_TakeMips(CaffAt<D3DTexture>(headers[i]), CaffAt<const D3DTexture>(fromHeaders[i]));
+            XGSetTextureHeader(widths[i], heights[i], fromLevels[i], 0, texture->format, 0, bases[i], mips[i], 0,
+                               CaffAt<D3DTexture>(headers[i]), nullptr, nullptr);
             levels[i] = fromLevels[i];
         }
         break;
     }
+    case 5:
+        XGSetTextureHeaderInternal_wrapper(texture->width, texture->height, texture->frameCount, from->levelCount, 0,
+                                           texture->format, 0, texture->baseData, from->mipData, 0, header, nullptr,
+                                           nullptr);
+        break;
     default:
         return;
     }
@@ -275,13 +310,12 @@ struct ModelVertexBufferDesc
     int32_t sizeInBytes;  // 0x1C, its size in bytes
 };
 
-// One of the vertex data chunk's entries, 40 bytes on the Xbox.
+// One of the vertex data chunk's entries, 40 bytes.
 struct ModelVertexDataEntry
 {
     uint32_t sourceObject;        // 0x00, the address of an object with the description's address at 0xC
     int32_t unk04;                // set for kind 6
     D3DVertexBuffer vertexBuffer; // 0x08, the header built here
-    uint8_t unk20[0x20 - sizeof(D3DVertexBuffer)]; // the rest of the Xbox's header
 };
 static_assert(sizeof(ModelVertexDataEntry) == 0x28);
 
@@ -435,39 +469,54 @@ void ScaleMassProperties(const HavokMassProperties* source, HavokMassProperties*
     }
 }
 
-// hkReferencedObject::addReference, inlined on the Xbox.
+// hkReferencedObject::addReference, inlined.
 void AddReference(HavokReferencedObject* object)
 {
     if (object->memSizeAndFlags)
         ++object->referenceCount;
 }
 
-void PushOwner(HavokAsset* asset, HavokReferencedObject* owner)
+void PushPackfileData(HavokAsset* asset, HavokReferencedObject* data)
 {
     auto* objects = CaffAt<Array>(asset->loadedObjects);
-    *static_cast<HavokReferencedObject**>(Array_Push(&objects)) = owner;
+    *static_cast<HavokReferencedObject**>(Array_Push(&objects)) = data;
     asset->loadedObjects = Caff_Address(objects);
 }
 
-// Makes the objects a text of the asset describes, keeps them in its list with two references and gives what the rest
-// are for. Null when that can't be done or isn't of the type asked for.
-void* LoadObjects(HavokAsset* asset, uint32_t text, uint32_t size, std::string_view type = {})
+// Takes two references on the reader's packfile data, which holds the loaded objects, and keeps it in the asset's list.
+void KeepPackfileData(HavokAsset* asset, HavokPackfileReader* reader)
 {
-    physics::BuiltObjects built;
-    LoadingScreen_RunBeside([&] { built = physics::BuildObjects(Caff_Pointer(text), size, type); });
-    if (!built.owner)
-        return nullptr;
-    AddReference(built.owner);
-    PushOwner(asset, built.owner);
-    return built.contents;
+    HavokReferencedObject* const data = hkBinaryPackfileReader_getPackfileData(reader);
+    AddReference(data);
+    AddReference(data);
+    PushPackfileData(asset, data);
 }
 
-// Points the contents' first triangles, if any, at the chunk's data; materials is their materialCount when it has some.
-void PointSubpart(void* contents, const HavokMeshChunk* chunk, uint16_t materials)
+bool StreamLoads(HavokPackfileReader* reader, HavokMemoryStreamReader* stream)
 {
-    HavokTrianglesSubpart* const subpart = contents ? physics::FirstTriangles(contents) : nullptr;
-    if (!subpart)
-        return;
+    bool ok;
+    return *hkStreamReader_isOk(&ok, stream) && !hkBinaryPackfileReader_loadEntireFile(reader, stream);
+}
+
+// Loads a convex shape's packfile in place; shape is left as it was when that fails.
+void LoadConvexShape(HavokAsset* asset, uint32_t packfile, uint32_t size, void** shape)
+{
+    HavokPackfileReader reader;
+    hkBinaryPackfileReader_ctor(&reader);
+    HavokMemoryStreamReader stream;
+    hkMemoryStreamReader_ctor(&stream, Caff_Pointer(packfile), size, 2);
+    if (StreamLoads(&reader, &stream))
+    {
+        *shape = hkBinaryPackfileReader_getContents(&reader, Get32_0(&g_convexVerticesShapeClass));
+        KeepPackfileData(asset, &reader);
+    }
+    hkMemoryStreamReader_dtor(&stream);
+    hkBinaryPackfileReader_ctor_829ECA50(&reader);
+}
+
+// Points a mesh's triangle subpart at the chunk's data; materials is its materialCount when it has some.
+void PointSubpart(HavokTrianglesSubpart* subpart, const HavokMeshChunk* chunk, uint16_t materials)
+{
     subpart->vertices = CaffAt<const float>(chunk->vertices);
     subpart->indices = CaffAt<const uint16_t>(chunk->indices);
     if (chunk->materials)
@@ -496,8 +545,8 @@ HavokShapesChunk* Common_util_82257208(HavokAsset* asset)
     return FindHavokChunk<HavokShapesChunk>(asset, 3);
 }
 
-// 0x822D6C98. The chunk's mass properties with that mass; the Xbox scales the inertia by it through
-// hkMatrix3_mulColumnsComponentwise.
+// 0x822D6C98. The chunk's mass properties with that mass, by which hkMatrix3_mulColumnsComponentwise scales the
+// inertia.
 void Common_util_822D6C98(const HavokShapesChunk* chunk, HavokMassProperties* out, float mass)
 {
     ScaleMassProperties(reinterpret_cast<const HavokMassProperties*>(Caff_Pointer(chunk->massProperties)), out, mass);
@@ -526,10 +575,9 @@ HavokPackfileChunk* HavokAsset_FindPhysicsChunk(HavokAsset* asset)
     return FindHavokChunk<HavokPackfileChunk>(asset, 6);
 }
 
-// 0x822D69F0. Several shapes become one list shape; the Xbox hands it any it failed to load unset.
+// 0x822D69F0. Several shapes become one list shape, which gets any that failed to load unset.
 void HavokAsset_LoadShapes(HavokAsset* asset)
 {
-    constexpr std::string_view kType = "convexHull";
     HavokShapesChunk* const chunk = Common_util_82257208(asset);
     if (!chunk)
         return;
@@ -537,21 +585,22 @@ void HavokAsset_LoadShapes(HavokAsset* asset)
     if (chunk->shapeCount == 1)
     {
         asset->loaderKind = 1;
-        asset->mainObject = Caff_Address(LoadObjects(asset, chunk->text, chunk->textSize, kType));
+        void* shape = nullptr;
+        LoadConvexShape(asset, chunk->packfile, chunk->packfileSize, &shape);
+        asset->mainObject = Caff_Address(shape);
         return;
     }
 
     asset->loaderKind = 2;
     const int32_t count = chunk->shapeCount;
-    const auto* offsets = CaffAt<uint32_t>(chunk->textOffsets);
-    const auto* sizes = CaffAt<uint32_t>(chunk->textSizes);
+    const auto* offsets = CaffAt<uint32_t>(chunk->packfileOffsets);
+    const auto* sizes = CaffAt<uint32_t>(chunk->packfileSizes);
     const uint32_t bytes = static_cast<uint32_t>(count) > 0x3FFFFFFF
                                ? 0xFFFFFFFFu
                                : static_cast<uint32_t>(count * sizeof(HavokReferencedObject*));
     auto** shapes = static_cast<HavokReferencedObject**>(Mem_Alloc(bytes));
     for (int32_t i = 0; i < count; ++i)
-        shapes[i] = static_cast<HavokReferencedObject*>(
-            LoadObjects(asset, chunk->text + offsets[i], sizes[i], kType));
+        LoadConvexShape(asset, chunk->packfile + offsets[i], sizes[i], reinterpret_cast<void**>(&shapes[i]));
 
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, 0x70, 39);
     static_cast<HavokReferencedObject*>(memory)->memSizeAndFlags = 0x70;
@@ -569,21 +618,35 @@ void HavokAsset_LoadMesh(HavokAsset* asset)
     if (!chunk)
         return;
 
+    // The same code as HavokAsset_LoadMeshChunkShape's, inlined.
     asset->loaderKind = 3;
-    asset->mainObject = Caff_Address(HavokAsset_LoadMeshChunkShape(asset, chunk));
+    if (void* const shape = HavokAsset_LoadMeshChunkShape(asset, chunk))
+        asset->mainObject = Caff_Address(shape);
 }
 
-// 0x822D7248. Like HavokAsset_LoadMesh for chunk 0, whose contents are the shape itself.
+// 0x822D7248. Like HavokAsset_LoadMesh for chunk 0, whose contents are the mesh itself rather than a tree over it.
 void HavokAsset_LoadChunk0(HavokAsset* asset)
 {
     HavokMeshChunk* const chunk = FindHavokChunk<HavokMeshChunk>(asset, 0);
     if (!chunk)
         return;
 
+    HavokPackfileReader reader;
+    hkBinaryPackfileReader_ctor(&reader);
     asset->loaderKind = 3;
-    void* const contents = LoadObjects(asset, chunk->text, chunk->textSize);
-    PointSubpart(contents, chunk, 128);
-    asset->mainObject = Caff_Address(contents);
+    HavokMemoryStreamReader stream;
+    hkMemoryStreamReader_ctor(&stream, Caff_Pointer(chunk->packfile), chunk->packfileSize, 2);
+    if (StreamLoads(&reader, &stream))
+    {
+        void* const mesh =
+            hkBinaryPackfileReader_getContents(&reader, hkBinaryPackfileReader_getContentsClassName(&reader));
+        int32_t count = 0;
+        PointSubpart(HavokExtendedMesh_TrianglesSubparts(mesh, &count), chunk, 128);
+        KeepPackfileData(asset, &reader);
+        asset->mainObject = Caff_Address(mesh);
+    }
+    hkMemoryStreamReader_dtor(&stream);
+    hkBinaryPackfileReader_ctor_829ECA50(&reader);
 }
 
 // 0x822D7070
@@ -593,24 +656,54 @@ void HavokAsset_LoadPackfileChunk(HavokAsset* asset)
     if (!chunk)
         return;
 
+    HavokPackfileReader reader;
+    hkBinaryPackfileReader_ctor(&reader);
     asset->loaderKind = 4;
-    asset->mainObject = Caff_Address(LoadObjects(asset, chunk->text, chunk->textSize));
+    HavokMemoryStreamReader stream;
+    hkMemoryStreamReader_ctor(&stream, Caff_Pointer(chunk->packfile), chunk->packfileSize, 2);
+    if (StreamLoads(&reader, &stream))
+    {
+        HavokAsset_util_829F1E50(&reader, g_havokVersionRegistry);
+        asset->mainObject = Caff_Address(
+            hkBinaryPackfileReader_getContents(&reader, hkBinaryPackfileReader_getContentsClassName(&reader)));
+        KeepPackfileData(asset, &reader);
+    }
+    hkMemoryStreamReader_dtor(&stream);
+    hkBinaryPackfileReader_ctor_829ECA50(&reader);
 }
 
-// 0x822D6D20. A mesh asset whose second physics contents have a body with property 0x2001 becomes kind 5.
+// 0x822D6D20. A mesh asset whose second physics packfile has a body with property 0x2001 becomes kind 5.
 void HavokAsset_LoadPhysics(HavokAsset* asset)
 {
     HavokPackfileChunk* const chunk = HavokAsset_FindPhysicsChunk(asset);
     if (!chunk)
         return;
 
-    if (chunk->textSize)
-        asset->physicsData = Caff_Address(LoadObjects(asset, chunk->text, chunk->textSize, "physicsData"));
-    if (!chunk->systemTextSize)
+    if (chunk->packfileSize)
+    {
+        HavokArchive archive;
+        hkIArchive_ctor_2(&archive, Caff_Pointer(chunk->packfile), chunk->packfileSize, 0);
+        HavokPackfileReader reader;
+        hkBinaryPackfileReader_ctor(&reader);
+        hkBinaryPackfileReader_loadEntireFile(&reader, Get32_8_8291F470(&archive));
+        HavokAsset_util_829F1E50(&reader, g_havokVersionRegistry);
+        asset->physicsData =
+            Caff_Address(hkBinaryPackfileReader_getContents(&reader, Get32_0(&g_physicsDataClass)));
+        KeepPackfileData(asset, &reader);
+        hkBinaryPackfileReader_ctor_829ECA50(&reader);
+        hkIArchive_dtor(&archive);
+    }
+    if (!chunk->systemPackfileSize)
         return;
 
-    asset->physicsSystem = Caff_Address(LoadObjects(asset, chunk->systemText, chunk->systemTextSize, "physicsSystem"));
-    if (asset->loaderKind == 3 && asset->physicsSystem)
+    HavokArchive archive;
+    hkIArchive_ctor_2(&archive, Caff_Pointer(chunk->systemPackfile), chunk->systemPackfileSize, 0);
+    HavokPackfileReader reader;
+    hkBinaryPackfileReader_ctor(&reader);
+    hkBinaryPackfileReader_loadEntireFile(&reader, Get32_8_8291F470(&archive));
+    asset->physicsSystem = Caff_Address(hkBinaryPackfileReader_getContents(&reader, Get32_0(&g_physicsSystemClass)));
+    KeepPackfileData(asset, &reader);
+    if (asset->loaderKind == 3)
     {
         constexpr uint32_t kPropertyKind5 = 0x2001;
         int32_t count = 0;
@@ -624,29 +717,55 @@ void HavokAsset_LoadPhysics(HavokAsset* asset)
             }
         }
     }
+    hkBinaryPackfileReader_ctor_829ECA50(&reader);
+    hkIArchive_dtor(&archive);
 }
 
-// 0x822D6F48. The contents of chunk 5, or null without one; their owner gets one reference, not two, which
+// 0x822D6F48. The contents of chunk 5, or null without one; its packfile data gets one reference, not two, which
 // avatar_Destroy_helper_822D6890 drops.
 void* HavokAsset_LoadChunk5Packfile(HavokAsset* asset)
 {
     const HavokRagdollChunk* const chunk = FindHavokChunk<HavokRagdollChunk>(asset, 5);
-    if (!chunk || !chunk->textSize)
+    if (!chunk || !chunk->packfileSize)
         return nullptr;
 
-    const physics::BuiltObjects built =
-        physics::BuildObjects(Caff_Pointer(chunk->text), chunk->textSize, "container");
-    if (!built.owner)
-        return nullptr;
-    PushOwner(asset, built.owner);
-    return built.contents;
+    HavokArchive archive;
+    hkIArchive_ctor_2(&archive, Caff_Pointer(chunk->packfile), chunk->packfileSize, 0);
+    HavokPackfileReader reader;
+    hkBinaryPackfileReader_ctor(&reader);
+    hkBinaryPackfileReader_loadEntireFile(&reader, Get32_8_8291F470(&archive));
+    HavokAsset_util_829F1E50(&reader, g_havokVersionRegistry);
+    void* const contents = hkBinaryPackfileReader_getContents(&reader, Get32_0(&g_rootLevelContainerClass));
+    HavokReferencedObject* const data = hkBinaryPackfileReader_getPackfileData(&reader);
+    AddReference(data);
+    PushPackfileData(asset, data);
+    hkBinaryPackfileReader_ctor_829ECA50(&reader);
+    hkIArchive_dtor(&archive);
+    return contents;
 }
 
-// 0x822D7548. The mesh chunk's shape, its first subpart pointed at the chunk's data; null when it doesn't load.
+// 0x822D7548. The mesh chunk's tree shape, its mesh's first subpart pointed at the chunk's data; null when it doesn't
+// load.
 void* HavokAsset_LoadMeshChunkShape(HavokAsset* asset, const HavokMeshChunk* chunk)
 {
-    void* const contents = LoadObjects(asset, chunk->text, chunk->textSize);
-    PointSubpart(contents, chunk, static_cast<uint16_t>(chunk->materialCount));
+    HavokPackfileReader reader;
+    hkBinaryPackfileReader_ctor(&reader);
+    HavokMemoryStreamReader stream;
+    hkMemoryStreamReader_ctor(&stream, Caff_Pointer(chunk->packfile), chunk->packfileSize, 2);
+    void* contents = nullptr;
+    if (StreamLoads(&reader, &stream))
+    {
+        HavokAsset_util_829F1E50(&reader, g_havokVersionRegistry);
+        contents = hkBinaryPackfileReader_getContents(&reader, hkBinaryPackfileReader_getContentsClassName(&reader));
+        int32_t count = 0;
+        HavokTrianglesSubpart* const subparts =
+            HavokExtendedMesh_TrianglesSubparts(const_cast<void*>(HavokShape_MoppCollection(contents)), &count);
+        if (count > 0)
+            PointSubpart(subparts, chunk, static_cast<uint16_t>(chunk->materialCount));
+        KeepPackfileData(asset, &reader);
+    }
+    hkMemoryStreamReader_dtor(&stream);
+    hkBinaryPackfileReader_ctor_829ECA50(&reader);
     return contents;
 }
 
@@ -659,7 +778,7 @@ void CutsceneAsset_OnLoad(IoResult* result, void*, LoadAssetRequest*)
         Animation_Init(kAnimType, CaffAt<void>(tracks[i].animation));
 }
 
-// 0x82265260. The Xbox hands each track's anim to a function that does nothing (0x824E3AD0).
+// 0x82265260. Only hands each track's anim to a function that does nothing (0x824E3AD0).
 void CutsceneAsset_OnUnload(void*, AssetKey*)
 {
 }
@@ -670,7 +789,29 @@ void FontAsset_OnLoad(IoResult* result, void*, LoadAssetRequest*)
     TextureResource_Init(nullptr, CaffAt<TextureAsset>(AssetData<FontAsset>(result)->texture));
 }
 
-// 0x822D7760. Turns the offsets into addresses; the string table is little-endian in the file.
+namespace
+{
+void SwapBytes(uint16_t* value)
+{
+    *value = static_cast<uint16_t>(*value << 8 | *value >> 8);
+}
+
+void SwapBytes(uint32_t* value)
+{
+    *value = *value << 24 | (*value & 0xFF00) << 8 | (*value >> 8 & 0xFF00) | *value >> 24;
+}
+
+#pragma pack(push, 2)
+struct LocStringRecord // 6 bytes, one a string
+{
+    uint16_t unk00;
+    uint32_t offset; // 0x02, where the string is in the text, in characters
+};
+#pragma pack(pop)
+} // namespace
+
+// 0x822D7760. Turns the offsets into addresses and byte-swaps the string table, which is little-endian in the file:
+// its header, the records it has at its fourth word, and the strings one record past the last of those.
 void LocTextAsset_OnLoad(IoResult* result, void*, LoadAssetRequest*)
 {
     auto* text = AssetData<LocTextAsset>(result);
@@ -681,7 +822,33 @@ void LocTextAsset_OnLoad(IoResult* result, void*, LoadAssetRequest*)
         text->entries += base;
     for (int i = 0; i < text->entryCount; ++i)
         CaffAt<LocTextEntry>(text->entries)[i].name += base;
-    // The Xbox then byte-swaps the string table in place, which a little-endian PC doesn't need.
+    if (!text->stringTable)
+        return;
+
+    auto* const header = CaffAt<uint32_t>(text->stringTable);
+    for (int i = 0; i < 3; ++i)
+        SwapBytes(&header[i]);
+    for (uint32_t i = 0; i < header[2]; ++i)
+        SwapBytes(&header[3 + i]);
+
+    auto* const strings = CaffAt<uint32_t>(text->stringTable + header[3]);
+    SwapBytes(&strings[0]);
+    SwapBytes(&strings[1]);
+    const uint32_t count = strings[1];
+    auto* const records = reinterpret_cast<LocStringRecord*>(strings + 2);
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        SwapBytes(&records[i].unk00);
+        uint32_t offset = records[i].offset;
+        SwapBytes(&offset);
+        records[i].offset = offset;
+    }
+    auto* const characters = reinterpret_cast<uint16_t*>(records + count + 1);
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        for (uint16_t* at = characters + records[i].offset; *at; ++at)
+            SwapBytes(at);
+    }
 }
 
 // 0x822D62E8
@@ -689,7 +856,8 @@ void CalloutAsset_OnLoad(IoResult* result, void*, LoadAssetRequest* request)
 {
     CalloutRecord* record = LastCalloutRecord(AssetData<void>(result));
     if (record->assetId)
-        Asset_Request(&record->assetId, nullptr, -1, request, 1, CalloutAsset_OnAssetLoaded, record);
+        Asset_Request(&record->assetId, reinterpret_cast<void**>(&record->loadedAsset), -1, request, 1, nullptr,
+                      nullptr);
     else
         record->loadedAsset = 0;
 }

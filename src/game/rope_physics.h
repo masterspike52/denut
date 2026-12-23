@@ -8,7 +8,7 @@
 
 struct Rope;
 
-// A RopeChain's chain instance (vtable 0x82115BC4, 60 bytes on the Xbox), which bodies can also join and leave
+// A RopeChain's chain instance (vtable 0x82115BC4, 60 bytes in the game), which bodies can also join and leave
 // at the front.
 class RopeChainInstance final : public HavokConstraintChainInstance
 {
@@ -28,7 +28,7 @@ enum class RopeChainType : uint32_t
     Powered = 2,
 };
 
-// A chain of bodies (vtable 0x82115BB8, 28 bytes on the Xbox): the chain data and the instance over it.
+// A chain of bodies (vtable 0x82115BB8, 28 bytes in the game): the chain data and the instance over it.
 class RopeChain final : public HavokObject
 {
 public:
@@ -48,7 +48,7 @@ void RopeChain_AddBody(RopeChain* chain, void* body, const Vec4* pivotA, const V
                            int32_t atEnd);                        // 0x82341A48
 void RopeChain_RemoveBody(RopeChain* chain, int32_t atEnd); // 0x82341D48
 
-// What Rope_Build makes a rope's bodies from; 0xB0 bytes on the Xbox.
+// What Rope_Build makes a rope's bodies from; 0xB0 bytes in the game.
 struct PhysicsRopeParams
 {
     Vec4 startPosition;        // 0x00, where it starts
@@ -88,7 +88,7 @@ struct PhysicsRopeParams
     int32_t collisionGroup;   // 0xAC, the bodies' collision group
 };
 
-// A rope's bodies and what joins them; 272 bytes on the Xbox.
+// A rope's bodies and what joins them; 272 bytes in the game.
 struct PhysicsRope
 {
     Rope* rope;                                             // 0x00, whose it is

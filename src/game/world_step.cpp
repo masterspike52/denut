@@ -221,9 +221,7 @@ void World_StepState_helper_823927E0(GameWorld* world)
     }
     for (InstancedBodySet* set = world->instancedBodies; set; set = set->next)
         World_StepState_helper_822F9DA0(set);
-    static float windFrames = 0.0f; // the wind wanders by random steps, one for each of the Xbox's frames
-    for (windFrames += g_frameTime * kXboxFrameRate; windFrames >= 1.0f; windFrames -= 1.0f)
-        World_StepState_helper_82260460();
+    World_StepState_helper_82260460();
 
     if (world->padListCount)
     {

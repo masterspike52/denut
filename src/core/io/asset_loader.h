@@ -55,7 +55,7 @@ public:
     virtual ~AssetLoader() = default; // 0x82293F58
     virtual uint32_t Start(int32_t priority, void* userData) = 0;
     virtual uint32_t Poll(FileManager* manager, IoResult* out) = 0;
-    virtual AssetState* CreateState(const AssetKey* key, uint32_t unk, void* memory) = 0;
+    virtual AssetState* CreateState(const AssetKey* key, uintptr_t allocHint, void* memory) = 0;
     virtual uint32_t StateSize() = 0;
     virtual void vf5() = 0;
 
@@ -76,7 +76,7 @@ public:
 
     uint32_t Start(int32_t priority, void* userData) override;                       // 0x82294458
     uint32_t Poll(FileManager* manager, IoResult* out) override;                      // 0x822944B0
-    AssetState* CreateState(const AssetKey* key, uint32_t unk, void* memory) override; // 0x82294690
+    AssetState* CreateState(const AssetKey* key, uintptr_t allocHint, void* memory) override; // 0x82294690
     uint32_t StateSize() override;                                                    // 0x826C21E8
     void vf5() override;                                                              // 0x824E3AD0
 
@@ -91,7 +91,7 @@ class StreamedAssetLoader : public AssetLoader
 public:
     uint32_t Start(int32_t priority, void* userData) override;                       // 0x822946D0
     uint32_t Poll(FileManager* manager, IoResult* out) override;                      // 0x82294738
-    AssetState* CreateState(const AssetKey* key, uint32_t unk, void* memory) override; // 0x82294828
+    AssetState* CreateState(const AssetKey* key, uintptr_t allocHint, void* memory) override; // 0x82294828
     uint32_t StateSize() override;                                                    // 0x82299350
     void vf5() override;                                                              // 0x824E3AD0
 

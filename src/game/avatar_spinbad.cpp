@@ -5,7 +5,6 @@
 #include "core/asset_id.h"
 #include "core/asset_key.h"
 #include "core/caff.h"
-#include "core/frame_timer.h"
 #include "core/inline_array.h"
 #include "core/io/asset_database.h"
 #include "core/io/file_manager.h"

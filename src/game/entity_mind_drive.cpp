@@ -1085,9 +1085,7 @@ void entityMindHuman_shared_825398F8(MindDrive* drive, const MindSteer* steer, W
         drive->movingYawError = WrapPi(steer->movingYaw - drive->previousAimYaw);
         drive->previousAimYaw = steer->aimYaw;
     }
-    // The Xbox takes the buggy's frame here even without one, which only 82539640 gives it.
-    if (!buggy)
-        return;
+    // Takes the buggy's frame even without one, which only 82539640 gives it.
     const Vec4 forward = AddScaled(Vec4{}, buggy->transform.r[2], 1.0f / (buggy->modelScale * buggy->scaleZ));
     Vec4 direction = WorldHook7_util(forward, -steer->yawError);
     const float pitch = -direction.y;

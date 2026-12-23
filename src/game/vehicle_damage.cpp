@@ -264,7 +264,7 @@ void Vehicle_shared_825DA988(Entity* vehicle, VehicleBlock* block, float damage,
 }
 
 // 0x825DADF0. Damages the joined blocks not facing away from the normal, then theirs with what broken ones let
-// through, 10 deep. The Xbox's check for blocks already visited compares addresses in the list, so it finds none.
+// through, 10 deep. The game's check for blocks already visited compares addresses in the list, so it finds none.
 void Vehicle_shared_helper(Entity* vehicle, VehicleBlock* block, const Vec4* normal, float damage,
                            uint8_t depth, InlineArray* visited)
 {
@@ -326,7 +326,7 @@ void Vehicle_SpawnInvulnerableEffect(Entity* vehicle)
         return;
     AssetId effect;
     NamedAssets_Find("fxInvulnerableVehicleEffect", &effect);
-    // The Xbox's axis is v40 | v72; v40 isn't set, so it's taken as v72, the y axis.
+    // The axis is v40 | v72; nothing sets v40, so it's taken as v72, the y axis.
     const Vec4 up{kVecUnitY.x, kVecUnitY.y, kVecUnitY.z, kVecUnitY.w};
     EffectSpawnBlock block;
     std::memset(&block, 0, sizeof(block));

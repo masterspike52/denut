@@ -4,7 +4,6 @@
 #include <new>
 
 #include "core/asset_id.h"
-#include "core/frame_timer.h"
 #include "core/io/file_requests.h"
 #include "core/io/file_streamer.h"
 #include "game/achievements.h"
@@ -138,8 +137,7 @@ void UpdateSounds(Entity* entity, int32_t state, float speed, float& slider)
     }
     else
     {
-        const float share = Frame_ShareOver(0.5f, g_frameTime);
-        slider = std::clamp((Clamp01(speed * 3.5f) * 100.0f - slider) * share + slider, 0.0f, 100.0f);
+        slider = std::clamp((Clamp01(speed * 3.5f) * 100.0f - slider) * 0.5f + slider, 0.0f, 100.0f);
         AudioEmitter_SetSliderValue(turned->emitter, "crane_speed", slider);
         VehicleEngine_util(turned->emitter, "crane_speed");
     }

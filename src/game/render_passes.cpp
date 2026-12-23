@@ -547,7 +547,7 @@ int32_t& Shown(WorldObject* object, int32_t viewport)
     return viewport ? object->isShownSecond : object->isShown;
 }
 
-// The scene message the passes hand the draw code. The color is v75, which nothing in the passes sets; the ones here
+// The scene message the passes hand the draw code. The color is v75, which nothing in the passes sets; the ones given
 // are what the other messages carry.
 RenderFrameMessage PassMessage(DrawContext* context, int32_t mode, const RendererFrameBuffer* buffer,
                                int32_t viewport)
@@ -1552,7 +1552,7 @@ void Group822E5020_8239FD90(SkyModels* models, const RenderFrameMessage* message
         World_util_822E8338(&model->objectState, viewport);
         if (entry.marksStencil)
             Group822E5020_8249FE70(device, 1, worker);
-        // Without a camera the Xbox's position is an unset register; zero here.
+        // Without a camera the position is a register nothing sets, given as zero.
         Vec4 camera{};
         if (g_currentCamera)
             camera = g_currentCamera->position;

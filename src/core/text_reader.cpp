@@ -17,19 +17,14 @@ const char* TextReader_NextLine(TextReader* reader)
             ++reader->cursor;
         }
 
-        // The Xbox strncpy_s fails on a line that doesn't fit, which leaves it empty.
+        // A line that doesn't fit is left empty, and its terminators are still written past the end of the buffer.
         const int32_t length = static_cast<int32_t>(reader->cursor - lineStart);
-        if (length < static_cast<int32_t>(sizeof(reader->line)))
-        {
-            std::memcpy(reader->line, lineStart, length);
-            reader->line[length] = '\0';
-            if (*reader->cursor == '\n' && length > 0)
-                reader->line[length - 1] = '\0';
-        }
-        else
-        {
-            reader->line[0] = '\0';
-        }
+        const errno_t error = strncpy_s(reader->line, sizeof(reader->line), lineStart, length);
+        reader->line[length] = '\0';
+        if (error)
+            reader->line[sizeof(reader->line) - 1] = '\0';
+        if (*reader->cursor == '\n' && length > 0)
+            reader->line[length - 1] = '\0';
         ++reader->cursor;
 
         if (reader->line[0] == '#')

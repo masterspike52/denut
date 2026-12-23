@@ -33,7 +33,7 @@ constexpr uint32_t kTabletMade = 1;
 constexpr uint32_t kTabletTaken = 2;
 constexpr uint8_t kKeyframedMotion = 6;
 constexpr uint8_t kFixedMotion = 7;
-constexpr float kShortestStep = 0.0001f; // a 30th on the Xbox, flt_82109E44, where no frame is shorter
+constexpr float kShortestStep = 1.0f / 30.0f; // flt_82109E44
 
 Entity_AC0CPUFlubberFall& Fall(Entity* entity)
 {
@@ -251,7 +251,7 @@ void EntityAvatarCPUFlubberSponge_Slot5(Entity* entity, GameWorld* world)
     avatar_Slot5(entity, world);
 }
 
-// 0x824013C8. The Xbox reads the sponge without checking there's one.
+// 0x824013C8. It needs its sponge.
 void EntityAvatarCPUFlubberSponge_Slot6(Entity* entity, GameWorld* world)
 {
     Entity_AC0CPUFlubberSponge& own = Hanger(entity);
@@ -269,8 +269,8 @@ void EntityAvatarCPUFlubberSponge_Slot6(Entity* entity, GameWorld* world)
     }
 
     Entity* const sponge = own.sponge;
-    const bool stuck = sponge && Sponge(sponge).isStuckToBall;
-    if (sponge && (sponge->isHeld || stuck) && own.isSpongeHeld)
+    const bool stuck = Sponge(sponge).isStuckToBall;
+    if ((sponge->isHeld || stuck) && own.isSpongeHeld)
     {
         if (const Entity* const nearest = Common_util_821ECDE8(world, entity, nullptr))
         {
@@ -399,7 +399,7 @@ void EntityAvatarCPUFlubberSpongeSponge_GetSize(ObjectSizes* sizes)
     sizes->paramsSize = sizeof(EntityAvatarCPUFlubberSpongeSpongeParams);
 }
 
-// 0x82401A38. The Xbox leaves isInChallenge as it finds it.
+// 0x82401A38. It leaves isInChallenge as it finds it.
 int32_t EntityAvatarCPUFlubberSpongeSponge_Init(Object* object, const ObjCreateParams* params)
 {
     Entity_AC0CPUFlubberSpongeSponge& own = Sponge(AsEntity(object));

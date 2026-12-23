@@ -16,7 +16,7 @@ struct Vec4;
 
 extern uint8_t g_gridCellToggles[2]; // 0x82E294C4, per viewport, flipped each time its camera enters a new grid cell
 
-// What a streamed texture's load passes its callback, 12 bytes on the Xbox.
+// What a streamed texture's load passes its callback, 12 bytes in the game.
 struct StreamedTextureLoad
 {
     int32_t isTop;            // 0x00, set for the top's load, clear for the mip's

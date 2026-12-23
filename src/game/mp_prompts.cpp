@@ -2506,11 +2506,11 @@ constexpr const char16_t* kMatchMakingKeys[] = {
     u"MatchMakingOptionsBuddyUp",  u"MatchMakingOptionsSportHead", u"MatchMakingOptionsAthletes",
     u"MatchMakingOptionsFightin",  u"MatchMakingOptionsSpeedDemons"};
 
-// The Xbox indexes past a table with a value it doesn't list; here that gives no key.
+// Reads past the table for a value it doesn't list.
 template <size_t N>
 const char16_t* KeyFor(const char16_t* const (&keys)[N], uint32_t value)
 {
-    return value < N ? keys[value] : u"";
+    return keys[value];
 }
 
 std::u16string MenuText(UIManager_B4* menu, const char16_t* key)
@@ -4179,7 +4179,7 @@ void MultiplayerPrompts_Update_helper_824CB730(UIManager* manager)
     MultiplayerPrompts_Update_helper_824CCE68(shared, listed, 1);
 }
 
-// 0x824CD140. UIManager_18 is kept as bytes here, so its members' destructors aren't run as the Xbox's are.
+// 0x824CD140
 void UIManager_util(std::list<UIManager_18>* list)
 {
     list->clear();
@@ -4262,7 +4262,7 @@ void MultiplayerPrompts_Update_helper_824CA598(UIManager* manager)
 
 namespace
 {
-// unk_82101A78: per UI message, when it may show and the LivePartyParams name of its dialog; 20 bytes on the Xbox.
+// unk_82101A78: per UI message, when it may show and the LivePartyParams name of its dialog; 20 bytes in the game.
 struct UIMessageInfo
 {
     int32_t id;                   // 0x00, the message id

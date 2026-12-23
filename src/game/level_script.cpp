@@ -389,7 +389,8 @@ void Common_util_82529A80(Entity* entity)
     if (!entry)
         return;
     DataRef_82004B5C(entry->kindId, script, entry, true);
-    uint32_t event[2] = {entry->id, 0}; // the Xbox leaves the second word unset for event 88
+    uint32_t event[2]; // the second word stays unset for event 88
+    event[0] = entry->id;
     int32_t type = kLevelScriptEvent88;
     if (entity->hiddenCount || !entity->isShownInSlot[slot])
     {
@@ -716,10 +717,10 @@ ReplayObject* FnTable821007C8_util_82519A50(LevelScript* script, void* key)
 }
 
 // 0x82519AE8. Makes a replay object of the kind under the id, also keyed in the type's map when key is set. The
-// Xbox allocates the kind's vf7 size, 0x14 to 0x270 bytes, which ReplayObject covers.
+// original allocates the kind's vf7 size, 0x14 to 0x270 bytes, which ReplayObject covers.
 ReplayObject* ReplayObjects_Create(LevelScript* script, int32_t kind, uint32_t id, void* key, int32_t type)
 {
-    // 0x8252C5A8, some kinds' vf5 or vf7, returns 112: sizeof here and in ScriptHandles_Construct stands in for it.
+    // 0x8252C5A8 is some kinds' vf5 or vf7 and returns 112.
     auto* const object = static_cast<ReplayObject*>(Mem_Alloc(sizeof(ReplayObject)));
     object->key = key;
     object->id = id;
@@ -733,8 +734,8 @@ ReplayObject* ReplayObjects_Create(LevelScript* script, int32_t kind, uint32_t i
     return object;
 }
 
-// 0x8251B698. Gives the object room for dword_82E28D64's 7 keys and puts it at the identity rotation. The Xbox
-// stores the unset v77 for the position; zero is taken here.
+// 0x8251B698. Gives the object room for dword_82E28D64's 7 keys and puts it at the identity rotation. The
+// position it stores is v77, which nothing sets.
 void ReplayObjects_InitKeyBuffer(ReplayObject* object)
 {
     constexpr int32_t kKeys = 7; // dword_82E28D64, set by the static initialiser 0x82CF15D8

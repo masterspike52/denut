@@ -3,7 +3,6 @@
 #include <cstring>
 
 #include "core/caff.h"
-#include "core/frame_timer.h"
 #include "game/achievements.h"
 #include "game/actuator.h"
 #include "game/asset_handlers.h"

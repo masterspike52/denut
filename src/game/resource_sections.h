@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "core/thread_registry.h"
+
 // A block set aside for one texture section; the next ".texturegpu" allocation takes it.
 struct TextureReservation
 {
@@ -26,7 +28,7 @@ struct MemoryBundleSource
 
 struct Caff;
 
-extern uint8_t (*const g_bundleHeaderBlocks)[8]; // one ".header" block per thread slot
+extern uint8_t g_bundleHeaderBlocks[kThreadSlotCount][8]; // one ".header" block per thread slot
 
 void ResourceSections_Register(); // 0x822999E0
 

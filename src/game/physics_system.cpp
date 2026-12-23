@@ -53,15 +53,21 @@ void DropAll(HavokArray& array)
     }
 }
 
-// What stands in copies where item stands in originals, or null; the Xbox reads before copies for an action's.
+int32_t IndexOf(const HavokArray& array, const void* item)
+{
+    for (int32_t i = 0; i < array.size; ++i)
+    {
+        if (Items(array)[i] == item)
+            return i;
+    }
+    return -1;
+}
+
+// What stands in copies where item stands in originals, or null.
 void* CopyOf(const HavokArray& originals, const HavokArray& copies, const void* item)
 {
-    for (int32_t i = 0; i < originals.size; ++i)
-    {
-        if (Items(originals)[i] == item)
-            return Items(copies)[i];
-    }
-    return nullptr;
+    const int32_t index = IndexOf(originals, item);
+    return index >= 0 ? Items(copies)[index] : nullptr;
 }
 
 HavokReferencedObject* CloneConstraint(const HavokPhysicsSystemBase& from, const GamePhysicsSystem& to, void* constraint)
@@ -84,6 +90,7 @@ HavokReferencedObject* CloneConstraint(const HavokPhysicsSystemBase& from, const
     return instance;
 }
 
+// Reads before the copies for an entity or phantom the system doesn't hold.
 HavokReferencedObject* CloneAction(const HavokPhysicsSystemBase& from, const GamePhysicsSystem& to, void* action)
 {
     HavokArray entities{nullptr, 0, kHavokArrayDontDeallocate};
@@ -91,14 +98,14 @@ HavokReferencedObject* CloneAction(const HavokPhysicsSystemBase& from, const Gam
     HavokArray entityCopies{nullptr, 0, kHavokArrayDontDeallocate};
     Resize(&entityCopies, entities.size);
     for (int32_t i = 0; i < entities.size; ++i)
-        Items(entityCopies)[i] = CopyOf(from.bodies, to.bodies, Items(entities)[i]);
+        Items(entityCopies)[i] = Items(to.bodies)[IndexOf(from.bodies, Items(entities)[i])];
 
     HavokArray phantoms{nullptr, 0, kHavokArrayDontDeallocate};
     HavokAction_Phantoms(action, &phantoms);
     HavokArray phantomCopies{nullptr, 0, kHavokArrayDontDeallocate};
     Resize(&phantomCopies, phantoms.size);
     for (int32_t i = 0; i < phantoms.size; ++i)
-        Items(phantomCopies)[i] = CopyOf(from.phantoms, to.phantoms, Items(phantoms)[i]);
+        Items(phantomCopies)[i] = Items(to.phantoms)[IndexOf(from.phantoms, Items(phantoms)[i])];
 
     HavokReferencedObject* const clone = HavokAction_Clone(action, &entityCopies, &phantomCopies);
     Free(&phantomCopies);

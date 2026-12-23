@@ -172,7 +172,7 @@ void ObjectFieldCodec_util_8267B548(NetFieldBlock* block, bool initial)
 // 0x8267CF90
 void Common_util_helper_8267CF90(MultiplayerObject* object, NetMachine* machine)
 {
-    // A create message still queued for the machine goes; the peer isn't checked, as on the Xbox.
+    // A create message still queued for the machine goes; the peer isn't checked.
     NetPeerMessageCursor cursor{static_cast<uint32_t>(machine->peerId), nullptr};
     NetPeer* const peer = Network_FindPeer(cursor.peerId);
     cursor.message = peer->sendQueue.first;
@@ -215,7 +215,7 @@ std::string NetObj_FormatDebugString(MultiplayerObject* object, bool html)
 NetObjKey Group8267B940_82680600(PartyNetObjects* objects, uint16_t machine, uint16_t classId)
 {
     std::deque<uint16_t>& ids = objects->freeIds.at(classId);
-    const uint16_t id = ids.front(); // read before the empty check, as on the Xbox
+    const uint16_t id = ids.front(); // read before the empty check
     if (!ids.empty())
         ids.pop_front();
     return {machine, classId, id, 0xDE, 1};
@@ -251,7 +251,7 @@ void Group8267B940_82680BA0(PartyNetObjects* objects, MultiplayerObject* object)
 // 0x82680910
 void Common_util_helper_82680910(PartyNetObjects* objects, MultiplayerObject* object)
 {
-    // The maps' finds are erased unchecked, as on the Xbox.
+    // The maps' finds are erased unchecked.
     objects->objects.erase(objects->objects.find(object->key));
     MultiplayerObjectMap& byClass = objects->objectsByClass.at(object->key.classId);
     byClass.erase(byClass.find(object->key));
@@ -336,7 +336,7 @@ NetPriorityTable::Entry* SlaveNetParty_util_826A00B8(NetPriorityTable* table, Ne
 }
 
 // 0x82D00A68, the static's atexit destructor
-// 0x8235BB38. The Xbox rewrites unk10 from two vector registers nothing sets on each call; the port keeps it zero.
+// 0x8235BB38. Each call also stores v45 | v77 as the position, two registers nothing sets.
 NetPriorityOrigin* Class8214221C_vf1()
 {
     static NetPriorityOrigin origin;

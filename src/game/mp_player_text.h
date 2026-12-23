@@ -6,7 +6,7 @@
 
 struct Entity;
 
-// What MPPlayerText_c_vf4 copies from App_OpenScene's third argument to params; 12 bytes on the Xbox.
+// What MPPlayerText_c_vf4 copies from App_OpenScene's third argument to params; 12 bytes in the game.
 struct MPPlayerTextParams
 {
     Entity* entity;       // 0x00, the entity ReplaySaving_Update_helper_8226CCE0 opens it for
@@ -14,7 +14,7 @@ struct MPPlayerTextParams
     Entity* replayEntity; // 0x08, the entity a replay's score display opens it for
 };
 
-// The scene of class MPPlayerText_c (scene 23, vtable 0x8215E6F0), 288 bytes on the Xbox: a player's name tag over
+// The scene of class MPPlayerText_c (scene 23, vtable 0x8215E6F0), 288 bytes in the game: a player's name tag over
 // their entity. Offsets are the Xbox's.
 struct MPPlayerText : UIScene
 {

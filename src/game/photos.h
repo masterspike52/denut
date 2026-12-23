@@ -15,7 +15,7 @@ struct D3DTexture;
 struct Profile;
 struct Photos_PhotoAlbum;
 
-// One slot of the photo album list, 336 bytes on the Xbox; offsets in comments are the Xbox's.
+// One slot of the photo album list, 336 bytes in the game; offsets in comments are the Xbox's.
 struct PhotoAlbumItem
 {
     int32_t entry;          // 0x00, the album or listing entry, -1 for none
@@ -36,7 +36,7 @@ struct PhotoAlbumItem
     int32_t thumbnailLoad; // 0x14C, its thumbnail data's load, the same
 };
 
-// The "Photos_PhotoAlbum" list (vtable 0x821574A8), 640 bytes on the Xbox: a page of 6 photos at a time.
+// The "Photos_PhotoAlbum" list (vtable 0x821574A8), 640 bytes in the game: a page of 6 photos at a time.
 struct Photos_PhotoAlbum : XuiClassList
 {
     Photos_PhotoAlbum();            // 0x82597510
@@ -121,7 +121,7 @@ struct PhotoDownload_Rating : PhotosOptionList // vtable 0x82157890
     int32_t vf10(int32_t index, GameListItem* item) override; // 0x82598DA0
 };
 
-// The "Photo_Rating" list (vtable 0x82157228), 40 bytes on the Xbox: item N shows N of 5 stars.
+// The "Photo_Rating" list (vtable 0x82157228), 40 bytes in the game: item N shows N of 5 stars.
 struct Photo_Rating : XuiClassList
 {
     Photo_Rating(); // inlined into Photo_Rating_CreateInstance
@@ -135,7 +135,7 @@ struct Photo_Rating : XuiClassList
     AssetId emptyStarId = 0; // 0x24, "photo_emptyratingstar"
 };
 
-// The photo shown full size, 148 bytes on the Xbox, with its rating stars; viewState steps through its timeline.
+// The photo shown full size, 148 bytes in the game, with its rating stars; viewState steps through its timeline.
 struct PhotoImage
 {
     PhotoImage(void* element, uint8_t user); // 0x82596A20
@@ -180,7 +180,7 @@ struct PhotosVerifyResponse
 // The profanity check's locale for each language.
 extern const char* const g_verifyLocales[10];
 
-// The photo album scene (scene 30, vtable 0x82156DB0), 16960 bytes on the Xbox; offsets in comments are the Xbox's.
+// The photo album scene (scene 30, vtable 0x82156DB0), 16960 bytes in the game; offsets in comments are the Xbox's.
 struct Photos : UIScene
 {
     Photos();           // 0x82591A18

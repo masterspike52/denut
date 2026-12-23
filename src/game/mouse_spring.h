@@ -8,7 +8,7 @@
 
 struct HavokArray;
 
-// havokActionMouseSpring (vtable 0x82115894), 96 bytes on the Xbox: pulls a point of its body toward target.
+// havokActionMouseSpring (vtable 0x82115894), 96 bytes in the game: pulls a point of its body toward target.
 struct HavokActionMouseSpring final : public HavokUnaryAction
 {
     explicit HavokActionMouseSpring(void* body); // 0x82338950

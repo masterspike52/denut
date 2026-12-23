@@ -1,5 +1,9 @@
 #include "game/net_object_links.h"
 
+#include <cstddef>
+
+#include "game/net_linked_object.h"
+
 namespace
 {
 void LockList(NetObjLinkList* list)
@@ -23,6 +27,11 @@ NetObjLinkList::~NetObjLinkList()
     for (NetObjLinkNode* node = head.previous; node != &head; node = node->previous)
         static_cast<NetObjLink*>(node)->list = nullptr;
     UnlockList(this);
+}
+
+MultiplayerObject* NetObjLinkList::Owner()
+{
+    return reinterpret_cast<ObjNetObj*>(reinterpret_cast<uint8_t*>(this) - offsetof(ObjNetObj, links));
 }
 
 // 0x824DB5A0. Its own nodes and list stay as they are.

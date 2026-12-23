@@ -572,16 +572,14 @@ int32_t UIManager_B4::OnInit(const void*)
     return 1;
 }
 
-// 0x8256BEA8. The Xbox leaves entryInfo and loadSave pointing at the panels it deleted; they're cleared here.
+// 0x8256BEA8. entryInfo and loadSave are left pointing at the panels it deletes.
 void UIManager_B4::vf5()
 {
     App_CloseScene(app, &gameInfoScene, 1);
     gameInfo = nullptr;
     gameInfoScene = kNoScene;
     delete entryInfo;
-    entryInfo = nullptr;
     delete loadSave;
-    loadSave = nullptr;
     Class82150178_shared_8256C670(this);
     MultiPlayerMenu_c_CloseButtonMenu(this);
     if (UIManager_Get()->isMenuOpen)
@@ -1728,13 +1726,10 @@ void MultiPlayerMenu_c_LocalizeTexts(UIManager_B4* menu)
 {
     for (void* caption : {menu->vehicleCaption, menu->teamPlayCaption, menu->componentCaption})
     {
-        std::string key = std::string(kMenuSection) + "_";
-        for (const char16_t* c = Common_util_82A257D0(caption); *c; ++c)
-            key += static_cast<char>(*c);
-        if (key.size() > kKeySize - 1)
-            key.resize(kKeySize - 1);
+        char key[kKeySize];
+        String_Printf(key, sizeof(key), "%s_%ls", kMenuSection, Common_util_82A257D0(caption));
         std::u16string text(kCaptionSize, u'\0');
-        LocTextReader_Get(&menu->texts, key.c_str(), text.data(), kCaptionSize, 1);
+        LocTextReader_Get(&menu->texts, key, text.data(), kCaptionSize, 1);
         Common_util_82A25780(caption, text.c_str());
     }
 }

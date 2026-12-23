@@ -9,7 +9,7 @@
 #include "game/app.h"
 #include "game/xui_list.h"
 
-// One result WorldHook4_util_824DCE18 records, 36 bytes on the Xbox.
+// One result WorldHook4_util_824DCE18 records, 36 bytes in the game.
 struct PlayerMatchResult
 {
     uint32_t playerId;        // 0x00, the player's profileKey
@@ -24,7 +24,7 @@ struct PlayerMatchResult
     uint8_t stayed;           // 0x21
 };
 
-// A value of MatchResults's multimaps, 20 bytes on the Xbox.
+// A value of MatchResults's multimaps, 20 bytes in the game.
 struct SideScorer
 {
     uint32_t playerId; // 0x00, the player's profileKey
@@ -61,7 +61,7 @@ struct MatchResults
     std::multimap<uint32_t, SideScorer> scorersBySide[2]; // 0xFC
 };
 
-// A player's running total over a series, 0x24 bytes on the Xbox.
+// A player's running total over a series, 0x24 bytes in the game.
 struct SeriesPlayerTotal
 {
     uint32_t playerId;     // 0x00, the player's profileKey
@@ -112,7 +112,7 @@ struct MultiplayerResultsState // 0x824DCC38
     uint32_t sceneId = 0xFFFFFFFFu;    // 0x0C, a scene id, -1 for none
 };
 
-// A row of the results lists, 108 bytes on the Xbox; MultiPlayerResultsEntry_Init (0x825882C0) is its constructor,
+// A row of the results lists, 108 bytes in the game; MultiPlayerResultsEntry_Init (0x825882C0) is its constructor,
 // which leaves firstSideScore, secondSideScore and trueSkill alone. Offsets in comments are the Xbox's.
 struct MultiPlayerResultsEntry
 {
@@ -136,7 +136,7 @@ struct MultiPlayerResultsEntry
     uint8_t isSide = 0;           // 0x6B, set for a side's row
 };
 
-// The results scene's lists' base (vtable 0x82155318), 160 bytes on the Xbox; each kind fills its rows its own way.
+// The results scene's lists' base (vtable 0x82155318), 160 bytes in the game; each kind fills its rows its own way.
 // Offsets in comments are the Xbox's.
 struct MultiPlayerResults_List : XuiClassList
 {
@@ -204,7 +204,7 @@ struct MultiPlayerSeriesTeamResults_List : MultiPlayerResults_List
 
 struct Profile;
 
-// The MultiPlayerResults scene (scene 97, vtable 0x821554F8), 1216 bytes on the Xbox: the game's or the series'
+// The MultiPlayerResults scene (scene 97, vtable 0x821554F8), 1216 bytes in the game: the game's or the series'
 // table, gamercards, party up, saving the replay and the countdown to the next game. Offsets are the Xbox's.
 struct MultiPlayerResults : UIScene
 {
@@ -302,7 +302,7 @@ void Class821554F8_vf13_callback(void* data);                            // 0x82
 void MultiPlayerResultsList_SetSource(MultiPlayerResults_List* list, const MatchResults* results,
                                       const SeriesResults* series, int32_t count); // 0x8258A5F8
 
-// The results scene's create data, 16 bytes on the Xbox.
+// The results scene's create data, 16 bytes in the game.
 struct ResultsSceneParams
 {
     uint8_t isSeries;                   // 0x00

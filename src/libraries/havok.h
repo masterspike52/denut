@@ -34,6 +34,11 @@ extern thread_local HavokThreadMemory* t_havokThreadMemory; // TLS +0x08, set by
 extern HavokMemory* g_sharedHavokMemory; // 0x82DA5020, the hkMemory instance worker threads share
 void hkMemory_replaceInstance(HavokMemory* memory); // 0x82920960
 
+// The allocator Havok gets its own objects and pool pages from; Game_Init points it at HavokSystem_Alloc and
+// HavokSystem_Free.
+extern void* (*g_havokSystemMalloc)(uint32_t size, int32_t alignment); // 0x82D75E80
+extern void (*g_havokSystemFree)(void* block);                         // 0x82D75E84
+
 // inlined: the constructors of the pool memory and of a thread's memory over it.
 HavokMemory* HavokMemory_New();
 HavokThreadMemory* hkThreadMemory_New(HavokMemory* memory, int32_t unk);
@@ -306,6 +311,8 @@ void* HavokExtendedMeshShape_Container(HavokReferencedObject* shape);
 void hkpExtendedMeshShape_computeWeldingInfo(HavokReferencedObject* shape, HavokReferencedObject* tree,
                                              int32_t type); // 0x8292D3E0, Havok
 const HavokMeshMaterial* hkpExtendedMeshShape_getMeshMaterial(const void* shape, uint32_t key); // 0x8292C2D8
+// inlined: an extended mesh's triangle subparts (+0x50, 64 bytes each; count +0x54).
+HavokTrianglesSubpart* HavokExtendedMesh_TrianglesSubparts(void* mesh, int32_t* count);
 // inlined: an extended mesh's shape subparts (+0x58, 64 bytes each; count +0x5C), the point the first shape of one
 // gives through its vf15 when it has any (+0x14), and a subpart's shape key (from +0x54 and +0x18).
 int32_t HavokExtendedMesh_ShapeSubpartCount(const void* mesh);

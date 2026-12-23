@@ -204,8 +204,7 @@ void HudIndicators_Add(GameWorld* world, HudIndicatorSet* set, Profile* player, 
         else if (settings.hologramRangeIndex >= 1 && settings.hologramRangeIndex <= 3)
             range = indicators->hologramRanges[settings.hologramRangeIndex - 1];
 
-        // The Xbox hands over an uninitialised vector unless both a model and a position are given.
-        Vec4 at{0.0f, 0.0f, 0.0f, 0.0f};
+        Vec4 at; // stays unset unless both a model and a position are given
         if (model && position)
             at = *position;
         float size = 17.0f;
@@ -762,8 +761,7 @@ void Map_util(MapScene* scene, MapIcon* icon)
     const Vec4 corner{x, y, 0.0f, 0.0f};
     XuiElement_SetPositionFromHandle(icon->image, &corner);
 
-    // The Xbox reads the opacity unset when the getter fails.
-    float opacity = 0.0f;
+    float opacity; // stays unset when the getter fails
     BanjoHealthIndicator_util(icon->image, &opacity);
     if (opacity <= 0.0f)
     {

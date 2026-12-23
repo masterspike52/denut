@@ -7,7 +7,7 @@
 #include "core/io/asset_database.h"
 #include "core/io/asset_loader.h"
 
-// 20 bytes on the Xbox, from Mem_Alloc. One asset whose data was handed to the database in memory.
+// 20 bytes in the game, from Mem_Alloc. One asset whose data was handed to the database in memory.
 struct DlcEntry
 {
     AssetId id;
@@ -17,7 +17,7 @@ struct DlcEntry
     uint32_t unk10;
 };
 
-// vtable 0x8210F110; 76 bytes on the Xbox. Assets added at run time from memory, through vf20 and vf22 tasks.
+// vtable 0x8210F110; 76 bytes in the game. Assets added at run time from memory, through vf20 and vf22 tasks.
 // Engine_Init mounts it as database 0x83.
 class DlcDatabase : public AssetDatabase
 {
@@ -54,32 +54,32 @@ public:
     std::vector<DlcEntry*> orphans; // removed while still loaded; freed by the last loader's release
 };
 
-// vtable 0x8210F1C4; 20 bytes on the Xbox. Gives back the load's use of its entry.
+// vtable 0x8210F1C4; 20 bytes in the game. Gives back the load's use of its entry.
 class DlcAssetState : public AssetState
 {
 public:
     DlcAssetState(DlcDatabase* database_, AssetId assetId_) : database(database_), assetId(assetId_) {}
 
     void ReleaseData() override; // 0x82294240
-    uint32_t Size() override;    // 0x826C21E8, 20 on the Xbox
+    uint32_t Size() override;    // 0x826C21E8, 20 in the game
     void CloseFile() override;   // 0x82299328
 
     DlcDatabase* database;
     AssetId assetId;
 };
 
-// vtable 0x8210F1AC; 20 bytes on the Xbox. Hands out an entry's data as it is.
+// vtable 0x8210F1AC; 20 bytes in the game. Hands out an entry's data as it is.
 class DlcAssetLoader : public AssetLoader
 {
 public:
     uint32_t Start(int32_t priority, void* userData) override;                        // 0x826B9BC8
     uint32_t Poll(FileManager* manager, IoResult* out) override;                       // 0x82294018
-    AssetState* CreateState(const AssetKey* key, uint32_t unk, void* memory) override; // 0x82294200
+    AssetState* CreateState(const AssetKey* key, uintptr_t allocHint, void* memory) override; // 0x82294200
     uint32_t StateSize() override;                                                     // 0x826C21E8
     void vf5() override;                                                               // 0x824E3AD0
 };
 
-// vtable 0x8210F1D4; 24 bytes on the Xbox. vf20's task: fetches the asset's data and adds it as an entry.
+// vtable 0x8210F1D4; 24 bytes in the game. vf20's task: fetches the asset's data and adds it as an entry.
 class DlcAddTask : public AssetDatabaseTask
 {
 public:
@@ -98,7 +98,7 @@ public:
     uintptr_t fetchContext; // passed to the fetch callback
 };
 
-// vtable 0x8210F18C; 24 bytes on the Xbox. vf22's task: removes the asset's entries.
+// vtable 0x8210F18C; 24 bytes in the game. vf22's task: removes the asset's entries.
 class DlcRemoveTask : public AssetDatabaseTask
 {
 public:

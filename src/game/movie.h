@@ -6,7 +6,7 @@
 
 using MovieCallback = void (*)(void* context);
 
-// A movie playing through an XMV player; 68 bytes on the Xbox.
+// A movie playing through an XMV player; 68 bytes in the game.
 struct Movie
 {
     int32_t isStarting;   // 0x00, Movie_Start sets it, Movie_Destroy clears it

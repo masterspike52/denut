@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <vector>
 
 #include "core/asset_id.h"
 #include "core/inline_array.h"
@@ -56,8 +57,6 @@ struct EntityAC8_4D0
     int32_t nextIndex;       // 0x00
     int32_t isFull;          // 0x04, set once all 25 have been written
     float velocities[25][3]; // 0x08
-    float moved[3];          // not in the original, like time: what the next one is made from, once a 30th has passed
-    float time;
 };
 // A state's entry, 136 bytes on the Xbox, sorted by name.
 struct EntityAC8_State
@@ -1450,6 +1449,7 @@ struct Entity_AC0WorldOfSportSumoBlock
 struct Entity_AC0TestTrackHurdle
 {
     int32_t isBroken; // 0x00, 0xAC0, set once a part of it has come off
+    alignas(void*) uint8_t unused[sizeof(std::vector<void*>)]; // 0x04, 0xAC4, a vector nothing fills or reads
 };
 
 // The Banjoland classes' fields (game/avatars_banjoland.h), likewise; the ones deriving from props after a prop's.
