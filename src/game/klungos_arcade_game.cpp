@@ -1193,7 +1193,7 @@ void EntitySceneControlBanjoXKlungosArcade_DrawSpriteTree(KlungosArcade_C8* rend
     if (sprite->texture)
     {
         D3DDevice* const device = renderer->renderDevice;
-        const Matrix44 transform = Multiply(world, renderer->projection);
+        const Matrix44 transform = Matrix44_Transpose(Multiply(world, renderer->projection));
         D3DDevice_SetTexture(device, 0, sprite->texture, 0x80000000);
         D3DDevice_SetVertexShaderConstantF(device, 0, &transform.r[0].x, 4, 1ull << 63);
         std::memcpy(device->pixelConstant0, sprite->colour, sizeof(device->pixelConstant0));
