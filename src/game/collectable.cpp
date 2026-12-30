@@ -43,7 +43,7 @@ constexpr uint32_t kPropertyVehicle = 0x2009;
 constexpr uint32_t kPropertyPlayerCharacter = 0x200C;
 constexpr uint32_t kPropertyOtherCharacter = 0x200D;
 
-Entity_AC0Collectable& Fields(Entity* entity)
+EntityAvatarCollectableState& Fields(Entity* entity)
 {
     return entity->collectable;
 }
@@ -72,7 +72,7 @@ bool IsKeyframedOrFixed(const void* body)
 
 void SetMotionType(void* body, int32_t type)
 {
-    hkpRigidBody_SetMotionType(static_cast<Entity_758_D4*>(body), type, 1, 0);
+    hkpRigidBody_SetMotionType(static_cast<HavokRigidBody*>(body), type, 1, 0);
 }
 
 LevelScript* Recording(LevelScript* script)
@@ -108,18 +108,18 @@ class SpinHook final : public AnimBoneHook
 {
 public:
     // 0x82260740
-    void vf0(const ModelAsset_10_54*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
+    void vf0(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
              Matrix44* out) const override
     {
         Matrix44 turn;
-        WarpPadEffect_util(&turn, *static_cast<const float*>(context));
+        Matrix44_SetRotationY(&turn, *static_cast<const float*>(context));
         *out = Matrix44_Multiply(Matrix44_Multiply(turn, *local), *parent);
     }
 };
 const SpinHook kSpinHook{}; // 0x82D9EB28
 
 // 0x823E8448. The angle comes in degrees from the list but is taken as radians.
-void Collectable_GetClass_callback_helper(Entity* entity, uint32_t index, uint16_t id, float angle, bool lower,
+void Collectable_AddItem(Entity* entity, uint32_t index, uint16_t id, float angle, bool lower,
                                           bool moved, const Vec4& position, const Vec4& offset)
 {
     auto* const item = static_cast<CollectableItem*>(InlineArray_Push(&Fields(entity).items));
@@ -138,7 +138,7 @@ void Collectable_GetClass_callback_helper(Entity* entity, uint32_t index, uint16
 }
 
 // 0x823E89C0. Gives each item its body in the world, keyframed until touched when it has an element.
-void Collectable_GetClass_callback_helper_823E89C0(Entity* entity, GameWorld* world)
+void Collectable_CreateItemBodies(Entity* entity, GameWorld* world)
 {
     constexpr int32_t kLoadedShapes = 1;
     constexpr int32_t kLoadedPackfile = 4;
@@ -149,9 +149,9 @@ void Collectable_GetClass_callback_helper_823E89C0(Entity* entity, GameWorld* wo
         return;
     HavokMassProperties mass{};
     if (asset->loaderKind == kLoadedShapes)
-        Common_util_822D6C98(Common_util_82257208(asset), &mass, entity->mass);
+        HavokShapesChunk_GetMassProperties(HavokAsset_FindShapesChunk(asset), &mass, entity->mass);
     else if (asset->loaderKind == kLoadedPackfile)
-        Common_util_822D71C0(HavokAsset_FindPackfileChunk(asset), &mass, entity->mass);
+        HavokPackfileChunk_GetMassProperties(HavokAsset_FindPackfileChunk(asset), &mass, entity->mass);
     else
         return;
     const auto* const shape = reinterpret_cast<const HavokReferencedObject*>(Caff_Pointer(asset->mainObject));
@@ -182,12 +182,12 @@ void Collectable_GetClass_callback_helper_823E89C0(Entity* entity, GameWorld* wo
             SetMotionType(body, 6);
             item->idAndFlags |= kCollectableKeyframed;
         }
-        Common_util_8238E8E8(&world->physics, body, placed);
+        WorldPhysics_AddBody(&world->physics, body, placed);
     }
 }
 
 // 0x823E8CB0. Something knocked the item with the body loose.
-void Collectable_GetClass_callback_helper_823E8CB0(Entity* entity, void* body)
+void Collectable_KnockItemLoose(Entity* entity, void* body)
 {
     CollectableItem* const end = End(entity);
     for (CollectableItem* item = Begin(entity); item < end; ++item)
@@ -202,7 +202,7 @@ void Collectable_GetClass_callback_helper_823E8CB0(Entity* entity, void* body)
 }
 
 // 0x823E8D38. Takes the item, its body and its effect out of the world and off the recording.
-void Collectable_util_823E8D38(Entity* entity, InlineArray* items, CollectableItem* item, GameWorld* world)
+void Collectable_RemoveItem(Entity* entity, InlineArray* items, CollectableItem* item, GameWorld* world)
 {
     constexpr int32_t kEventPartHidden = 106;
     if (LevelScript* const script = RecordingScript(entity))
@@ -228,26 +228,26 @@ void Collectable_util_823E8D38(Entity* entity, InlineArray* items, CollectableIt
     HavokEntity_CompactCollisionListeners(body);
     if (item->effect)
     {
-        Common_util_821ED860(world->effectManager, item->effect);
+        EffectManager_RemoveEffect(world->effectManager, item->effect);
         item->effect = nullptr;
     }
     item->body = nullptr;
-    InlineArray_Remove_822ED9F0(items, item);
-    Common_util_8238E990(&world->physics, world, body, 1);
+    InlineArray_RemoveUnordered(items, item);
+    WorldPhysics_RemoveBody(&world->physics, world, body, 1);
     hkReferencedObject_removeReference(body);
 }
 
 // 0x823E8EA8. What an item being taken gives: the notes to who's player, the objectives' message, the callout, the
 // effect, and the dialog when it's the first.
-void PhysicsObject_HandleImpact_helper(Entity* entity, Entity* who, const Vec4* position, int32_t index)
+void Collectable_OnItemTaken(Entity* entity, Entity* who, const Vec4* position, int32_t index)
 {
     constexpr int32_t kCalloutCollected = 147;
     constexpr uint32_t kCountsAsCollected = 1;
     constexpr uint32_t kCountsAsDestroyed = 0x10;
-    const Entity_AC0Collectable& own = Fields(entity);
+    const EntityAvatarCollectableState& own = Fields(entity);
     GameWorld* const world = entity->world;
     if (who && who->player)
-        PhysicsObject_HandleImpact_helper_824ABF48(who->player, own.kind, index, world->levelNumber, own.noteCount);
+        Player_GiveCollectable(who->player, own.kind, index, world->levelNumber, own.noteCount);
     const bool inChallenge = (entity->gameRef & world->level->gameRef) != 0;
     if ((entity->typeBits & kCountsAsCollected) && inChallenge)
     {
@@ -270,7 +270,7 @@ void PhysicsObject_HandleImpact_helper(Entity* entity, Entity* who, const Vec4* 
     ParticleSpawnParams params{};
     params.flags = 1;
     Vector3_Store(params.position, *position);
-    Common_util_82223698(entity, kCalloutCollected, &params);
+    Entity_RunCallouts(entity, kCalloutCollected, &params);
     if (own.collectedEffect)
         World_SpawnEffect(world, &own.collectedEffect, position, 1.0f, nullptr, nullptr, nullptr, nullptr);
     if (own.firstDialog && own.dialogFlag && !PlayerHasFlag(own.dialogFlag))
@@ -282,7 +282,7 @@ void UpdateInWater(Entity* entity, CollectableItem* item, const Vec4& position, 
 {
     float height; // stays unset without water
     const bool inWater =
-        water && Common_util_8221D328(water, &position.x, &height, nullptr, 0) && position.y <= height;
+        water && LevelWater_GetHeight(water, &position.x, &height, nullptr, 0) && position.y <= height;
     if (((item->idAndFlags & kCollectableInWater) != 0) != inWater)
     {
         const Vec4 velocity = HavokRigidBody_LinearVelocity(item->body);
@@ -314,7 +314,7 @@ void PlayImpact(Entity* entity, CollectableItem* item, GameWorld* world, const V
     const float now = world->clock.time;
     if (impact <= 0.5f || now - item->lastImpactTime <= 0.5f)
         return;
-    const int32_t index = PhysicsObject_util(entity, &entity->collisionInfo.sounds, nullptr, entity->position, entity->rotation,
+    const int32_t index = PhysicsAudio_FindSoundAtPoint(entity, &entity->collisionInfo.sounds, nullptr, entity->position, entity->rotation,
                                              Vec4{0.0f, 0.0f, 0.0f, 0.0f});
     const auto* const sound = reinterpret_cast<const PhysicsSound*>(g_physicsSounds) + index;
     void* const handle = World_PlayCue(world, &sound->impactCue, &position, nullptr, 1.0f);
@@ -419,9 +419,9 @@ const ObjectClass* Collectable_GetClass()
         table.init = Collectable_Init;
         table.destroy = Collectable_Destroy;
         table.handleMessage = Collectable_HandleMessage;
-        table.step = Collectable_Slot5;
+        table.step = Collectable_Step;
         table.stepAfterPhysics = PhysicsObject_HandleImpact;
-        table.addToDrawList = Collectable_GetClass_callback_8221E218;
+        table.addToDrawList = Collectable_AddToDrawList;
         return table;
     }();
     return &objectClass;
@@ -434,7 +434,7 @@ int32_t Collectable_Init(Object* object, const ObjCreateParams* createParams)
     constexpr uint32_t kMaxLevels = 6;
     const auto* const params = static_cast<const CollectableParams*>(createParams);
     auto* const entity = reinterpret_cast<Entity*>(object);
-    Entity_AC0Collectable& own = Fields(entity);
+    EntityAvatarCollectableState& own = Fields(entity);
     const auto* const list =
         params->places ? reinterpret_cast<const Array*>(Caff_Pointer(params->places)) : nullptr;
     uint32_t capacity = 0;
@@ -455,7 +455,7 @@ int32_t Collectable_Init(Object* object, const ObjCreateParams* createParams)
             const auto* const end = reinterpret_cast<const CollectablePlacement*>(list->end);
             for (auto* entry = reinterpret_cast<const CollectablePlacement*>(list->begin); entry < end;
                  ++entry)
-                Collectable_GetClass_callback_helper(entity, entry->indexAndMoved >> 1, entry->elementId,
+                Collectable_AddItem(entity, entry->indexAndMoved >> 1, entry->elementId,
                                                      static_cast<float>(entry->angleAndLower >> 1), entry->angleAndLower & 1,
                                                      entry->indexAndMoved & 1,
                                                      Vec4{entry->position[0], entry->position[1], entry->position[2], 0.0f},
@@ -464,13 +464,13 @@ int32_t Collectable_Init(Object* object, const ObjCreateParams* createParams)
         else
         {
             float angles[3];
-            Common_util_82217FD0(entity, angles);
-            Collectable_GetClass_callback_helper(entity, own.index, 0, angles[1], false, false, entity->position, offset);
+            Entity_GetWorldAngles(entity, angles);
+            Collectable_AddItem(entity, own.index, 0, angles[1], false, false, entity->position, offset);
         }
         auto* const model = reinterpret_cast<ModelInstance*>(entity->model);
         if (params->modelId)
         {
-            own.levelCount = static_cast<int32_t>(Banjobg_util_82BC3F38(model->renderGraph->graph, own.levelDistances, kMaxLevels));
+            own.levelCount = static_cast<int32_t>(RenderGraph_GetLodDistances(model->renderGraph->graph, own.levelDistances, kMaxLevels));
             if (own.levelCount > 0)
                 --own.levelCount;
             for (int32_t i = 0; i < own.levelCount; ++i)
@@ -485,18 +485,18 @@ int32_t Collectable_Init(Object* object, const ObjCreateParams* createParams)
             entity->drawFlags |= 0x400000;
         if (!entity->animPlayer)
             entity->animPlayer = AnimPlayer_Create(model);
-        Common_util_826CA058(entity->animPlayer, static_cast<uint16_t>(Common_util_82219C48(entity, 0)), &kSpinHook,
+        AnimPlayer_HookBone(entity->animPlayer, static_cast<uint16_t>(Entity_GetSkeletonBoneIndex(entity, 0)), &kSpinHook,
                              &own.spinAngle);
     }
     else
     {
         const auto* const world = reinterpret_cast<const GameWorld*>(Caff_Pointer(params->worldAddress));
-        if (Collectable_util_824ABED0(g_session.players[0], own.kind, own.index, world->levelNumber))
+        if (Player_HasCollectable(g_session.players[0], own.kind, own.index, world->levelNumber))
             return 0;
     }
     entity->collisionFlags = (entity->collisionFlags | 4) & ~1u;
     own.firstDialog = params->firstDialog;
-    own.dialogFlag = static_cast<uint32_t>(WorldChallenges_FindSortedName_wrapper(params->dialogFlagName));
+    own.dialogFlag = static_cast<uint32_t>(HudIndicators_FindTypeByName(params->dialogFlagName));
     own.nearEffect = params->nearEffect;
     own.collectedEffect = params->collectedEffect;
     own.kind = static_cast<uint8_t>(params->kind);
@@ -509,9 +509,9 @@ int32_t Collectable_Init(Object* object, const ObjCreateParams* createParams)
 void Collectable_Destroy(Object* object)
 {
     auto* const entity = reinterpret_cast<Entity*>(object);
-    Entity_AC0Collectable& own = Fields(entity);
+    EntityAvatarCollectableState& own = Fields(entity);
     if (LevelScript* const script = Recording(Level_CurrentScript()))
-        Collectable_util(script, entity);
+        LevelScript_RemovePartHandles(script, entity);
     InlineArray_Free(&own.items);
     for (int32_t i = 0; i < own.levelCount; ++i)
     {
@@ -528,10 +528,10 @@ void Collectable_HandleMessage(Object* object, void* message)
 {
     constexpr int32_t kCalloutReset = 198;
     auto* const entity = reinterpret_cast<Entity*>(object);
-    Entity_AC0Collectable& own = Fields(entity);
+    EntityAvatarCollectableState& own = Fields(entity);
     const auto knock = [entity](void* body) {
         if (IsKeyframedOrFixed(body))
-            Collectable_GetClass_callback_helper_823E8CB0(entity, body);
+            Collectable_KnockItemLoose(entity, body);
     };
     switch (static_cast<const WorldMessage*>(message)->type)
     {
@@ -557,7 +557,7 @@ void Collectable_HandleMessage(Object* object, void* message)
     case kObjMsgAvatarSceneInsert:
         avatar_HandleMessage(object, message);
         if (own.usesItems)
-            Collectable_GetClass_callback_helper_823E89C0(entity, entity->world);
+            Collectable_CreateItemBodies(entity, entity->world);
         return;
     case kObjMsgAvatarSerialise:
         if (own.usesItems)
@@ -570,7 +570,7 @@ void Collectable_HandleMessage(Object* object, void* message)
                 if (!id || !(item->idAndFlags & kCollectableMoved))
                     continue;
                 const Vec4 position = Position(item);
-                Common_util_8239EEB0(task, &position, &item->rotation, 0, 0, id, 0);
+                WorldPendingTask_AddPlacement(task, &position, &item->rotation, 0, 0, id, 0);
             }
         }
         break;
@@ -580,14 +580,14 @@ void Collectable_HandleMessage(Object* object, void* message)
         if (removed->object != entity)
             break;
         while (End(entity) != Begin(entity))
-            Collectable_util_823E8D38(entity, &own.items, Begin(entity), removed->world);
+            Collectable_RemoveItem(entity, &own.items, Begin(entity), removed->world);
         if (LevelScript* const script = Recording(Level_CurrentScript()))
-            Collectable_util(script, entity);
+            LevelScript_RemovePartHandles(script, entity);
         break;
     }
     case kObjMsgSceneBegin:
         if (!own.usesItems && entity->rigidBody && entity->elementId)
-            Common_util_8295DB70(entity->rigidBody);
+            hkpEntity_Deactivate(entity->rigidBody);
         break;
     case kObjMsgSceneRigidBodyRemoved:
         if (own.usesItems)
@@ -605,10 +605,10 @@ void Collectable_HandleMessage(Object* object, void* message)
         if (entity->rigidBody)
         {
             const auto* const reset = static_cast<const WorldMessageCollectableReset*>(message);
-            Common_util_8296B108(entity->rigidBody, &reset->position, &reset->rotation);
-            Common_util_8225FD98(entity->rigidBody, reset->linearVelocity, reset->angularVelocity);
+            hkpRigidBody_setPositionAndRotation(entity->rigidBody, &reset->position, &reset->rotation);
+            HavokRigidBody_SetVelocities(entity->rigidBody, reset->linearVelocity, reset->angularVelocity);
         }
-        Common_util_82223698(entity, kCalloutReset, nullptr);
+        Entity_RunCallouts(entity, kCalloutReset, nullptr);
         break;
     default:
         break;
@@ -618,12 +618,12 @@ void Collectable_HandleMessage(Object* object, void* message)
 
 // 0x82254D68. Its step: spins the bone, hands the pose on to the levels of detail and plays the dialog it owes once
 // nothing else is up.
-void Collectable_Slot5(Entity* entity, GameWorld* world)
+void Collectable_Step(Entity* entity, GameWorld* world)
 {
     constexpr float kSpinSpeed = 9.424778f;
     constexpr float kTwoPi = 6.2831855f;
-    avatar_Slot5(entity, world);
-    Entity_AC0Collectable& own = Fields(entity);
+    avatar_Step(entity, world);
+    EntityAvatarCollectableState& own = Fields(entity);
     if (own.usesItems)
     {
         own.spinAngle = entity->frameTime * kSpinSpeed + own.spinAngle;
@@ -648,31 +648,31 @@ void Collectable_Slot5(Entity* entity, GameWorld* world)
     if (!PlayerHasFlag(own.dialogFlag))
     {
         Profile* const player = g_session.players[0];
-        Common_util_823F0890(queue, &own.firstDialog, nullptr, player, "", 1, nullptr, 0, nullptr, 0, 0, 0, 0);
+        Dialog_QueueAsset(queue, &own.firstDialog, nullptr, player, "", 1, nullptr, 0, nullptr, 0, 0, 0, 0);
         Player_SetFlag(player, 0, own.dialogFlag, true);
     }
     own.wantsDialog = 0;
 }
 
 // 0x8221E218. Adds each item to the draw list at its level of detail, and gives it its effect within 80 units.
-WorldDrawEntry* Collectable_GetClass_callback_8221E218(Entity* entity, void* const* localPlayers,
+WorldDrawEntry* Collectable_AddToDrawList(Entity* entity, void* const* localPlayers,
                                                                     WorldDrawList* list)
 {
     constexpr float kEffectDistanceSq = 6400.0f;
-    Entity_AC0Collectable& own = Fields(entity);
+    EntityAvatarCollectableState& own = Fields(entity);
     if (!own.usesItems)
-        return entity->model ? Common_util_82219FD8(entity, localPlayers, list) : nullptr;
+        return entity->model ? Entity_AddToDrawList(entity, localPlayers, list) : nullptr;
 
     GameWorld* const world = entity->world;
     auto* const model = reinterpret_cast<ModelInstance*>(entity->model);
     const uint32_t flags = entity->drawFlags;
     const float radius = entity->modelScale * entity->sphereRadius * entity->scaleZ;
-    const Vec4 tint = Common_util_82219CA0(entity);
+    const Vec4 tint = Entity_GetColour(entity);
     const Vec4 eye = g_currentCamera ? g_currentCamera->position : Vec4{0.0f, 0.0f, 0.0f, 0.0f};
     CollectableItem* const end = End(entity);
     for (CollectableItem* item = Begin(entity); item < end; ++item)
     {
-        WorldDrawEntry* const entry = Common_util_8221A110(list);
+        WorldDrawEntry* const entry = WorldDrawList_AddEntry(list);
         const Vec4 position = Position(item);
         Matrix44 matrix = Matrix44_RotationQuaternion(item->rotation);
         matrix.r[3] = Vec4{position.x, position.y, position.z, 1.0f};
@@ -694,7 +694,7 @@ WorldDrawEntry* Collectable_GetClass_callback_8221E218(Entity* entity, void* con
         {
             if (item->effect)
             {
-                Common_util_821ED860(world->effectManager, item->effect);
+                EffectManager_RemoveEffect(world->effectManager, item->effect);
                 item->effect = nullptr;
             }
         }
@@ -711,7 +711,7 @@ WorldDrawEntry* Collectable_GetClass_callback_8221E218(Entity* entity, void* con
         entry->flags[0] = flags;
         entry->flags[1] = flags;
         if (LevelScript* const script = RecordingScript(entity))
-            Collectable_util_82530410(script, entity, static_cast<int32_t>(item->idAndFlags >> 22), entry);
+            LevelScript_UpdatePartHandle(script, entity, static_cast<int32_t>(item->idAndFlags >> 22), entry);
     }
     return nullptr;
 }
@@ -720,21 +720,21 @@ WorldDrawEntry* Collectable_GetClass_callback_8221E218(Entity* entity, void* con
 // has the ones knocked loose stay where they end up.
 void PhysicsObject_HandleImpact(Entity* entity, GameWorld* world)
 {
-    Entity_AC0Collectable& own = Fields(entity);
+    EntityAvatarCollectableState& own = Fields(entity);
     if (!own.usesItems)
     {
-        avatar_Slot6(entity, world);
+        avatar_StepAfterPhysics(entity, world);
         return;
     }
     // Taking an item puts the last one in its place, which is gone through next.
     const auto take = [entity, world, &own](CollectableItem* item) {
-        Collectable_util_823E8D38(entity, &own.items, item, world);
+        Collectable_RemoveItem(entity, &own.items, item, world);
     };
     for (CollectableItem* item = Begin(entity); item < End(entity);)
     {
         const int32_t index = static_cast<int32_t>(item->idAndFlags >> 22);
         Vec4 position;
-        Common_util_8221CFC8(item->body, &position, &item->rotation);
+        HavokRigidBody_GetCurrentPositionAndRotation(item->body, &position, &item->rotation);
         Vector3_Store(item->position, position);
         if (item->listener && item->listener->Touched())
         {
@@ -744,13 +744,13 @@ void PhysicsObject_HandleImpact(Entity* entity, GameWorld* world)
                 if (auto* who = static_cast<Entity*>(HavokEntity_UserData(body)))
                 {
                     if (HavokEntity_HasProperty(body, kPropertyVehicle))
-                        who = Common_util_82200AA0(who);
+                        who = Vehicle_GetDriver(who);
                     if (item->effect)
                     {
-                        Common_util_821ED860(world->effectManager, item->effect);
+                        EffectManager_RemoveEffect(world->effectManager, item->effect);
                         item->effect = nullptr;
                     }
-                    PhysicsObject_HandleImpact_helper(entity, who, &position, index);
+                    Collectable_OnItemTaken(entity, who, &position, index);
                 }
                 take(item);
                 continue;
@@ -762,7 +762,7 @@ void PhysicsObject_HandleImpact(Entity* entity, GameWorld* world)
         {
             if (own.kind == kKindHidden)
             {
-                PhysicsObject_HandleImpact_helper(entity, nullptr, &position, index);
+                Collectable_OnItemTaken(entity, nullptr, &position, index);
                 take(item);
                 continue;
             }
@@ -779,7 +779,7 @@ void PhysicsObject_HandleImpact(Entity* entity, GameWorld* world)
 }
 
 // 0x821BD1A0
-void Collectable_util(LevelScript* script, void* entity)
+void LevelScript_RemovePartHandles(LevelScript* script, void* entity)
 {
     const ScriptHandle* const handle = ScriptHandles_Find(&script->handles, entity, 0);
     if (!handle)
@@ -802,15 +802,15 @@ void Collectable_util(LevelScript* script, void* entity)
     if (found.arena.first.start && found.arena.first.start < found.arena.first.cur)
     {
         cursor.element = found.arena.first.start - found.elementSize;
-        slot = reinterpret_cast<ScriptHandle* const*>(Common_util_822EDC18(&found, &cursor));
+        slot = reinterpret_cast<ScriptHandle* const*>(FixedPool_NextUsedBlock(&found, &cursor));
     }
-    for (; slot; slot = reinterpret_cast<ScriptHandle* const*>(Common_util_822EDC18(&found, &cursor)))
+    for (; slot; slot = reinterpret_cast<ScriptHandle* const*>(FixedPool_NextUsedBlock(&found, &cursor)))
         ScriptHandles_Remove(&script->handles, *slot);
-    Common_util_822732D8(&found.arena);
+    ChunkedArena_Free(&found.arena);
 }
 
 // 0x82530410
-void Collectable_util_82530410(LevelScript* script, void* entity, int32_t index,
+void LevelScript_UpdatePartHandle(LevelScript* script, void* entity, int32_t index,
                                const WorldDrawEntry* entry)
 {
     const ScriptHandle* const handle = ScriptHandles_Find(&script->handles, entity, 0);
@@ -828,8 +828,8 @@ void Collectable_util_82530410(LevelScript* script, void* entity, int32_t index,
         std::memcpy(part->kind15.tintAndOpacity, entry->tint, sizeof(entry->tint));
         std::memcpy(part->kind15.tintAndOpacity + 0xC, &entry->unk4C, sizeof(entry->unk4C));
         std::memcpy(part->kind15.tintAndOpacity + 0x10, entry->color, sizeof(entry->color));
-        WorldHook4_util_8252F8A8(script, part);
-        DataRef_82004B5C(part->kindId, script, part, false);
+        LevelScript_RecordSpawnObject(script, part);
+        ScriptHandleKind_SendCurrentTransform(part->kindId, script, part, false);
     }
     part->kind15.position = entry->frames->r[3];
     part->kind15.rotation = Quat_Normalize(Quat_FromMatrix(*entry->frames));

@@ -58,7 +58,7 @@
 #include "libraries/path_engine.h"
 
 // 0x8254B3C0. The blocks' grid extent, the origin included, plus one cell each way; w comes out 1.
-void Group8254B3C0(const VehicleBlueprint* blueprint, Vec4* out)
+void VehicleBlueprint_GetExtent(const VehicleBlueprint* blueprint, Vec4* out)
 {
     uint32_t low = 0;
     uint32_t high = 0;
@@ -71,7 +71,7 @@ void Group8254B3C0(const VehicleBlueprint* blueprint, Vec4* out)
         PackedGridPos_Max(&high, &high, &position);
         PackedGridPos_Min(&low, &low, &position);
     }
-    const Vec4 size = entityMindPlayer_util_82367020(&high, &low);
+    const Vec4 size = PackedGridPos_GetDifferenceVector(&high, &low);
     *out = Vec4{size.x + 1.0f, size.y + 1.0f, size.z + 1.0f, size.w + 1.0f};
 }
 
@@ -119,7 +119,7 @@ bool VehicleBlueprint_GetNameOrCreateNew(const AssetId* blueprint, char16_t* out
 }
 
 // 0x8254B8C0. Without a blueprint only the first four floats and the block count are zeroed.
-void UsesStr_Create_New_helper_8254B8C0(const VehicleBlueprint* blueprint, float* topSpeed, float* fuelCapacity, float* ammoCapacity,
+void VehicleBlueprint_GetStats(const VehicleBlueprint* blueprint, float* topSpeed, float* fuelCapacity, float* ammoCapacity,
                                         float* weight, float* averageBlockHealth, int32_t* blocks,
                                         int32_t* isConnected)
 {
@@ -181,22 +181,22 @@ void VehicleSpawner::operator delete(void* block)
 
 Entity* VehicleSpawner::vf1()
 {
-    return FnTable821007C8_util_8254CB50(this);
+    return VehicleSpawner_Spawn(this);
 }
 
 // 0x8254CB50. Spawns the vehicle and places it by the position, raised or centred as the flags say.
-Entity* FnTable821007C8_util_8254CB50(VehicleSpawner* spawn)
+Entity* VehicleSpawner_Spawn(VehicleSpawner* spawn)
 {
-    Entity* const vehicle = UsesStr_vehicle_params(spawn);
+    Entity* const vehicle = VehicleSpawner_CreateVehicle(spawn);
     if (!vehicle)
         return nullptr;
-    Common_util_8254E9B0(vehicle, spawn->position, spawn->isRaised, spawn->isCentred);
+    Vehicle_AdjustSpawnPosition(vehicle, spawn->position, spawn->isRaised, spawn->isCentred);
     return vehicle;
 }
 
 // 0x8254CBB0. Spawns a vehicle from a copy of the vehicle_params asset set up from the spawner.
 // Nothing checks that Object_Create made one before its unk1484 and ownerPlayer are set.
-Entity* UsesStr_vehicle_params(const VehicleSpawner* spawn)
+Entity* VehicleSpawner_CreateVehicle(const VehicleSpawner* spawn)
 {
     AssetId id;
     NamedAssets_Find("vehicle_params", &id);
@@ -206,7 +206,7 @@ Entity* UsesStr_vehicle_params(const VehicleSpawner* spawn)
     params->position[0] = spawn->position.x;
     params->position[1] = spawn->position.y;
     params->position[2] = spawn->position.z;
-    Common_util_822B9CE8(params, &spawn->rotation);
+    AvatarParams_SetAnglesFromQuat(params, &spawn->rotation);
     params->anglesAndScale[3] = 1.0f;
     params->worldAddress = Caff_Address(spawn->world);
     params->gameRef = static_cast<uint32_t>(spawn->gameRef);
@@ -234,22 +234,22 @@ Entity* UsesStr_vehicle_params(const VehicleSpawner* spawn)
 
 Entity* SingleBlockSpawner::vf1()
 {
-    return FnTable82100A40_util_8254CD78(this);
+    return SingleBlockSpawner_Spawn(this);
 }
 
 // 0x8254CD78. Spawns the vehicle with a grid just big enough for the turned block, adds the block at its origin,
 // then places the vehicle. Nothing checks that a vehicle was made.
-Entity* FnTable82100A40_util_8254CD78(SingleBlockSpawner* spawn)
+Entity* SingleBlockSpawner_Spawn(SingleBlockSpawner* spawn)
 {
-    Entity* const vehicle = UsesStr_vehicle_params(spawn);
+    Entity* const vehicle = VehicleSpawner_CreateVehicle(spawn);
     const uint32_t origin = 0;
     uint32_t min = spawn->block->boxMin;
     uint32_t max = spawn->block->boxMax;
     if (spawn->turn)
     {
         const Vec4 rotation = kBlockTurns[spawn->turn];
-        vehicleBlock_util_82367368(&min, &rotation, &min);
-        vehicleBlock_util_82367368(&max, &rotation, &max);
+        PackedGridPos_Rotate(&min, &rotation, &min);
+        PackedGridPos_Rotate(&max, &rotation, &max);
         uint32_t low;
         uint32_t high;
         PackedGridPos_Min(&low, &min, &max);
@@ -259,19 +259,19 @@ Entity* FnTable82100A40_util_8254CD78(SingleBlockSpawner* spawn)
     }
     const uint32_t size = PackedGridPos_Add(PackedGridPos_Sub(max, min), PackedGridPos_Make(1, 1, 1));
     VehicleBlockGrid_Resize(&vehicle->blockGrid, size);
-    FnTable821007C8_util_825ED3E0(vehicle, spawn->block, origin, spawn->turn, nullptr);
-    Common_util_8254E9B0(vehicle, spawn->position, spawn->isRaised, spawn->isCentred);
+    Vehicle_AddBlock(vehicle, spawn->block, origin, spawn->turn, nullptr);
+    Vehicle_AdjustSpawnPosition(vehicle, spawn->position, spawn->isRaised, spawn->isCentred);
     return vehicle;
 }
 
 // 0x825D83D0. Takes each of the vehicle's buttonAssets' bits back off its blocks, then clears the flags.
-void Common_util_helper_825D83D0(Entity* vehicle)
+void Vehicle_ClearButtonAssets(Entity* vehicle)
 {
     constexpr AssetId kNone = 0; // dword_82108278
     for (uint32_t i = 0; i < 3; ++i)
     {
         if (!Movie_SameAsset(&vehicle->buttonAssets[i], &kNone))
-            entityStateDriveVehicle_util_825D8230(vehicle, &vehicle->buttonAssets[i], 0x1000u << i, vehicle->buttonEntries[i]);
+            Vehicle_UnassignButtons(vehicle, &vehicle->buttonAssets[i], 0x1000u << i, vehicle->buttonEntries[i]);
     }
     vehicle->takenButtons = 0;
 }
@@ -284,8 +284,8 @@ template <typename Fn>
 void ForEachAssetBlock(Entity* vehicle, const AssetId* asset, Fn fn)
 {
     auto visit = [&](Entity* owner) {
-        Entity_1498* const end = owner->blocksEnd;
-        for (Entity_1498* entry = owner->blocks; entry < end; ++entry)
+        VehicleBlockEntry* const end = owner->blocksEnd;
+        for (VehicleBlockEntry* entry = owner->blocks; entry < end; ++entry)
         {
             if ((entry->flags & 4) && Movie_SameAsset(asset, &entry->block->asset))
                 fn(owner, entry->block);
@@ -299,7 +299,7 @@ void ForEachAssetBlock(Entity* vehicle, const AssetId* asset, Fn fn)
 } // namespace
 
 // 0x8223F950
-bool entityStateDriveVehicle_util_8223F950(const Entity* vehicle, uint32_t button, AssetId* asset, uint32_t* entry)
+bool Vehicle_GetButtonAsset(const Entity* vehicle, uint32_t button, AssetId* asset, uint32_t* entry)
 {
     int32_t index;
     switch (button)
@@ -320,7 +320,7 @@ bool entityStateDriveVehicle_util_8223F950(const Entity* vehicle, uint32_t butto
 }
 
 // 0x825D8778
-uint32_t ComponentSelection_util_825D8778(const Entity* vehicle, const AssetId* asset, uint32_t entry)
+uint32_t Vehicle_GetButtonsOfAsset(const Entity* vehicle, const AssetId* asset, uint32_t entry)
 {
     uint32_t flags = 0;
     for (uint32_t i = 0; i < 3; ++i)
@@ -333,7 +333,7 @@ uint32_t ComponentSelection_util_825D8778(const Entity* vehicle, const AssetId* 
 }
 
 // 0x825D8088. An entry past the block's count goes to its first.
-void entityStateDriveVehicle_util_825D8088(Entity* vehicle, const AssetId* asset, uint32_t mask, uint32_t entry,
+void Vehicle_AssignButtons(Entity* vehicle, const AssetId* asset, uint32_t mask, uint32_t entry,
                                            int32_t replace)
 {
     bool found = false;
@@ -361,14 +361,14 @@ void entityStateDriveVehicle_util_825D8088(Entity* vehicle, const AssetId* asset
 }
 
 // 0x825D8230
-void entityStateDriveVehicle_util_825D8230(Entity* vehicle, const AssetId* asset, uint32_t mask, uint32_t entry)
+void Vehicle_UnassignButtons(Entity* vehicle, const AssetId* asset, uint32_t mask, uint32_t entry)
 {
     ForEachAssetBlock(vehicle, asset, [&](Entity* owner, VehicleBlock* block) {
         uint32_t& bits = block->buttonEntries[entry].buttons;
         if (!(bits & mask))
             return;
         bits &= ~mask;
-        Vehicle_util_8260FD50(block, owner, static_cast<int32_t>(entry));
+        vehicleBlock_StopFireEntry(block, owner, static_cast<int32_t>(entry));
     });
     for (uint32_t i = 0; i < 3; ++i)
     {
@@ -380,7 +380,7 @@ void entityStateDriveVehicle_util_825D8230(Entity* vehicle, const AssetId* asset
 
 // 0x825D8480. An entry with no matching flag takes its own bits the vehicle hasn't flagged, then its fallback
 // bits, then the first free flag.
-void Vehicle_util_825D8480(Entity* vehicle, VehicleBlock* block)
+void Vehicle_GiveBlockButtons(Entity* vehicle, VehicleBlock* block)
 {
     if (!block->hasButton)
         return;
@@ -389,7 +389,7 @@ void Vehicle_util_825D8480(Entity* vehicle, VehicleBlock* block)
     for (int32_t i = 0; i < count; ++i)
     {
         const uint32_t entry = static_cast<uint32_t>(i);
-        if (const uint32_t flags = ComponentSelection_util_825D8778(vehicle, &block->asset, entry))
+        if (const uint32_t flags = Vehicle_GetButtonsOfAsset(vehicle, &block->asset, entry))
         {
             (entry < block->buttonEntryCount ? block->buttonEntries[entry] : block->buttonEntries[0]).buttons |= flags;
             continue;
@@ -409,30 +409,30 @@ void Vehicle_util_825D8480(Entity* vehicle, VehicleBlock* block)
             else
                 continue;
         }
-        entityStateDriveVehicle_util_825D8088(vehicle, &block->asset, mask, entry, 1);
+        Vehicle_AssignButtons(vehicle, &block->asset, mask, entry, 1);
         changed = true;
     }
     if (!changed)
         return;
-    if (Entity* const driver = Common_util_8254B988(vehicle))
-        entityStateDriveVehicle_util_82552D70(driver);
+    if (Entity* const driver = Vehicle_GetDriverSeatRider(vehicle))
+        IngameView_UpdateFaceButtonMenu(driver);
 }
 
 // 0x825D85A0. As the block leaves, unless a flag-4 block of the same asset stays (on it or an attached one), the
 // vehicle drops its entries' bits; with no editor holding it, the freed 0x1000 to 0x4000 go to unflagged entries.
-void Vehicle_util_825D85A0(Entity* vehicle, VehicleBlock* block)
+void Vehicle_TakeBlockButtons(Entity* vehicle, VehicleBlock* block)
 {
     constexpr uint32_t kFlagged = 4;
     if (!block->hasButton)
         return;
-    for (const Entity_1498* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
+    for (const VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
     {
         if ((entry->flags & kFlagged) && Movie_SameAsset(&block->asset, &entry->block->asset))
             return;
     }
     for (Entity* const* other = vehicle->attached; other < vehicle->attachedEnd; ++other)
     {
-        for (const Entity_1498* entry = (*other)->blocks; entry < (*other)->blocksEnd; ++entry)
+        for (const VehicleBlockEntry* entry = (*other)->blocks; entry < (*other)->blocksEnd; ++entry)
         {
             if ((entry->flags & kFlagged) && Movie_SameAsset(&block->asset, &entry->block->asset))
                 return;
@@ -444,7 +444,7 @@ void Vehicle_util_825D85A0(Entity* vehicle, VehicleBlock* block)
         vehicle->takenButtons &= ~freed;
         if (vehicle->editorCount > 0 || vehicle->isPickedUp)
             continue;
-        for (const Entity_1498* entry = vehicle->blocks; entry < vehicle->blocksEnd && freed; ++entry)
+        for (const VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd && freed; ++entry)
         {
             if (!(entry->flags & kFlagged))
                 continue;
@@ -453,7 +453,7 @@ void Vehicle_util_825D85A0(Entity* vehicle, VehicleBlock* block)
             for (int32_t j = 0; j < entries; ++j)
             {
                 const uint32_t index = static_cast<uint32_t>(j);
-                if (ComponentSelection_util_825D8778(vehicle, &other->asset, index))
+                if (Vehicle_GetButtonsOfAsset(vehicle, &other->asset, index))
                     continue;
                 uint32_t mask = 0;
                 for (const uint32_t flag : {0x1000u, 0x2000u, 0x4000u})
@@ -467,17 +467,17 @@ void Vehicle_util_825D85A0(Entity* vehicle, VehicleBlock* block)
                 if (!mask)
                     continue;
                 freed &= ~mask;
-                entityStateDriveVehicle_util_825D8088(vehicle, &other->asset, mask, index, 1);
+                Vehicle_AssignButtons(vehicle, &other->asset, mask, index, 1);
             }
         }
     }
-    if (Entity* const driver = Common_util_8254B988(vehicle))
-        entityStateDriveVehicle_util_82552D70(driver);
+    if (Entity* const driver = Vehicle_GetDriverSeatRider(vehicle))
+        IngameView_UpdateFaceButtonMenu(driver);
 }
 
 // 0x8254E518. The grid position's signed parts packed 11:10:11 from the top, and the block's angles as a
 // normalized rotation.
-void Common_util_helper_8254E518(const VehicleBlueprintBlock* block, uint32_t* position, Vec4* turn)
+void VehicleBlueprintBlock_GetPlacement(const VehicleBlueprintBlock* block, uint32_t* position, Vec4* turn)
 {
     *position = PackedGridPos_Make(static_cast<int8_t>(block->cell[0]), static_cast<int8_t>(block->cell[1]),
                                    static_cast<int8_t>(block->cell[2]));
@@ -486,7 +486,7 @@ void Common_util_helper_8254E518(const VehicleBlueprintBlock* block, uint32_t* p
 
 // 0x822D6250. The sections follow the flag word, each there when its bit is set; sections 1 to 3 are sized by the
 // count they start with.
-const uint32_t* vehicleBlock_util_822D6250(const uint32_t* data, int32_t section)
+const uint32_t* CellsAsset_GetSection(const uint32_t* data, int32_t section)
 {
     const uint32_t flags = data[0];
     if (!((1u << section) & flags))
@@ -511,7 +511,7 @@ const uint32_t* vehicleBlock_util_822D6250(const uint32_t* data, int32_t section
 
 // 0x8254DE18. Each block's cell bounds, from its asset's section 1, turned and moved to its place; the size takes
 // in the origin. A block asset without the data keeps the bounds of the block before, never set for the first block.
-uint32_t Common_util_helper_8254DE18(const VehicleBlueprintBlock* blocks, int32_t count)
+uint32_t VehicleBlueprintBlock_GetGridSize(const VehicleBlueprintBlock* blocks, int32_t count)
 {
     constexpr uint32_t kOffsetBlockId = 0x88;    // the block asset's own id, set here
     constexpr uint32_t kOffsetBlockUnk8C = 0x8C; // cleared here
@@ -540,14 +540,14 @@ uint32_t Common_util_helper_8254DE18(const VehicleBlueprintBlock* blocks, int32_
         {
             void* const data = Asset_Get(reinterpret_cast<const AssetId*>(asset + kOffsetCells), 1);
             const auto* const bounds = reinterpret_cast<const int32_t*>(
-                vehicleBlock_util_822D6250(static_cast<const uint32_t*>(data), kBoundsSection));
+                CellsAsset_GetSection(static_cast<const uint32_t*>(data), kBoundsSection));
             low = PackedGridPos_Make(bounds[1], bounds[2], bounds[3]);
             high = PackedGridPos_Make(bounds[4], bounds[5], bounds[6]);
             Asset_Release(data);
         }
         const Vec4 turn = Quat_Normalize(Quat_FromEuler(block->angles));
-        vehicleBlock_util_82367368(&low, &turn, &low);
-        vehicleBlock_util_82367368(&high, &turn, &high);
+        PackedGridPos_Rotate(&low, &turn, &low);
+        PackedGridPos_Rotate(&high, &turn, &high);
         low = PackedGridPos_Add(low, position);
         high = PackedGridPos_Add(high, position);
         PackedGridPos_Min(&min, &min, &low);
@@ -560,9 +560,9 @@ uint32_t Common_util_helper_8254DE18(const VehicleBlueprintBlock* blocks, int32_
 }
 
 // 0x8254B988
-Entity* Common_util_8254B988(const Entity* vehicle)
+Entity* Vehicle_GetDriverSeatRider(const Entity* vehicle)
 {
-    for (const Entity_1220* part = vehicle->parts; part < vehicle->partsEnd; ++part)
+    for (const VehiclePart* part = vehicle->parts; part < vehicle->partsEnd; ++part)
     {
         if (part->kind == 2)
             return part->block ? part->block->firstRider : nullptr;
@@ -572,22 +572,22 @@ Entity* Common_util_8254B988(const Entity* vehicle)
 
 // 0x825F6D48. Lets the vehicle's physics go: its action, its breakable constraint, its blocks' parts (vf12),
 // then its body, resetting probe first, and its collision shape.
-void Vehicle_util_825F6D48(Entity* vehicle, GameWorld* world)
+void Vehicle_ReleasePhysics(Entity* vehicle, GameWorld* world)
 {
     auto* const owner = reinterpret_cast<GameWorld*>(vehicle->world);
     if (vehicle->specospyAction)
     {
-        Common_util_8238EAB0(&owner->physics, vehicle->specospyAction);
+        WorldPhysics_RemoveAction(&owner->physics, vehicle->specospyAction);
         HavokReferencedObject_RemoveReference(vehicle->specospyAction);
         vehicle->specospyAction = nullptr;
     }
     Vehicle_DestroyBreakableConstraint(vehicle, world);
-    Vehicle_util_825F7290(vehicle, world);
-    for (Entity_1498* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
+    Vehicle_ReleasePhysicsParts(vehicle, world);
+    for (VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
         reinterpret_cast<VehicleBlockClass*>(entry->block)->vf12(vehicle);
     if (void* const body = vehicle->rigidBody)
     {
-        Common_util_8229EDF8(vehicle);
+        Entity_RemoveFromPhysics(vehicle);
         if (vehicle->probe)
             vehicle->probe->Reset();
         hkReferencedObject_removeReference(body);
@@ -633,23 +633,23 @@ void Vehicle_ReleaseCollisionShape(Entity* vehicle)
 }
 
 // 0x8229EDF8. Takes the entity's body, action and powered chain out of its world's physics.
-void Common_util_8229EDF8(Entity* entity)
+void Entity_RemoveFromPhysics(Entity* entity)
 {
     constexpr uint8_t kKeyframedMotion = 9; // hkpMotion::MOTION_KEYFRAMED
     auto* const world = reinterpret_cast<GameWorld*>(entity->world);
     CollisionInfo_DetachFromBody(&entity->collisionInfo, entity->rigidBody, world);
-    EntityAvatarShowDownTownJiggyBank_util_822AD8D0(entity);
+    Entity_RemovePartsFromPhysics(entity);
     if (HavokReferencedObject* const action = entity->actuator)
     {
-        Common_util_8238EAB0(&world->physics, action);
+        WorldPhysics_RemoveAction(&world->physics, action);
         HavokReferencedObject_RemoveReference(action);
         entity->actuator = nullptr;
     }
-    EntityAvatarShowDownTownJiggyBank_util_822ACE30(entity);
+    Entity_StopProbe(entity);
     void* const body = entity->rigidBody;
     if (body && HavokEntity_MotionType(body) != kKeyframedMotion && HavokEntity_World(body))
-        Common_util_8238E990(&world->physics, world, body, 1);
-    if (Entity_7B0* const chain = entity->ragdoll)
+        WorldPhysics_RemoveBody(&world->physics, world, body, 1);
+    if (EntityRagdoll* const chain = entity->ragdoll)
     {
         void* const physics = world->physics.havokWorld;
         hkpPoweredChainMapper_RemoveConstraintsFromWorld(physics, chain->poweredChain);
@@ -662,58 +662,58 @@ void Common_util_8229EDF8(Entity* entity)
 }
 
 // 0x822ACE30. Takes the entity's second action (probeAction) out of its world and lets it go.
-void EntityAvatarShowDownTownJiggyBank_util_822ACE30(Entity* entity)
+void Entity_StopProbe(Entity* entity)
 {
     HavokReferencedObject* const action = entity->probeAction;
     if (!action)
         return;
-    Common_util_8238EAB0(&reinterpret_cast<GameWorld*>(entity->world)->physics, action);
+    WorldPhysics_RemoveAction(&reinterpret_cast<GameWorld*>(entity->world)->physics, action);
     HavokReferencedObject_RemoveReference(entity->probeAction);
     entity->probeAction = nullptr;
 }
 
 namespace
 {
-constexpr uint32_t kProperty2001 = 0x2001; // the body property that ties an Entity_758 to its navigation
+constexpr uint32_t kProperty2001 = 0x2001; // the body property that ties an MovingPart to its navigation
 }
 
 // 0x8234A040. Calls the vf2 of what navigation leads to on its item when its vf5 is true.
-void avatar_Slot6_helper_8234A040(Entity_758* entry)
+void MovingPart_LeaveObstacleSet(MovingPart* entry)
 {
-    Entity_9B0* const owner = entry->navigation ? entry->navigation->navigation : nullptr;
+    Navigation* const owner = entry->navigation ? entry->navigation->navigation : nullptr;
     if (!owner || !owner->holder || !owner->holder->agent)
         return;
     PathEngineObstacleSet* const set = owner->holder->obstacleSet;
     PathEngineAgent* const agent = owner->holder->agent;
-    if (set && PathEngineObstacleSet_vf5(set, agent))
-        PathEngineObstacleSet_vf2(set, agent);
+    if (set && PathEngineObstacleSet_HasAgent(set, agent))
+        PathEngineObstacleSet_RemoveAgent(set, agent);
 }
 
 // 0x8234A118. Calls the vf1 of what navigation leads to on its item unless its vf5 is true.
-void avatar_util_helper_8234A118(Entity_758* entry)
+void MovingPart_JoinObstacleSet(MovingPart* entry)
 {
-    Entity_9B0* const owner = entry->navigation ? entry->navigation->navigation : nullptr;
+    Navigation* const owner = entry->navigation ? entry->navigation->navigation : nullptr;
     if (!owner || !owner->holder || !owner->holder->agent)
         return;
     PathEngineObstacleSet* const set = owner->holder->obstacleSet;
     PathEngineAgent* const agent = owner->holder->agent;
-    if (set && !PathEngineObstacleSet_vf5(set, agent))
-        PathEngineObstacleSet_vf1(set, agent);
+    if (set && !PathEngineObstacleSet_HasAgent(set, agent))
+        PathEngineObstacleSet_AddAgent(set, agent);
 }
 
 // 0x823495D0. The entry leaves the world: its two actions go, probe's object is deleted, its body's collision info
 // lets go, and a body with property 0x2001 runs 0x8234A118.
-void avatar_util_823495D0(Entity_758* entry, GameWorld* world)
+void MovingPart_OnBodyRemoved(MovingPart* entry, GameWorld* world)
 {
     if (entry->actuator)
     {
-        Common_util_8238EAB0(&world->physics, entry->actuator);
+        WorldPhysics_RemoveAction(&world->physics, entry->actuator);
         HavokReferencedObject_RemoveReference(entry->actuator);
         entry->actuator = nullptr;
     }
     if (entry->probe.probeAction)
     {
-        Common_util_8238EAB0(&entry->entity->world->physics, entry->probe.probeAction);
+        WorldPhysics_RemoveAction(&entry->entity->world->physics, entry->probe.probeAction);
         HavokReferencedObject_RemoveReference(entry->probe.probeAction);
         entry->probe.probeAction = nullptr;
     }
@@ -724,13 +724,13 @@ void avatar_util_823495D0(Entity_758* entry, GameWorld* world)
     }
     CollisionInfo_DetachFromBody(&entry->collisionInfo, entry->body, world);
     if (HavokEntity_HasProperty(entry->body, kProperty2001))
-        avatar_util_helper_8234A118(entry);
+        MovingPart_JoinObstacleSet(entry);
     entry->worldState = 0;
 }
 
 // 0x82351780. Takes all of the physics system out of the block's hkpWorld: constraints, actions, bodies, then its
 // phantoms in one batch when none is null.
-void EntityAvatarShowDownTownJiggyBank_util_helper_82351780(HavokReferencedObject* system,
+void WorldPhysics_RemovePhysicsSystem(HavokReferencedObject* system,
                                                             WorldPhysics* block, GameWorld* world)
 {
     void* const physics = block->havokWorld;
@@ -754,7 +754,7 @@ void EntityAvatarShowDownTownJiggyBank_util_helper_82351780(HavokReferencedObjec
     for (int32_t i = 0; i < count; ++i)
     {
         if (bodies[i])
-            Common_util_8238E990(block, world, bodies[i], 1);
+            WorldPhysics_RemoveBody(block, world, bodies[i], 1);
     }
     void** const phantoms = HavokPhysicsSystem_Phantoms(system, &count);
     bool allSet = true;
@@ -774,11 +774,11 @@ void EntityAvatarShowDownTownJiggyBank_util_helper_82351780(HavokReferencedObjec
 
 // 0x822AD8D0. Each movingParts entry leaves the world; each physics system fully in it goes at once, else its parts in
 // it one by one, and is let go; each bodyParts part's body leaves and is let go, and its asset released.
-void EntityAvatarShowDownTownJiggyBank_util_822AD8D0(Entity* entity)
+void Entity_RemovePartsFromPhysics(Entity* entity)
 {
     GameWorld* const world = entity->world;
-    for (Entity_758* entry = entity->movingParts; entry < entity->movingPartsEnd; ++entry)
-        avatar_util_823495D0(entry, world);
+    for (MovingPart* entry = entity->movingParts; entry < entity->movingPartsEnd; ++entry)
+        MovingPart_OnBodyRemoved(entry, world);
     for (HavokReferencedObject** it = entity->physicsSystems; it < entity->physicsSystemsEnd; ++it)
     {
         HavokReferencedObject* const system = *it;
@@ -796,14 +796,14 @@ void EntityAvatarShowDownTownJiggyBank_util_822AD8D0(Entity* entity)
         }
         if (!partial)
         {
-            EntityAvatarShowDownTownJiggyBank_util_helper_82351780(system, &world->physics, world);
+            WorldPhysics_RemovePhysicsSystem(system, &world->physics, world);
         }
         else
         {
             for (int32_t i = 0; i < bodyCount; ++i)
             {
                 if (HavokEntity_World(bodies[i]))
-                    Common_util_8238E990(&world->physics, world, bodies[i], 1);
+                    WorldPhysics_RemoveBody(&world->physics, world, bodies[i], 1);
             }
             for (int32_t i = 0; i < constraintCount; ++i)
             {
@@ -817,12 +817,12 @@ void EntityAvatarShowDownTownJiggyBank_util_822AD8D0(Entity* entity)
         }
         HavokReferencedObject_RemoveReference(system);
     }
-    for (Entity_744* part = entity->bodyParts; part < entity->bodyPartsEnd; ++part)
+    for (EntityBodyPart* part = entity->bodyParts; part < entity->bodyPartsEnd; ++part)
     {
         if (part->body)
         {
             if (HavokEntity_World(part->body))
-                Common_util_8238E990(&world->physics, world, part->body, 1);
+                WorldPhysics_RemoveBody(&world->physics, world, part->body, 1);
             hkReferencedObject_removeReference(part->body);
             part->body = nullptr;
         }
@@ -860,7 +860,7 @@ public:
     uint8_t unk12[0xE];
     Vec4 bodyAxes[3];       // 0x20, the body's side: rotation rows
     Vec4 bodyPivot;         // 0x50, and the pivot, from the vehicle's driveSummary.wheelCenter
-    Vec4 otherAxes[3];      // 0x60, the other side's rows, set by Vehicle_util_825F82A8
+    Vec4 otherAxes[3];      // 0x60, the other side's rows, set by Vehicle_AimBreakableConstraint
     Vec4 otherPivot;        // 0x90
     uint16_t motorType;     // 0xA0, the atom type, 18
     uint8_t motorIsEnabled; // 0xA2, set while the motor runs
@@ -948,23 +948,23 @@ void VehicleConstraintData::vf11(void* info)
 }
 
 // The first entry from this one on with isDriver set, or null.
-const Entity_18E8* FirstSetEntry(const Entity_18E8* entry)
+const VehicleRiderPad* FirstSetEntry(const VehicleRiderPad* entry)
 {
     while (entry && !entry->isDriver)
         entry = entry->next;
     return entry;
 }
 
-// Without evenIfSuspended, its rider's body must have neither flag and no time left; then Common_util_822012A8 decides.
-bool EntryUsable(const Entity_18E8* entry, bool evenIfSuspended)
+// Without evenIfSuspended, its rider's body must have neither flag and no time left; then Entity_IsGroupReleased decides.
+bool EntryUsable(const VehicleRiderPad* entry, bool evenIfSuspended)
 {
     if (!evenIfSuspended)
     {
-        const EntityAC8* const ac8 = entry->rider->body;
+        const ActorBody* const ac8 = entry->rider->body;
         if (ac8->noInputThisStep || ac8->noInputCount || ac8->noInputTime > 0.0f)
             return false;
     }
-    return Common_util_822012A8(entry->rider);
+    return Entity_IsGroupReleased(entry->rider);
 }
 
 constexpr int32_t kShapeMemoryClass = 39;
@@ -1011,7 +1011,7 @@ void VehicleListShape::operator delete(void* p, std::size_t size)
 } // namespace
 
 // 0x825F7F20. Holds the body to the world's fixed body (+0x24) through a breakable constraint once it has two or more
-// blocks, then puts it in the world when Vehicle_util_825F84C8 allows; with wheelsAligned its motor turns on.
+// blocks, then puts it in the world when Vehicle_CanAddBreakableConstraint allows; with wheelsAligned its motor turns on.
 void Vehicle_CreateBreakableConstraint(Entity* vehicle, GameWorld* world)
 {
     void* const body = vehicle->rigidBody;
@@ -1041,8 +1041,8 @@ void Vehicle_CreateBreakableConstraint(Entity* vehicle, GameWorld* world)
     vehicle->breakableConstraint = constraint;
     HavokConstraint_SetUserData(constraint, data->userData);
     vehicle->unkC00_vec = HavokRigidBody_AxisY(body);
-    Vehicle_util_825F82A8(vehicle, body);
-    if (Vehicle_util_825F84C8(vehicle))
+    Vehicle_AimBreakableConstraint(vehicle, body);
+    if (Vehicle_CanAddBreakableConstraint(vehicle))
         hkpWorld_AddConstraint(t_threadContext.world, constraint);
 
     if (vehicle->driveSummary.wheelsAligned)
@@ -1061,7 +1061,7 @@ void Vehicle_CreateBreakableConstraint(Entity* vehicle, GameWorld* world)
 
 // 0x825F82A8. Sets the constraint's other side from the body's z axis (+0x100): with vehicleState bit 0x200, square to
 // the world axis nearest its y (+0xF0), the motor aimed by the steering, else to unkC00_vec with tighter angle limits.
-void Vehicle_util_825F82A8(Entity* vehicle, void* body)
+void Vehicle_AimBreakableConstraint(Entity* vehicle, void* body)
 {
     auto* const data = static_cast<VehicleConstraintData*>(vehicle->constraintData);
     const Vec4 forward = HavokRigidBody_AxisZ(body);
@@ -1069,19 +1069,19 @@ void Vehicle_util_825F82A8(Entity* vehicle, void* body)
     Vec4 up;
     if (vehicle->vehicleState & 0x200)
     {
-        const Vec4 axis = Vehicle_util_825F85C0(HavokRigidBody_AxisY(body));
+        const Vec4 axis = Vec3_FindNearestWorldAxis(HavokRigidBody_AxisY(body));
         side = Vec3_Normalize(Vec3_Cross(forward, axis));
         up = Vec3_Normalize(Vec3_Cross(side, forward));
         bool ridden = vehicle->disabledCount > 0;
         for (Entity** rider = vehicle->attached; rider < vehicle->attachedEnd && !ridden; ++rider)
             ridden = (*rider)->disabledCount > 0;
-        const Entity_18E8_08* const steering = ridden ? nullptr : Common_util_82201350(vehicle, true);
+        const VehicleDriverPad* const steering = ridden ? nullptr : Vehicle_GetDriverPad(vehicle, true);
         float target = 0.0f;
         if (steering)
         {
             float values[2] = {0.0f, 0.0f};
-            const float angle = Vehicle_util_825DC2F0(vehicle);
-            Common_util_825DC418(vehicle, steering, values);
+            const float angle = Vehicle_GetSteeringAngleForSpeed(vehicle);
+            Vehicle_GetStickInput(vehicle, steering, values);
             target = values[0] * angle;
         }
         data->targetAngle = target;
@@ -1101,7 +1101,7 @@ void Vehicle_util_825F82A8(Entity* vehicle, void* body)
 
 // 0x825F84C8. Keeps the body's y axis (+0xF0) in unkC00_vec, then whether the breakable constraint may be in the world:
 // that axis near upright, none of the blocking flags and states, and local or hasNetTransform clear.
-bool Vehicle_util_825F84C8(Entity* vehicle)
+bool Vehicle_CanAddBreakableConstraint(Entity* vehicle)
 {
     const Vec4 up = HavokRigidBody_AxisY(vehicle->rigidBody);
     vehicle->unkC00_vec = up;
@@ -1115,7 +1115,7 @@ bool Vehicle_util_825F84C8(Entity* vehicle)
     return local || !vehicle->hasNetTransform;
 }
 
-// 0x825F8220. In: when out of the world and Vehicle_util_825F84C8 allows, re-aimed and added. Out: removed while the
+// 0x825F8220. In: when out of the world and Vehicle_CanAddBreakableConstraint allows, re-aimed and added. Out: removed while the
 // world's physics.stepFinished is set.
 void Vehicle_SetBreakableConstraintInWorld(Entity* vehicle, bool inWorld)
 {
@@ -1126,9 +1126,9 @@ void Vehicle_SetBreakableConstraintInWorld(Entity* vehicle, bool inWorld)
     const bool added = HavokConstraint_Owner(constraint) != nullptr;
     if (inWorld)
     {
-        if (!added && Vehicle_util_825F84C8(vehicle))
+        if (!added && Vehicle_CanAddBreakableConstraint(vehicle))
         {
-            Vehicle_util_825F82A8(vehicle, vehicle->rigidBody);
+            Vehicle_AimBreakableConstraint(vehicle, vehicle->rigidBody);
             hkpWorld_AddConstraint(owner->physics.havokWorld, constraint);
         }
     }
@@ -1141,23 +1141,23 @@ void Vehicle_SetBreakableConstraintInWorld(Entity* vehicle, bool inWorld)
 
 // 0x825F7970. Its breakable constraint's step: it goes in the world and out, mends once upright again, and while whole
 // its other side follows the body, unkC00_vec closing on the body's own up.
-void Vehicle_GetClass_callback_helper_825F7970(Entity* vehicle, float dt)
+void Vehicle_StepBreakableConstraint(Entity* vehicle, float dt)
 {
     constexpr uint32_t kFrozen = 0x400;
     constexpr uint32_t kStabiliserInWorld = 0x100000;
-    const float upright = Math_Cos_8221C298(20.0f); // in radians, though 20 looks meant as degrees
+    const float upright = Math_PolynomialCos(20.0f); // in radians, though 20 looks meant as degrees
     const bool remote = !vehicle_core::IsLocal(vehicle) && vehicle->hasNetTransform;
     const bool held = (vehicle->vehicleState & kFrozen) || vehicle->isPickedUp || vehicle->editorCount > 0 || remote;
     if (held && (vehicle->vehicleState & kStabiliserInWorld))
     {
         vehicle->vehicleState &= ~kStabiliserInWorld;
-        RigidBodyPhysics_825F6E48(vehicle);
+        Vehicle_ApplyPhysicsRunFlags(vehicle);
         return;
     }
     if (!held && !vehicle->unk36C && !(vehicle->vehicleState & kStabiliserInWorld))
     {
         vehicle->vehicleState |= kStabiliserInWorld;
-        RigidBodyPhysics_825F6E48(vehicle);
+        Vehicle_ApplyPhysicsRunFlags(vehicle);
     }
 
     auto* const world = reinterpret_cast<GameWorld*>(vehicle->world);
@@ -1174,9 +1174,9 @@ void Vehicle_GetClass_callback_helper_825F7970(Entity* vehicle, float dt)
     auto* const data = static_cast<VehicleConstraintData*>(vehicle->constraintData);
     if (!data || !HavokConstraint_Owner(constraint))
     {
-        if (constraint && !HavokConstraint_Owner(constraint) && Vehicle_util_825F84C8(vehicle))
+        if (constraint && !HavokConstraint_Owner(constraint) && Vehicle_CanAddBreakableConstraint(vehicle))
         {
-            Vehicle_util_825F82A8(vehicle, vehicle->rigidBody);
+            Vehicle_AimBreakableConstraint(vehicle, vehicle->rigidBody);
             hkpWorld_AddConstraint(world->physics.havokWorld, constraint);
         }
         return;
@@ -1203,16 +1203,16 @@ void Vehicle_GetClass_callback_helper_825F7970(Entity* vehicle, float dt)
     Vec4 side;
     if (vehicle->vehicleState & 0x200)
     {
-        side = Vec3_Normalize(Vec3_Cross(forward, Vehicle_util_825F85C0(bodyUp)));
+        side = Vec3_Normalize(Vec3_Cross(forward, Vec3_FindNearestWorldAxis(bodyUp)));
         const bool frozen =
             vehicle->disabledCount > 0 || std::any_of(vehicle->attached, vehicle->attachedEnd,
                                                 [](const Entity* attached) { return attached->disabledCount > 0; });
         float target = 0.0f;
-        if (const Entity_18E8_08* const steering = frozen ? nullptr : Common_util_82201350(vehicle, true))
+        if (const VehicleDriverPad* const steering = frozen ? nullptr : Vehicle_GetDriverPad(vehicle, true))
         {
             float values[2] = {0.0f, 0.0f};
-            const float angle = Vehicle_util_825DC2F0(vehicle);
-            Common_util_825DC418(vehicle, steering, values);
+            const float angle = Vehicle_GetSteeringAngleForSpeed(vehicle);
+            Vehicle_GetStickInput(vehicle, steering, values);
             target = values[0] * angle;
         }
         data->targetAngle = target;
@@ -1237,7 +1237,7 @@ void Vehicle_GetClass_callback_helper_825F7970(Entity* vehicle, float dt)
 }
 
 // 0x825F85C0. The one of the six world axes nearest the given one; the later wins a tie.
-Vec4 Vehicle_util_825F85C0(const Vec4& axis)
+Vec4 Vec3_FindNearestWorldAxis(const Vec4& axis)
 {
     static const Vec4 kAxes[6] = {{0.0f, 1.0f, 0.0f, 0.0f},  {0.0f, -1.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 0.0f},
                                   {-1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f},  {0.0f, 0.0f, -1.0f, 0.0f}};
@@ -1258,7 +1258,7 @@ Vec4 Vehicle_util_825F85C0(const Vec4& axis)
 // 0x822427E8. The average of its parts' speeds, else its body's speed in miles an hour, else 0.
 float Vehicle_GetSpeedMph(const Entity* vehicle)
 {
-    const Entity_AC0Vehicle* const parts = &vehicle->vehicleParts;
+    const EntityAvatarVehicleState* const parts = &vehicle->vehicleParts;
     if (parts->carCount)
     {
         float total = 0.0f;
@@ -1273,7 +1273,7 @@ float Vehicle_GetSpeedMph(const Entity* vehicle)
 }
 
 // 0x825DC2F0. The steering angle for its speed: 1 degree up to steeringSpeeds[0], then up to 30 across the later ones.
-float Vehicle_util_825DC2F0(const Entity* vehicle)
+float Vehicle_GetSteeringAngleForSpeed(const Entity* vehicle)
 {
     static constexpr float kAngles[5] = {0.017453292f, 0.52359879f, 0.52359879f, 0.52359879f, 0.52359879f};
     const float speed = Vehicle_GetSpeedMph(vehicle);
@@ -1288,9 +1288,9 @@ float Vehicle_util_825DC2F0(const Entity* vehicle)
 }
 
 // 0x825DC418. The left stick of the entry's latest sample, turned round while the vehicle's isStickReversed is set.
-void Common_util_825DC418(const Entity* vehicle, const Entity_18E8_08* entry, float* out)
+void Vehicle_GetStickInput(const Entity* vehicle, const VehicleDriverPad* entry, float* out)
 {
-    const Entity_18E8_08_14& item = entry->samples[entry->latestIndex];
+    const VehicleDriverPadSample& item = entry->samples[entry->latestIndex];
     out[0] = item.leftStick[0];
     out[1] = item.leftStick[1];
     if (vehicle->isStickReversed)
@@ -1300,13 +1300,13 @@ void Common_util_825DC418(const Entity* vehicle, const Entity_18E8_08* entry, fl
     }
 }
 
-// 0x822012A8. Whether the world's group for the entity (as WorldHook4_util_82383CB0 picks it) is clear and has no
+// 0x822012A8. Whether the world's group for the entity (as EntityGroupPauses_SendToGroups picks it) is clear and has no
 // time left.
-bool Common_util_822012A8(const Entity* entity)
+bool Entity_IsGroupReleased(const Entity* entity)
 {
     const uint8_t kind = entity->entityKind;
     int32_t group = 0;
-    if (kind == 2 || Common_util_82206CB0(entity))
+    if (kind == 2 || Entity_IsLocalHumanPlayer(entity))
         group = 1;
     else if (kind == 4)
         group = 2;
@@ -1317,24 +1317,24 @@ bool Common_util_822012A8(const Entity* entity)
 }
 
 // 0x8227D588. The entity's pad, while its group is clear and its mind is free; else null.
-WorldPad* Common_util_8227D588(const Entity* entity)
+WorldPad* Entity_GetUsablePad(const Entity* entity)
 {
-    if (!Common_util_822012A8(entity))
+    if (!Entity_IsGroupReleased(entity))
         return nullptr;
-    const EntityAC8* const mind = entity->body;
+    const ActorBody* const mind = entity->body;
     if (mind->noInputThisStep || mind->noInputCount || mind->noInputTime > 0.0f)
         return nullptr;
     return entity->pad;
 }
 
 // 0x82201350. The pad of the vehicle's first set riderPads entry, else of its riders' (attached), when usable.
-Entity_18E8_08* Common_util_82201350(const Entity* vehicle, bool evenIfSuspended)
+VehicleDriverPad* Vehicle_GetDriverPad(const Entity* vehicle, bool evenIfSuspended)
 {
-    if (const Entity_18E8* const entry = FirstSetEntry(vehicle->riderPads); entry && EntryUsable(entry, evenIfSuspended))
+    if (const VehicleRiderPad* const entry = FirstSetEntry(vehicle->riderPads); entry && EntryUsable(entry, evenIfSuspended))
         return entry->pad;
     for (Entity* const* rider = vehicle->attached; rider < vehicle->attachedEnd; ++rider)
     {
-        if (const Entity_18E8* const entry = FirstSetEntry((*rider)->riderPads); entry && EntryUsable(entry, evenIfSuspended))
+        if (const VehicleRiderPad* const entry = FirstSetEntry((*rider)->riderPads); entry && EntryUsable(entry, evenIfSuspended))
             return entry->pad;
     }
     return nullptr;
@@ -1361,11 +1361,11 @@ void Vehicle_BuildPhysicsBody(Entity* vehicle, GameWorld* world)
     hkpWorldObject_AddProperty(body, 0x2009, 1);
     hkpWorldObject_AddProperty(body, 0x201D, 1);
     if (HavokEntity_MotionType(body) != kMotionFixed)
-        Common_util_8225FD98(body, vehicle->velocity, Vec4{}); // v45 | v77, taken as 0
+        HavokRigidBody_SetVelocities(body, vehicle->velocity, Vec4{}); // v45 | v77, taken as 0
     const Vec4 position = vehicle->position;
     const Vec4 rotation = vehicle->rotation;
-    Common_util_8296B108(body, &position, &rotation);
-    Common_util_8238E8E8(&world->physics, body, 0);
+    hkpRigidBody_setPositionAndRotation(body, &position, &rotation);
+    WorldPhysics_AddBody(&world->physics, body, 0);
     vehicle->vehicleFlags |= 0x1000;
 }
 
@@ -1376,7 +1376,7 @@ void Vehicle_BuildCollisionShape(Entity* vehicle)
     InlineArray_Init(&vehicle->newShapes, sizeof(HavokReferencedObject*), 1024, 0);
     InlineArray_Init(&vehicle->newShapeBlocks, sizeof(uint32_t), 1024, 0);
     InlineArray_Init(&vehicle->newShapeFlags, sizeof(int32_t), 1024, 0);
-    for (Entity_1498* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
+    for (VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
         reinterpret_cast<VehicleBlockClass*>(entry->block)->vf11(vehicle);
 
     const uint32_t count = vehicle->newShapes.count;
@@ -1409,7 +1409,7 @@ void Vehicle_BuildCollisionShape(Entity* vehicle)
         constexpr int32_t kTreeSize = 0x40;
         void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kTreeSize, kShapeMemoryClass);
         static_cast<HavokReferencedObject*>(memory)->memSizeAndFlags = kTreeSize;
-        vehicle->unkC84 = hkMoppBvTreeShapeBase_dtor_2(memory, list, vehicle->unkC88);
+        vehicle->unkC84 = hkpMoppBvTreeShape_ctor(memory, list, vehicle->unkC88);
     }
     else
     {
@@ -1425,11 +1425,11 @@ void Vehicle_BuildCollisionShape(Entity* vehicle)
 // noEditBlockCount blocks it's fixed, else its motion follows how even the inertia is.
 HavokReferencedObject* Vehicle_CreateRigidBody(Entity* vehicle, float mass)
 {
-    Entity_C10Vehicle* const parts = &vehicle->massParts;
+    VehicleMassParts* const parts = &vehicle->massParts;
     HavokRigidBodyCinfo info;
     hkpRigidBodyCinfo_ctor(&info);
     float ratio = 0.0f; // the game leaves it unset, which shows when there's no mass
-    Vehicle_util_helper_825F8930(parts, &parts->massProperties, &ratio);
+    VehicleMassParts_CombineProperties(parts, &parts->massProperties, &ratio);
     const LevelScript* const script = Level_CurrentScript();
     info.collisionFilterInfo = script && script->isReplay ? 29 : 7;
     info.shape = vehicle->unkC84 ? vehicle->unkC84 : vehicle->listShape;
@@ -1469,7 +1469,7 @@ HavokReferencedObject* Vehicle_CreateRigidBody(Entity* vehicle, float mass)
 
 // 0x825F8930. Adds the mass elements up into out: volume, mass, centre of mass and each one's inertia moved there.
 // ratio is the smallest of its diagonal over the largest; false with no mass.
-bool Vehicle_util_helper_825F8930(const Entity_C10Vehicle* parts, HavokMassProperties* out, float* ratio)
+bool VehicleMassParts_CombineProperties(const VehicleMassParts* parts, HavokMassProperties* out, float* ratio)
 {
     Vec4 center{};
     float mass = 0.0f;
@@ -1500,7 +1500,7 @@ bool Vehicle_util_helper_825F8930(const Entity_C10Vehicle* parts, HavokMassPrope
         const HavokMassElement& element = parts->elements[i];
         Vec4 inertia[3] = {element.properties.inertiaTensor[0], element.properties.inertiaTensor[1],
                            element.properties.inertiaTensor[2]};
-        SharedVf6_util_8291F278(inertia, &element.transform);
+        hkMatrix3_changeBasis(inertia, &element.transform);
         Vec4 position;
         hkVector4_setTransformedPos(&position, &element.transform, &element.properties.centerOfMass);
         const Vec4& com = out->centerOfMass;
@@ -1529,7 +1529,7 @@ bool Vehicle_util_helper_825F8930(const Entity_C10Vehicle* parts, HavokMassPrope
 }
 
 // 0x8225FD98
-void Common_util_8225FD98(void* body, const Vec4& linear, const Vec4& angular)
+void HavokRigidBody_SetVelocities(void* body, const Vec4& linear, const Vec4& angular)
 {
     const Vec4 linearCopy = linear;
     hkpRigidBody_setLinearVelocity(body, &linearCopy);
@@ -1538,7 +1538,7 @@ void Common_util_8225FD98(void* body, const Vec4& linear, const Vec4& angular)
 }
 
 // 0x825F7620. Takes the entry out of the listeners of probeAction's probe; false when it isn't there.
-bool Common_util_825F7620(Entity* vehicle, void* entry)
+bool Vehicle_RemoveProbeListener(Entity* vehicle, void* entry)
 {
     if (!vehicle || !vehicle->probeAction)
         return false;
@@ -1577,7 +1577,7 @@ void AddAction(WorldPhysics* block, void* action)
 
 // 0x8229F1C8. Gives the entity an Actuator on its body and puts it in the world, unless the body is outside one or
 // of motion type 7.
-void Vehicle_util_8229F1C8(Entity* vehicle)
+void Entity_MakeActuator(Entity* vehicle)
 {
     constexpr int32_t kActuatorMemoryClass = 41;
     constexpr uint8_t kMotionType7 = 7;
@@ -1594,10 +1594,10 @@ void Vehicle_util_8229F1C8(Entity* vehicle)
 
 // 0x825F6E48. Applies vehicleState's bits: 0x20000 to every car's isEnabled, 0x40000 to probeAction's isRunning,
 // 0x80000 to the actuator, and 0x100000 to whether the breakable constraint is in the world.
-void RigidBodyPhysics_825F6E48(Entity* vehicle)
+void Vehicle_ApplyPhysicsRunFlags(Entity* vehicle)
 {
     const uint32_t flags = vehicle->vehicleState;
-    Entity_AC0Vehicle* const parts = &vehicle->vehicleParts;
+    EntityAvatarVehicleState* const parts = &vehicle->vehicleParts;
     for (uint32_t i = 0; i < parts->carCount; ++i)
         parts->cars[i]->isEnabled = (flags >> 17) & 1;
     if (auto* const action = static_cast<HavokActionRigidBodyPhysics*>(vehicle->probeAction))
@@ -1630,25 +1630,25 @@ void VehicleImpulseListener::vf0(void* body, const Matrix44*, RigidBodyProbe* pr
         return;
     void* const motion = HavokEntity_Motion(body);
     Matrix44 inertia{};
-    HavokMotion_Vf5(motion, &inertia);
+    HavokMotion_GetInertiaLocal(motion, &inertia);
     Vec4 local;
-    hkVector4_setRotatedDir_8291BCF0(&local, &inertia, &angularPush);
+    hkVector4_setMulMatrix3(&local, &inertia, &angularPush);
     const Matrix44 transform = HavokRigidBody_Transform(body);
     Vec4 angular;
     hkVector4_setRotatedDir(&angular, &transform, &local);
     angular = Vec4{angular.x * deltaTime, angular.y * deltaTime, angular.z * deltaTime, angular.w * deltaTime};
-    VehicleFlightListener_util_8234C4F8(probe, -5, &angular);
+    RigidBodyProbe_AddAngularImpulse(probe, -5, &angular);
 
     const float mass = hkpRigidBody_getMass(motion);
     const Vec4 force{linearPush.x * mass, linearPush.y * mass, linearPush.z * mass, linearPush.w * mass};
     Vec4 linear;
     hkVector4_setRotatedDir(&linear, &transform, &force);
     linear.y = 0.0f;
-    VehicleFlightListener_util(probe, 3, -5, &linear);
+    RigidBodyProbe_AddLinearImpulse(probe, 3, -5, &linear);
 }
 
 // 0x825F75C0. Adds the listener to probeAction's probe while it has fewer than 16; false when it doesn't.
-bool Common_util_825F75C0(Entity* vehicle, RigidBodyProbeListener* listener)
+bool Vehicle_AddProbeListener(Entity* vehicle, RigidBodyProbeListener* listener)
 {
     if (!vehicle || !vehicle->probeAction)
         return false;
@@ -1661,9 +1661,9 @@ bool Common_util_825F75C0(Entity* vehicle, RigidBodyProbeListener* listener)
 
 // 0x825DC1D0. Runs the controllers objects' vf1, gives the vehicle its probeListener, then takes four of
 // vehicleFixedParams' floats and clears airPitchStrength to airPushStrength.
-void Vehicle_util_helper_825DC1D0(Entity* vehicle)
+void Vehicle_StartControllers(Entity* vehicle)
 {
-    for (Entity_1060* const object : vehicle->controllers)
+    for (VehicleController* const object : vehicle->controllers)
     {
         if (object)
             object->vf1();
@@ -1674,7 +1674,7 @@ void Vehicle_util_helper_825DC1D0(Entity* vehicle)
         vehicle->probeListener = memory ? new (memory) VehicleImpulseListener : nullptr;
     }
     if (vehicle->probeListener)
-        Common_util_825F75C0(vehicle, static_cast<VehicleImpulseListener*>(vehicle->probeListener));
+        Vehicle_AddProbeListener(vehicle, static_cast<VehicleImpulseListener*>(vehicle->probeListener));
     const auto* const owner = reinterpret_cast<const GameWorld*>(vehicle->world);
     const auto* const params = static_cast<const float*>(owner->level->vehicleParams.fixedParams);
     vehicle->baseAirPitchStrength = params[16];
@@ -1688,9 +1688,9 @@ void Vehicle_util_helper_825DC1D0(Entity* vehicle)
 }
 
 // 0x825DC3A0
-void Common_util_825DC3A0(Entity* vehicle, int32_t off)
+void Vehicle_SetControllersOff(Entity* vehicle, int32_t off)
 {
-    for (Entity_1060* const object : vehicle->controllers)
+    for (VehicleController* const object : vehicle->controllers)
     {
         if (object)
             object->vf2(off == 0);
@@ -1702,7 +1702,7 @@ void Common_util_825DC3A0(Entity* vehicle, int32_t off)
 
 // 0x825F7858. Links the probe's entries, flags (0x2000) the blocks of those with unmatched faces, gives the body its
 // avatar probe (with makesProbe) and RigidBodyPhysics action, then sets the probe's scale from unk620.
-void Vehicle_util_helper_825F7858(Entity* vehicle, VehicleBodyProbe* probe)
+void Vehicle_StartBodyProbe(Entity* vehicle, VehicleBodyProbe* probe)
 {
     probe->vf5(); // called with a 1 it doesn't read
     RigidBodyProbeEntry* const begin = InlineArray_Begin<RigidBodyProbeEntry>(probe->shapeEntries);
@@ -1714,7 +1714,7 @@ void Vehicle_util_helper_825F7858(Entity* vehicle, VehicleBodyProbe* probe)
             if (entry->id <= -1 || entry->openFaceCount <= 0)
                 continue;
             VehicleBlock* found = nullptr; // written through even when no block matches
-            for (Entity_1498* block = vehicle->blocks; block < vehicle->blocksEnd; ++block)
+            for (VehicleBlockEntry* block = vehicle->blocks; block < vehicle->blocksEnd; ++block)
             {
                 if (block->block->id == entry->id)
                 {
@@ -1728,37 +1728,37 @@ void Vehicle_util_helper_825F7858(Entity* vehicle, VehicleBodyProbe* probe)
     if (void* const body = vehicle->rigidBody)
     {
         if (vehicle->makesProbe)
-            avatar_util_822AD410(vehicle, body, vehicle->unk608 != 0, vehicle->probeDragLevel);
-        RigidBodyPhysics_822AD790(vehicle, body);
+            Entity_MakeProbe(vehicle, body, vehicle->unk608 != 0, vehicle->probeDragLevel);
+        Entity_StartProbe(vehicle, body);
     }
-    Vehicle_util_822ACEB0(vehicle, vehicle->unk620);
+    Entity_SetProbeVolumeShare(vehicle, vehicle->unk620);
 }
 
 // 0x825F6FC0. With a body, puts its parts into the world and makes the probe its blocks fill (vf9). Sets
 // averageBlockHealth, and maxHealth and health to the lesser of blockHealthTotal and blockGlobals[5] times the average.
-void Vehicle_util_825F6FC0(Entity* vehicle, GameWorld* world)
+void Vehicle_BuildPhysicsParts(Entity* vehicle, GameWorld* world)
 {
     void* const body = vehicle->rigidBody;
     void* const physics = world->physics.havokWorld;
-    Entity_AC0Vehicle* const parts = &vehicle->vehicleParts;
+    EntityAvatarVehicleState* const parts = &vehicle->vehicleParts;
     if (body)
     {
         vehicle->blockHealthTotal = 0.0f;
-        const int32_t count = Vehicle_util_helper_825326C0(world, &world->level->vehicleParams, vehicle);
+        const int32_t count = Vehicle_BuildPhysicsFromBlocks(world, &world->level->vehicleParams, vehicle);
         parts->carCount = static_cast<uint32_t>(count);
         for (int32_t i = count - 1; i >= 0; --i)
         {
-            VehicleCar820037CC* const part = parts->cars[i];
+            VehicleCar* const part = parts->cars[i];
             vehicle->vehicleState |= 0x80;
             hkpWorld_AddPhantom(physics, part->wheelCollide->phantom);
             AddAction(&world->physics, part);
         }
-        if (VehicleSpringArray821159F4* const last = parts->springs)
+        if (VehicleSpringArray* const last = parts->springs)
         {
             last->entity = body;
             hkReferencedObject_addReference(body);
             AddAction(&world->physics, last);
-            Common_util_8238EB08(&world->physics, last->phantom, 0);
+            WorldPhysics_AddPhantom(&world->physics, last->phantom, 0);
         }
 
         auto* const probe = new VehicleBodyProbe(static_cast<uint32_t>(vehicle->probeEntryCapacity),
@@ -1766,19 +1766,19 @@ void Vehicle_util_825F6FC0(Entity* vehicle, GameWorld* world)
                                               static_cast<uint32_t>(vehicle->probeListCapacity));
         vehicle->probe = probe;
         vehicle->blockWeight = 0.0f;
-        for (Entity_1498* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
+        for (VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
             reinterpret_cast<VehicleBlockClass*>(entry->block)->vf9(vehicle, world);
-        Vehicle_util_helper_825F7858(vehicle, probe);
-        Vehicle_util_helper_825DC1D0(vehicle);
+        Vehicle_StartBodyProbe(vehicle, probe);
+        Vehicle_StartControllers(vehicle);
         if (!vehicle->actuator)
-            Vehicle_util_8229F1C8(vehicle);
+            Entity_MakeActuator(vehicle);
         if (auto* const actuator = static_cast<Actuator*>(vehicle->actuator))
             actuator->entity = body;
     }
 
     if (vehicle->editorCount <= 0 && !vehicle->isPickedUp)
         vehicle->vehicleState = (vehicle->vehicleState & ~0x1E0000u) | 0x160000;
-    RigidBodyPhysics_825F6E48(vehicle);
+    Vehicle_ApplyPhysicsRunFlags(vehicle);
     vehicle->averageBlockHealth = 0.0f;
     vehicle->isGridBoxStale = 1;
     if (vehicle->blockGrid.sizesAreStale)
@@ -1799,10 +1799,10 @@ void Vehicle_util_825F6FC0(Entity* vehicle, GameWorld* world)
 
 // 0x825F7290. Sets vehicleState's bits 0x20000 to 0x100000 from its physics, runs vf10 of the block entries with flag
 // 2, then takes its parts out of the world and lets them go along with probe, probeAction and the two listeners.
-void Vehicle_util_825F7290(Entity* vehicle, GameWorld* world)
+void Vehicle_ReleasePhysicsParts(Entity* vehicle, GameWorld* world)
 {
     void* const physics = world->physics.havokWorld;
-    Entity_AC0Vehicle* const parts = &vehicle->vehicleParts;
+    EntityAvatarVehicleState* const parts = &vehicle->vehicleParts;
     bool marked = false;
     for (uint32_t i = 0; i < parts->carCount && !marked; ++i)
         marked = parts->cars[i]->isEnabled != 0;
@@ -1813,7 +1813,7 @@ void Vehicle_util_825F7290(Entity* vehicle, GameWorld* world)
     vehicle->vehicleState = WithFlag(vehicle->vehicleState, 0x80000, actuator && actuator->isActive);
     vehicle->vehicleState =
         WithFlag(vehicle->vehicleState, 0x100000, vehicle->breakableConstraint && HavokConstraint_Owner(vehicle->breakableConstraint));
-    for (Entity_1498* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
+    for (VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
     {
         if (entry->flags & 2)
             reinterpret_cast<VehicleBlockClass*>(entry->block)->vf10(vehicle, world);
@@ -1821,22 +1821,22 @@ void Vehicle_util_825F7290(Entity* vehicle, GameWorld* world)
 
     for (int32_t i = static_cast<int32_t>(parts->carCount) - 1; i >= 0; --i)
     {
-        VehicleCar820037CC* const part = parts->cars[i];
+        VehicleCar* const part = parts->cars[i];
         if (!part)
             continue;
         if (void* const phantom = part->wheelCollide->phantom)
             hkpWorld_RemovePhantom(physics, phantom);
         if (HavokAction_World(part))
-            Common_util_8238EAB0(&world->physics, part);
+            WorldPhysics_RemoveAction(&world->physics, part);
         HavokReferencedObject_RemoveReference(part);
         parts->cars[i] = nullptr;
     }
-    if (VehicleSpringArray821159F4* const last = parts->springs)
+    if (VehicleSpringArray* const last = parts->springs)
     {
         if (HavokAction_World(last))
         {
-            Common_util_8238EAB0(&world->physics, last);
-            Common_util_8238EB90(&world->physics, last->phantom, 1);
+            WorldPhysics_RemoveAction(&world->physics, last);
+            WorldPhysics_RemovePhantom(&world->physics, last->phantom, 1);
             if (last->entity)
                 HavokReferencedObject_RemoveReference(static_cast<HavokReferencedObject*>(last->entity));
             last->springs.size = 0;
@@ -1845,27 +1845,27 @@ void Vehicle_util_825F7290(Entity* vehicle, GameWorld* world)
         HavokReferencedObject_RemoveReference(last);
         parts->springs = nullptr;
     }
-    EntityAvatarShowDownTownJiggyBank_util_822ACE30(vehicle);
+    Entity_StopProbe(vehicle);
     if (vehicle->probe)
     {
         delete vehicle->probe;
         vehicle->probe = nullptr;
     }
-    for (Entity_1060* const object : vehicle->controllers)
+    for (VehicleController* const object : vehicle->controllers)
     {
         if (object)
             object->vf3();
     }
-    // probeAction is already gone here, so Common_util_825F7620 finds nothing.
+    // probeAction is already gone here, so Vehicle_RemoveProbeListener finds nothing.
     if (vehicle->probeListener)
     {
-        Common_util_825F7620(vehicle, vehicle->probeListener);
+        Vehicle_RemoveProbeListener(vehicle, vehicle->probeListener);
         Mem_Free(vehicle->probeListener);
         vehicle->probeListener = nullptr;
     }
     if (vehicle->buoyancyListener)
     {
-        Common_util_825F7620(vehicle, vehicle->buoyancyListener);
+        Vehicle_RemoveProbeListener(vehicle, vehicle->buoyancyListener);
         Mem_Free(vehicle->buoyancyListener);
         vehicle->buoyancyListener = nullptr;
     }
@@ -1873,7 +1873,7 @@ void Vehicle_util_825F7290(Entity* vehicle, GameWorld* world)
 }
 
 // 0x825F6710
-int32_t Vehicle_util_825F6710(const Entity* vehicle, int32_t kind, int32_t free, int32_t placeKind)
+int32_t Vehicle_CountPlaces(const Entity* vehicle, int32_t kind, int32_t free, int32_t placeKind)
 {
     constexpr int32_t kAnyKind = 1;
     struct Place
@@ -1884,11 +1884,11 @@ int32_t Vehicle_util_825F6710(const Entity* vehicle, int32_t kind, int32_t free,
         int32_t claim;
     };
     uint32_t count = 0;
-    for (const Entity_1220* part = vehicle->parts; part < vehicle->partsEnd; ++part)
+    for (const VehiclePart* part = vehicle->parts; part < vehicle->partsEnd; ++part)
     {
         if (kind != kAnyKind && part->kind != kind)
             continue;
-        const Entity_C40* const seat = part->block;
+        const VehicleSeat* const seat = part->block;
         if (!seat->firstPoint || (free && seat->firstRider))
             continue;
         const Place places[3] = {{seat->firstPoint, seat->firstKind, seat->firstRider, seat->firstClaims},
@@ -1902,8 +1902,8 @@ int32_t Vehicle_util_825F6710(const Entity* vehicle, int32_t kind, int32_t free,
     }
     if (free)
     {
-        for (const Entity_1234* rider = InlineArray_Begin<Entity_1234>(vehicle->riders);
-             rider < InlineArray_End<Entity_1234>(vehicle->riders); ++rider)
+        for (const VehicleRider* rider = InlineArray_Begin<VehicleRider>(vehicle->riders);
+             rider < InlineArray_End<VehicleRider>(vehicle->riders); ++rider)
         {
             if (kind == kAnyKind || rider->blockKind == kind)
                 --count;
@@ -1913,21 +1913,21 @@ int32_t Vehicle_util_825F6710(const Entity* vehicle, int32_t kind, int32_t free,
 }
 
 // 0x8223EBF0. Who sits in the vehicle's parts of the kind (1 for any), and in those of the attached entities.
-int32_t Common_util_8223EBF0(const Entity* vehicle, int32_t kind)
+int32_t Vehicle_CountRiders(const Entity* vehicle, int32_t kind)
 {
     constexpr int32_t kAnyKind = 1;
-    const auto occupants = [](const Entity_C40* seat) {
+    const auto occupants = [](const VehicleSeat* seat) {
         return (seat->firstRider ? 1 : 0) + (seat->secondRider ? 1 : 0) + (seat->thirdRider ? 1 : 0);
     };
     int32_t count = 0;
-    for (const Entity_1220* part = vehicle->parts; part < vehicle->partsEnd; ++part)
+    for (const VehiclePart* part = vehicle->parts; part < vehicle->partsEnd; ++part)
     {
         if (kind == kAnyKind || part->kind == kind)
             count += occupants(part->block);
     }
     for (Entity* const* other = vehicle->attached; other < vehicle->attachedEnd; ++other)
     {
-        for (const Entity_1220* part = (*other)->parts; part < (*other)->partsEnd; ++part)
+        for (const VehiclePart* part = (*other)->parts; part < (*other)->partsEnd; ++part)
         {
             if (kind == kAnyKind || part->kind == kind)
                 count += occupants(part->block);
@@ -1939,10 +1939,10 @@ int32_t Common_util_8223EBF0(const Entity* vehicle, int32_t kind)
 namespace
 {
 // A part of the vehicle with its first place empty, of the kind; a rider of kind 4 falls back on the last of kind 16.
-Entity_C40* FreeSeatFor(const Entity* vehicle, int32_t kind)
+VehicleSeat* FreeSeatFor(const Entity* vehicle, int32_t kind)
 {
-    Entity_C40* fallback = nullptr;
-    for (const Entity_1220* part = vehicle->parts; part < vehicle->partsEnd; ++part)
+    VehicleSeat* fallback = nullptr;
+    for (const VehiclePart* part = vehicle->parts; part < vehicle->partsEnd; ++part)
     {
         if (part->block->firstRider)
             continue;
@@ -1957,16 +1957,16 @@ Entity_C40* FreeSeatFor(const Entity* vehicle, int32_t kind)
 
 // 0x825F6848. The vehicle's riders move to the split vehicle when their seat went with it, or when only it has a
 // free seat for them.
-void Vehicle_util_helper_825F6848(Entity* vehicle, Entity* split)
+void Vehicle_MoveRidersToSplit(Entity* vehicle, Entity* split)
 {
     for (uint32_t i = 0;
-         InlineArray_Begin<Entity_1234>(vehicle->riders) + i < InlineArray_End<Entity_1234>(vehicle->riders); ++i)
+         InlineArray_Begin<VehicleRider>(vehicle->riders) + i < InlineArray_End<VehicleRider>(vehicle->riders); ++i)
     {
-        Entity_1234* const rider = InlineArray_Begin<Entity_1234>(vehicle->riders) + i;
+        VehicleRider* const rider = InlineArray_Begin<VehicleRider>(vehicle->riders) + i;
         const bool seatWent = rider->seat && rider->seat->vehicle == split;
         if (!seatWent && (FreeSeatFor(vehicle, rider->blockKind) || !FreeSeatFor(split, rider->blockKind)))
             continue;
-        *static_cast<Entity_1234*>(InlineArray_Push(&split->riders)) = *rider;
+        *static_cast<VehicleRider*>(InlineArray_Push(&split->riders)) = *rider;
         InlineArray_Remove(&vehicle->riders, rider);
         --i;
     }
@@ -1974,7 +1974,7 @@ void Vehicle_util_helper_825F6848(Entity* vehicle, Entity* split)
 
 Entity* BlueprintSpawner::vf1()
 {
-    return Common_util_8254CEF0(this);
+    return BlueprintSpawner_Spawn(this);
 }
 
 // 0x82510098. qsort order for {index, value} pairs, the greatest value first.
@@ -2041,7 +2041,7 @@ const BlockLimitEntry* NextLimit(const BlockLimitEntry* entry)
 } // namespace
 
 // 0x8250FB90. The game passes the address of the level's world.
-bool UsesStr_Create_New_helper_8250FB90(WorldLevel* level, const VehicleBlueprint* blueprint, int32_t* under)
+bool VehicleBlueprint_BreaksBlockLimits(WorldLevel* level, const VehicleBlueprint* blueprint, int32_t* under)
 {
     *under = 0;
     const auto* const limits = static_cast<const BlockLimits*>(level->blockLimits);
@@ -2091,7 +2091,7 @@ bool UsesStr_Create_New_helper_8250FB90(WorldLevel* level, const VehicleBlueprin
 
 // 0x8250FD28. Past a category's limit, past the most blocks kept, and then the most valuable first until enough
 // value comes off. Nothing in split screen or without the limits; the game passes the address of the level's world.
-void Common_util_helper_8250FD28(WorldLevel* level, const VehicleBlueprint* blueprint, int32_t* removed)
+void VehicleBlueprint_MarkBlocksOverLimits(WorldLevel* level, const VehicleBlueprint* blueprint, int32_t* removed)
 {
     const int32_t count = blueprint->blockCount;
     std::memset(removed, 0, count * sizeof(int32_t));
@@ -2196,7 +2196,7 @@ void Common_util_helper_8250FD28(WorldLevel* level, const VehicleBlueprint* blue
 
 // 0x8254CEF0. Spawns the vehicle, then makes and adds each blueprint block the level's game keeps; blocks in
 // modelBlocks only get a model. Places the vehicle and gives it the blueprint's buttonAssets.
-Entity* Common_util_8254CEF0(BlueprintSpawner* spawn)
+Entity* BlueprintSpawner_Spawn(BlueprintSpawner* spawn)
 {
     constexpr AssetId kNone = 0; // dword_82108278
     const VehicleBlueprint* const blueprint = spawn->blueprint;
@@ -2204,13 +2204,13 @@ Entity* Common_util_8254CEF0(BlueprintSpawner* spawn)
         return nullptr;
     const int32_t count = blueprint->blockCount;
     WorldLevel* const level = spawn->world->level;
-    Entity* const vehicle = UsesStr_vehicle_params(spawn);
+    Entity* const vehicle = VehicleSpawner_CreateVehicle(spawn);
     if (!vehicle)
         return nullptr;
     VehicleBlueprint_GetDisplayName(blueprint, vehicle->displayName, 64);
-    VehicleBlockGrid_Resize(&vehicle->blockGrid, Common_util_helper_8254DE18(blueprint->blocks, count));
+    VehicleBlockGrid_Resize(&vehicle->blockGrid, VehicleBlueprintBlock_GetGridSize(blueprint->blocks, count));
     int32_t removed[0x110];
-    Common_util_helper_8250FD28(level, blueprint, removed);
+    VehicleBlueprint_MarkBlocksOverLimits(level, blueprint, removed);
     for (int32_t i = 0; i < count; ++i)
     {
         const VehicleBlueprintBlock* const block = &blueprint->blocks[i];
@@ -2218,8 +2218,8 @@ Entity* Common_util_8254CEF0(BlueprintSpawner* spawn)
             continue;
         uint32_t position;
         Vec4 turn;
-        Common_util_helper_8254E518(block, &position, &turn);
-        const int32_t rotation = entityStateDriveVehicle_util_82367D30(turn);
+        VehicleBlueprintBlock_GetPlacement(block, &position, &turn);
+        const int32_t rotation = BlockTurn_FindNearest(turn);
         bool model = false;
         if (Array* const models = spawn->modelBlocks)
         {
@@ -2231,7 +2231,7 @@ Entity* Common_util_8254CEF0(BlueprintSpawner* spawn)
                 Array_RemoveElement(models, it);
                 model = true;
                 GameWorld* const world = spawn->world;
-                auto* const entry = static_cast<Entity_14B0*>(InlineArray_Push(&vehicle->missingBlocks));
+                auto* const entry = static_cast<VehicleMissingBlock*>(InlineArray_Push(&vehicle->missingBlocks));
                 if (!entry)
                     break;
                 auto* const data = static_cast<const uint8_t*>(Asset_Get(&block->asset, 1));
@@ -2255,9 +2255,9 @@ Entity* Common_util_8254CEF0(BlueprintSpawner* spawn)
         const uint32_t entries = object->buttonEntryCount;
         object->setting = block->setting;
         object->looseId = block->looseId;
-        if (!FnTable821007C8_util_825ED3E0(vehicle, object, position, rotation, nullptr))
+        if (!Vehicle_AddBlock(vehicle, object, position, rotation, nullptr))
         {
-            WorldHook2_util_8260FBC8(object);
+            vehicleBlock_UnregisterAndFree(object);
             continue;
         }
         object->buttonEntries[0].buttons |= block->firstButtonBits;
@@ -2270,8 +2270,8 @@ Entity* Common_util_8254CEF0(BlueprintSpawner* spawn)
         }
     }
 
-    Common_util_8254E9B0(vehicle, spawn->position, spawn->isRaised, spawn->isCentred);
-    Common_util_helper_825D83D0(vehicle);
+    Vehicle_AdjustSpawnPosition(vehicle, spawn->position, spawn->isRaised, spawn->isCentred);
+    Vehicle_ClearButtonAssets(vehicle);
     vehicle->takenButtons = 0;
     for (uint32_t i = 0; i < 3; ++i)
     {
@@ -2281,7 +2281,7 @@ Entity* Common_util_8254CEF0(BlueprintSpawner* spawn)
     for (uint32_t i = 0; i < 3; ++i)
     {
         if (!Movie_SameAsset(&blueprint->buttonAssets[i], &kNone))
-            entityStateDriveVehicle_util_825D8088(vehicle, &blueprint->buttonAssets[i], 0x1000u << i, blueprint->buttonEntries[i], 0);
+            Vehicle_AssignButtons(vehicle, &blueprint->buttonAssets[i], 0x1000u << i, blueprint->buttonEntries[i], 0);
     }
     GameWorld* const world = spawn->world;
     if (world->levelNumber == 1 || g_demoFlag[0])
@@ -2322,13 +2322,13 @@ BlueprintAssetSpawner::~BlueprintAssetSpawner()
 
 Entity* BlueprintAssetSpawner::vf1()
 {
-    return Unreferenced_8254D398(this);
+    return BlueprintAssetSpawner_Spawn(this);
 }
 
 // 0x8254D398
-Entity* Unreferenced_8254D398(BlueprintAssetSpawner* spawn)
+Entity* BlueprintAssetSpawner_Spawn(BlueprintAssetSpawner* spawn)
 {
-    Entity* const vehicle = Common_util_8254CEF0(spawn);
+    Entity* const vehicle = BlueprintSpawner_Spawn(spawn);
     if (vehicle)
         vehicle->spawnBlueprintId = spawn->blueprintId;
     return vehicle;
@@ -2366,39 +2366,39 @@ CutsceneVehicleSpawner::~CutsceneVehicleSpawner() = default;
 
 Entity* CutsceneVehicleSpawner::vf1()
 {
-    return WorldHook1_callback_helper_8254D6E8(this);
+    return CutsceneVehicleSpawner_Spawn(this);
 }
 
 Entity* SplitVehicleSpawner::vf1()
 {
-    return VehicleNetObj_util_8254CCE8(this);
+    return SplitVehicleSpawner_Spawn(this);
 }
 
 // 0x8254CCE8. A grid sized to the blocks, each added at its own cell and turn; those that can't go are let go.
 // Nothing checks that a vehicle was made.
-Entity* VehicleNetObj_util_8254CCE8(SplitVehicleSpawner* spawn)
+Entity* SplitVehicleSpawner_Spawn(SplitVehicleSpawner* spawn)
 {
-    Entity* const vehicle = UsesStr_vehicle_params(spawn);
-    VehicleBlockGrid_Resize(&vehicle->blockGrid, VehicleNetObj_util_helper(spawn->blocks));
+    Entity* const vehicle = VehicleSpawner_CreateVehicle(spawn);
+    VehicleBlockGrid_Resize(&vehicle->blockGrid, VehicleBlocks_GetPackedSize(spawn->blocks));
     const Array* const blocks = spawn->blocks;
     for (const uint8_t* it = blocks->begin; it < blocks->end; it += blocks->elementSize)
     {
         VehicleBlock* const block = *reinterpret_cast<VehicleBlock* const*>(it);
-        if (!FnTable821007C8_util_825ED3E0(vehicle, block, block->cell, static_cast<int32_t>(block->turn), nullptr))
-            WorldHook2_util_8260FBC8(block);
+        if (!Vehicle_AddBlock(vehicle, block, block->cell, static_cast<int32_t>(block->turn), nullptr))
+            vehicleBlock_UnregisterAndFree(block);
     }
-    Common_util_8254E9B0(vehicle, spawn->position, spawn->isRaised, spawn->isCentred);
+    Vehicle_AdjustSpawnPosition(vehicle, spawn->position, spawn->isRaised, spawn->isCentred);
     return vehicle;
 }
 
 Entity* NetVehicleSpawner::vf1()
 {
-    return UsesStr_vehicle_params_8254D498(this);
+    return NetVehicleSpawner_Spawn(this);
 }
 
-// 0x8254D498. Like UsesStr_vehicle_params with fewer of the spawner's fields, and the net object passed on.
+// 0x8254D498. Like VehicleSpawner_CreateVehicle with fewer of the spawner's fields, and the net object passed on.
 // Nothing checks that Object_Create made one.
-Entity* UsesStr_vehicle_params_8254D498(NetVehicleSpawner* spawn)
+Entity* NetVehicleSpawner_Spawn(NetVehicleSpawner* spawn)
 {
     MultiplayerObject* const net = spawn->netObject;
     AssetId id;
@@ -2409,7 +2409,7 @@ Entity* UsesStr_vehicle_params_8254D498(NetVehicleSpawner* spawn)
     params->position[0] = spawn->position.x;
     params->position[1] = spawn->position.y;
     params->position[2] = spawn->position.z;
-    Common_util_822B9CE8(params, &spawn->rotation);
+    AvatarParams_SetAnglesFromQuat(params, &spawn->rotation);
     params->anglesAndScale[3] = 1.0f;
     params->worldAddress = Caff_Address(spawn->world);
     params->gameRef = static_cast<uint32_t>(spawn->gameRef);
@@ -2418,15 +2418,15 @@ Entity* UsesStr_vehicle_params_8254D498(NetVehicleSpawner* spawn)
         reinterpret_cast<Entity*>(Object_Create(ObjectTypes_Find(ObjCreateParams_ClassName(params)), params, net));
     Mem_Free(params);
     vehicle->ownerPlayer = spawn->player;
-    Common_util_8254E9B0(vehicle, spawn->position, spawn->isRaised, spawn->isCentred);
+    Vehicle_AdjustSpawnPosition(vehicle, spawn->position, spawn->isRaised, spawn->isCentred);
     vehicle->spawnBlueprintId = spawn->blueprintId;
     return vehicle;
 }
 
 // 0x8254D6E8
-Entity* WorldHook1_callback_helper_8254D6E8(CutsceneVehicleSpawner* spawn)
+Entity* CutsceneVehicleSpawner_Spawn(CutsceneVehicleSpawner* spawn)
 {
-    Entity* const vehicle = Common_util_8254CEF0(spawn);
+    Entity* const vehicle = BlueprintSpawner_Spawn(spawn);
     if (!vehicle)
         return nullptr;
     vehicle->spawnBlueprintId = spawn->blueprintId;
@@ -2437,13 +2437,13 @@ Entity* WorldHook1_callback_helper_8254D6E8(CutsceneVehicleSpawner* spawn)
     vehicle->suspensionShare = std::clamp(spawn->suspensionShare, 0.0f, 1.0f);
     vehicle->isKeyframed = spawn->isKeyframed;
     vehicle->isPlacedAtActor = 0;
-    vehicle->spawnHeight = Vehicle_util_8254B478(vehicle, nullptr);
-    Common_util_823A5D18(vehicle);
+    vehicle->spawnHeight = Vehicle_GetReachBelowOrigin(vehicle, nullptr);
+    Entity_RemoveFromVisibleList(vehicle);
     return vehicle;
 }
 
 // 0x8254DC28
-Entity* WorldHook1_callback_8254DC28(Cutscene* cutscene, GameWorld* world, int32_t index, Vec4* position,
+Entity* Cutscene_SpawnActorVehicle(Cutscene* cutscene, GameWorld* world, int32_t index, Vec4* position,
                                      Vec4* rotation, uint32_t* blueprint, uint32_t* rider, uint32_t* rider2,
                                      uint32_t* rider3, const Vec4* actorOffset, int32_t isKeyframed, float suspensionShare, int32_t* spawned)
 {
@@ -2458,7 +2458,7 @@ Entity* WorldHook1_callback_8254DC28(Cutscene* cutscene, GameWorld* world, int32
 }
 
 // 0x824FAD28. Nothing checks that a vehicle was made before its missingBlocksFrames is read.
-Entity* Common_util_helper_824FAD28(GameWorld* world, Profile* player, const AssetId* blueprint,
+Entity* Vehicle_SpawnPlayerBlueprint(GameWorld* world, Profile* player, const AssetId* blueprint,
                                     const Vec4* position, const Vec4* rotation, int32_t driver, int32_t secondRider,
                                     int32_t passenger, int32_t gameRef, bool staysAfterGame, int32_t typeBits, uint16_t elementId)
 {
@@ -2472,7 +2472,7 @@ Entity* Common_util_helper_824FAD28(GameWorld* world, Profile* player, const Ass
     for (int32_t i = 0; i < data->blockCount; ++i)
     {
         const VehicleBlueprintBlock* const block = &data->blocks[i];
-        if (!entityMindPlayer_util_824FAF08(&block->asset, player, 0, 0))
+        if (!GarageBlocks_TakeOrGiveBack(&block->asset, player, 0, 0))
             *static_cast<const VehicleBlueprintBlock**>(Array_Push(&models)) = block;
     }
     BlueprintSpawner spawn(world, position, rotation);
@@ -2488,7 +2488,7 @@ Entity* Common_util_helper_824FAD28(GameWorld* world, Profile* player, const Ass
     spawn.player = player;
     spawn.typeBits = typeBits;
     spawn.elementId = elementId;
-    Entity* const vehicle = Common_util_8254CEF0(&spawn);
+    Entity* const vehicle = BlueprintSpawner_Spawn(&spawn);
     if (vehicle->missingBlocksFrames == -1)
         vehicle->missingBlocksFrames = 2;
     Asset_Release(asset);
@@ -2498,14 +2498,14 @@ Entity* Common_util_helper_824FAD28(GameWorld* world, Profile* player, const Ass
 
 Entity* PlayerBlueprintSpawner::vf1()
 {
-    return Common_util_8254D428(this);
+    return PlayerBlueprintSpawner_Spawn(this);
 }
 
 // 0x8254D428
-Entity* Common_util_8254D428(PlayerBlueprintSpawner* spawn)
+Entity* PlayerBlueprintSpawner_Spawn(PlayerBlueprintSpawner* spawn)
 {
     Entity* const vehicle =
-        Common_util_helper_824FAD28(spawn->world, spawn->player, &spawn->blueprintId, &spawn->position, &spawn->rotation,
+        Vehicle_SpawnPlayerBlueprint(spawn->world, spawn->player, &spawn->blueprintId, &spawn->position, &spawn->rotation,
                                     spawn->driver, spawn->secondRider, spawn->passenger, spawn->gameRef, spawn->staysAfterGame != 0,
                                     spawn->typeBits, spawn->elementId);
     if (vehicle)
@@ -2595,7 +2595,7 @@ float RandomUnit()
 } // namespace
 
 // 0x825D9EB0
-void Unreferenced_helper_825D9EB0(Entity* vehicle)
+void Vehicle_RestoreFullHealth(Entity* vehicle)
 {
     vehicle->mendDelay = 0.0f;
     Vehicle_SetHealth(vehicle, vehicle->maxHealth);
@@ -2619,7 +2619,7 @@ void Unreferenced_helper_825D9EB0(Entity* vehicle)
 }
 
 // 0x825F32A8
-void Unreferenced_helper_825F32A8(Entity* vehicle)
+void Vehicle_ClearNetWreckState(Entity* vehicle)
 {
     MultiplayerObject* const net = vehicle->netObject;
     if (!net)
@@ -2637,7 +2637,7 @@ void Unreferenced_helper_825F32A8(Entity* vehicle)
     linked->vehicleFlags &= ~0x100u;
     if (linked->damageEffect)
     {
-        Common_util_821ED860(reinterpret_cast<GameWorld*>(linked->world)->effectManager, linked->damageEffect);
+        EffectManager_RemoveEffect(reinterpret_cast<GameWorld*>(linked->world)->effectManager, linked->damageEffect);
         linked->damageEffect = nullptr;
     }
 }
@@ -2658,15 +2658,15 @@ void Vehicle_SetHealth(Entity* vehicle, float health)
     }
     vehicle->healthShare = 0.0f;
     vehicle->damageStage = kWreckedStage;
-    Vehicle_util_822717D8(vehicle);
-    Vehicle_util_825296F0(vehicle, true);
+    Vehicle_RecordDamageStage(vehicle);
+    Vehicle_RecordWreckState(vehicle, true);
     const bool local = vehicle->netObject ? NetObj_IsLocal(vehicle->netObject) : vehicle->isLocal != 0;
     if (local)
     {
         ++vehicle->disabledCount;
         vehicle->wreckTimeLeft = vehicle->world->level->vehicleParams.blockGlobals[kSmokeTimeIndex];
     }
-    Vehicle_util_825D8B80(vehicle);
+    Vehicle_StopAllBlocks(vehicle);
 
     GameWorld* const world = vehicle->world;
     EffectManager* const manager = world->effectManager;
@@ -2719,7 +2719,7 @@ void Vehicle_ApplyDamage(Entity* vehicle, float damage, const CollisionContact* 
         if (damage > kHeavyDamage)
         {
             vehicle->flashTime = 1.0f;
-            Vehicle_util_helper_82529BA8(vehicle);
+            Vehicle_RecordDamageFlash(vehicle);
         }
         Vehicle_SetHealth(vehicle, health);
         return;
@@ -2745,38 +2745,38 @@ void Vehicle_ApplyDamage(Entity* vehicle, float damage, const CollisionContact* 
     if (damage > kHeavyDamage)
     {
         vehicle->flashTime = 1.0f;
-        Vehicle_util_helper_82529BA8(vehicle);
+        Vehicle_RecordDamageFlash(vehicle);
     }
     const bool alive = vehicle->healthShare != 0.0f;
     Vehicle_SetHealth(vehicle, health);
     const float* const globals = vehicle->world->level->vehicleParams.blockGlobals;
     vehicle->mendDelay = globals[kHitTimeIndex];
     if (alive && vehicle->netObject)
-        UsesStr_banjobrawl_destroyedbyfriendlyfire(vehicle->netObject, source);
-    if (Common_util_82200AA0(vehicle))
+        VehicleNetObj_CreditDamage(vehicle->netObject, source);
+    if (Vehicle_GetDriver(vehicle))
     {
         Profile* const rider = vehicle->ownerPlayer;
         if (rider && rider->isLocal)
-            Vehicle_util_825DB4D8(vehicle, static_cast<int32_t>(Player_SlotFromController(rider)), true, 0.5f);
+            Vehicle_FadeHealthBadges(vehicle, static_cast<int32_t>(Player_SlotFromController(rider)), true, 0.5f);
     }
     vehicle->recoverDelay = globals[kRecoverTimeIndex];
 }
 
 // 0x82200AA0. The entity of the first set entry of the vehicle's list, else of its riders' lists in turn.
-Entity* Common_util_82200AA0(const Entity* vehicle)
+Entity* Vehicle_GetDriver(const Entity* vehicle)
 {
-    if (const Entity_18E8* const entry = FirstSetEntry(vehicle->riderPads))
+    if (const VehicleRiderPad* const entry = FirstSetEntry(vehicle->riderPads))
         return entry->rider;
     for (Entity* const* rider = vehicle->attached; rider < vehicle->attachedEnd; ++rider)
     {
-        if (const Entity_18E8* const entry = FirstSetEntry((*rider)->riderPads))
+        if (const VehicleRiderPad* const entry = FirstSetEntry((*rider)->riderPads))
             return entry->rider;
     }
     return nullptr;
 }
 
 // 0x82529BA8. Records the vehicle's flashTime with event 27 while the current script records.
-void Vehicle_util_helper_82529BA8(Entity* vehicle)
+void Vehicle_RecordDamageFlash(Entity* vehicle)
 {
     constexpr int32_t kEvent = 27;
     struct Event
@@ -2795,7 +2795,7 @@ void Vehicle_util_helper_82529BA8(Entity* vehicle)
 }
 
 // 0x825DB4D8. Fades the vehicle's badges for the viewport, or for both below 0, in or out over the seconds.
-void Vehicle_util_825DB4D8(Entity* vehicle, int32_t viewport, bool show, float seconds)
+void Vehicle_FadeHealthBadges(Entity* vehicle, int32_t viewport, bool show, float seconds)
 {
     ObjectHealthBadges* const badges = vehicle->world->level->display->healthBadges;
     const float target = show ? 1.0f : 0.0f;
@@ -2821,11 +2821,11 @@ void Vehicle_util_825DB4D8(Entity* vehicle, int32_t viewport, bool show, float s
 
 // 0x825F26E8. On the vehicle's machine, credits who did the damage: as it's wrecked the killer, else whoever hit it
 // in the last 5 seconds, else its rider, is sent a VehicleKillMessage and named in the rider's dialog.
-void UsesStr_banjobrawl_destroyedbyfriendlyfire(MultiplayerObject* net, const CollisionContact* source)
+void VehicleNetObj_CreditDamage(MultiplayerObject* net, const CollisionContact* source)
 {
     constexpr uint32_t kNoKillerFlag = 1;
     constexpr uint64_t kCreditMilliseconds = 5000;
-    if (!net->creditsKiller || !NetObj_IsLocal(net) || Common_util_8226D180())
+    if (!net->creditsKiller || !NetObj_IsLocal(net) || Multiplayer_IsCoopGame())
         return;
     auto* const vehicle = reinterpret_cast<Entity*>(net->linkedObject);
     Profile* killer = nullptr;
@@ -2864,10 +2864,10 @@ void UsesStr_banjobrawl_destroyedbyfriendlyfire(MultiplayerObject* net, const Co
         auto* const message = new VehicleKillMessage;
         message->killerPlayer = killerValue;
         message->victimPlayer = riderValue;
-        Common_util_823DF0A0(message, -1);
+        NetMessage_SetResendInterval(message, -1);
         MultiplayerSession* const party = g_slaveParty;
-        Common_util_8269B890(party, message,
-                             Common_util_8268C608(Common_util_8268C3F0(party, player->fields->owner->key)));
+        MultiplayerSession_SendMessage(party, message,
+                             NetMachine_GetPeer(MultiplayerSession_FindMachineByKey(party, player->fields->owner->key)));
     }
     const bool suicide = killer == rider;
     uint32_t colour = 0;
@@ -2885,7 +2885,7 @@ void UsesStr_banjobrawl_destroyedbyfriendlyfire(MultiplayerObject* net, const Co
                      : LivePartyParams_Get("banjobrawl_destroyedby");
     }
     if (vehicle->world && dialog)
-        Common_util_823F0890(vehicle->world->level->dialogQueue, &dialog, 0, rider, "", 1, nullptr, 0,
+        Dialog_QueueAsset(vehicle->world->level->dialogQueue, &dialog, 0, rider, "", 1, nullptr, 0,
                              name.empty() ? nullptr : name.c_str(), 0, 0, 0, 0);
 }
 
@@ -2902,25 +2902,25 @@ void Vehicle_UpdateDamageStage(Entity* vehicle)
     while (stage < kStages && share < stages[stage].healthPercent * 0.01f)
         ++stage;
     vehicle->damageStage = stage;
-    Vehicle_util_822717D8(vehicle);
+    Vehicle_RecordDamageStage(vehicle);
 }
 
 // 0x825D8B80
-void Vehicle_util_825D8B80(Entity* vehicle)
+void Vehicle_StopAllBlocks(Entity* vehicle)
 {
-    for (Entity_1498* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
+    for (VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
     {
         if (!(entry->flags & 4))
             continue;
         VehicleBlock* const block = entry->block;
         const auto count = static_cast<int32_t>(block->buttonEntryCount);
         for (int32_t i = 0; i < count; ++i)
-            Vehicle_util_8260FD50(block, vehicle, i);
+            vehicleBlock_StopFireEntry(block, vehicle, i);
     }
 }
 
 // 0x822717D8. Records the vehicle's stage with event 26 when its script handle last saw another.
-void Vehicle_util_822717D8(Entity* vehicle)
+void Vehicle_RecordDamageStage(Entity* vehicle)
 {
     constexpr int32_t kEvent = 26;
     LevelScript* const script = Level_CurrentScript();
@@ -2940,7 +2940,7 @@ void Vehicle_util_822717D8(Entity* vehicle)
 
 // 0x825296F0. Records event 119 for the vehicle, with whether isOn is clear; the script is its level's, or the
 // current one without a world.
-void Vehicle_util_825296F0(Entity* vehicle, bool isOn)
+void Vehicle_RecordWreckState(Entity* vehicle, bool isOn)
 {
     constexpr int32_t kEvent = 119;
     LevelScript* const script =

@@ -125,33 +125,33 @@ float StickValue(float stick)
 void UpdateEnded(LevelScript* script)
 {
     SamplePads(script);
-    UsesStr_replay_really_quit_title_helper_82522CD8(script);
-    Group823AEA80(script->stickPlayQuad);
+    Replay_UpdateCameraWater(script);
+    ScreenTextureQuad_Queue(script->stickPlayQuad);
     const PadSample& sample = FirstPadSample(script);
     const float value = StickValue(sample.leftX);
     const uint32_t pressed = sample.pressed;
-    if ((pressed & kButtonB) && Live_HasPendingInvite_wrapper())
+    if ((pressed & kButtonB) && Replay_CanUseButtons())
     {
         Replay_EndPlayback(nullptr);
         return;
     }
-    if ((pressed & kButtonY) && Live_HasPendingInvite_wrapper())
+    if ((pressed & kButtonY) && Replay_CanUseButtons())
     {
         Replay_Restart(script);
         return;
     }
-    if ((pressed & kButtonX) && Live_HasPendingInvite_wrapper())
+    if ((pressed & kButtonX) && Replay_CanUseButtons())
         return;
-    if ((pressed & kButtonA) && Live_HasPendingInvite_wrapper())
+    if ((pressed & kButtonA) && Replay_CanUseButtons())
     {
         Replay_SetMenuState(script, 1);
-        GameCallback40_util(script);
+        Replay_Pause(script);
         return;
     }
     if (value < -0.1f) // flt_820FEB08
     {
         Replay_SetMenuState(script, 1);
-        GameCallback41_util_825184E0(script, -1.0f);
+        Replay_SetSpeed(script, -1.0f);
     }
 }
 
@@ -205,10 +205,10 @@ void UpdateSpeed(LevelScript* script, float stick)
         {
             script->stickState = 1;
             World_PushState(world, 1);
-            GameCallback41_util_825184E0(script, script->playsAtRest ? 3.0f : 0.3f);
+            Replay_SetSpeed(script, script->playsAtRest ? 3.0f : 0.3f);
             return;
         }
-        GameCallback41_util_825184E0(script, script->playsAtRest ? value * 2.0f + 1.0f : value * 0.25f + 0.05f);
+        Replay_SetSpeed(script, script->playsAtRest ? value * 2.0f + 1.0f : value * 0.25f + 0.05f);
         return;
     }
     if (value < 0.0f)
@@ -219,10 +219,10 @@ void UpdateSpeed(LevelScript* script, float stick)
         {
             script->stickState = 2;
             World_PushState(world, 1);
-            GameCallback41_util_825184E0(script, script->playsAtRest ? -2.0f : -0.3f);
+            Replay_SetSpeed(script, script->playsAtRest ? -2.0f : -0.3f);
             return;
         }
-        GameCallback41_util_825184E0(script, -0.05f - std::fabs(value) * (script->playsAtRest ? 1.95f : 0.25f));
+        Replay_SetSpeed(script, -0.05f - std::fabs(value) * (script->playsAtRest ? 1.95f : 0.25f));
         return;
     }
     if (!script->stickState)
@@ -230,22 +230,22 @@ void UpdateSpeed(LevelScript* script, float stick)
     script->stickState = 0;
     if (!script->playsAtRest)
     {
-        GameCallback41_util_825184E0(script, 0.001f);
+        Replay_SetSpeed(script, 0.001f);
         if (script->transitionHoldCount > 0)
             return;
         World_PushState(world, 3);
         return;
     }
     World_PushState(world, 1);
-    GameCallback41_util_825184E0(script, 1.0f);
+    Replay_SetSpeed(script, 1.0f);
 }
 
 // Menu state 1, while the replay plays.
 void UpdatePlaying(LevelScript* script)
 {
-    UsesStr_replay_really_quit_title_helper_82523930(script);
+    Replay_QueueSpeedQuads(script);
     SamplePads(script);
-    UsesStr_replay_really_quit_title_helper_82522CD8(script);
+    Replay_UpdateCameraWater(script);
     if (g_replayControlsSkipFrame)
     {
         g_replayControlsSkipFrame = 0;
@@ -256,7 +256,7 @@ void UpdatePlaying(LevelScript* script)
 
     const PadSample& sample = FirstPadSample(script);
     const uint32_t pressed = sample.pressed;
-    if ((pressed & kButtonB) && Live_HasPendingInvite_wrapper())
+    if ((pressed & kButtonB) && Replay_CanUseButtons())
     {
         if (!script->isPlayingBack || script->transitionHoldCount > 0 || !g_session.hasFirstPlayer)
             return;
@@ -267,44 +267,44 @@ void UpdatePlaying(LevelScript* script)
         MessageBox_ShowYesNo(g_session.players[0], script->world, text, "replay_repeat_confirm",
                              Replay_OnQuitConfirmed, script, "replay_repeat_cancel", Replay_OnQuitCancelled, script,
                              nullptr, nullptr, 0);
-        GameCallback40_util(script);
+        Replay_Pause(script);
         return;
     }
-    if ((pressed & kButtonX) && Live_HasPendingInvite_wrapper())
+    if ((pressed & kButtonX) && Replay_CanUseButtons())
     {
         if (script->transitionHoldCount > 0 || script->isInCutscene)
             return;
         Replay_SetMenuState(script, 2);
         return;
     }
-    if ((pressed & kButtonA) && Live_HasPendingInvite_wrapper())
+    if ((pressed & kButtonA) && Replay_CanUseButtons())
     {
         if (script->world->state == 1 && script->playsAtRest)
         {
             if (script->transitionHoldCount > 0)
                 return;
-            GameCallback40_util(script);
+            Replay_Pause(script);
             return;
         }
         if ((script->isAtStart && script->speed < 0.0f) || (script->isAtEnd && script->speed > 0.0f))
         {
             if (!script->isAtStart)
                 return;
-            GameCallback41_util(script);
-            GameCallback41_util_825184E0(script, 1.0f);
+            Replay_Play(script);
+            Replay_SetSpeed(script, 1.0f);
             return;
         }
-        GameCallback41_util(script);
+        Replay_Play(script);
         return;
     }
-    if ((pressed & kButtonY) && Live_HasPendingInvite_wrapper())
+    if ((pressed & kButtonY) && Replay_CanUseButtons())
     {
         if (script->transitionHoldCount > 0 || script->isInCutscene || !g_replayBlueprintSize)
             return;
         Replay_SetMenuState(script, 3);
         return;
     }
-    if ((pressed & kButtonBack) && Live_HasPendingInvite_wrapper())
+    if ((pressed & kButtonBack) && Replay_CanUseButtons())
     {
         if (!g_session.hasFirstPlayer)
             return;
@@ -325,11 +325,11 @@ void UpdatePlaying(LevelScript* script)
         RingQueueHolder* const dialogs = script->world->level->dialogQueue;
         if (!dialogs)
             return;
-        Common_util_823F0890(dialogs, &dialog, 0, player, "", 1, nullptr, 0, 0, 0, 0, 0, 0);
+        Dialog_QueueAsset(dialogs, &dialog, 0, player, "", 1, nullptr, 0, 0, 0, 0, 0, 0);
         Player_SetFlag(g_session.players[0], 0, kHideControlsFlag, true);
         return;
     }
-    if ((pressed & (kButtonLeftShoulder | kButtonRightShoulder)) && Live_HasPendingInvite_wrapper())
+    if ((pressed & (kButtonLeftShoulder | kButtonRightShoulder)) && Replay_CanUseButtons())
     {
         if (script->showsTwoRows)
             StepScoreRow(script, pressed);
@@ -341,15 +341,15 @@ void UpdatePlaying(LevelScript* script)
 
 // 0x825235F8. Builds the results of the replayed game from its score rows and end entries, shows them with the
 // replay end's buttons, and tells whether any row was recorded. The kind 1 section isn't checked for being there.
-bool UsesStr_ReplayEndRepeat(LevelScript* script)
+bool Replay_ShowResults(LevelScript* script)
 {
-    MultiplayerResultsState* const prompts = Common_util_824DCC38();
+    MultiplayerResultsState* const prompts = MultiplayerResults_Get();
     if (!g_session.players[0] || !script->replayChallengeAsset)
         return false;
     void* const data = Asset_Get(&script->replayChallengeAsset, 0);
     if (!data)
         return false;
-    Class82150178_util_824DCD68(prompts);
+    MultiplayerResults_Clear(prompts);
     prompts->isSeries = 0;
     const ReplayEndSection* const section = FindSection(data);
     prompts->gameResults = new MatchResults(script->showsSides, static_cast<uint32_t>(section->ranksByScore), section->lowerIsBetter,
@@ -371,13 +371,13 @@ bool UsesStr_ReplayEndRepeat(LevelScript* script)
         if (!row.isUsed || !row.profile || !end.hasResult)
             continue;
         const uint32_t scores[2] = {static_cast<uint32_t>(end.firstSideScore), static_cast<uint32_t>(end.secondSideScore)};
-        WorldHook4_util_824DCE18(Common_util_824DCC38(), row.profile, static_cast<int32_t>(row.curveIndex),
+        MultiplayerResults_RecordPlayer(MultiplayerResults_Get(), row.profile, static_cast<int32_t>(row.curveIndex),
                                  static_cast<int32_t>(row.fillColour), end.place, end.score, scores, end.time, end.unk18,
                                  end.unk19);
         recorded = true;
     }
-    WorldHook4_util_824DD340(Common_util_824DCC38());
-    UsesStr_dialog_results_teammatchwin(prompts, nullptr);
+    MultiplayerResults_RankAndAward(MultiplayerResults_Get());
+    MultiplayerResults_ShowMatchResults(prompts, nullptr);
     Asset_Release(data);
     if (script->showsButtonBar)
     {
@@ -385,7 +385,7 @@ bool UsesStr_ReplayEndRepeat(LevelScript* script)
         script->showsButtonBar = 0;
     }
     IngameView_ShowButtonMenu(g_session.players[0], 2);
-    Class82159A48_util_825527F8(g_session.players[0], "ReplayEndBack", "ReplayEndQuit", "", "ReplayEndRepeat", "", "",
+    FullButtonMenu_SetAllLabels(g_session.players[0], "ReplayEndBack", "ReplayEndQuit", "", "ReplayEndRepeat", "", "",
                                 "", "", "", "");
     return recorded;
 }
@@ -404,7 +404,7 @@ void Replay_SetMenuState(LevelScript* script, int32_t state)
             IngameView_HideButtonMenu(g_session.players[0], 2, 0);
         break;
     case 3:
-        GameCallback40_util(script);
+        Replay_Pause(script);
         break;
     case 4:
         if (g_session.hasFirstPlayer)
@@ -412,15 +412,15 @@ void Replay_SetMenuState(LevelScript* script, int32_t state)
         break;
     case 5:
     {
-        MultiplayerResultsState* const prompts = Common_util_824DCC38();
-        Class82150178_util_824DCD68(prompts);
+        MultiplayerResultsState* const prompts = MultiplayerResults_Get();
+        MultiplayerResults_Clear(prompts);
         prompts->isSeries = 0;
         if (g_session.hasFirstPlayer)
             IngameView_HideButtonMenu(g_session.players[0], 2, 1);
         break;
     }
     case 6:
-        Class8215E940_util(g_session.players[0], 1);
+        IngameView_HideMsgBox(g_session.players[0], 1);
         IngameView_HideButtonMenu(g_session.players[0], 2, 1);
         break;
     default:
@@ -443,7 +443,7 @@ void Replay_SetMenuState(LevelScript* script, int32_t state)
         break;
     case 2:
     {
-        GameCallback40_util(script);
+        Replay_Pause(script);
         if (!g_session.hasFirstPlayer)
             break;
         GameWorld* const world = script->world ? script->world : CurrentWorld();
@@ -452,7 +452,7 @@ void Replay_SetMenuState(LevelScript* script, int32_t state)
         break;
     }
     case 3:
-        GameCallback41_util(script);
+        Replay_Play(script);
         IngameView_ShowLoadVehicle(g_session.players[0], Replay_OnBlueprintVehicleSelected, script, 1, nullptr, 0);
         break;
     case 4:
@@ -462,19 +462,19 @@ void Replay_SetMenuState(LevelScript* script, int32_t state)
         const ReplayEndSection* const section = FindSection(data);
         const float value =
             section->ranksByScore == 1 ? static_cast<float>(script->results[0].score) : script->results[0].time;
-        UsesStr_replay_end_title_helper(g_session.players[0], script->results[0].place == 0, script->replayRating,
+        Replay_ShowEndCountdown(g_session.players[0], script->results[0].place == 0, script->replayRating,
                                         &script->replayChallengeAsset, value);
         Asset_Release(data);
         break;
     }
     case 6:
     {
-        GameCallback40_util(script);
+        Replay_Pause(script);
         char16_t text[0x80] = {};
         GameText_GetIngame("replay_end_title", text, 0x80, 1);
         IngameView_ShowMsgBoxText(g_session.players[0], text, nullptr);
         IngameView_ShowButtonMenu(g_session.players[0], 2);
-        Class82159A48_util_825527F8(g_session.players[0], "ReplayEndBack", "ReplayEndQuit", "", "ReplayEndRepeat", "",
+        FullButtonMenu_SetAllLabels(g_session.players[0], "ReplayEndBack", "ReplayEndQuit", "", "ReplayEndRepeat", "",
                                     "", "", "", "", "");
         break;
     }
@@ -492,7 +492,7 @@ void Replay_OnPhotoModeExit()
         return;
     Replay_SetMenuState(script, 1);
     script->playsAtRest = 0;
-    GameCallback40_util(script);
+    Replay_Pause(script);
     g_replayControlsSkipFrame = 1;
 }
 
@@ -525,7 +525,7 @@ int32_t Replay_OnBlueprintVehicleSelected(void* data, const uint32_t* blueprint,
         SystemUI_ShowKeyboard(g_session.players[0], name, title, description, script->blueprintName, 0x40,
                               Replay_OnBlueprintNameEntered, script);
     }
-    GameCallback40_util(script);
+    Replay_Pause(script);
     return 1;
 }
 
@@ -548,7 +548,7 @@ void Replay_OnBlueprintNameEntered(bool success, void* data)
     char16_t text[128] = {};
     const char* confirm = nullptr;
     const char* cancel = nullptr;
-    UsesStr_garage_loctext_82559FF8(1, text, &confirm, &cancel, nullptr, 128, nullptr);
+    Garage_GetConfirmTexts(1, text, &confirm, &cancel, nullptr, 128, nullptr);
     IngameView_ShowMsgBoxTwoButtons(player, text, confirm, Replay_SaveBlueprint, script, cancel,
                                     Replay_OnDialogDismissed, script);
 }
@@ -558,12 +558,12 @@ bool Replay_SaveBlueprint(void* data, Profile* player)
 {
     auto* const script = static_cast<LevelScript*>(data);
     char16_t text[2048] = {};
-    UsesStr_garage_loctext_callback_helper_825F94B8(g_replayBlueprint, g_replayBlueprintSize, &script->pickedBlueprint,
+    VehicleBlueprint_SaveNamedCopy(g_replayBlueprint, g_replayBlueprintSize, &script->pickedBlueprint,
                                                     script->blueprintName, g_session.players[0]);
     GameText_GetIngame(Storage_ContainsAsset(&script->pickedBlueprint, player, false, false) ? "blueprints_saved"
                                                                                        : "saving_failed_title",
                        text, 2048, 1);
-    Common_util_8255A9D8(g_session.players[0], text, "ok", Replay_OnDialogDismissed, script, 0, nullptr, nullptr);
+    IngameView_ShowMsgBoxOneButton(g_session.players[0], text, "ok", Replay_OnDialogDismissed, script, 0, nullptr, nullptr);
     return false;
 }
 
@@ -576,14 +576,14 @@ bool Replay_OnDialogDismissed(void* data, Profile*)
 
 // 0x82553880. Opens the end countdown from the asset's first kind 1 section, closing one already open.
 // The Xbox reads the section without checking that there is one.
-void UsesStr_replay_end_title_helper(Profile* player, bool isFirstPlace, int32_t rating, const AssetId* asset, float value)
+void Replay_ShowEndCountdown(Profile* player, bool isFirstPlace, int32_t rating, const AssetId* asset, float value)
 {
     if (!asset || !*asset)
         return;
     void* const data = Asset_Get(asset, 0);
     if (!data)
         return;
-    App_50* const owner = g_app->layoutStack;
+    ViewportLayoutStack* const owner = g_app->layoutStack;
     if (IngameView_GetCountdownScene(owner, player))
         IngameView_HideCountdown(g_app->layoutStack, player, 1);
     const ReplayEndSection* const section = FindSection(data);
@@ -601,11 +601,11 @@ void UsesStr_replay_end_title_helper(Profile* player, bool isFirstPlace, int32_t
 }
 
 // 0x82523DC8
-bool Live_HasPendingInvite_wrapper()
+bool Replay_CanUseButtons()
 {
     if (g_quitMessageBoxId != -1)
         return false;
-    return !Live_HasPendingInvite();
+    return !Storage_IsMessageBoxOpen();
 }
 
 // 0x8251E1F0
@@ -621,9 +621,9 @@ bool Replay_OnQuitCancelled(void* data, Profile*)
     auto* const script = static_cast<LevelScript*>(data);
     Replay_SetMenuState(script, 1);
     if (script->playedBeforeQuitBox)
-        GameCallback41_util(script);
+        Replay_Play(script);
     else
-        GameCallback40_util(script);
+        Replay_Pause(script);
     script->stickState = 0;
     return true;
 }
@@ -633,7 +633,7 @@ void Replay_ShowControlsButtonBar(LevelScript* script)
 {
     if (!g_session.hasFirstPlayer)
         return;
-    Class82159A48_util_825527F8(g_session.players[0], "ReplayPlayPause", "ReplayLeaveReplay", "ReplayPhotoMode",
+    FullButtonMenu_SetAllLabels(g_session.players[0], "ReplayPlayPause", "ReplayLeaveReplay", "ReplayPhotoMode",
                                 g_replayBlueprintSize ? "ReplaySaveBlueprint" : nullptr, "", "",
                                 script->showsTwoRows ? "ReplayNextPlayer" : "", script->showsTwoRows ? "ReplayPrevPlayer" : "", "",
                                 "ReplayPhotoHideShow");
@@ -668,7 +668,7 @@ void Replay_EndPlayback(LevelScript* script)
     if (g_onReplayEnd)
         g_onReplayEnd(g_replayEndData);
     else
-        Common_util_82547E40();
+        Game_GoToMainMenu();
 }
 
 // 0x82518320. Starts the kept replay over from copies of it; back to menu state 1 if that fails.
@@ -712,7 +712,7 @@ bool Replay_StartPlayback(const GameWorld* world, const void* replay, uint32_t s
         return false;
     }
     if (world)
-        Common_util_82548110(&scene, world, 0, nullptr);
+        Level_LeaveForScene(&scene, world, 0, nullptr);
     else
         Level_LoadScene(&scene, 0);
     g_onReplayEnd = onEnd;
@@ -750,10 +750,10 @@ bool Replay_StartPlayback(const GameWorld* world, const void* replay, uint32_t s
 }
 
 // 0x823D5258
-void UsesStr_replay_scene_callback(void*)
+void Replay_OnFilePlaybackEnd(void*)
 {
     GameWorld* const world = g_currentWorldSlot ? g_currentWorldSlot->world : nullptr;
-    UsesStr_challenge_autobegin_list(&g_finishedGameAsset, world);
+    ChallengeAutobeginList_StartChallenge(&g_finishedGameAsset, world);
 }
 
 // 0x82518228
@@ -777,13 +777,13 @@ bool Replay_StartPlaybackFromFile(const GameWorld* world, Profile* player, const
         return false;
     }
     const bool started = Replay_StartPlayback(world, replay, Asset_GetSize(replay), nullptr, 0,
-                                              UsesStr_replay_scene_callback, nullptr, nullptr);
+                                              Replay_OnFilePlaybackEnd, nullptr, nullptr);
     Asset_Release(replay);
     return started;
 }
 
 // 0x823AEA80. Queues the quad on the current world's screenQuads list; the list's 64 entries aren't checked.
-void Group823AEA80(const ScreenTextureQuad* quad)
+void ScreenTextureQuad_Queue(const ScreenTextureQuad* quad)
 {
     if (!quad->texture)
         return;
@@ -804,7 +804,7 @@ void Group823AEA80(const ScreenTextureQuad* quad)
 }
 
 // 0x82522CD8. Checks followedEntity's position and replayCamera's point against the world's water.
-void UsesStr_replay_really_quit_title_helper_82522CD8(LevelScript* script)
+void Replay_UpdateCameraWater(LevelScript* script)
 {
     PlayerCamera* const target = script->replayCamera;
     if (!target || !script->followedEntity)
@@ -815,14 +815,14 @@ void UsesStr_replay_really_quit_title_helper_82522CD8(LevelScript* script)
     float positionHeight;
     float pointHeight;
     if (world->water)
-        Common_util_8221D328(world->water, &position.x, &positionHeight, nullptr, 0);
+        LevelWater_GetHeight(world->water, &position.x, &positionHeight, nullptr, 0);
     if (world->water)
-        Common_util_8221D328(world->water, &point.x, &pointHeight, nullptr, 0);
+        LevelWater_GetHeight(world->water, &point.x, &pointHeight, nullptr, 0);
     Vec4 unk;
     Vec4 waterPush;
     LevelWaterHit hit;
-    const int32_t positionOver = Common_util_821F4EF8(world, &position, &positionHeight, &unk, &waterPush, &hit);
-    const int32_t pointOver = Common_util_821F4EF8(world, &point, &pointHeight, &unk, &waterPush, &hit);
+    const int32_t positionOver = World_GetWaterAt(world, &position, &positionHeight, &unk, &waterPush, &hit);
+    const int32_t pointOver = World_GetWaterAt(world, &point, &pointHeight, &unk, &waterPush, &hit);
     target->cameraWaterHeight = pointHeight;
     target->targetWaterHeight = positionHeight;
     target->cameraOverWater = pointOver;
@@ -834,7 +834,7 @@ void UsesStr_replay_really_quit_title_helper_82522CD8(LevelScript* script)
 
 // 0x82523930. Queues speedQuads's quad for the replay's speed, 3 while the world isn't in state 1, and with
 // showsButtonBar set stickPauseQuad's or stickPlayQuad's.
-void UsesStr_replay_really_quit_title_helper_82523930(LevelScript* script)
+void Replay_QueueSpeedQuads(LevelScript* script)
 {
     if (!script)
     {
@@ -864,13 +864,13 @@ void UsesStr_replay_really_quit_title_helper_82523930(LevelScript* script)
             index = speed > -1.05f ? 1 : 0;
     }
     if (const ScreenTextureQuad* const quad = script->speedQuads[index]; quad && script->menuState != 2)
-        Group823AEA80(quad);
+        ScreenTextureQuad_Queue(quad);
     if (script->showsButtonBar)
-        Group823AEA80(index == 3 ? script->stickPauseQuad : script->stickPlayQuad);
+        ScreenTextureQuad_Queue(index == 3 ? script->stickPauseQuad : script->stickPlayQuad);
 }
 
 // 0x82269388. The replay's pad controls for menu states 0, 1 and 4 to 6.
-void UsesStr_replay_really_quit_title(LevelScript* script)
+void Replay_UpdateControls(LevelScript* script)
 {
     if (!script)
     {
@@ -884,7 +884,7 @@ void UsesStr_replay_really_quit_title(LevelScript* script)
     {
     case 0:
         SamplePads(script);
-        UsesStr_replay_really_quit_title_helper_82522CD8(script);
+        Replay_UpdateCameraWater(script);
         break;
     case 1:
         UpdatePlaying(script);
@@ -900,7 +900,7 @@ void UsesStr_replay_really_quit_title(LevelScript* script)
 }
 
 // 0x823AE9F8
-void Group823AE9F8(ScreenTextureQuad** out, const AssetId* id, uint32_t colour)
+void ScreenTextureQuad_Create(ScreenTextureQuad** out, const AssetId* id, uint32_t colour)
 {
     auto* const quad = static_cast<ScreenTextureQuad*>(Mem_Alloc(sizeof(ScreenTextureQuad)));
     *out = quad;
@@ -935,18 +935,18 @@ WorldPad* CreateFirstPlayerPad()
 // The width of the quad's texture as drawn.
 float QuadWidth(const ScreenTextureQuad* quad)
 {
-    return quad->scaleX * static_cast<float>(GetU16_24(quad->texture));
+    return quad->scaleX * static_cast<float>(TextureRecord_GetWidth(quad->texture));
 }
 
 float QuadHeight(const ScreenTextureQuad* quad)
 {
-    return quad->scaleX * static_cast<float>(GetU16_26(quad->texture));
+    return quad->scaleX * static_cast<float>(TextureRecord_GetHeight(quad->texture));
 }
 } // namespace
 
 // 0x825173D8. The constructors of the objectsById, objectsByKey and objectsByKind maps are inlined at its start.
 // The speed quads aren't checked for a texture.
-void UsesStr_camera_globalsettings(LevelScript* script)
+void Replay_SetUpPlayback(LevelScript* script)
 {
     script->isPlayingBack = 0;
     script->recordsWereParsed = 0;
@@ -988,7 +988,7 @@ void UsesStr_camera_globalsettings(LevelScript* script)
     for (const int index : kCreateOrder)
     {
         NamedAssets_Find(kSpeedQuads[index], &id);
-        Group823AE9F8(&script->speedQuads[index], &id, 0xFFFFFFFF);
+        ScreenTextureQuad_Create(&script->speedQuads[index], &id, 0xFFFFFFFF);
     }
     const int32_t width = static_cast<int32_t>(g_displaySettings.width);
     const int32_t height = static_cast<int32_t>(g_displaySettings.height);
@@ -998,9 +998,9 @@ void UsesStr_camera_globalsettings(LevelScript* script)
         quad->y = static_cast<float>(height) - QuadHeight(quad) - 20.0f;
     }
     NamedAssets_Find("replay_playback_stickplay", &id);
-    Group823AE9F8(&script->stickPlayQuad, &id, 0xFFFFFFFF);
+    ScreenTextureQuad_Create(&script->stickPlayQuad, &id, 0xFFFFFFFF);
     NamedAssets_Find("replay_playback_stickpause", &id);
-    Group823AE9F8(&script->stickPauseQuad, &id, 0xFFFFFFFF);
+    ScreenTextureQuad_Create(&script->stickPauseQuad, &id, 0xFFFFFFFF);
     const float stickX = static_cast<float>(width) - QuadWidth(script->stickPauseQuad) * 0.5f - 50.0f;
     script->stickPlayQuad->y = 420.0f;
     script->stickPlayQuad->x = stickX;
@@ -1070,13 +1070,13 @@ void UsesStr_camera_globalsettings(LevelScript* script)
             script->replayChallengeAsset = header->gameAsset;
             script->replayWasOnline = header->isOnline;
             script->replayRating = static_cast<int32_t>(header->rating);
-            g_deepestRebuildNesting = 0;
-            g_rebuildNesting = 0;
+            g_mostReplayBlocks = 0;
+            g_replayBlockCount = 0;
             const int32_t typeLimit = header->version > 32.0f ? 121 : 109;
-            if (Group823C0DC0_82519660(&script->recordPool, &script->records, g_playedReplay, g_playedReplaySize, typeLimit,
+            if (Replay_LoadRecords(&script->recordPool, &script->records, g_playedReplay, g_playedReplaySize, typeLimit,
                                        false))
                 script->recordsWereParsed = 1;
-            script->skipsBlocks = g_deepestRebuildNesting >= 1000;
+            script->skipsBlocks = g_mostReplayBlocks >= 1000;
         }
     }
     if (Array_Count(script->records->records) > 0 && *static_cast<ReplayRecord**>(Array_At(script->records->records, 0)))
@@ -1086,7 +1086,7 @@ void UsesStr_camera_globalsettings(LevelScript* script)
 
 // 0x82527B10. The Xbox doesn't set r4 for its 0x82E1020C and 0x82E10218 compares, relying on Movie_SameAsset
 // leaving the world there.
-void UsesStr_replay_supportedscripts(LevelScript* script)
+void Replay_SetUpRecording(LevelScript* script)
 {
     script->isRecording = 0;
     script->hasRecording = 0;
@@ -1096,7 +1096,7 @@ void UsesStr_replay_supportedscripts(LevelScript* script)
     script->skipsNextGrab = 0;
     script->wantsScreenGrab = 0;
     GameWorld* const world = script->world;
-    if (!world || !world->assetId || !g_recordsLevels || script->isReplay || Common_util_825481D8(&world->assetId) ||
+    if (!world || !world->assetId || !g_recordsLevels || script->isReplay || Level_IsShowdownTown(&world->assetId) ||
         Movie_SameAsset(&g_garageLevelId, world) || Level_IsTransition(&world->assetId) ||
         Movie_SameAsset(&g_mainMenuSceneId, world) || Movie_SameAsset(&g_startIntroLevelId, world) ||
         Movie_SameAsset(&g_mpFrontendLevelId, world) || Level_IsMainMenu(&world->assetId))
@@ -1166,17 +1166,17 @@ void DrainPointerPool(FixedPool* pool, Fn fn)
     if (pool->arena.first.start && pool->arena.first.start < pool->arena.first.cur)
     {
         cursor.element = pool->arena.first.start - pool->elementSize;
-        entry = reinterpret_cast<void* const*>(Common_util_822EDC18(pool, &cursor));
+        entry = reinterpret_cast<void* const*>(FixedPool_NextUsedBlock(pool, &cursor));
     }
-    for (; entry; entry = reinterpret_cast<void* const*>(Common_util_822EDC18(pool, &cursor)))
+    for (; entry; entry = reinterpret_cast<void* const*>(FixedPool_NextUsedBlock(pool, &cursor)))
         fn(*entry);
-    Common_util_822732D8(&pool->arena);
+    ChunkedArena_Free(&pool->arena);
 }
 } // namespace
 
 // 0x82517BE0. For a null script it checks Level_CurrentScript's isReplay, then goes on with the null one. The row
 // scenes it closes aren't checked for being found.
-void WorldHook2_helper_82517BE0(LevelScript* script)
+void Replay_TearDownPlayback(LevelScript* script)
 {
     constexpr int32_t kBlockKind = 1;
     constexpr int32_t kEffectKind = 10;
@@ -1214,11 +1214,11 @@ void WorldHook2_helper_82517BE0(LevelScript* script)
     script->menuState = 0;
     for (ReplayRecordList* list : {script->records, script->backgroundRecords})
     {
-        Common_util_822732D8(&list->payloadArena);
+        ChunkedArena_Free(&list->payloadArena);
         Mem_Free(list->records);
         Mem_Free(list);
     }
-    Common_util_822732D8(&script->recordPool.arena);
+    ChunkedArena_Free(&script->recordPool.arena);
 
     // Loose blocks and effects go after the walk, as their freeing touches the objects.
     FixedPool blocks;
@@ -1247,11 +1247,11 @@ void WorldHook2_helper_82517BE0(LevelScript* script)
         if (auto* const slot = static_cast<void**>(FixedPool_Alloc(pool)))
             *slot = object->key;
     }
-    DrainPointerPool(&blocks, [](void* block) { WorldHook2_util_8260FBC8(static_cast<VehicleBlock*>(block)); });
+    DrainPointerPool(&blocks, [](void* block) { vehicleBlock_UnregisterAndFree(static_cast<VehicleBlock*>(block)); });
     EffectManager* const manager = script->world->effectManager;
     DrainPointerPool(&effects, [manager](void* effect) {
         if (manager)
-            Common_util_821ED860(manager, static_cast<Effect*>(effect));
+            EffectManager_RemoveEffect(manager, static_cast<Effect*>(effect));
     });
     for (ReplayObject* object = ReplayObjects_First(script, &cursor); object;
          object = ReplayObjects_Next(script, &cursor))

@@ -44,9 +44,9 @@ struct MultiPlayerDuringChallenge : UIScene
 
 int32_t MultiPlayerDuringChallenge_CreateInstance(void* object, void** instance); // 0x82567708
 // The leave box's yes in a plain game, and in a series.
-bool MultiPlayerDuringChallenge_vf12_callback(void* data, Profile* owner);          // 0x82567EC8
-bool MultiPlayerDuringChallenge_vf12_callback_82567EE0(void* data, Profile* owner); // 0x82567EE0
+bool MultiPlayerDuringChallenge_OnLeaveGame(void* data, Profile* owner);          // 0x82567EC8
+bool MultiPlayerDuringChallenge_OnLeaveSeries(void* data, Profile* owner); // 0x82567EE0
 void MultiPlayerDuringChallenge_LocalizeTexts(MultiPlayerDuringChallenge* scene);   // 0x82567F40
 void MultiPlayerDuringChallenge_OpenComponentSelection(MultiPlayerDuringChallenge* scene); // 0x82568130
 // Whether the avatar's ride has a block the face buttons can work, unless its seat forbids it.
-bool MultiPlayerDuringChallenge_util(Entity* avatar); // 0x8253C4D0
+bool Entity_CanAssignComponents(Entity* avatar); // 0x8253C4D0

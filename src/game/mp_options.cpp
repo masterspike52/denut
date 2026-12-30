@@ -29,8 +29,8 @@ constexpr uint32_t kTextLength = 256;
 const int32_t kVehicleTypeDefaults[kKinds] = {0, 0, 1, 1};                  // 0x82D8B870
 const int32_t kTeamPlayDefaults[kKinds] = {0, 0, 1, 1};                     // 0x82D8B8B8
 const int32_t kComponentOptionDefaults[kComponentValues] = {1, 1, 1, 1, 1}; // 0x82101A64
-const uint32_t kClass8214228CCounters[kKinds] = {84, 88, 78, 80};
-const uint32_t kClass821422A8Counters[kKinds] = {83, 87, 77, 79};
+const uint32_t kVehicleTypeCounters[kKinds] = {84, 88, 78, 80};
+const uint32_t kTeamPlayCounters[kKinds] = {83, 87, 77, 79};
 
 // The first player's counter; a change notes the progress time.
 void SetCounter(uint32_t counter, int32_t value)
@@ -167,14 +167,14 @@ bool MatchmakingOption::vf2()
 {
     if (!menu)
         return false;
-    *values = Source<UIManager_B4_30C>(this)->choice;
+    *values = Source<MultiPlayerMenu_MatchMakingOptionsMenu_c>(this)->choice;
     return true;
 }
 
 // 0x824B60C8
 void MatchmakingOption::vf3()
 {
-    Source<UIManager_B4_30C>(this)->choice = *values;
+    Source<MultiPlayerMenu_MatchMakingOptionsMenu_c>(this)->choice = *values;
 }
 
 // 0x824B5C98
@@ -223,28 +223,28 @@ bool VehicleTypeOption::vf2()
 {
     if (!menu)
         return false;
-    *values = Source<UIManager_B4_310>(this)->choice;
+    *values = Source<MultiPlayerMenu_VehicleTypeMenu_c>(this)->choice;
     return true;
 }
 
 // 0x824B60C8
 void VehicleTypeOption::vf3()
 {
-    Source<UIManager_B4_310>(this)->choice = *values;
+    Source<MultiPlayerMenu_VehicleTypeMenu_c>(this)->choice = *values;
 }
 
 // 0x824B5E08
 void VehicleTypeOption::vf4()
 {
     if (kind < kKinds)
-        SetCounter(kClass8214228CCounters[kind], *values);
+        SetCounter(kVehicleTypeCounters[kind], *values);
 }
 
 // 0x824B5ED0
 void VehicleTypeOption::vf5()
 {
     if (kind < kKinds)
-        *values = Counter(kClass8214228CCounters[kind]);
+        *values = Counter(kVehicleTypeCounters[kind]);
     wasLoaded = 1;
 }
 
@@ -279,28 +279,28 @@ bool TeamPlayOption::vf2()
 {
     if (!menu)
         return false;
-    *values = Source<UIManager_B4_314>(this)->choice;
+    *values = Source<MultiPlayerMenu_TeamPlayMenu_c>(this)->choice;
     return true;
 }
 
 // 0x824B60C8
 void TeamPlayOption::vf3()
 {
-    Source<UIManager_B4_314>(this)->choice = *values;
+    Source<MultiPlayerMenu_TeamPlayMenu_c>(this)->choice = *values;
 }
 
 // 0x824B60E0
 void TeamPlayOption::vf4()
 {
     if (kind < kKinds)
-        SetCounter(kClass821422A8Counters[kind], *values);
+        SetCounter(kTeamPlayCounters[kind], *values);
 }
 
 // 0x824B61A8
 void TeamPlayOption::vf5()
 {
     if (kind < kKinds)
-        *values = Counter(kClass821422A8Counters[kind]);
+        *values = Counter(kTeamPlayCounters[kind]);
     wasLoaded = 1;
 }
 
@@ -336,14 +336,14 @@ bool ComponentOption::vf2()
 {
     if (!menu)
         return false;
-    std::memcpy(values, Source<UIManager_B4_324>(this)->lastOptions, kComponentValues * sizeof(int32_t));
+    std::memcpy(values, Source<MultiPlayerMenu_ComponentOptionsMenu_c>(this)->lastOptions, kComponentValues * sizeof(int32_t));
     return true;
 }
 
 // 0x824B63F8
 void ComponentOption::vf3()
 {
-    std::memcpy(Source<UIManager_B4_324>(this)->lastOptions, values, kComponentValues * sizeof(int32_t));
+    std::memcpy(Source<MultiPlayerMenu_ComponentOptionsMenu_c>(this)->lastOptions, values, kComponentValues * sizeof(int32_t));
 }
 
 // 0x824B6420
@@ -388,7 +388,7 @@ bool SpecificChallengeOption::vf2()
     return true;
 }
 
-// 0x824B6548. An entry past the list's end becomes the first; the first has Common_util_8257FD90 refill the
+// 0x824B6548. An entry past the list's end becomes the first; the first has SpecificChallengeMenu_FillRandomEntries refill the
 // lists' first entries.
 void SpecificChallengeOption::vf3()
 {
@@ -399,7 +399,7 @@ void SpecificChallengeOption::vf3()
         entry = 0;
     menu->chosenEntry = entry;
     if (!entry)
-        Common_util_8257FD90(menu);
+        SpecificChallengeMenu_FillRandomEntries(menu);
     menu->chosenChallenge = menu->shownChallenges->at(menu->chosenEntry);
 }
 
@@ -457,14 +457,14 @@ bool PrivateSeriesTypeOption::vf2()
 {
     if (!menu)
         return false;
-    *values = Source<UIManager_B4_304>(this)->seriesType;
+    *values = Source<MultiPlayerMenu_PrivateSeriesTypeMenu_c>(this)->seriesType;
     return true;
 }
 
 // 0x824B67C8
 void PrivateSeriesTypeOption::vf3()
 {
-    Source<UIManager_B4_304>(this)->seriesType = *values;
+    Source<MultiPlayerMenu_PrivateSeriesTypeMenu_c>(this)->seriesType = *values;
 }
 
 // 0x824B67E0
@@ -516,14 +516,14 @@ MultiplayerOptions::~MultiplayerOptions()
 // 0x82D00F78 the atexit thunk of MultiplayerOptions's destructor
 
 // 0x824B4CE0
-MultiplayerOptions* Common_util_824B4CE0()
+MultiplayerOptions* MultiplayerOptions_Get()
 {
     static MultiplayerOptions g_multiplayerOptions(g_partyParty, g_slaveParty); // 0x82E2DC60
     return &g_multiplayerOptions;
 }
 
 // 0x824B57C8. Writes counter 74 once it has been read, then each read option that writes.
-void Player_SaveGame_helper(MultiplayerOptions* manager)
+void MultiplayerOptions_WriteCounters(MultiplayerOptions* manager)
 {
     if (manager->hasMatchType)
         SetCounter(kCounter74, manager->matchType);
@@ -534,7 +534,7 @@ void Player_SaveGame_helper(MultiplayerOptions* manager)
 }
 
 // 0x824B5908. Reads counter 74, which becomes 1 or 2 when the UI manager's allowsLive rules it out, then each option.
-void AudioVolumes_util_helper_824B5908(MultiplayerOptions* manager)
+void MultiplayerOptions_ReadCounters(MultiplayerOptions* manager)
 {
     manager->hasMatchType = 1;
     manager->matchType = Counter(kCounter74);
@@ -546,7 +546,7 @@ void AudioVolumes_util_helper_824B5908(MultiplayerOptions* manager)
 }
 
 // 0x824B5A98
-void Class82150178_vf6_helper(MultiplayerOptions* manager)
+void MultiplayerOptions_ResetUnsaved(MultiplayerOptions* manager)
 {
     ForEachOption(manager, [](MultiplayerOption* option) {
         if (option->isNotSaved)
@@ -555,9 +555,9 @@ void Class82150178_vf6_helper(MultiplayerOptions* manager)
 }
 
 // 0x824B5270
-void MultiplayerPrompts_Update_helper_824B5270(MultiplayerOptions* manager)
+void MultiplayerOptions_CopyFromMenus(MultiplayerOptions* manager)
 {
-    const UIManager_B4* const menu = manager->menu;
+    const MultiPlayerMenu_c* const menu = manager->menu;
     if (!menu)
         return;
     const NetMachine* const local = manager->party->localMachine;
@@ -576,9 +576,9 @@ void MultiplayerPrompts_Update_helper_824B5270(MultiplayerOptions* manager)
 }
 
 // 0x824B56C0
-void MultiPlayerMenu_util_824B56C0(MultiplayerOptions* manager, uint32_t kind)
+void MultiplayerOptions_RestoreMenu(MultiplayerOptions* manager, uint32_t kind)
 {
-    const UIManager_B4* const menu = manager->menu;
+    const MultiPlayerMenu_c* const menu = manager->menu;
     if (!menu)
         return;
     int32_t set;
@@ -605,9 +605,9 @@ void MultiPlayerMenu_util_824B56C0(MultiplayerOptions* manager, uint32_t kind)
 }
 
 // 0x824B55C8
-bool UsesStr_live_randomrace_helper(const MultiplayerOptions* manager)
+bool MultiplayerOptions_HasLoadedChallenge(const MultiplayerOptions* manager)
 {
-    const UIManager_B4* const menu = manager->menu;
+    const MultiPlayerMenu_c* const menu = manager->menu;
     if (!menu)
         return false;
     int32_t set;
@@ -632,7 +632,7 @@ bool UsesStr_live_randomrace_helper(const MultiplayerOptions* manager)
 }
 
 // 0x824B53C0
-void MultiPlayerMenu_util_824B53C0(MultiplayerOptions* manager, void* menu, uint32_t kind)
+void MultiplayerOptions_AttachMenu(MultiplayerOptions* manager, void* menu, uint32_t kind)
 {
     ForEachOption(manager, [&](MultiplayerOption* option) {
         if (option->menuKind == kind)
@@ -641,7 +641,7 @@ void MultiPlayerMenu_util_824B53C0(MultiplayerOptions* manager, void* menu, uint
 }
 
 // 0x824B54C8
-void Common_util_824B54C8(MultiplayerOptions* manager, uint32_t kind)
+void MultiplayerOptions_DetachMenu(MultiplayerOptions* manager, uint32_t kind)
 {
     ForEachOption(manager, [&](MultiplayerOption* option) {
         if (option->menuKind == kind)
@@ -650,7 +650,7 @@ void Common_util_824B54C8(MultiplayerOptions* manager, uint32_t kind)
 }
 
 // 0x82580B80
-void Class82150178_util_82580B80(MultiPlayerMenu_SpecificChallengeMenu_c* menu, bool flag)
+void MultiPlayerMenu_SpecificChallengeMenu_c_SetCoop(MultiPlayerMenu_SpecificChallengeMenu_c* menu, bool flag)
 {
     if (flag == (menu->showsCoop != 0))
         return;
@@ -660,20 +660,20 @@ void Class82150178_util_82580B80(MultiPlayerMenu_SpecificChallengeMenu_c* menu, 
     else
         menu->shownChallenges = menu->showsRaces ? &menu->raceChallenges : &menu->sportChallenges;
     menu->chosenEntry = 0;
-    Common_util_8257FD90(menu);
+    SpecificChallengeMenu_FillRandomEntries(menu);
     menu->chosenChallenge = menu->shownChallenges->at(menu->chosenEntry);
 }
 
 // 0x82580A90
-void Class82152BF0_util_82580A90(MultiPlayerMenu_SpecificChallengeMenu_c* menu,
-                                 const MultiPlayerMenu_SpecificChallengeMenu_c_24* challenge)
+void MultiPlayerMenu_SpecificChallengeMenu_c_SelectChallenge(MultiPlayerMenu_SpecificChallengeMenu_c* menu,
+                                 const ChallengeMenuEntry* challenge)
 {
     menu->chosenChallenge = *challenge;
     MultiPlayerMenu_SpecificChallengeMenu_c_SetCategory(menu, static_cast<int32_t>(challenge->category));
     menu->chosenEntry = 0;
     if (!challenge->isRandom)
     {
-        const std::vector<MultiPlayerMenu_SpecificChallengeMenu_c_24>& list = *menu->shownChallenges;
+        const std::vector<ChallengeMenuEntry>& list = *menu->shownChallenges;
         for (uint32_t i = 0; i < list.size(); ++i)
         {
             if (list.at(i).challengeId == challenge->challengeId)
@@ -683,36 +683,36 @@ void Class82152BF0_util_82580A90(MultiPlayerMenu_SpecificChallengeMenu_c* menu,
             }
         }
     }
-    Common_util_82570CA0(menu->object, static_cast<int32_t>(menu->chosenEntry));
+    XuiList_SetCurrentItem(menu->object, static_cast<int32_t>(menu->chosenEntry));
     menu->vf28();
 }
 
 // 0x82578450
-void Class82152468_util(UIManager_B4_300* menu, int32_t type)
+void MultiPlayerMenu_MatchTypeMenu_c_UpdateOtherMenus(MultiPlayerMenu_MatchTypeMenu_c* menu, int32_t type)
 {
-    UIManager_B4* const owner = menu->menu;
+    MultiPlayerMenu_c* const owner = menu->menu;
     if (owner->challengeMenu)
-        Class82150178_util_82580B80(owner->challengeMenu, menu->matchType == 4);
+        MultiPlayerMenu_SpecificChallengeMenu_c_SetCoop(owner->challengeMenu, menu->matchType == 4);
     if (owner->vehicleTypeMenu)
     {
         owner->vehicleTypeMenu->allowsFirstItem = 1;
-        MultiPlayerMenu_util_824B56C0(Common_util_824B4CE0(), 1);
+        MultiplayerOptions_RestoreMenu(MultiplayerOptions_Get(), 1);
     }
     if (owner->teamPlayMenu)
     {
         owner->teamPlayMenu->allowsFirstItem = 1;
-        MultiPlayerMenu_util_824B56C0(Common_util_824B4CE0(), 2);
+        MultiplayerOptions_RestoreMenu(MultiplayerOptions_Get(), 2);
     }
     if (owner->componentMenu)
-        MultiPlayerMenu_util_824B56C0(Common_util_824B4CE0(), 4);
+        MultiplayerOptions_RestoreMenu(MultiplayerOptions_Get(), 4);
     if (MultiPlayerMenu_SpecificChallengeMenu_c* const challenges = owner->challengeMenu)
     {
-        Class82150178_util_82580B80(challenges, menu->matchType == 4);
+        MultiPlayerMenu_SpecificChallengeMenu_c_SetCoop(challenges, menu->matchType == 4);
         if (!challenges->isForSeries)
-            MultiPlayerMenu_util_824B56C0(Common_util_824B4CE0(), 0);
+            MultiplayerOptions_RestoreMenu(MultiplayerOptions_Get(), 0);
     }
     if (owner->matchmakingMenu)
-        MultiPlayerMenu_util_824B56C0(Common_util_824B4CE0(), 6);
+        MultiplayerOptions_RestoreMenu(MultiplayerOptions_Get(), 6);
     if (type == 3)
         owner->mainMenu->vf28();
 }
@@ -732,5 +732,5 @@ void MultiPlayerMenu_SpecificChallengeMenu_c_SetCategory(MultiPlayerMenu_Specifi
         menu->chosenEntry = count - 1;
     char16_t text[kTextLength] = {};
     LocTextReader_Get(&g_multiplayerText, third ? "mpmenus_ShowSports" : "mpmenus_ShowRaces", text, kTextLength, 1);
-    Common_util_82A25780(menu->categoryCaption, text);
+    XuiTextElement_SetText(menu->categoryCaption, text);
 }

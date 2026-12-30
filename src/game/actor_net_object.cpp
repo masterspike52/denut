@@ -88,7 +88,7 @@ AssetId FieldAsset(const MultiplayerObject* net)
     return g_networkEnumAssets.at(static_cast<uint32_t>(ActorFields(net)->assetHash.vf14()));
 }
 
-uint8_t AskUsesBuggy(Entity_AC0* strategy)
+uint8_t AskUsesBuggy(ActorStrategy* strategy)
 {
     CoopUsesBuggyMessage message{};
     WorldMessage_Init(&message, kMsgBanjoActorGruntbotCoopUsesBuggy);
@@ -127,7 +127,7 @@ bool ActorNetObj::vf5()
 }
 
 // 0x823F31A0, shared
-MultiplayerObject_vf8 ActorNetObj::vf8()
+NetObjOwnershipPermission ActorNetObj::vf8()
 {
     return AvatarNetObj::vf8();
 }
@@ -163,13 +163,13 @@ bool ActorNetObj::vf19()
     if (NetObj_IsLocal(this))
     {
         if (entity->body && entity->body->state)
-            ActorNetObj_util(this, entity->body->state);
-        NetField_SetBool(&fields->isTruePlayer, Common_util_82206CB0(entity) == kTruePlayer);
+            ActorNetObj_SetState(this, entity->body->state);
+        NetField_SetBool(&fields->isTruePlayer, Entity_IsLocalHumanPlayer(entity) == kTruePlayer);
         NetField_SetBool(&fields->isEnabled, false);
         return true;
     }
     if (fields->state.vf14())
-        FnTable82116960_util(this, &fields->state, false);
+        ActorNetObj_OnStateFieldChanged(this, &fields->state, false);
     if (!IsSet(fields->isEnabled))
         entity->isEnabled = 0;
     return true;
@@ -179,7 +179,7 @@ bool ActorNetObj::vf19()
 bool ActorNetObj::vf26()
 {
     Entity* const entity = GetEntity();
-    return entity && actor_util_8227F170(this, entity);
+    return entity && ActorNetObj_ApplyState(this, entity);
 }
 
 // 0x8227F400
@@ -231,7 +231,7 @@ MultiplayerObject* ActorNetObj_New(MultiplayerSession* party)
 }
 
 // 0x8227ED48. A new state waits out stateDueTime; after it, only one its actor isn't in is taken.
-void actor_Slot5_helper_8227ED48(MultiplayerObject* object)
+void ActorNetObj_Step(MultiplayerObject* object)
 {
     auto* const net = static_cast<ActorNetObj*>(object);
     Entity* const entity = net->GetEntity();
@@ -250,7 +250,7 @@ void actor_Slot5_helper_8227ED48(MultiplayerObject* object)
     }
     if (net->nextState)
     {
-        Common_util_822495A8(entity->body, net->nextState);
+        actorBody_ChangeState(entity->body, net->nextState);
         net->nextState = 0;
         return;
     }
@@ -261,13 +261,13 @@ void actor_Slot5_helper_8227ED48(MultiplayerObject* object)
                                  : value->stateId != entity->body->state;
     if (net->vf38() && due && entity->world && !entity->removalLink.prev)
     {
-        actor_util_8227F170(net, entity);
+        ActorNetObj_ApplyState(net, entity);
         net->hasNewState = 0;
     }
 }
 
 // 0x8227F170
-bool actor_util_8227F170(ActorNetObj* net, Entity* entity)
+bool ActorNetObj_ApplyState(ActorNetObj* net, Entity* entity)
 {
     if (!net->vf37(net->appliedState))
         return false;
@@ -336,9 +336,9 @@ bool BanjoactorNetObj::vf7()
 }
 
 // 0x823D1E20
-MultiplayerObject_vf8 BanjoactorNetObj::vf8()
+NetObjOwnershipPermission BanjoactorNetObj::vf8()
 {
-    const MultiplayerObject_vf8 base = ActorNetObj::vf8();
+    const NetObjOwnershipPermission base = ActorNetObj::vf8();
     if (!base.isAllowed)
         return base;
     if (IsSet(BanjoFields(this)->isLiveChallengeParticipant))
@@ -369,8 +369,8 @@ void BanjoactorNetObj::vf9(NetMachine* oldOwner)
     {
         if (entity->strategy)
             actorStrategy_SetState(entity->strategy, kActorStrategyNull);
-        banjoactor_util_8227D720(entity, nullptr, world);
-        banjoactor_util_8227D5F0(entity, nullptr);
+        actor_SetStrategy(entity, nullptr, world);
+        actor_SetMind(entity, nullptr);
     }
 }
 
@@ -411,7 +411,7 @@ bool BanjoactorNetObj::vf17()
     params->position[0] = position.x;
     params->position[1] = position.y;
     params->position[2] = position.z;
-    Common_util_822B9CE8(params, &rotation);
+    AvatarParams_SetAnglesFromQuat(params, &rotation);
     params->gameRef = static_cast<uint32_t>(fields->gameRef.vf14());
     params->staysAfterGame = static_cast<uint8_t>(fields->isGlobal.vf14());
     const bool live = IsSet(fields->isLiveChallengeParticipant);
@@ -423,7 +423,7 @@ bool BanjoactorNetObj::vf17()
     Object* const made = Object_Create(ObjectTypes_Find(ObjCreateParams_ClassName(params)), params, this);
     if (live)
     {
-        banjoactor_util_824DA0F8(reinterpret_cast<Entity*>(made));
+        PlayerSights_Add(reinterpret_cast<Entity*>(made));
     }
     else
     {
@@ -504,7 +504,7 @@ bool BanjoactorNetObj::vf37(int32_t state)
 {
     if (!IsDriving(state))
         return true;
-    const EntityAC8* const body = GetEntity()->body;
+    const ActorBody* const body = GetEntity()->body;
     if (!IsDriving(body->state))
         return true;
     if (body->stateObject)

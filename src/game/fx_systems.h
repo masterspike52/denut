@@ -12,7 +12,7 @@ struct D3DSurface;
 struct D3DTexture;
 struct D3DVertexBuffer;
 struct D3DVertexShader;
-struct ModelChunk32Entry;
+struct ModelEffectDesc;
 struct TextureAsset;
 struct TextureRecord;
 
@@ -167,7 +167,7 @@ public:
 
 // The quad's axes to the vertex shader, their clip-space columns and blur weights to the pixel shader; nothing for an
 // instance that isn't shown or has no blur.
-void Class82002DC4_vf8_helper(FxPropellerBlurInstance* instance, const Matrix44* view,
+void FxPropellerBlurInstance_Render(FxPropellerBlurInstance* instance, const Matrix44* view,
                               const Matrix44* viewProjection); // 0x821F0568
 
 // A fuel effect's instance: a bulging cylinder of the effect's sizes, filled up to a level. 32 bytes on the Xbox.
@@ -204,7 +204,7 @@ public:
 };
 
 // Draws the instance twice, darker then full, with the effect's frame and the fill height to the shaders.
-void Class82003060_vf8_helper(FxFuelInstance* instance, uint32_t viewport); // 0x821F5570
+void FxFuelInstance_Render(FxFuelInstance* instance, uint32_t viewport); // 0x821F5570
 // The lowest and highest of (x, y, z, 1) dotted with the vector, over every 2nd vertex, or every 6th past 150.
 void FxFuel_ProjectVerticesMinMax(const Vec4& vector, const float* vertices, uint32_t count, float* min,
                                   float* max); // 0x8231EC08
@@ -299,12 +299,12 @@ void FxGravityGunInstance_Update(FxGravityGunInstance* instance, GameWorld* worl
 void FxGravityGunInstance_Render(FxGravityGunInstance* instance); // 0x8232ED98
 // The ribbon's colour at point index of count: white, its alpha 0 at the newest point, full from a tenth to 0.375 of
 // the way back, then fading to 0 at the oldest.
-uint32_t FxGravityGun_vf8_helper_8232F6C0(int32_t count, int32_t index); // 0x8232F6C0
+uint32_t FxGravityGun_GetRibbonColour(int32_t count, int32_t index); // 0x8232F6C0
 // Writes one 28-byte ribbon vertex: the position, the direction as texture coordinates and the colour.
-void* FxGravityGun_vf8_helper_8232F778(void* vertex, const Vec4* position, const Vec4* direction,
+void* FxGravityGun_PutRibbonVertex(void* vertex, const Vec4* position, const Vec4* direction,
                                         uint32_t color); // 0x8232F778
 // One camera-facing strip along the origin trail, width wide and offset across it by offset widths.
-void FxGravityGun_vf8_helper_8232F360(FxGravityGunInstance* instance, uint32_t rgb, float width,
+void FxGravityGunInstance_RenderStrip(FxGravityGunInstance* instance, uint32_t rgb, float width,
                                        float offset); // 0x8232F360
 
 // A waterpump effect's instance; nothing draws it. 16 bytes on the Xbox, with FxCAOInstance's vtable.
@@ -330,7 +330,7 @@ public:
     void vf7(float, uint32_t) override {}
     void vf8(float, uint32_t) override {}
 
-    Node* waterBodies;                 // 0x0C, the LevelWaterBody pointers World_StepState_helper_82386720 adds
+    Node* waterBodies;                 // 0x0C, the LevelWaterBody pointers LevelWater_BuildBody adds
     D3DVertexShader* pumpVertexShader; // 0x10, fxWaterpumpVertexShader
     D3DPixelShader* pumpPixelShader;   // 0x14, fxWaterpumpPixelShader
     D3DSurface* pumpTarget;            // 0x18, a 512 by 512 target
@@ -369,7 +369,7 @@ public:
 void FxCAOInstance_Draw(FxCAOInstance* instance); // 0x822FF6D8
 // Sets the device's depthBias and backDepthBias to value; rasterMode bits 11 and 12 then show whether value, or
 // slopeDepthBias and backSlopeDepthBias in turn, are nonzero.
-void Game_util(D3DDevice* device, float value); // 0x821CAFA8
+void D3DDevice_SetDepthBias(D3DDevice* device, float value); // 0x821CAFA8
 
 // A node of the lists that FxOrb and FxEnergyShield sort by depth before drawing. 12 bytes on the Xbox.
 struct EffectSortedNode
@@ -427,7 +427,7 @@ public:
 void FxOrbInstance_Render(FxOrbInstance* instance, const Matrix44* view, uint32_t viewport, D3DPixelShader* back,
                           D3DPixelShader* front); // 0x8232CF78
 // The device's blendFactor colour as ARGB bytes, rounded.
-uint32_t Class82114D90_vf8_helper_826355E8(const D3DDevice* device); // 0x826355E8
+uint32_t D3DDevice_GetBlendFactor(const D3DDevice* device); // 0x826355E8
 
 // A spark effect's instance: at random times a lit, camera-facing spark flashes from the effect's origin along its
 // axis. 28 bytes on the Xbox.
@@ -588,14 +588,14 @@ public:
 };
 
 // When asked: casts down through the effect's origin and lays a footprint on a hit of one of ten materials.
-void Class82003088_vf4_helper(FxFootPrintInstance* instance, GameWorld* world); // 0x821BF260
+void FxFootPrintInstance_PlaceDuePrint(FxFootPrintInstance* instance, GameWorld* world); // 0x821BF260
 
 // One end of an electric bolt: an older instance with the same modelInstance and boltIndex arcs to the newer one. 136
 // bytes on the Xbox.
 class FxElectricBoltInstance final : public EffectInstance // 0x82000EC4
 {
 public:
-    FxElectricBoltInstance(Effect* effect, GameWorld* world); // inline in UsesStr_electricsparktexture_helper
+    FxElectricBoltInstance(Effect* effect, GameWorld* world); // inline in FxElectricBolt_AddInstance
     int32_t vf1(int32_t param, uintptr_t value) override;     // 0x82319D48, 0 shows or hides it
     ~FxElectricBoltInstance() override;                       // 0x82319CF0, its deleting form 0x82319C98
 
@@ -640,21 +640,21 @@ public:
 };
 
 // Makes an end of a bolt and links the first older end with the same a and b to it.
-FxElectricBoltInstance* UsesStr_electricsparktexture_helper(FxElectricBolt* system, Effect* effect, const void* a, int32_t b,
+FxElectricBoltInstance* FxElectricBolt_AddInstance(FxElectricBolt* system, Effect* effect, const void* a, int32_t b,
                                                    uint32_t color, int32_t bursts); // 0x82319B28
 // Rolls the bolts' widths and brightness while arcing; in bursts mode, counts the pause down and starts the next burst
 // with its sound. Returns whether it is arcing.
-uint8_t FxElectricBolt_vf3_helper(FxElectricBoltInstance* instance, float step); // 0x821B79E8
+uint8_t FxElectricBoltInstance_Update(FxElectricBoltInstance* instance, float step); // 0x821B79E8
 // 0x8223BBA0. Two glow bands either side of the line between the ends, then two jagged bolts along it.
-void FxElectricBolt_vf8_helper(FxElectricBoltInstance* instance, TextureRecord* glow, TextureRecord* bolt);
+void FxElectricBoltInstance_Render(FxElectricBoltInstance* instance, TextureRecord* glow, TextureRecord* bolt);
 // One glow band from the line between a and b out to side.
-void FxElectricBolt_vf8_helper_8223C390(FxElectricBoltInstance* instance, const Vec4& a, const Vec4& b,
+void FxElectricBoltInstance_RenderGlow(FxElectricBoltInstance* instance, const Vec4& a, const Vec4& b,
                                        const Vec4& side); // 0x8223C390
 
 // Marks which instances are on screen; none in split screen.
-bool Class82002E14_shared(FxHeatHaze* system, uint32_t viewport); // 0x821B1888
+bool FxHeatHaze_CullInstances(FxHeatHaze* system, uint32_t viewport); // 0x821B1888
 // On screen: placed, shown, within 80 of the camera, not 10 behind it, and within 1.5 of the screen's middle.
-bool Class82002E14_shared_helper(FxHeatHazeInstance* instance, const Matrix44* view,
+bool FxHeatHazeInstance_Cull(FxHeatHazeInstance* instance, const Matrix44* view,
                                  const Matrix44* projection); // 0x821B1710
 void FxHeatHazeInstance_Render(FxHeatHazeInstance* instance);  // 0x82321288
 // The view, projection and their product to vertex constants 192, 196 and 200; the Xbox's r3 is unused.

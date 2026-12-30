@@ -37,8 +37,8 @@ constexpr char16_t kEndCustomGlyph = 0xF8FF;
 constexpr uint32_t kShadowFlag = 1;
 constexpr uint32_t kSecondShadowFlag = 0x8000;
 constexpr float kFontFilterWeights[10] = {0.0f, 0.0f, 0.0f, 0.0f, 0.1f, 0.0f, 0.0f, 0.0f, 0.0f, 0.01f}; // 0x821073E4
-constexpr uint32_t unk_821073E0 = 0xFF000000;
-constexpr uint32_t unk_821073DC = 0xFF0F0F0F;
+constexpr uint32_t kFontShadowColour = 0xFF000000; // 0x821073E0
+constexpr uint32_t kFontColour = 0xFF0F0F0F; // 0x821073DC
 
 uint32_t KeyOf(const void* font)
 {
@@ -53,12 +53,12 @@ const GameFont* FindFont(const GameFontRenderer* renderer, const void* font)
 
 FontCacheKey MakeKey(const FontCacheFont* font, char16_t character)
 {
-    return FontCacheKey{character, GameFontRenderer_util_82BEB100(font, character)};
+    return FontCacheKey{character, FontCache_FileOfCharacter(font, character)};
 }
 
 float ScaleOf(const GameFont* font, const FontCacheKey& key)
 {
-    return font->size / static_cast<float>(GameFontRenderer_shared(&key));
+    return font->size / static_cast<float>(FontCache_GetGlyphHeight(&key));
 }
 
 // Places the glyphs and grows the clip to hold them: false when one isn't in the cache's texture yet.
@@ -77,7 +77,7 @@ bool PlaceGlyphs(GameFontRenderer* renderer, const GameFont* font, const FontCac
         }
 
         const FontCacheKey key = MakeKey(cacheFont, c.character);
-        const FontCacheGlyph* const glyph = GameFontRenderer_util_82BEB1B0(renderer->fontCache, &key);
+        const FontCacheGlyph* const glyph = FontCache_FindGlyph(renderer->fontCache, &key);
         if (!glyph || glyph->state != kGlyphReady)
             return false;
         const float scale = ScaleOf(font, key);
@@ -114,7 +114,7 @@ void DrawButton(const GameFontChar& c, const D3DRect& clip, const Matrix44* matr
     {
         const float time = Time_SinceStartup();
         const float phase = time - static_cast<float>(std::llrint(time - 0.49999999));
-        const float grow = Math_Sin_8221C130(phase * kPi) * -2.0f - 4.0f;
+        const float grow = Math_PolynomialSin(phase * kPi) * -2.0f - 4.0f;
         const float extent = static_cast<float>(size);
         const float inverseAspect = 1.0f / aspect;
         const float min[2] = {c.x - grow, (c.y - grow) * inverseAspect};
@@ -131,7 +131,7 @@ void DrawButton(const GameFontChar& c, const D3DRect& clip, const Matrix44* matr
         D3DDevice_SetScissorRect(g_device, &scissor);
         g_device->scissorTest = 1;
         D3DDevice_SetScissorRect(g_device, &g_device->scissorRect);
-        GameFontRenderer_Unknown8_helper(matrix, min, max, uv + 2, uv, colour, aspect == 1.0f ? 0.0f : 240.0f, aspect);
+        GameFontRenderer_DrawButtonQuad(matrix, min, max, uv + 2, uv, colour, aspect == 1.0f ? 0.0f : 240.0f, aspect);
         g_device->scissorTest = 0;
         D3DDevice_SetScissorRect(g_device, &g_device->scissorRect);
     }
@@ -179,9 +179,9 @@ void GameFontRenderer_Term(GameFontRenderer* renderer)
 {
     while (g_fontReadsInFlight > 0)
         SleepEx(1, 1);
-    GameFontRenderer_Term_helper_82BED0A0();
-    GameFontRenderer_Term_helper(renderer->fontCache);
-    GameFontRenderer_Term_helper_82BECF58();
+    FontCache_ClearWaitingGlyphs();
+    FontCache_DestroyGlyphCache(renderer->fontCache);
+    FontCache_ClearFonts();
     FontCacheFiles_Close();
 }
 
@@ -237,7 +237,7 @@ int32_t GameFontRenderer_GetFontMetrics(GameFontRenderer* renderer, void* font, 
     if (!record)
         return kInvalidArg;
 
-    const float lineHeight = GameFontRenderer_util_82BEB618(FontCache_GetFont(record->index));
+    const float lineHeight = FontCache_GetLineHeight(FontCache_GetFont(record->index));
     const float scaled = lineHeight * (record->size / lineHeight);
     metrics->lineHeight = std::ceil(scaled * 1.1f);
     metrics->unk10 = std::ceil(scaled);
@@ -263,23 +263,23 @@ int32_t GameFontRenderer_GetCharMetrics(GameFontRenderer* renderer, void* font, 
 
     const FontCacheKey key = MakeKey(cacheFont, character);
     const float scale = ScaleOf(record, key);
-    const FontCacheGlyph* const glyph = GameFontRenderer_util_82BEB1B0(renderer->fontCache, &key);
+    const FontCacheGlyph* const glyph = FontCache_FindGlyph(renderer->fontCache, &key);
     const FontCacheWidths widths = glyph && glyph->state != kGlyphMissing
                                        ? FontCacheWidths{glyph->a, glyph->b, glyph->c}
-                                       : GameFontRenderer_util_82BEB518(&key);
+                                       : FontCache_GetGlyphWidths(&key);
     const int32_t advance = widths.a + widths.b + widths.c;
     metrics->minX = std::floor(static_cast<float>(widths.a) * scale);
     metrics->minY = 0.0f;
     metrics->maxX = std::floor(static_cast<float>(std::max<int32_t>(widths.b, advance)) * scale);
-    metrics->maxY = std::ceil(GameFontRenderer_util_82BEB618(cacheFont) * scale);
+    metrics->maxY = std::ceil(FontCache_GetLineHeight(cacheFont) * scale);
     metrics->advance = std::floor(static_cast<float>(advance) * scale);
     if (!glyph)
-        GameFontRenderer_util_82BEC7B8(renderer->fontCache, key);
+        FontCache_RequestGlyph(renderer->fontCache, key);
     return 0;
 }
 
 // 0x822F47E8
-int32_t GameFontRenderer_Unknown8(GameFontRenderer* renderer, void* font, GameFontChar* characters, uint32_t count,
+int32_t GameFontRenderer_DrawCharacters(GameFontRenderer* renderer, void* font, GameFontChar* characters, uint32_t count,
                                   const D3DRect* rect, void* dc, const Matrix44* matrix)
 {
     if (!dc)
@@ -322,8 +322,8 @@ int32_t GameFontRenderer_Unknown8(GameFontRenderer* renderer, void* font, GameFo
             c.character = u' ';
         }
     }
-    GameFontRenderer_util_82BF2EA8(device, renderer->fontCache, cacheFont, 0.01f, kFontFilterWeights, scale, scale, scale2,
-                                   scale2, characters, count, matrix, &clip, &unk_821073DC, &unk_821073E0, 1);
+    FontCache_DrawCharacters(device, renderer->fontCache, cacheFont, 0.01f, kFontFilterWeights, scale, scale, scale2,
+                                   scale2, characters, count, matrix, &clip, &kFontColour, &kFontShadowColour, 1);
     D3DDevice_Release(device);
     return 0;
 }
@@ -374,7 +374,7 @@ int32_t GameFontRenderer_Precache(GameFontRenderer* renderer, const char* path)
     const FontCacheFont* const font = FontCache_GetFont(0);
     void* const file =
         CreateFileA(path, kGenericRead, kShareRead, nullptr, kOpenExisting, kRandomAccess, nullptr);
-    if (file == reinterpret_cast<void*>(intptr_t{-1}) && j_GetLastError())
+    if (file == reinterpret_cast<void*>(intptr_t{-1}) && XGetLastError())
         return 0;
 
     FontCache_CreatePools(GetFileSize(file, nullptr) / 2);
@@ -385,7 +385,7 @@ int32_t GameFontRenderer_Precache(GameFontRenderer* renderer, const char* path)
     {
         text[bytesRead / sizeof(char16_t)] = u'\0';
         if (bytesRead)
-            GameFontRenderer_Precache_helper(renderer->fontCache, text, font);
+            FontCache_RequestTextGlyphs(renderer->fontCache, text, font);
     }
     if (file)
         CloseHandle(file);
@@ -393,18 +393,18 @@ int32_t GameFontRenderer_Precache(GameFontRenderer* renderer, const char* path)
 }
 
 // 0x822E0B88
-void GameFontRenderer_Unknown8_helper(const Matrix44* matrix, const float* min, const float* max, const float* uvMax,
+void GameFontRenderer_DrawButtonQuad(const Matrix44* matrix, const float* min, const float* max, const float* uvMax,
                                       const float* uvMin, uint32_t colour, float offset, float aspect)
 {
     g_device->vertexDeclaration = g_position2ColourTextureDecl;
     g_device->dirtyStates |= 0x80000;
     D3DDevice_SetVertexShader(g_device, g_textureNormaliseVertexShader);
     D3DDevice_SetPixelShader(g_device, g_texturePixelShader);
-    GameFontRenderer_Unknown8_helper_822E94D8(matrix, min, max, uvMax, uvMin, colour, offset, aspect);
+    GameFontRenderer_DrawTexturedQuad(matrix, min, max, uvMax, uvMin, colour, offset, aspect);
 }
 
 // 0x822E94D8. The shader's constants bring pixels of a 1280 by 720 screen to clip space.
-void GameFontRenderer_Unknown8_helper_822E94D8(const Matrix44* matrix, const float* min, const float* max,
+void GameFontRenderer_DrawTexturedQuad(const Matrix44* matrix, const float* min, const float* max,
                                                const float* uvMax, const float* uvMin, uint32_t colour, float offset,
                                                float aspect)
 {
@@ -414,7 +414,7 @@ void GameFontRenderer_Unknown8_helper_822E94D8(const Matrix44* matrix, const flo
         // The game multiplies this by an identity world matrix first.
         const auto width = static_cast<float>(g_displaySettings.width);
         const auto height = static_cast<float>(g_displaySettings.height);
-        matrix = GameFontRenderer_Unknown8_helper_829FB670(&display, 0.0f, height, 0.0f, width, -100.0f, 100.0f);
+        matrix = Matrix44_OrthographicOffCentre(&display, 0.0f, height, 0.0f, width, -100.0f, 100.0f);
     }
     Matrix44 transposed;
     Matrix4_Transpose(&transposed.r[0].x, &matrix->r[0].x);
@@ -451,7 +451,7 @@ void GameFontRenderer_Unknown8_helper_822E94D8(const Matrix44* matrix, const flo
 }
 
 // 0x829FB670. An orthographic projection looking down -z.
-Matrix44* GameFontRenderer_Unknown8_helper_829FB670(Matrix44* out, float top, float bottom, float left, float right,
+Matrix44* Matrix44_OrthographicOffCentre(Matrix44* out, float top, float bottom, float left, float right,
                                                     float nearZ, float farZ)
 {
     const float inverseWidth = 1.0f / (right - left);

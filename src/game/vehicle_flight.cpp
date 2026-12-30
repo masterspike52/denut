@@ -120,9 +120,9 @@ Vec4 RotatedDir(const Matrix44* transform, const Vec4& v)
     return out;
 }
 
-VehicleSurface82160ACC* Surface(const VehicleFlight1064* flight, int32_t index)
+VehicleFlightSurface* Surface(const VehicleFlight* flight, int32_t index)
 {
-    return static_cast<VehicleSurface82160ACC**>(flight->surfaces.data)[index];
+    return static_cast<VehicleFlightSurface**>(flight->surfaces.data)[index];
 }
 
 InlineArray* ProbeList(RigidBodyProbe* probe, uint32_t which)
@@ -134,7 +134,7 @@ InlineArray* ProbeList(RigidBodyProbe* probe, uint32_t which)
 // ---- The flight ----
 
 // 0x825DE718
-VehicleFlight1064::VehicleFlight1064(Entity* vehicle)
+VehicleFlight::VehicleFlight(Entity* vehicle)
 {
     this->vehicle = vehicle;
     defaultForward = g_axisZ;
@@ -155,46 +155,46 @@ VehicleFlight1064::VehicleFlight1064(Entity* vehicle)
     pitchAxis = g_axisX;
     unk590 = g_axisY;
     unk5A0 = g_axisZ;
-    Class82003518_ResetState(this);
+    VehicleFlight_ResetState(this);
 }
 
 // 0x825DEB48
-VehicleFlight1064::~VehicleFlight1064()
+VehicleFlight::~VehicleFlight()
 {
-    Class82003518_FreeEntries(this);
+    VehicleFlight_FreeSurfaces(this);
     if (surfaces.capacityAndFlags >= 0)
         hkThreadMemory_deallocateChunk(t_havokThreadMemory, surfaces.data,
                                        (surfaces.capacityAndFlags & kHavokArrayCapacityMask) * 4, kArrayMemoryClass);
 }
 
 // 0x825DEBE8
-void VehicleFlight1064::vf1()
+void VehicleFlight::vf1()
 {
-    Class82003518_ResetState(this);
+    VehicleFlight_ResetState(this);
     if (!listener)
         listener = new VehicleFlightListener(vehicle->rigidBody, vehicle->flightExtraMass, this);
     if (listener)
-        Common_util_825F75C0(vehicle, listener);
+        Vehicle_AddProbeListener(vehicle, listener);
 }
 
 // 0x825DEC68
-void VehicleFlight1064::vf2(bool on)
+void VehicleFlight::vf2(bool on)
 {
     if (listener)
         listener->isEnabled = on;
 }
 
 // 0x825DEC80
-void VehicleFlight1064::vf3()
+void VehicleFlight::vf3()
 {
-    Common_util_8239F790(&windSound, true, 0);
+    AudioEmitter_Release(&windSound, true, 0);
     windPlays = 0;
     unk5CC = 0.0f;
     unk5D0 = 0.0f;
-    Class82003518_FreeEntries(this);
+    VehicleFlight_FreeSurfaces(this);
     if (listener)
     {
-        Common_util_825F7620(vehicle, listener);
+        Vehicle_RemoveProbeListener(vehicle, listener);
         delete listener;
         listener = nullptr;
     }
@@ -204,9 +204,9 @@ void VehicleFlight1064::vf3()
 }
 
 // 0x825DF310
-void VehicleFlight1064::vf10(int32_t id)
+void VehicleFlight::vf10(int32_t id)
 {
-    VehicleSurface82160ACC* const surface = Class82003518_FindEntryById(this, id, 0);
+    VehicleFlightSurface* const surface = VehicleFlight_FindSurface(this, id, 0);
     if (surface && surface->isEnabled)
     {
         surface->push = 0.0f;
@@ -216,7 +216,7 @@ void VehicleFlight1064::vf10(int32_t id)
 
 // 0x821EDE08. Flags the vehicle once wasFlying has held half a second, then plays the wind cue while a steered player
 // flies it, its speed, bank and pitch sliders sent when they move past 0.05.
-void VehicleFlight1064::vf5(float deltaTime)
+void VehicleFlight::vf5(float deltaTime)
 {
     int32_t active = wasFlying;
     if (active)
@@ -235,8 +235,8 @@ void VehicleFlight1064::vf5(float deltaTime)
     vehicle->isFlyingLevelFlipped = std::fabs(unbalancedTurn.z) > 1.0f;
 
     auto shouldPlay = [&]() {
-        const Entity* const rider = Common_util_82200AA0(vehicle);
-        if (!rider || (rider->entityKind != 2 && !Common_util_82206CB0(rider)) || !active || !flightKind)
+        const Entity* const rider = Vehicle_GetDriver(vehicle);
+        if (!rider || (rider->entityKind != 2 && !Entity_IsLocalHumanPlayer(rider)) || !active || !flightKind)
             return false;
         if (vehicle->disabledCount > 0)
             return false;
@@ -245,12 +245,12 @@ void VehicleFlight1064::vf5(float deltaTime)
             if ((*other)->disabledCount > 0)
                 return false;
         }
-        return Common_util_82201350(vehicle, false) != nullptr;
+        return Vehicle_GetDriverPad(vehicle, false) != nullptr;
     };
     if (!shouldPlay())
     {
         if (windPlays)
-            Common_util_8239F790(&windSound, true, 0);
+            AudioEmitter_Release(&windSound, true, 0);
         lastWindSpeed = 0.0f;
         windPlays = 0;
         unk5D0 = 0.0f;
@@ -260,16 +260,16 @@ void VehicleFlight1064::vf5(float deltaTime)
 
     if (!windPlays)
     {
-        Common_util_82261608(&vehicle->world->audioWorkspace, &windSound, &params.windCue, vehicle, 4, &vehicle->position, nullptr,
+        AudioEmitter_PlayCue(&vehicle->world->audioWorkspace, &windSound, &params.windCue, vehicle, 4, &vehicle->position, nullptr,
                              1.0f);
         windPlays = 1;
     }
-    Common_util_82204B98(&windSound, &vehicle->position);
+    AudioEmitter_SetPosition(&windSound, &vehicle->position);
     auto send = [this](float value, float* last, const char* slider) {
         if (value < *last - 0.05f || value > *last + 0.05f)
         {
             AudioEmitter_SetSliderValue(windSound.emitter, slider, value);
-            VehicleEngine_util(windSound.emitter, slider);
+            LevelScript_RecordCueSlider(windSound.emitter, slider);
             *last = value;
         }
     };
@@ -278,7 +278,7 @@ void VehicleFlight1064::vf5(float deltaTime)
     send(wind, &lastWindSpeed, "engine_wind_speed");
 
     float angles[3];
-    Common_util_82217FD0(vehicle, angles);
+    Entity_GetWorldAngles(vehicle, angles);
     const float roll = std::fabs(angles[2]);
     float bank = 0.0f;
     if (roll > 0.19634955f)
@@ -288,25 +288,25 @@ void VehicleFlight1064::vf5(float deltaTime)
     }
     send(bank, &lastBankAngle, "engine_prop_bankangle");
 
-    Common_util_82217FD0(vehicle, angles);
+    Entity_GetWorldAngles(vehicle, angles);
     const float pitch = Math_Remap(std::fabs(angles[0]), 1.5707964f, 0.0f, 90.0f, 0.0f);
     send(pitch, &lastPitchAngle, "engine_prop_pitchangle");
 }
 
 // 0x822562D0. Hands the steering entry's inputs to the mode, the stick turned to the camera by the rider, and eases
 // throttle toward throttleTarget.
-void VehicleFlight1064::vf6(float deltaTime)
+void VehicleFlight::vf6(float deltaTime)
 {
     constexpr Vec4 kAlongZ{0.0f, 0.0f, 1.0f, 0.0f}; // v71
     Entity* const vehicle = this->vehicle;
     bool ridden = vehicle->disabledCount > 0;
     for (Entity* const* rider = vehicle->attached; rider < vehicle->attachedEnd && !ridden; ++rider)
         ridden = (*rider)->disabledCount > 0;
-    const Entity_18E8_08* const steering = ridden ? nullptr : Common_util_82201350(vehicle, false);
-    const Entity_18E8_08* const other = ridden ? nullptr : Common_util_82201350(vehicle, true);
+    const VehicleDriverPad* const steering = ridden ? nullptr : Vehicle_GetDriverPad(vehicle, false);
+    const VehicleDriverPad* const other = ridden ? nullptr : Vehicle_GetDriverPad(vehicle, true);
 
-    throttleTarget = steering ? Common_util_825DC468(vehicle, steering, 1) - Common_util_825DC468(vehicle, steering, 0) : 0.0f;
-    brakeInput = steering ? Common_util_825DC468(vehicle, steering, 0) : 0.0f;
+    throttleTarget = steering ? Vehicle_GetTriggerInput(vehicle, steering, 1) - Vehicle_GetTriggerInput(vehicle, steering, 0) : 0.0f;
+    brakeInput = steering ? Vehicle_GetTriggerInput(vehicle, steering, 0) : 0.0f;
     if (activity == 0.0f)
     {
         throttle = 0.0f;
@@ -333,9 +333,9 @@ void VehicleFlight1064::vf6(float deltaTime)
     float second = 0.0f;
     if (steering)
     {
-        high = Common_util_825DC468(vehicle, steering, 1);
-        low = Common_util_825DC468(vehicle, steering, 0);
-        Common_util_825DC418(vehicle, steering, values);
+        high = Vehicle_GetTriggerInput(vehicle, steering, 1);
+        low = Vehicle_GetTriggerInput(vehicle, steering, 0);
+        Vehicle_GetStickInput(vehicle, steering, values);
         first = values[0];
         second = values[1];
         stick[0] = first;
@@ -345,10 +345,10 @@ void VehicleFlight1064::vf6(float deltaTime)
         Vector3_ToYaw(&values[0], Sandwich(vehicle->rotation, kAlongZ));
         message.angle = values[0] - 1.5707964f;
         message.inputs = stick;
-        reinterpret_cast<WorldEntityObject*>(Common_util_82200AA0(vehicle))->vf3(&message);
+        reinterpret_cast<WorldEntityObject*>(Vehicle_GetDriver(vehicle))->vf3(&message);
         ahead[1] = -1.0f;
         message.inputs = ahead;
-        reinterpret_cast<WorldEntityObject*>(Common_util_82200AA0(vehicle))->vf3(&message);
+        reinterpret_cast<WorldEntityObject*>(Vehicle_GetDriver(vehicle))->vf3(&message);
     }
 
     VehicleFlightMode* const mode = this->mode;
@@ -374,14 +374,14 @@ void VehicleFlight1064::vf6(float deltaTime)
 
 // 0x82249858. Refreshes the vehicle's flags and gravity, then flies in whichever mode has a surface it takes,
 // preferring mode unless it isn't a helicopter's and otherMode is.
-void VehicleFlight1064::vf8(float)
+void VehicleFlight::vf8(float)
 {
     const Entity* const vehicle = this->vehicle;
     isLocal = !g_isOnline || (vehicle->netObject ? NetObj_IsLocal(vehicle->netObject) : vehicle->isLocal != 0);
     const uint32_t flags = vehicle->vehicleState;
     isOffGround = !(flags & 0x40) && !(flags & 8);
     isInWater = flags & 1;
-    steeringIsOff = vehicle->hasGyroscopePower || Vehicle_util_822497B8(vehicle);
+    steeringIsOff = vehicle->hasGyroscopePower || Vehicle_IsDriverInputBlocked(vehicle);
     const Vec4 gravity = vehicle->world->gravity;
     this->gravity = gravity;
     gravityDirection = Scale(gravity, 1.0f / std::sqrt(Dot3(gravity, gravity)));
@@ -400,7 +400,7 @@ void VehicleFlight1064::vf8(float)
     auto takes = [this](VehicleFlightMode* mode) {
         for (int32_t i = 0; i < surfaces.size; ++i)
         {
-            VehicleSurface82160ACC* const surface = Surface(this, i);
+            VehicleFlightSurface* const surface = Surface(this, i);
             if (mode->vf7(surface) && surface->isEnabled)
                 return true;
         }
@@ -450,7 +450,7 @@ void VehicleFlight1064::vf8(float)
 
 // 0x825DED38. out is a turned by c, moved by d and placed on the vehicle; out2 is b's direction turned the same way
 // times a lift from throttle, which the surface for id takes as its push too.
-float VehicleFlight1064::vf9(int32_t id, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e,
+float VehicleFlight::vf9(int32_t id, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e,
                              int32_t f, int32_t g, float h, Vec4* out, Vec4* out2, Vec4* out3, Vec4* out4)
 {
     const Entity* const vehicle = this->vehicle;
@@ -495,21 +495,21 @@ float VehicleFlight1064::vf9(int32_t id, const Vec4* a, const Vec4* b, const Vec
     int32_t found = 0;
     if (!lacksWingFrame)
     {
-        VehicleSurface82160ACC* const entry = Class82003518_FindEntryById(this, id, 0);
+        VehicleFlightSurface* const entry = VehicleFlight_FindSurface(this, id, 0);
         if (entry)
         {
             found = entry->isUsed;
             // Both kinds keep a float at 0xA0: the wing's strength and the block's spanDirection.x.
             if (entry->vf2())
-                static_cast<VehicleSurface82003DA0*>(entry)->strength = length;
+                static_cast<VehicleThrustSurface*>(entry)->strength = length;
             else
-                static_cast<VehicleSurface82003CF8*>(entry)->spanDirection.x = length;
+                static_cast<VehicleWingSurface*>(entry)->spanDirection.x = length;
             if (found && mode && mode->vf22())
             {
-                const Entity* const rider = Common_util_82200AA0(vehicle);
-                if (isOffGround && rider && (rider->entityKind == 2 || Common_util_82206CB0(rider)))
+                const Entity* const rider = Vehicle_GetDriver(vehicle);
+                if (isOffGround && rider && (rider->entityKind == 2 || Entity_IsLocalHumanPlayer(rider)))
                 {
-                    const VehicleSurface82160ACC* const again = Class82003518_FindEntryById(this, id, 0);
+                    const VehicleFlightSurface* const again = VehicleFlight_FindSurface(this, id, 0);
                     const float lift = again ? again->liftShare : 0.0f;
                     value = length;
                     result = lift / length;
@@ -539,7 +539,7 @@ float VehicleFlight1064::vf9(int32_t id, const Vec4* a, const Vec4* b, const Vec
 }
 
 // 0x825DF4F8
-void Class82003518_ResetState(VehicleFlight1064* flight)
+void VehicleFlight_ResetState(VehicleFlight* flight)
 {
     flight->flightKind = 0;
     flight->listener = nullptr;
@@ -589,11 +589,11 @@ void Class82003518_ResetState(VehicleFlight1064* flight)
 }
 
 // 0x825DF680
-void Class82003518_FreeEntries(VehicleFlight1064* flight)
+void VehicleFlight_FreeSurfaces(VehicleFlight* flight)
 {
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
     {
-        if (VehicleSurface82160ACC* const surface = Surface(flight, i))
+        if (VehicleFlightSurface* const surface = Surface(flight, i))
             Mem_Free(surface);
     }
     HavokArray& array = flight->surfaces;
@@ -606,11 +606,11 @@ void Class82003518_FreeEntries(VehicleFlight1064* flight)
 }
 
 // 0x82272E40
-VehicleSurface82160ACC* Class82003518_FindEntryById(const VehicleFlight1064* flight, int32_t id, int32_t onlyVf12)
+VehicleFlightSurface* VehicleFlight_FindSurface(const VehicleFlight* flight, int32_t id, int32_t onlyVf12)
 {
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
     {
-        VehicleSurface82160ACC* const surface = Surface(flight, i);
+        VehicleFlightSurface* const surface = Surface(flight, i);
         if ((!onlyVf12 || surface->vf12()) && surface->blockId == id)
             return surface;
     }
@@ -618,7 +618,7 @@ VehicleSurface82160ACC* Class82003518_FindEntryById(const VehicleFlight1064* fli
 }
 
 // 0x825DF490
-int32_t VehicleFlightListener_util_825DF490(const VehicleFlight1064* flight)
+int32_t VehicleFlight_IsFlyingUnderControl(const VehicleFlight* flight)
 {
     return flight->listener && flight->mode->vf21() && flight->isFlying;
 }
@@ -637,7 +637,7 @@ int32_t VehicleFlightHeliMode::vf2(void*, const Matrix44*, int32_t)
 {
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
     {
-        VehicleSurface82160ACC* const surface = Surface(flight, i);
+        VehicleFlightSurface* const surface = Surface(flight, i);
         if (!surface->vf2())
             continue;
         const Vec4 turned = RotateLanes(flight->inverseFrameRotation, surface->facing, false);
@@ -661,13 +661,13 @@ int32_t VehicleFlightHeliMode::vf6(const Matrix44* transform, Vec4*, Vec4* b, Ve
 }
 
 // 0x825E0D20
-int32_t VehicleFlightHeliMode::vf7(VehicleSurface82160ACC* surface)
+int32_t VehicleFlightHeliMode::vf7(VehicleFlightSurface* surface)
 {
     return surface->vf2() && surface->isUsed;
 }
 
 // 0x825E0D78
-int32_t VehicleFlightHeliMode::vf8(VehicleSurface82160ACC* surface)
+int32_t VehicleFlightHeliMode::vf8(VehicleFlightSurface* surface)
 {
     return surface->vf2();
 }
@@ -693,7 +693,7 @@ void VehicleFlightHeliMode::vf9(float* a, float* b, float* c, float* d, float* e
 // gives the turn there in *a, else cameraStickX or nothing; 2 when *a and *b are set.
 int32_t VehicleFlightHeliMode::vf10(void*, float* a, float* b, float deltaTime)
 {
-    VehicleFlight1064* const flight = this->flight;
+    VehicleFlight* const flight = this->flight;
     const Entity* const vehicle = flight->vehicle;
     const float dead = isHovering ? 0.1f : 0.01f;
     const bool twisting = cameraStickX < -dead || cameraStickX > dead;
@@ -903,13 +903,13 @@ void VehicleFlightHeliMode::vf25(void*, const Matrix44*, RigidBodyProbe* probe, 
         Vec4 point;
         Vec4 impulse;
         uint32_t flags = 0;
-        if (!list || !Common_util_8234C330(i, &id, &length, &point, &impulse, &flags, list))
+        if (!list || !ProbeImpulse_GetFromList(i, &id, &length, &point, &impulse, &flags, list))
             break;
         const Vec4 along = Scale(axis, Dot3(impulse, axis));
         impulse = Add(Scale(Sub(impulse, along), keep), along);
         list = ProbeList(probe, 1);
         if (list)
-            FnTable82004F20_util(i, id, &point, &impulse, flags, list);
+            ProbeImpulse_SetInList(i, id, &point, &impulse, flags, list);
     }
 }
 
@@ -917,7 +917,7 @@ void VehicleFlightHeliMode::vf25(void*, const Matrix44*, RigidBodyProbe* probe, 
 // against a while hovering, else eased by the wing spread and capped by the vehicle's speeds. Surfaces take its share.
 void VehicleFlightHeliMode::vf26(void* body, Vec4* a, Vec4*, Vec4*, Vec4* d, Vec4*, Vec4*, float deltaTime)
 {
-    VehicleFlight1064* const flight = this->flight;
+    VehicleFlight* const flight = this->flight;
     const float spread = throttleInput - brakeInput;
     const float mass = flight->listener->mass;
     const float lift = d->y;
@@ -1038,13 +1038,13 @@ void VehicleFlightHeliMode::vf26(void* body, Vec4* a, Vec4*, Vec4*, Vec4* d, Vec
         if (size > 0.0f)
         {
             const Vec4 direction = Scale(*d, 1.0f / size);
-            *d = Scale(*d, Common_util_8224A180(body, &direction, limitA, limitB));
+            *d = Scale(*d, RigidBody_GetTopSpeedFade(body, &direction, limitA, limitB));
         }
     }
 
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
     {
-        VehicleSurface82160ACC* const surface = Surface(flight, i);
+        VehicleFlightSurface* const surface = Surface(flight, i);
         if (surface->vf2() && surface->isUsed)
             surface->liftShare = surface->push * share;
     }
@@ -1057,11 +1057,11 @@ void VehicleFlightHeliMode::vf26(void* body, Vec4* a, Vec4*, Vec4*, Vec4* d, Vec
 // wingsDisagree when another disagrees; then, with that set, keeps only wings meeting the air fast enough.
 int32_t VehicleFlightPlaneMode::vf2(void* body, const Matrix44* transform, int32_t takesRotation)
 {
-    VehicleFlight1064* const flight = this->flight;
+    VehicleFlight* const flight = this->flight;
     flight->wingsDisagree = 0;
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
     {
-        VehicleSurface82160ACC* const surface = Surface(flight, i);
+        VehicleFlightSurface* const surface = Surface(flight, i);
         if (!surface->vf2())
             surface->isUsed = 0;
     }
@@ -1072,10 +1072,10 @@ int32_t VehicleFlightPlaneMode::vf2(void* body, const Matrix44* transform, int32
     Vec4 side = kZero;
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
     {
-        VehicleSurface82160ACC* const base = Surface(flight, i);
+        VehicleFlightSurface* const base = Surface(flight, i);
         if (base->vf2() || !base->isEnabled)
             continue;
-        auto* const surface = static_cast<VehicleSurface82003CF8*>(base);
+        auto* const surface = static_cast<VehicleWingSurface*>(base);
         if (std::fabs(surface->liftDirection.y) > 0.9f)
         {
             if (!found)
@@ -1105,10 +1105,10 @@ int32_t VehicleFlightPlaneMode::vf2(void* body, const Matrix44* transform, int32
         bool second = false;
         for (int32_t i = 0; i < flight->surfaces.size; ++i)
         {
-            VehicleSurface82160ACC* const base = Surface(flight, i);
+            VehicleFlightSurface* const base = Surface(flight, i);
             if (base->vf2() || !base->isEnabled || !base->isUsed)
                 continue;
-            auto* const surface = static_cast<VehicleSurface82003CF8*>(base);
+            auto* const surface = static_cast<VehicleWingSurface*>(base);
             const Matrix44& m = *transform;
             const Vec4 point = Add(Add(Add(Scale(m.r[0], surface->position.x), Scale(m.r[1], surface->position.y)),
                                        Scale(m.r[2], surface->position.z)),
@@ -1144,7 +1144,7 @@ int32_t VehicleFlightPlaneMode::vf2(void* body, const Matrix44* transform, int32
     if (takesRotation)
     {
         // Reads before the table when no turn matches (-1).
-        const Vec4& rotation = kBlockTurns[FnTable82004F20_util_82367C40(forward, side)];
+        const Vec4& rotation = kBlockTurns[BlockTurn_FindByAxes(forward, side)];
         flight->frameRotation = rotation;
         flight->inverseFrameRotation = Vec4{-rotation.x, -rotation.y, -rotation.z, rotation.w};
     }
@@ -1164,13 +1164,13 @@ int32_t VehicleFlightPlaneMode::vf5()
 }
 
 // 0x821D5390
-int32_t VehicleFlightPlaneMode::vf7(VehicleSurface82160ACC* surface)
+int32_t VehicleFlightPlaneMode::vf7(VehicleFlightSurface* surface)
 {
     return !surface->vf2() && surface->isUsed;
 }
 
 // 0x825E3870
-int32_t VehicleFlightPlaneMode::vf8(VehicleSurface82160ACC* surface)
+int32_t VehicleFlightPlaneMode::vf8(VehicleFlightSurface* surface)
 {
     return !surface->vf2();
 }
@@ -1269,7 +1269,7 @@ float VehicleFlightPlaneMode::vf24(void* body, float deltaTime)
 {
     if (!hasControl)
         return params[7];
-    VehicleFlight1064* const flight = this->flight;
+    VehicleFlight* const flight = this->flight;
     if (flight->wingsDisagree)
         return params[6];
     if (flight->isOffGround && !flight->isInWater)
@@ -1289,7 +1289,7 @@ float VehicleFlightPlaneMode::vf24(void* body, float deltaTime)
 // keep and the rest by params[2]; list 2's pushes across worldUp go into a and are taken off the list.
 void VehicleFlightPlaneMode::vf25(void* body, const Matrix44* transform, RigidBodyProbe* probe, Vec4* a, Vec4*)
 {
-    VehicleFlight1064* const flight = this->flight;
+    VehicleFlight* const flight = this->flight;
     float keep;
     if (flight->isInWater)
         keep = params[1];
@@ -1308,7 +1308,7 @@ void VehicleFlightPlaneMode::vf25(void* body, const Matrix44* transform, RigidBo
     for (int32_t i = 0;; ++i)
     {
         InlineArray* list = ProbeList(probe, 1);
-        if (!list || !Common_util_8234C330(i, &id, &length, &point, &impulse, &flags, list))
+        if (!list || !ProbeImpulse_GetFromList(i, &id, &length, &point, &impulse, &flags, list))
             break;
         point = transform->r[3];
         const float against = -Dot3(impulse, axis);
@@ -1317,7 +1317,7 @@ void VehicleFlightPlaneMode::vf25(void* body, const Matrix44* transform, RigidBo
         impulse = Scale(Add(Scale(Sub(impulse, part), params[2]), Scale(part, keep)), scale);
         list = ProbeList(probe, 1);
         if (list)
-            FnTable82004F20_util(i, id, &point, &impulse, flags, list);
+            ProbeImpulse_SetInList(i, id, &point, &impulse, flags, list);
     }
 
     InlineArray* list = ProbeList(probe, 2);
@@ -1328,7 +1328,7 @@ void VehicleFlightPlaneMode::vf25(void* body, const Matrix44* transform, RigidBo
         --index;
         list = ProbeList(probe, 2);
         if (list)
-            Common_util_8234C330(index, &id, &length, &point, &impulse, &flags, list);
+            ProbeImpulse_GetFromList(index, &id, &length, &point, &impulse, &flags, list);
         const float across = std::fabs(Dot3(impulse, axis));
         if (across > 0.0f)
             *a = Add(*a, Scale(axis, (flight->isOffGround ? params[4] : params[3]) * across));
@@ -1342,7 +1342,7 @@ void VehicleFlightPlaneMode::vf25(void* body, const Matrix44* transform, RigidBo
 // through liftLimit and lastLift; with wingsDisagree set it only drops e's small x and z.
 void VehicleFlightPlaneMode::vf26(void* body, Vec4* a, Vec4* b, Vec4*, Vec4*, Vec4* e, Vec4*, float deltaTime)
 {
-    VehicleFlight1064* const flight = this->flight;
+    VehicleFlight* const flight = this->flight;
     if (!flight->isOffGround && pitchStick < 0.2f && !flight->wingsDisagree)
     {
         *e = kZero;
@@ -1440,7 +1440,7 @@ float VehicleFlightPlaneMode::vf28(RigidBodyProbe* probe, const Vec4* direction)
 // ---- The controller ----
 
 // 0x825DF7A0
-VehicleFlightListener::VehicleFlightListener(void* body, float extraMass, VehicleFlight1064* flight) : flight(flight)
+VehicleFlightListener::VehicleFlightListener(void* body, float extraMass, VehicleFlight* flight) : flight(flight)
 {
     if (!body)
         return;
@@ -1449,7 +1449,7 @@ VehicleFlightListener::VehicleFlightListener(void* body, float extraMass, Vehicl
         return;
     void* const motion = HavokEntity_Motion(body);
     Matrix44 inertia;
-    HavokMotion_Vf5(motion, &inertia);
+    HavokMotion_GetInertiaLocal(motion, &inertia);
     inertiaX = inertia.r[0].x;
     inertiaY = inertia.r[1].y;
     inertiaZ = inertia.r[2].z;
@@ -1461,17 +1461,17 @@ void VehicleFlightListener::vf0(void* body, const Matrix44* transform, RigidBody
 {
     if (!isEnabled)
         return;
-    VehicleFlightListener_vf0_helper(this, probe);
-    VehicleFlightListener_vf0_helper_825DFCD8(this, body, transform, probe, deltaTime);
+    VehicleFlightListener_TakeSurfacePushes(this, probe);
+    VehicleFlightListener_StepFlight(this, body, transform, probe, deltaTime);
 }
 
 // 0x825DF900. Sums each surface's pushes from the probe's list 2 into its pushDirection and push, taking them off it.
-void VehicleFlightListener_vf0_helper(VehicleFlightListener* controller, RigidBodyProbe* probe)
+void VehicleFlightListener_TakeSurfacePushes(VehicleFlightListener* controller, RigidBodyProbe* probe)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
     {
-        VehicleSurface82160ACC* const surface = Surface(flight, i);
+        VehicleFlightSurface* const surface = Surface(flight, i);
         if (surface->takesProbePushes && surface->isEnabled)
         {
             surface->push = 0.0f;
@@ -1490,8 +1490,8 @@ void VehicleFlightListener_vf0_helper(VehicleFlightListener* controller, RigidBo
         Vec4 impulse{};
         uint32_t flags;
         if (InlineArray* const entries = ProbeList(probe, 2))
-            Common_util_8234C330(index, &id, &length, &point, &impulse, &flags, entries);
-        VehicleSurface82160ACC* const surface = Class82003518_FindEntryById(flight, id, 1);
+            ProbeImpulse_GetFromList(index, &id, &length, &point, &impulse, &flags, entries);
+        VehicleFlightSurface* const surface = VehicleFlight_FindSurface(flight, id, 1);
         if (!surface)
             continue;
         const Vec4 direction = Scale(impulse, 1.0f / length);
@@ -1518,12 +1518,12 @@ void VehicleFlightListener_vf0_helper(VehicleFlightListener* controller, RigidBo
 }
 
 // 0x825DFB60. Pushes each block surface along its summed push, a tenth as hard while the flight's isInWater is set.
-void VehicleFlightListener_vf0_helper_825DFB60(VehicleFlightListener* controller, const Matrix44* transform, RigidBodyProbe* probe)
+void VehicleFlightListener_ApplySurfacePushes(VehicleFlightListener* controller, const Matrix44* transform, RigidBodyProbe* probe)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
     {
-        VehicleSurface82160ACC* const surface = Surface(flight, i);
+        VehicleFlightSurface* const surface = Surface(flight, i);
         if (!surface->vf12() || surface->isUsed || flight->mode->vf22())
             continue;
         Vec4 point;
@@ -1531,15 +1531,15 @@ void VehicleFlightListener_vf0_helper_825DFB60(VehicleFlightListener* controller
         const float scale = flight->isInWater ? 0.1f : 1.0f;
         const Vec4 impulse = Scale(surface->pushDirection, surface->push * scale);
         if (InlineArray* const list = ProbeList(probe, 2))
-            SphereBodyProbe_util(list, surface->blockId, &point, &impulse, 0);
+            ProbeImpulse_AddToList(list, surface->blockId, &point, &impulse, 0);
     }
 }
 
 // 0x825DFCD8
-void VehicleFlightListener_vf0_helper_825DFCD8(VehicleFlightListener* controller, void* body, const Matrix44* transform,
+void VehicleFlightListener_StepFlight(VehicleFlightListener* controller, void* body, const Matrix44* transform,
                                        RigidBodyProbe* probe, float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     if (flight->mode)
         flight->mode->vf2(body, transform, 0);
     if (flight->otherMode)
@@ -1551,12 +1551,12 @@ void VehicleFlightListener_vf0_helper_825DFCD8(VehicleFlightListener* controller
         return;
     }
     flight->isGliding = flight->isInWater ? 0 : flight->mode->vf5();
-    VehicleFlightListener_vf0_helper_825E0090(controller, body, transform, deltaTime);
-    VehicleFlightListener_vf0_helper_825DFB60(controller, transform, probe);
-    VehicleFlightListener_vf0_helper_825E0818(controller, &flight->worldForward, &flight->worldUp, &flight->worldRight);
-    VehicleFlightListener_vf0_helper_825E20A0(controller, deltaTime);
-    VehicleFlightListener_vf0_helper_825E2250(controller, body, transform, probe, deltaTime);
-    const int32_t flying = VehicleFlightListener_vf0_helper_825E2DA0(controller, body, deltaTime);
+    VehicleFlightListener_UpdateAxes(controller, body, transform, deltaTime);
+    VehicleFlightListener_ApplySurfacePushes(controller, transform, probe);
+    VehicleFlightListener_UpdateAngles(controller, &flight->worldForward, &flight->worldUp, &flight->worldRight);
+    VehicleFlightListener_SumThrust(controller, deltaTime);
+    VehicleFlightListener_UpdateWingAndRotorPush(controller, body, transform, probe, deltaTime);
+    const int32_t flying = VehicleFlightListener_UpdateLiftToWeight(controller, body, deltaTime);
     if (flying)
     {
         if (!flight->isFlying)
@@ -1593,9 +1593,9 @@ void VehicleFlightListener_vf0_helper_825DFCD8(VehicleFlightListener* controller
     }
     else
     {
-        VehicleFlightListener_vf0_helper_825E4890(controller, body, transform, probe, deltaTime);
+        VehicleFlightListener_UpdateTurns(controller, body, transform, probe, deltaTime);
     }
-    VehicleFlightListener_vf0_helper_825E1EF8(controller, body, probe, deltaTime);
+    VehicleFlightListener_ApplyFlightPushes(controller, body, probe, deltaTime);
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
         Surface(flight, i)->vf13();
     flight->modeForward = *flight->mode->vf4();
@@ -1603,10 +1603,10 @@ void VehicleFlightListener_vf0_helper_825DFCD8(VehicleFlightListener* controller
 
 // 0x825E0090. Works out the flight's axes from its surfaces: localForward to localRight turned by inverseFrameRotation,
 // worldForward to worldRight in the world.
-void VehicleFlightListener_vf0_helper_825E0090(VehicleFlightListener* controller, void* body, const Matrix44* transform,
+void VehicleFlightListener_UpdateAxes(VehicleFlightListener* controller, void* body, const Matrix44* transform,
                                        float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     float most = 0.0f;
     float best = 0.0f;
     float bestSoFar = 0.0f;
@@ -1690,9 +1690,9 @@ void VehicleFlightListener_vf0_helper_825E0090(VehicleFlightListener* controller
 }
 
 // 0x825E0818. a to c are the flight's worldForward, worldUp and worldRight; sets the angles pitch to heading.
-void VehicleFlightListener_vf0_helper_825E0818(VehicleFlightListener* controller, const Vec4* a, const Vec4* b, const Vec4* c)
+void VehicleFlightListener_UpdateAngles(VehicleFlightListener* controller, const Vec4* a, const Vec4* b, const Vec4* c)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     const Vec4& up = flight->localUp;
     const float facing = Dot3(*a, up);
     if (facing > 0.98f)
@@ -1733,40 +1733,40 @@ void VehicleFlightListener_vf0_helper_825E0818(VehicleFlightListener* controller
 }
 
 // 0x825E1EF8
-void VehicleFlightListener_vf0_helper_825E1EF8(VehicleFlightListener* controller, void* body, RigidBodyProbe* probe, float deltaTime)
+void VehicleFlightListener_ApplyFlightPushes(VehicleFlightListener* controller, void* body, RigidBodyProbe* probe, float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     Vec4 a{};
     Vec4 b{};
     Vec4 c{};
     if (flight->isFlying)
     {
-        VehicleFlightListener_vf0_helper_825E2FA0(controller, body, probe, &a, &b, &c, deltaTime);
+        VehicleFlightListener_SteerMomentum(controller, body, probe, &a, &b, &c, deltaTime);
         flight->mode->vf26(body, &a, &b, &c, &flight->rotorPush, &flight->wingPush, &flight->rotorDirection, deltaTime);
         if (flight->mode->vf27())
         {
             const Vec4 push = c;
-            VehicleFlightListener_vf0_helper_825E3358(controller, probe, &push, flight->mode->vf22(), deltaTime);
+            VehicleFlightListener_DampSidewaysMomentum(controller, probe, &push, flight->mode->vf22(), deltaTime);
         }
     }
     const float perSecond = 1.0f / deltaTime;
     const Vec4 linear = Scale(flight->wingPush, perSecond);
     const Vec4 angular = Scale(flight->rotorPush, perSecond);
-    VehicleFlightListener_util(probe, 2, -1, &linear);
-    VehicleFlightListener_util(probe, 2, -1, &angular);
+    RigidBodyProbe_AddLinearImpulse(probe, 2, -1, &linear);
+    RigidBodyProbe_AddLinearImpulse(probe, 2, -1, &angular);
 }
 
 // 0x825E20A0. Adds up the surfaces' pushes: forwardThrust those along worldForward, thrust and rotorThrust their vf11.
-void VehicleFlightListener_vf0_helper_825E20A0(VehicleFlightListener* controller, float deltaTime)
+void VehicleFlightListener_SumThrust(VehicleFlightListener* controller, float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     flight->thrust = 0.0f;
     flight->rotorThrust = 0.0f;
     flight->forwardThrust = 0.0f;
     flight->thrustImpulse = kZero;
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
     {
-        VehicleSurface82160ACC* const surface = Surface(flight, i);
+        VehicleFlightSurface* const surface = Surface(flight, i);
         Vec4 direction = surface->pushDirection;
         const float length = surface->push;
         if (surface->isUsed || !surface->isEnabled)
@@ -1784,10 +1784,10 @@ void VehicleFlightListener_vf0_helper_825E20A0(VehicleFlightListener* controller
 }
 
 // 0x825E2250. The mode's pushes for the step into wingPush and rotorPush, then the surfaces' turn into rotorDirection.
-void VehicleFlightListener_vf0_helper_825E2250(VehicleFlightListener* controller, void* body, const Matrix44* transform,
+void VehicleFlightListener_UpdateWingAndRotorPush(VehicleFlightListener* controller, void* body, const Matrix44* transform,
                                        RigidBodyProbe* probe, float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     flight->wingPush = kZero;
     flight->rotorPush = kZero;
     flight->rotorDirection = kZero;
@@ -1795,7 +1795,7 @@ void VehicleFlightListener_vf0_helper_825E2250(VehicleFlightListener* controller
     flight->mode->vf25(body, transform, probe, &flight->wingPush, &flight->rotorPush);
     flight->wingPush = Scale(flight->wingPush, deltaTime);
     flight->rotorPush = Scale(flight->rotorPush, deltaTime);
-    VehicleFlightListener_vf0_helper_825E2460(controller, body, deltaTime);
+    VehicleFlightListener_StepSurfacesAndBalance(controller, body, deltaTime);
     if (flight->mode->vf22())
     {
         const float mass = hkpRigidBody_getMass(HavokEntity_Motion(body));
@@ -1812,13 +1812,13 @@ void VehicleFlightListener_vf0_helper_825E2250(VehicleFlightListener* controller
 }
 
 // 0x825E2DA0. Whether the flight flies this step: its pushes against the weight, with a surface that took one in.
-int32_t VehicleFlightListener_vf0_helper_825E2DA0(VehicleFlightListener* controller, void* body, float deltaTime)
+int32_t VehicleFlightListener_UpdateLiftToWeight(VehicleFlightListener* controller, void* body, float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     int32_t i = 0;
     for (; i < flight->surfaces.size; ++i)
     {
-        const VehicleSurface82160ACC* const surface = Surface(flight, i);
+        const VehicleFlightSurface* const surface = Surface(flight, i);
         if (surface->isUsed && !surface->givesNoPush)
             break;
     }
@@ -1846,10 +1846,10 @@ int32_t VehicleFlightListener_vf0_helper_825E2DA0(VehicleFlightListener* control
 
 // 0x825E2FA0. a is the body's momentum, b and c what the mode's vf26 steers from; pushes the body toward the
 // momentum along modeForward, then holds it up while most of the push is along worldForward.
-void VehicleFlightListener_vf0_helper_825E2FA0(VehicleFlightListener* controller, void* body, RigidBodyProbe* probe, Vec4* a,
+void VehicleFlightListener_SteerMomentum(VehicleFlightListener* controller, void* body, RigidBodyProbe* probe, Vec4* a,
                                        Vec4* b, Vec4* c, float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     Vec4 velocity = HavokRigidBody_LinearVelocity(body);
     velocity.w = 0.0f;
     float along = 0.0001f;
@@ -1875,7 +1875,7 @@ void VehicleFlightListener_vf0_helper_825E2FA0(VehicleFlightListener* controller
     *b = Add(steerAcross, steerDown);
     const Vec4 target = Add(Add(rest, blended), steerAcross);
     const Vec4 impulse = Scale(Sub(target, *a), 1.0f / deltaTime);
-    VehicleFlightListener_util(probe, 2, -1, &impulse);
+    RigidBodyProbe_AddLinearImpulse(probe, 2, -1, &impulse);
 
     const float hold = flight->params.climbSpeed * flight->worldForward.y;
     if (flight->mode->vf22() || flight->worldForward.y <= 0.1f || flight->thrust <= 0.1f ||
@@ -1892,41 +1892,41 @@ void VehicleFlightListener_vf0_helper_825E2FA0(VehicleFlightListener* controller
         if (lift > 0.1f)
         {
             const Vec4 up{0.0f, lift, 0.0f, 0.0f};
-            VehicleFlightListener_util(probe, 2, -1, &up);
+            RigidBodyProbe_AddLinearImpulse(probe, 2, -1, &up);
         }
     }
 }
 
 // 0x825E3358. Pushes the body toward push, less the step's pushes; with levelOnly set, not up or down.
-void VehicleFlightListener_vf0_helper_825E3358(VehicleFlightListener* controller, RigidBodyProbe* probe, const Vec4* push,
+void VehicleFlightListener_DampSidewaysMomentum(VehicleFlightListener* controller, RigidBodyProbe* probe, const Vec4* push,
                                        int32_t levelOnly, float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     const float scale = flight->params.tuning[0] * deltaTime;
     const Vec4 lift{0.0f, flight->thrustImpulse.y, 0.0f, 0.0f};
     Vec4 v = Scale(Sub(Sub(Sub(*push, flight->wingPush), flight->rotorPush), lift), -scale);
     if (levelOnly)
         v.y = 0.0f;
     const Vec4 impulse = Scale(v, 1.0f / deltaTime);
-    VehicleFlightListener_util(probe, 2, -1, &impulse);
+    RigidBodyProbe_AddLinearImpulse(probe, 2, -1, &impulse);
 }
 
 // 0x825E2460. Steps the surfaces and takes in their pushes, then the turn (unbalancedTurn) from surfaces facing each
 // axis that no surface on the other side balances.
-void VehicleFlightListener_vf0_helper_825E2460(VehicleFlightListener* controller, void* body, float deltaTime)
+void VehicleFlightListener_StepSurfacesAndBalance(VehicleFlightListener* controller, void* body, float deltaTime)
 {
     // unk_82E2DB40, filled once from unk_82105E60 to unk_82105E80, and unk_82DA32F8.
     static constexpr Vec4 kAxes[3] = {{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}};
     static constexpr int32_t kAcross[3][3] = {{0, 1, 1}, {1, 0, 0}, {0, 0, 0}};
     constexpr int32_t kMost = 32;
 
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     VehicleFlightMode* const mode = flight->mode;
     const float step = deltaTime * 10.0f;
     flight->pushScale += Clamp(mode->vf24(body, deltaTime) - flight->pushScale, -step, step);
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
     {
-        VehicleSurface82160ACC* const surface = Surface(flight, i);
+        VehicleFlightSurface* const surface = Surface(flight, i);
         if (!surface->isEnabled)
             continue;
         surface->vf8(flight->pushScale, deltaTime);
@@ -1937,7 +1937,7 @@ void VehicleFlightListener_vf0_helper_825E2460(VehicleFlightListener* controller
     flight->unbalancedTurn = kZero;
     flight->isUnbalanced = 0;
     const float spread = flight->mode->throttleInput - flight->mode->brakeInput;
-    auto scaled = [&](VehicleSurface82160ACC* surface, float value) {
+    auto scaled = [&](VehicleFlightSurface* surface, float value) {
         if (surface->vf2() && flight->mode->vf22() && surface->isUsed)
             return value * spread;
         return value;
@@ -1949,7 +1949,7 @@ void VehicleFlightListener_vf0_helper_825E2460(VehicleFlightListener* controller
         int32_t idle[kMost] = {};
         for (int32_t i = 0; i < flight->surfaces.size && i < kMost; ++i)
         {
-            VehicleSurface82160ACC* const surface = Surface(flight, i);
+            VehicleFlightSurface* const surface = Surface(flight, i);
             if (std::fabs(Dot3(surface->pushAxis, kAxes[axis])) <= 0.9f || !surface->isEnabled)
                 continue;
             if (!surface->vf2() && (flight->mode->vf22() || !Surface(flight, i)->isUsed))
@@ -1970,7 +1970,7 @@ void VehicleFlightListener_vf0_helper_825E2460(VehicleFlightListener* controller
             {
                 if (axis == j || !kAcross[axis][j] || paired[i * 3 + j])
                     continue;
-                VehicleSurface82160ACC* const surface = Surface(flight, i);
+                VehicleFlightSurface* const surface = Surface(flight, i);
                 const float side = (&surface->centredPosition.x)[j];
                 if (std::fabs(side) < 0.6f)
                     continue;
@@ -1978,7 +1978,7 @@ void VehicleFlightListener_vf0_helper_825E2460(VehicleFlightListener* controller
                 {
                     if (k == i || !marked(k) || paired[k * 3 + j])
                         continue;
-                    VehicleSurface82160ACC* const other = Surface(flight, k);
+                    VehicleFlightSurface* const other = Surface(flight, k);
                     const float otherSide = (&other->centredPosition.x)[j];
                     if (std::fabs(otherSide) < 0.6f || surface->vf2() != other->vf2())
                         continue;
@@ -2025,10 +2025,10 @@ void VehicleFlightListener_vf0_helper_825E2460(VehicleFlightListener* controller
 
 // 0x825E4890. Gathers the surfaces' turn inputs, scales them by the mass into the mode's vf9 ranges and turns the
 // body by them: through 825E5898 while the controller flies, else straight through the probe while isFlying is set.
-void VehicleFlightListener_vf0_helper_825E4890(VehicleFlightListener* controller, void* body, const Matrix44* transform,
+void VehicleFlightListener_UpdateTurns(VehicleFlightListener* controller, void* body, const Matrix44* transform,
                                        RigidBodyProbe* probe, float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     float sa = 0.0f;
     float sb = 0.0f;
     float sc = 0.0f;
@@ -2038,7 +2038,7 @@ void VehicleFlightListener_vf0_helper_825E4890(VehicleFlightListener* controller
     {
         if (!flight->mode->vf8(Surface(flight, i)))
             continue;
-        VehicleSurface82160ACC* const surface = Surface(flight, i);
+        VehicleFlightSurface* const surface = Surface(flight, i);
         if (surface->vf6() && surface->isEnabled)
             surface->vf7(body, controller, transform, &sa, &sb, &sc, &sd, &se);
     }
@@ -2056,7 +2056,7 @@ void VehicleFlightListener_vf0_helper_825E4890(VehicleFlightListener* controller
     float minA = 0.0f, minB = 0.0f, minC = 0.0f, d = 0.0f, minE = 0.0f;
     float maxA = 0.0f, maxB = 0.0f, maxC = 0.0f, unused = 0.0f, maxE = 0.0f, k = 0.0f;
     flight->mode->vf9(&minA, &minB, &minC, &d, &minE, &maxA, &maxB, &maxC, &unused, &maxE, &k);
-    if (!VehicleFlightListener_util_825DF490(flight))
+    if (!VehicleFlight_IsFlyingUnderControl(flight))
     {
         k = 0.0f;
         turnX = 0.0f;
@@ -2069,7 +2069,7 @@ void VehicleFlightListener_vf0_helper_825E4890(VehicleFlightListener* controller
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;
-    if (flight->hasForward || VehicleFlightListener_util_825DF490(flight))
+    if (flight->hasForward || VehicleFlight_IsFlyingUnderControl(flight))
     {
         const float inverse = 1.0f / controller->mass;
         a = Clamp(inverse * sa, minA, maxA);
@@ -2077,32 +2077,32 @@ void VehicleFlightListener_vf0_helper_825E4890(VehicleFlightListener* controller
         float c = Clamp(inverse * sc, minC, maxC);
         const float e = Clamp(inverse * se, minE, maxE);
         flight->mode->vf18(&c, b);
-        z = VehicleFlightListener_vf0_helper_825E4D78(controller, b, turnZ, deltaTime);
-        x = VehicleFlightListener_vf0_helper_825E4FD8(controller, a, d, turnX, deltaTime);
-        y = VehicleFlightListener_vf0_helper_825E5378(controller, k, c, e, turnY, deltaTime);
+        z = VehicleFlightListener_UpdateRollTurn(controller, b, turnZ, deltaTime);
+        x = VehicleFlightListener_UpdatePitchTurn(controller, a, d, turnX, deltaTime);
+        y = VehicleFlightListener_UpdateYawTurn(controller, k, c, e, turnY, deltaTime);
     }
 
     for (int32_t i = 0; i < flight->surfaces.size; ++i)
         Surface(flight, i)->vf10(controller, x - turnX, a, z - turnZ, b);
 
-    if (VehicleFlightListener_util_825DF490(flight))
+    if (VehicleFlight_IsFlyingUnderControl(flight))
     {
-        VehicleFlightListener_vf0_helper_825E5898(controller, body, transform, probe, deltaTime);
+        VehicleFlightListener_ApplyTurnImpulse(controller, body, transform, probe, deltaTime);
     }
     else if (flight->isFlying)
     {
         const Vec4 spin{controller->inertiaX * x * -0.3f, controller->inertiaY * y * -0.3f, controller->inertiaZ * z * 0.3f,
                         0.0f};
         const Vec4 impulse = RotatedDir(transform, RotateLanes(flight->frameRotation, Scale(spin, deltaTime), false));
-        VehicleFlightListener_util_8234C4F8(probe, -1, &impulse);
+        RigidBodyProbe_AddAngularImpulse(probe, -1, &impulse);
     }
 }
 
 // 0x825E4D78. The turn from b toward the mode's vf10 angle (or its rollStick) plus torque; while the controller
 // flies, turnState[5] takes it in and decays by the mode's vf14.
-float VehicleFlightListener_vf0_helper_825E4D78(VehicleFlightListener* controller, float b, float torque, float deltaTime)
+float VehicleFlightListener_UpdateRollTurn(VehicleFlightListener* controller, float b, float torque, float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     const VehicleFlightParams& params = flight->params;
     flight->turnState[1] = flight->mode->vf12();
     if (b < 0.001f && std::fabs(torque) < 0.001f)
@@ -2110,7 +2110,7 @@ float VehicleFlightListener_vf0_helper_825E4D78(VehicleFlightListener* controlle
 
     float target = 0.0f;
     float limit = 0.1f;
-    if (VehicleFlightListener_util_825DF490(flight) && std::fabs(torque) <= 0.1f)
+    if (VehicleFlight_IsFlyingUnderControl(flight) && std::fabs(torque) <= 0.1f)
     {
         flight->rollControlKind = flight->mode->vf10(nullptr, &target, &limit, deltaTime);
     }
@@ -2141,7 +2141,7 @@ float VehicleFlightListener_vf0_helper_825E4D78(VehicleFlightListener* controlle
     }
     result += torque;
 
-    if (VehicleFlightListener_util_825DF490(flight))
+    if (VehicleFlight_IsFlyingUnderControl(flight))
     {
         flight->turnState[5] += result * deltaTime;
         float decay = flight->mode->vf14() * deltaTime;
@@ -2154,9 +2154,9 @@ float VehicleFlightListener_vf0_helper_825E4D78(VehicleFlightListener* controlle
 
 // 0x825E4FD8. The turn from a toward the mode's vf11 angle (or its pitchStick, eased through turnState[7] and scaled
 // by c) into turnState[4]; while the controller flies, that also takes torque and decays by the mode's pitchDecay.
-float VehicleFlightListener_vf0_helper_825E4FD8(VehicleFlightListener* controller, float a, float c, float torque, float deltaTime)
+float VehicleFlightListener_UpdatePitchTurn(VehicleFlightListener* controller, float a, float c, float torque, float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     const VehicleFlightParams& params = flight->params;
     flight->turnState[2] = flight->mode->vf13();
     if (a < 0.001f && std::fabs(torque) < 0.001f && c < 0.001f)
@@ -2164,7 +2164,7 @@ float VehicleFlightListener_vf0_helper_825E4FD8(VehicleFlightListener* controlle
 
     float target = 0.0f;
     float limit = 0.1f;
-    if (VehicleFlightListener_util_825DF490(flight) && std::fabs(torque) <= 0.01f)
+    if (VehicleFlight_IsFlyingUnderControl(flight) && std::fabs(torque) <= 0.01f)
     {
         flight->pitchControlKind = flight->mode->vf11(nullptr, &target, &limit, deltaTime);
     }
@@ -2214,7 +2214,7 @@ float VehicleFlightListener_vf0_helper_825E4FD8(VehicleFlightListener* controlle
         flight->turnState[8] = flight->turnState[4];
     }
 
-    if (VehicleFlightListener_util_825DF490(flight))
+    if (VehicleFlight_IsFlyingUnderControl(flight))
     {
         flight->turnState[4] += torque * deltaTime;
         float decay = flight->mode->pitchDecay * deltaTime;
@@ -2227,10 +2227,10 @@ float VehicleFlightListener_vf0_helper_825E4FD8(VehicleFlightListener* controlle
 
 // 0x825E5378. Gives the mode's vf15 rate times c; while the controller flies, sets turnState[3] from k and roll (mode
 // vf16) or toward the mode's vf17 heading, then adds the rate and decays it by the mode's yawDecay.
-float VehicleFlightListener_vf0_helper_825E5378(VehicleFlightListener* controller, float k, float c, float e, float torque,
+float VehicleFlightListener_UpdateYawTurn(VehicleFlightListener* controller, float k, float c, float e, float torque,
                                         float deltaTime)
 {
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     const VehicleFlightParams& params = flight->params;
     if (k < 0.001f && c < 0.001f && std::fabs(torque) < 0.001f && e < 0.001f)
         return 0.0f;
@@ -2240,7 +2240,7 @@ float VehicleFlightListener_vf0_helper_825E5378(VehicleFlightListener* controlle
     float result = 0.0f;
     if (flight->mode->vf15(&rate) && c > 0.001f)
         result = rate * c;
-    if (!VehicleFlightListener_util_825DF490(flight))
+    if (!VehicleFlight_IsFlyingUnderControl(flight))
         return result;
 
     const int32_t steered = flight->mode->vf16();
@@ -2337,11 +2337,11 @@ float VehicleFlightListener_vf0_helper_825E5378(VehicleFlightListener* controlle
 
 // 0x825E5898. Damps the spin the body has beyond the last step's turns, then turns it by turnState[5] about
 // localForward, turnState[4] about the heading's axis and turnState[3] about localUp, as an impulse through the probe.
-void VehicleFlightListener_vf0_helper_825E5898(VehicleFlightListener* controller, void* body, const Matrix44* transform,
+void VehicleFlightListener_ApplyTurnImpulse(VehicleFlightListener* controller, void* body, const Matrix44* transform,
                                        RigidBodyProbe* probe, float deltaTime)
 {
     static constexpr Vec4 kNegX{-1.0f, 0.0f, 0.0f, 0.0f}; // unk_82E1B990, from unk_821689C0
-    VehicleFlight1064* const flight = controller->flight;
+    VehicleFlight* const flight = controller->flight;
     const Vec4 angular = HavokRigidBody_AngularVelocity(body);
     Vec4 spin = Sub(Sub(Sub(angular, flight->lastPitchSpin), flight->lastRollSpin), flight->lastYawSpin);
     Vec4 turn = kZero;
@@ -2378,20 +2378,20 @@ void VehicleFlightListener_vf0_helper_825E5898(VehicleFlightListener* controller
     {
         const Vec4 change = Sub(total, angular);
         Matrix44 inertia{};
-        HavokMotion_Vf6(HavokEntity_Motion(body), &inertia);
+        HavokMotion_GetInertiaWorld(HavokEntity_Motion(body), &inertia);
         Vec4 impulse;
-        hkVector4_setRotatedDir_8291BCF0(&impulse, &inertia, &change);
+        hkVector4_setMulMatrix3(&impulse, &inertia, &change);
         const float size = Length3(impulse);
         if (size > 13000.0f)
             impulse = Scale(Scale(impulse, 1.0f / size), 13000.0f);
-        VehicleFlightListener_util_8234C4F8(probe, -1, &impulse);
+        RigidBodyProbe_AddAngularImpulse(probe, -1, &impulse);
     }
 }
 
 // ---- Shared helpers ----
 
 // 0x825DC558
-float Entity_1060::vf9(int32_t, const Vec4*, const Vec4*, const Vec4*, const Vec4*, int32_t, int32_t, int32_t, float,
+float VehicleController::vf9(int32_t, const Vec4*, const Vec4*, const Vec4*, const Vec4*, int32_t, int32_t, int32_t, float,
                        Vec4*, Vec4* out2, Vec4* out3, Vec4* out4)
 {
     *out2 = kZero;
@@ -2401,7 +2401,7 @@ float Entity_1060::vf9(int32_t, const Vec4*, const Vec4*, const Vec4*, const Vec
 }
 
 // 0x8234C330
-int32_t Common_util_8234C330(int32_t index, int32_t* id, float* length, Vec4* point, Vec4* impulse, uint32_t* flags,
+int32_t ProbeImpulse_GetFromList(int32_t index, int32_t* id, float* length, Vec4* point, Vec4* impulse, uint32_t* flags,
                              InlineArray* list)
 {
     if (index < 0 || index >= list->count)
@@ -2416,7 +2416,7 @@ int32_t Common_util_8234C330(int32_t index, int32_t* id, float* length, Vec4* po
 }
 
 // 0x8234C3A8
-void FnTable82004F20_util(int32_t index, int32_t id, const Vec4* point, const Vec4* impulse, uint32_t flags,
+void ProbeImpulse_SetInList(int32_t index, int32_t id, const Vec4* point, const Vec4* impulse, uint32_t flags,
                           InlineArray* list)
 {
     if (index < 0 || index >= list->count)
@@ -2430,7 +2430,7 @@ void FnTable82004F20_util(int32_t index, int32_t id, const Vec4* point, const Ve
 }
 
 // 0x8224A180
-float Common_util_8224A180(void* body, const Vec4* direction, float a, float b)
+float RigidBody_GetTopSpeedFade(void* body, const Vec4* direction, float a, float b)
 {
     const Vec4 velocity = HavokRigidBody_LinearVelocity(body);
     const float speed = direction ? Dot3(velocity, *direction) : Length3(velocity);
@@ -2440,7 +2440,7 @@ float Common_util_8224A180(void* body, const Vec4* direction, float a, float b)
 }
 
 // 0x825DC468
-float Common_util_825DC468(const Entity* vehicle, const Entity_18E8_08* entry, int32_t which)
+float Vehicle_GetTriggerInput(const Entity* vehicle, const VehicleDriverPad* entry, int32_t which)
 {
     const WorldLevel* const level = vehicle->world->level;
     uint8_t flag;
@@ -2485,16 +2485,16 @@ float CountScale_Get(const Entity* entity, int32_t isLocal)
 }
 
 // 0x822497B8. Whether the first rider's held, hurt or off its seat, or the vehicle's disabledCount is up.
-int32_t Vehicle_util_822497B8(const Entity* vehicle)
+int32_t Vehicle_IsDriverInputBlocked(const Entity* vehicle)
 {
-    const Entity_18E8* entry = vehicle->riderPads;
+    const VehicleRiderPad* entry = vehicle->riderPads;
     while (entry && !entry->isDriver)
         entry = entry->next;
     if (!entry)
         return 0;
     const Entity* const rider = entry->rider;
-    const EntityAC8* const mind = rider->body;
-    if (mind->noInputThisStep || mind->noInputCount || mind->noInputTime > 0.0f || !Common_util_822012A8(rider))
+    const ActorBody* const mind = rider->body;
+    if (mind->noInputThisStep || mind->noInputCount || mind->noInputTime > 0.0f || !Entity_IsGroupReleased(rider))
         return 1;
     return vehicle->disabledCount > 0;
 }

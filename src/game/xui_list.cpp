@@ -141,8 +141,8 @@ int32_t XuiClassList::HandleMessage(XuiMessage* message)
         const int32_t count = vf12();
         if (count > 0)
         {
-            Common_util_823B2130(this, count);
-            Common_util_82570CA0(object, 0);
+            XuiClassList_InsertItemsAtTop(this, count);
+            XuiList_SetCurrentItem(object, 0);
         }
         return 0;
     }
@@ -151,7 +151,7 @@ int32_t XuiClassList::HandleMessage(XuiMessage* message)
         vf3();
         const int32_t count = ItemCount(this);
         if (count > 0)
-            Common_util_823B1758(object, 0, count);
+            XuiList_DeleteItems(object, 0, count);
         return 0;
     }
     case kItemText:
@@ -226,7 +226,7 @@ int32_t XuiClassList::HandleMessage(XuiMessage* message)
         if (notify->kind == kNotifySelectionChanged)
         {
             if (notify->source == object)
-                return XuiClassList_vf1_helper(this, static_cast<const int32_t*>(notify->payload), &message->isHandled);
+                return XuiClassList_OnSelectionChanged(this, static_cast<const int32_t*>(notify->payload), &message->isHandled);
             message->isHandled = 1;
             return 0;
         }
@@ -235,7 +235,7 @@ int32_t XuiClassList::HandleMessage(XuiMessage* message)
     switch (id)
     {
     case kSetCurrentItem:
-        return XuiClassList_vf1_helper_823B2580(this, static_cast<const int32_t*>(message->payload),
+        return XuiClassList_OnSetCurrentItem(this, static_cast<const int32_t*>(message->payload),
                                                  &message->isHandled);
     case kMessage2011:
         vf17(*static_cast<const int32_t*>(message->payload));
@@ -377,7 +377,7 @@ void XuiClassList::vf21(void*) {}
 void XuiClassList::vf22(void*) {}
 
 // 0x821EED78. The new current item, then the old; slot 14 gets the items with their indices.
-int32_t XuiClassList_vf1_helper(XuiClassList* list, const int32_t* data, int32_t* handled)
+int32_t XuiClassList_OnSelectionChanged(XuiClassList* list, const int32_t* data, int32_t* handled)
 {
     if (list->isInserting || list->blocksInput || data[0] == kNoItem || data[1] == kNoItem || ItemCount(list) <= 0)
     {
@@ -399,7 +399,7 @@ int32_t XuiClassList_UpdateItemImages(XuiClassList* list, XuiMessage* message)
         for (int32_t i = 0; i < count; ++i)
         {
             GameListItem* const item = list->Item(i);
-            if (XuiSend_XM_2009(list->object, i))
+            if (XuiList_GetItemControl(list->object, i))
             {
                 if (!item->isFilled)
                     item->isFilled = list->vf10(i, item);
@@ -429,7 +429,7 @@ int32_t XuiClassList_InsertItems(XuiClassList* list, const int32_t* data)
         item.isEnabled = 1;
         std::memcpy(Array_InsertAt(&list->listItems, static_cast<uint32_t>(index)), &item, sizeof(item));
     }
-    Common_util_82570CA0(list->object, ItemCount(list) > 0 ? 0 : kNoItem);
+    XuiList_SetCurrentItem(list->object, ItemCount(list) > 0 ? 0 : kNoItem);
     return 0;
 }
 
@@ -454,13 +454,13 @@ int32_t XuiClassList_DeleteItems(XuiClassList* list, const int32_t* data)
         Array_RemoveElement(list->listItems, item);
     }
     if (ItemCount(list) == 0)
-        Common_util_82570CA0(list->object, kNoItem);
+        XuiList_SetCurrentItem(list->object, kNoItem);
     return 0;
 }
 
 // 0x823B2580. Blocks the change while blocksInput is set, the list's disabled or its scene isn't set up; otherwise
 // tells slot 15. Past the top of the parents it leaves the message untaken.
-int32_t XuiClassList_vf1_helper_823B2580(XuiClassList* list, const int32_t* data, int32_t* handled)
+int32_t XuiClassList_OnSetCurrentItem(XuiClassList* list, const int32_t* data, int32_t* handled)
 {
     void* const owner = OwnerElement(list->object);
     if (!owner)
@@ -480,18 +480,18 @@ int32_t XuiClassList_vf1_helper_823B2580(XuiClassList* list, const int32_t* data
 }
 
 // 0x823B2038
-GameListItem* Class82156DB0_util_823B2038(XuiClassList* list)
+GameListItem* XuiClassList_GetShownCurrentItem(XuiClassList* list)
 {
     void* control = nullptr;
-    const int32_t index = Common_util_823B1600(list->object, &control);
-    if (index == kNoItem || !XuiHandleIsValid(control) || !XuiElementIsShown_82A25F30(control))
+    const int32_t index = XuiList_GetCurrentItemAndControl(list->object, &control);
+    if (index == kNoItem || !XuiHandleIsValid(control) || !XuiElementGetShowState(control))
         return nullptr;
     return list->Item(index);
 }
 
 // 0x823B2178. Given the new current item, then the old: makes the first enabled one from the new on current, or else
 // scrolls a line that way and keeps the old. Spins forever when the two are the same and that item's disabled.
-int32_t Common_util_823B2178(XuiClassList* list, const int32_t* data)
+int32_t XuiClassList_MoveToEnabledItem(XuiClassList* list, const int32_t* data)
 {
     if (!data || list->isMovingCurrent)
         return 1;
@@ -506,25 +506,25 @@ int32_t Common_util_823B2178(XuiClassList* list, const int32_t* data)
         GameListItem* const item = list->Item(index);
         if (!item->isFilled)
             item->isFilled = list->vf10(index, item);
-        if (XuiSend_XM_2024(list->object, index))
+        if (XuiList_IsItemEnabled(list->object, index))
         {
             found = 1;
-            if (!XuiList_util_82A30148(list->object, index))
+            if (!XuiList_IsItemInView(list->object, index))
             {
-                const int32_t top = MatchSearch_util_82570D48(list->object);
-                const int32_t shown = static_cast<int32_t>(XuiSend_XM_2012_82A2FBE8(list->object));
+                const int32_t top = XuiList_GetTopItem(list->object);
+                const int32_t shown = static_cast<int32_t>(XuiList_GetInViewCount(list->object));
                 const int32_t offset = step <= 0 ? index - top : index - (shown + top - 1);
-                XuiList_util(list->object, offset + top);
+                XuiList_SetTopItem(list->object, offset + top);
             }
-            Common_util_82570CA0(list->object, index);
+            XuiList_SetCurrentItem(list->object, index);
             list->isMovingCurrent = 0;
             return found;
         }
     }
 
-    const int32_t top = MatchSearch_util_82570D48(list->object);
-    int32_t last = static_cast<int32_t>(Common_util_823B1660(list->object)) -
-                   static_cast<int32_t>(XuiSend_XM_2012_82A2FBE8(list->object));
+    const int32_t top = XuiList_GetTopItem(list->object);
+    int32_t last = static_cast<int32_t>(XuiList_GetItemCount(list->object)) -
+                   static_cast<int32_t>(XuiList_GetInViewCount(list->object));
     int32_t scroll = 0;
     if (step <= 0)
     {
@@ -536,48 +536,48 @@ int32_t Common_util_823B2178(XuiClassList* list, const int32_t* data)
             last = top + 1;
         scroll = last;
     }
-    XuiList_util(list->object, scroll);
-    if (XuiSend_XM_2024(list->object, data[1]))
-        Common_util_82570CA0(list->object, data[1]);
+    XuiList_SetTopItem(list->object, scroll);
+    if (XuiList_IsItemEnabled(list->object, data[1]))
+        XuiList_SetCurrentItem(list->object, data[1]);
     list->isMovingCurrent = 0;
     return found;
 }
 
 // 0x823B1538
-void Common_util_helper_823B1538(XuiMessage* message, int32_t* data, int32_t index)
+void XuiMessage_InitSetCurrentItem(XuiMessage* message, int32_t* data, int32_t index)
 {
-    XuiObject_XuiMessage_82A661E0(message, kSetCurrentItem);
+    XuiMessage_Init(message, kSetCurrentItem);
     XuiObject_XuiMessageSetData(message, data, sizeof(*data));
     *data = index;
 }
 
 // 0x823B1588
-void MatchSearch_util_helper(XuiMessage* message, int32_t* data)
+void XuiMessage_InitGetTopItem(XuiMessage* message, int32_t* data)
 {
-    XuiObject_XuiMessage_82A661E0(message, kTopItem);
+    XuiMessage_Init(message, kTopItem);
     XuiObject_XuiMessageSetData(message, data, sizeof(*data));
 }
 
 // 0x823B15C0
-void Class8214D590_util_helper(XuiMessage* message, int32_t* data, int32_t index, int32_t enabled)
+void XuiMessage_InitSetItemEnabled(XuiMessage* message, int32_t* data, int32_t index, int32_t enabled)
 {
-    XuiObject_XuiMessage_82A661E0(message, kSetItemEnabled);
+    XuiMessage_Init(message, kSetItemEnabled);
     XuiObject_XuiMessageSetData(message, data, 2 * sizeof(*data));
     data[0] = index;
     data[1] = enabled;
 }
 
 // 0x823B17A0
-int32_t Class8214D590_util(void* list, int32_t index, int32_t enabled)
+int32_t XuiList_SetItemEnabled(void* list, int32_t index, int32_t enabled)
 {
     XuiMessage message{};
     int32_t data[4] = {};
-    Class8214D590_util_helper(&message, data, index, enabled);
+    XuiMessage_InitSetItemEnabled(&message, data, index, enabled);
     return XuiSendMessage(list, &message);
 }
 
 // 0x825CD220. Gives the same count as HandleMessage does.
-int32_t XuiClassList_vf1_wrapper(XuiClassList* list, XuiMessage* message)
+int32_t XuiClassList_HandleMessageAndCount(XuiClassList* list, XuiMessage* message)
 {
     if (message->id == kItemCount)
     {
@@ -593,20 +593,20 @@ int32_t XuiClassList_vf1_wrapper(XuiClassList* list, XuiMessage* message)
 }
 
 // 0x823B2730
-void Common_util_823B2730(GameListItem* item, int32_t enabled)
+void ListItem_SetEnabled(GameListItem* item, int32_t enabled)
 {
     item->isEnabled = enabled;
     void* const list = item->list->object;
-    if (XuiList_util_82A30148(list, item->index))
-        XuiSend_XM_CONTROL_SET_ENABLE(XuiSend_XM_2009(list, item->index), enabled);
+    if (XuiList_IsItemInView(list, item->index))
+        XuiSend_XM_CONTROL_SET_ENABLE(XuiList_GetItemControl(list, item->index), enabled);
 }
 
 // 0x823B1600
-int32_t Common_util_823B1600(void* list, void** control)
+int32_t XuiList_GetCurrentItemAndControl(void* list, void** control)
 {
     XuiMessage message{};
     XuiCurrentItemData data{};
-    XuiMsgInit_XM_2007_825D0EF0(&message, &data);
+    XuiMessage_InitGetCurrentItem(&message, &data);
     XuiSendMessage(list, &message);
     if (control)
         *control = data.control;
@@ -614,63 +614,63 @@ int32_t Common_util_823B1600(void* list, void** control)
 }
 
 // 0x82570D48
-int32_t MatchSearch_util_82570D48(void* list)
+int32_t XuiList_GetTopItem(void* list)
 {
     XuiMessage message{};
     int32_t data = 0;
-    MatchSearch_util_helper(&message, &data);
+    XuiMessage_InitGetTopItem(&message, &data);
     return XuiSendMessage(list, &message) < 0 ? kNoItem : data;
 }
 
 // 0x82570CA0
-int32_t Common_util_82570CA0(void* list, int32_t index)
+int32_t XuiList_SetCurrentItem(void* list, int32_t index)
 {
     XuiMessage message{};
     int32_t data = 0;
-    Common_util_helper_823B1538(&message, &data, index);
+    XuiMessage_InitSetCurrentItem(&message, &data, index);
     return XuiSendMessage(list, &message);
 }
 
 // 0x82570DF8
-int32_t Common_util_82570DF8(void* list, int32_t index)
+int32_t XuiList_SetCurrentItemInView(void* list, int32_t index)
 {
-    const int32_t result = Common_util_82570CA0(list, index);
+    const int32_t result = XuiList_SetCurrentItem(list, index);
     if (result < 0 || XuiList_IsItemVisible(list, index))
         return result;
-    return XuiList_util(list, index);
+    return XuiList_SetTopItem(list, index);
 }
 
 // 0x823B1758
-int32_t Common_util_823B1758(void* list, int32_t index, int32_t count)
+int32_t XuiList_DeleteItems(void* list, int32_t index, int32_t count)
 {
     XuiMessage message{};
     uint32_t data[4] = {};
-    XuiMsgInit_XM_2014(&message, data, index, count);
+    XuiMessage_InitDeleteItems(&message, data, index, count);
     return XuiSendMessage(list, &message);
 }
 
 // 0x823B1660
-uint32_t Common_util_823B1660(void* list)
+uint32_t XuiList_GetItemCount(void* list)
 {
     XuiMessage message{};
     int32_t data[2] = {};
-    XuiMsgInit_XM_2012_82A2F3E0(&message, data, 0);
+    XuiMessage_InitCountItems(&message, data, 0);
     if (XuiSendMessage(list, &message) < 0)
         return 0;
     return data[1] < 0 ? 0 : static_cast<uint32_t>(data[1]);
 }
 
 // 0x823B2130
-int32_t Common_util_823B2130(XuiClassList* list, int32_t count)
+int32_t XuiClassList_InsertItemsAtTop(XuiClassList* list, int32_t count)
 {
     list->isInserting = 1;
-    const int32_t result = XuiCommonList_util(list->object, 0, count);
+    const int32_t result = XuiList_InsertItems(list->object, 0, count);
     list->isInserting = 0;
     return result;
 }
 
 // 0x823B20A8
-void GaragePartsDisplay_util_helper_823B20A8(XuiClassList* list)
+void XuiClassList_ResetItems(XuiClassList* list)
 {
     const int32_t count = ItemCount(list);
     for (int32_t i = 0; i < count; ++i)
@@ -848,7 +848,7 @@ void ListItem_ShowDlcIcon(void* const* control, bool show)
 }
 
 // 0x8256F9C8. Both shapes fade from the RGBA colour to it at half brightness, at the alpha's share of their opacity.
-void UsesStr_new_bg(void* const* control, uint32_t colour, float alpha)
+void ListItem_SetBackgroundColour(void* const* control, uint32_t colour, float alpha)
 {
     constexpr int32_t kLinear = 2;
     const float scale[2] = {0.2f, 1.0f};
@@ -861,11 +861,11 @@ void UsesStr_new_bg(void* const* control, uint32_t colour, float alpha)
     XuiElementGetChildById(visual, u"new_bg", &shape);
     uint32_t a = static_cast<uint32_t>(static_cast<int64_t>(alpha * 128.0f)) << 24;
     XuiGradientStop stops[2] = {{bright | a, 0.0f}, {dim | a, 1.0f}};
-    ReplaySaving_util_82A27270(shape, kLinear, 0, stops, 2, 0.0f, scale, offset);
+    XuiFigure_SetFill(shape, kLinear, 0, stops, 2, 0.0f, scale, offset);
     XuiElementGetChildById(visual, u"new_bg_hl", &shape);
     stops[0].colour = bright | static_cast<uint32_t>(static_cast<int64_t>(alpha * 255.0f)) << 24;
     stops[1].colour = dim | static_cast<uint32_t>(static_cast<int64_t>(alpha * 196.0f)) << 24;
-    ReplaySaving_util_82A27270(shape, kLinear, 0, stops, 2, 0.0f, scale, offset);
+    XuiFigure_SetFill(shape, kLinear, 0, stops, 2, 0.0f, scale, offset);
 }
 
 void* g_xuiClassListClass;     // 0x82E0BC34

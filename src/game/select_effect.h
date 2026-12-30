@@ -29,7 +29,7 @@ struct OutlinedBlock
 // A body the effect outlines: an entity's movingParts entry, or an entity with a body and a bone of its own.
 struct OutlinedBody
 {
-    Entity_758* bodyEntry; // 0x00
+    MovingPart* bodyEntry; // 0x00
     Vec4 boxMin;           // 0x10, the body's box, set by vf5
     Vec4 boxMax;           // 0x20
     Entity* entity;        // 0x30, read while bodyEntry is null
@@ -121,18 +121,18 @@ public:
 
 // vf2 for outlinedBlocks's: a silhouette and an outline per colour, combined into silhouetteTexture and
 // blocksOutlineTexture.
-void SelectEffect_vf2_helper(SelectEffect* effect, const RenderFrameMessage* message, int32_t slot); // 0x8249C350
+void SelectEffect_DrawBlockOutlines(SelectEffect* effect, const RenderFrameMessage* message, int32_t slot); // 0x8249C350
 // Makes the silhouette's outline in dest, 512 or 352 square, the latter from four box blurs in the large buffer at the
 // offset; with tint it's coloured.
-void SelectEffect_shared(D3DDevice* device, D3DTexture* source, D3DTexture* dest, uint32_t offset, bool big,
+void SelectEffect_MakeOutline(D3DDevice* device, D3DTexture* source, D3DTexture* dest, uint32_t offset, bool big,
                           bool tint, bool narrow, const Vec4& colour); // 0x8249CDA0
 // Turns the depth drawn into the source to a silhouette in dest.
-void SelectEffect_shared_8249D3C8(D3DDevice* device, D3DTexture* source, D3DTexture* dest); // 0x8249D3C8
+void SelectEffect_MakeSilhouette(D3DDevice* device, D3DTexture* source, D3DTexture* dest); // 0x8249D3C8
 // Adds another silhouette to silhouetteTexture and its outline to the effect's.
-void SelectEffect_shared_8249D658(SelectEffect* effect, D3DDevice* device, D3DTexture* source, D3DTexture* outline,
+void SelectEffect_AddOutline(SelectEffect* effect, D3DDevice* device, D3DTexture* source, D3DTexture* outline,
                                    bool big, const Vec4& colour); // 0x8249D658
 // Draws shownVehicle's models tinted into a texture, then that over the frame.
-void SelectEffect_vf4_helper(SelectEffect* effect, const RenderFrameMessage* message, int32_t slot,
+void SelectEffect_DrawShownVehicle(SelectEffect* effect, const RenderFrameMessage* message, int32_t slot,
                               D3DTexture* depth); // 0x8249DA30
 void SelectEffect_DrawQuad(D3DDevice* device, const Vec4* frame); // 0x8249DEB8
 void SelectEffect_DrawRotatedUVQuad(const SelectEffect* effect, D3DDevice* device, int32_t slot,
@@ -141,17 +141,17 @@ void SelectEffect_DrawFullscreenTriangle(D3DDevice* device); // 0x8249E388
 void SelectEffect_BoxBlurPass(D3DDevice* device, uint32_t size, D3DTexture* source, D3DTexture* dest,
                                bool narrow);                      // 0x8249E440
 // The middle and radius around the body's box and each entity that's given.
-void SelectEffect_vf1_helper(Vec4* middle, float* radius, const Entity* entity, const OutlinedBody* body,
+void SelectEffect_GetCombinedSphere(Vec4* middle, float* radius, const Entity* entity, const OutlinedBody* body,
                               const Entity* entity2, const Entity* entity3); // 0x8249E570
 // Grows the sphere around the entity's when there's one already, else sets it to that.
-void SelectEffect_vf1_helper_8249E670(Vec4* middle, float* radius, const Entity* entity, bool grow); // 0x8249E670
+void SelectEffect_AddEntityToSphere(Vec4* middle, float* radius, const Entity* entity, bool grow); // 0x8249E670
 // Four vertices of a position, a texcoord and the place on screen.
-void SelectEffect_vf4_helper_8249E890(float* vertices, const DrawContext* context, const Vec4* frame); // 0x8249E890
-void SelectEffect_vf4_helper_8249EB68(const DrawContext* context, const Vec4* frame, float angle);     // 0x8249EB68
-void SelectEffect_vf1_helper_824A07C0(const InlineArray* blocks, Vec4* middle, float* radius);         // 0x824A07C0
+void SelectEffect_FillWaterVertices(float* vertices, const DrawContext* context, const Vec4* frame); // 0x8249E890
+void SelectEffect_DrawWaterOutlineQuad(const DrawContext* context, const Vec4* frame, float angle);     // 0x8249EB68
+void SelectEffect_GetBlocksSphere(const InlineArray* blocks, Vec4* middle, float* radius);         // 0x824A07C0
 // Fills the entry from the body's model; false when it has none or its entity isn't in a world.
-bool SelectEffect_vf1_helper_824A0BE8(ModelDrawEntry* entry, const OutlinedBody* body); // 0x824A0BE8
+bool SelectEffect_FillBodyEntry(ModelDrawEntry* entry, const OutlinedBody* body); // 0x824A0BE8
 // Empties the blocks into the entries colour by colour and returns how many there are.
-int32_t SelectEffect_vf1_helper_824A0CE8(ModelDrawEntry* entries, InlineArray* blocks, int32_t* starts,
+int32_t SelectEffect_GatherBlockModels(ModelDrawEntry* entries, InlineArray* blocks, int32_t* starts,
                                           int32_t* counts, uint32_t* colours, int32_t* flags,
                                           int32_t viewport); // 0x824A0CE8

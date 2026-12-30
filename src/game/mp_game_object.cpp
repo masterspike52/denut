@@ -56,30 +56,30 @@ StatsUpload* StartUpload(LevelGameObject* game, int32_t value, const Profile* pl
 {
     void* const block = Mem_Alloc(sizeof(StatsUpload));
     StatsUpload* const upload =
-        block ? ReplaySaving_util_826C5948(static_cast<StatsUpload*>(block),
-                                           party->session ? &party->session->handle : nullptr, Mem_Alloc_thunk, j_Mem_Free)
+        block ? StatsUpload_Init(static_cast<StatsUpload*>(block),
+                                           party->session ? &party->session->handle : nullptr, Mem_DefaultAlloc, Mem_DefaultFree)
               : nullptr;
     game->statsUploads[value] = upload;
     const uint64_t xuid = player->xuid;
     // The Xbox goes on through a null upload when the allocation fails.
-    ReplaySaving_util_826C5C30(upload);
+    StatsUpload_FreeEntries(upload);
     upload->entries = static_cast<StatsWriteEntry*>(upload->allocate(sizeof(StatsWriteEntry)));
     *upload->entries = {};
     upload->entryCount = 1;
     upload->xuid = xuid;
-    ReplaySaving_util_826C5AE8(upload, kSkillWriteView, 2);
+    StatsUpload_ReserveProperties(upload, kSkillWriteView, 2);
     return upload;
 }
 
 // Inlined on the Xbox: whether every machine has the local side at 3 and the score fields.
 bool ScoresSent(LevelGameObject* game)
 {
-    bool sent = UsesStr_dlc_upsell_dialog_helper_823D74C8(game, 3);
+    bool sent = LevelGameObject_AreLinksAtLoadState(game, 3);
     LevelGameNetFields* const fields = LevelGameFields(game);
     for (NetField& score : fields->playerResults)
-        sent = sent && Common_util_82679718(&score);
+        sent = sent && NetField_HasReachedAll(&score);
     for (NetField& score : fields->teamResults)
-        sent = sent && Common_util_82679718(&score);
+        sent = sent && NetField_HasReachedAll(&score);
     return sent;
 }
 
@@ -99,7 +99,7 @@ void ShowDlcUpsell(LevelGameObject* game)
         else
         {
             LiveChallengeChoice challenge;
-            Group824AD130_824C1728(&challenge, &fields->gameType);
+            NetField_GetChallengeChoice(&challenge, &fields->gameType);
             show = !challenge.isRandom;
         }
     }
@@ -108,15 +108,15 @@ void ShowDlcUpsell(LevelGameObject* game)
     CurrentLiveChallenge* const info = Multiplayer_Get();
     if (!g_session.hasFirstPlayer || !info || g_loadedDlcCount > 0 || !info->isDlc)
         return;
-    if (Common_util_823D5520()->state != 1)
+    if (Multiplayer_GetPlayTimer()->state != 1)
         return;
-    const uint64_t now = WorldHook4_util_823D5610(Common_util_823D5520());
+    const uint64_t now = PausableTimer_GetElapsed(Multiplayer_GetPlayTimer());
     if (static_cast<uint32_t>(now / kUpsellMs) > static_cast<uint32_t>(game->lastUpsellTime / kUpsellMs))
     {
         if (GameWorld* const world = ActiveWorld())
         {
             uint32_t id = LivePartyParams_Get("dlc_upsell_dialog");
-            Common_util_823F0890(world->level->dialogQueue, &id, nullptr, g_session.players[0], "", 1, nullptr, 0,
+            Dialog_QueueAsset(world->level->dialogQueue, &id, nullptr, g_session.players[0], "", 1, nullptr, 0,
                                  nullptr, 0, 1, 0, 0);
         }
     }
@@ -128,7 +128,7 @@ void SendStats(LevelGameObject* game)
 {
     if (!game->unk90)
     {
-        UsesStr_dlc_upsell_dialog_helper(game);
+        LevelGameObject_StartStatsUploads(game);
         return;
     }
     bool done = true;
@@ -136,21 +136,21 @@ void SendStats(LevelGameObject* game)
     {
         if (!upload)
             continue;
-        ReplaySaving_util_826C59C0(upload);
+        StatsUpload_Poll(upload);
         if (upload->state == 1)
         {
             done = false;
         }
         else
         {
-            ReplaySaving_util_823D4E10(upload);
+            StatsUpload_Destroy(upload);
             upload = nullptr;
         }
     }
     if (!done)
         return;
     g_slaveParty->session->vf9();
-    Group823D73E0(game, false);
+    LevelGameObject_AdvanceLoadState(game, false);
     for (int32_t i = 0; i < kLocalProfiles; ++i)
     {
         Profile* const profile = Profile_FindLocal(i);
@@ -161,9 +161,9 @@ void SendStats(LevelGameObject* game)
 } // namespace
 
 // 0x823D7280
-bool LevelGameObject_util(LevelGameObject* game)
+bool LevelGameObject_LinkLevel(LevelGameObject* game)
 {
-    if (!game->gameLevel && WorldHook4_util_823D7378(game) < 5)
+    if (!game->gameLevel && LevelGameObject_GetLoadState(game) < 5)
     {
         GameWorld* const world = ActiveWorld();
         if (world && world->level)
@@ -179,7 +179,7 @@ bool LevelGameObject_util(LevelGameObject* game)
 }
 
 // 0x823D73E0
-void Group823D73E0(LevelGameObject* game, bool catchUp)
+void LevelGameObject_AdvanceLoadState(LevelGameObject* game, bool catchUp)
 {
     LevelGameNetFields* const fields = LevelGameFields(game);
     const int32_t local = fields->targetLoadState.vf14();
@@ -195,7 +195,7 @@ void Group823D73E0(LevelGameObject* game, bool catchUp)
 }
 
 // 0x823D74C8
-bool UsesStr_dlc_upsell_dialog_helper_823D74C8(LevelGameObject* game, int32_t state)
+bool LevelGameObject_AreLinksAtLoadState(LevelGameObject* game, int32_t state)
 {
     bool all = true;
     for (const auto& [key, machine] : g_slaveParty->links)
@@ -218,7 +218,7 @@ bool UsesStr_dlc_upsell_dialog_helper_823D74C8(LevelGameObject* game, int32_t st
 }
 
 // 0x823D7600
-bool UsesStr_dlc_upsell_dialog_helper_823D7600(LevelGameObject* game, int32_t state)
+bool LevelGameObject_HasLinkReachedLoadState(LevelGameObject* game, int32_t state)
 {
     bool any = false;
     for (const auto& [key, machine] : game->party->links)
@@ -230,7 +230,7 @@ bool UsesStr_dlc_upsell_dialog_helper_823D7600(LevelGameObject* game, int32_t st
 }
 
 // 0x823D76E8
-bool UsesStr_dlc_upsell_dialog_helper_823D76E8()
+bool LevelGameObject_AreLocalObjectsSent()
 {
     GameWorld* const world = g_currentWorldSlot ? g_currentWorldSlot->world : nullptr;
     bool all = true;
@@ -240,17 +240,17 @@ bool UsesStr_dlc_upsell_dialog_helper_823D76E8()
         MultiplayerObject* const object = entry->object->netObject;
         if (!object || !NetObj_IsLocal(object))
             continue;
-        const bool reached = Common_util_8267BBF0(object);
+        const bool reached = NetObj_IsCreatedOnAllLinks(object);
         all = all && reached;
     }
     return all;
 }
 
 // 0x823D60F8
-void UsesStr_dlc_upsell_dialog_helper(LevelGameObject* game)
+void LevelGameObject_StartStatsUploads(LevelGameObject* game)
 {
     MultiplayerSession* const party = g_slaveParty;
-    if ((!party->session->isRankedMatch && !WorldHook4_util_82353878()) || party->mode == 1 || party->mode == 3)
+    if ((!party->session->isRankedMatch && !SlaveParty_IsHosting()) || party->mode == 1 || party->mode == 3)
     {
         game->unk90 = 1;
         return;
@@ -268,56 +268,56 @@ void UsesStr_dlc_upsell_dialog_helper(LevelGameObject* game)
         int32_t first = 0;
         int32_t second = 0;
         int32_t unused = 0;
-        WorldHook4_util_823D6B60(game, 0, &first, &unused);
-        WorldHook4_util_823D6B60(game, 1, &second, &unused);
+        LevelGameObject_ReadTeamResult(game, 0, &first, &unused);
+        LevelGameObject_ReadTeamResult(game, 1, &second, &unused);
         const bool even = first == second;
         for (int32_t value = 0; value < kPlayerValues; ++value)
         {
-            WorldHook4_util_823D7138(&fields->playerResults[value], &has, &place, &score, pair, &time, &finished, &stayed);
+            LevelGameObject_ReadPlayerResult(&fields->playerResults[value], &has, &place, &score, pair, &time, &finished, &stayed);
             if (!has)
                 continue;
             Profile* const player = Session_FindPlayerByValue(value);
             const int32_t side = game->gameLevel->players[Session_LookupPlayerValue(player)].side;
             int32_t flag = 0;
             int32_t sideScore = 0;
-            WorldHook4_util_823D6B60(game, side, &flag, &sideScore);
+            LevelGameObject_ReadTeamResult(game, side, &flag, &sideScore);
             const int32_t relative = !flag && !even ? 1 : 0;
             StatsUpload* const upload = StartUpload(game, value, player, party);
-            ReplaySaving_util_826C5CD0(upload, kSkillWriteView, kRelativeScore, relative);
-            ReplaySaving_util_826C5CD0(upload, kSkillWriteView, kSessionTeam, side);
-            ReplaySaving_util_826C5A60(upload);
+            StatsUpload_SetInt32(upload, kSkillWriteView, kRelativeScore, relative);
+            StatsUpload_SetInt32(upload, kSkillWriteView, kSessionTeam, side);
+            StatsUpload_Start(upload);
         }
     }
     else
     {
         for (int32_t value = 0; value < kPlayerValues; ++value)
         {
-            WorldHook4_util_823D7138(&fields->playerResults[value], &has, &place, &score, pair, &time, &finished, &stayed);
+            LevelGameObject_ReadPlayerResult(&fields->playerResults[value], &has, &place, &score, pair, &time, &finished, &stayed);
             if (!has)
                 continue;
             Profile* const player = Session_FindPlayerByValue(value);
             StatsUpload* const upload = StartUpload(game, value, player, party);
-            ReplaySaving_util_826C5CD0(upload, kSkillWriteView, kRelativeScore, 8 - place);
-            ReplaySaving_util_826C5CD0(upload, kSkillWriteView, kSessionTeam, value);
-            ReplaySaving_util_826C5A60(upload);
+            StatsUpload_SetInt32(upload, kSkillWriteView, kRelativeScore, 8 - place);
+            StatsUpload_SetInt32(upload, kSkillWriteView, kSessionTeam, value);
+            StatsUpload_Start(upload);
         }
     }
     game->unk90 = 1;
 }
 
 // 0x823D6538
-void UsesStr_dlc_upsell_dialog_helper_823D6538(LevelGameObject* game)
+void LevelGameObject_UpdateAfterTakeover(LevelGameObject* game)
 {
-    if (!Common_util_8267BBF0(game) || !MultiplayerPrompts_util_8267BCE8(game) ||
-        MultiplayerPrompts_util_82695848(game->party))
+    if (!NetObj_IsCreatedOnAllLinks(game) || !NetObj_HaveFieldsReachedAll(game) ||
+        MultiplayerSession_IsMigratingHost(game->party))
         return;
-    const int32_t state = WorldHook4_util_823D7378(game);
+    const int32_t state = LevelGameObject_GetLoadState(game);
     const uint64_t now = SystemClock_GetInstance()->GetMilliseconds();
     bool deferred = false;
     switch (state)
     {
     case 0:
-        game->isHostReady = WorldHook4_util_82353878();
+        game->isHostReady = SlaveParty_IsHosting();
         if (!game->isHostReady)
             return;
         break;
@@ -325,16 +325,16 @@ void UsesStr_dlc_upsell_dialog_helper_823D6538(LevelGameObject* game)
         deferred = true;
         break;
     case 2:
-        if (UsesStr_dlc_upsell_dialog_helper_823D7600(game, 3))
-            Group823D73E0(game, true);
+        if (LevelGameObject_HasLinkReachedLoadState(game, 3))
+            LevelGameObject_AdvanceLoadState(game, true);
         else
             deferred = true;
         break;
     case 3:
-        if (!WorldHook4_util_823D6900(game))
-            WorldHook4_util_823D6860(game);
-        if (UsesStr_dlc_upsell_dialog_helper_823D7600(game, 4))
-            Group823D73E0(game, true);
+        if (!LevelGameObject_CanStart(game))
+            LevelGameObject_ScheduleStart(game);
+        if (LevelGameObject_HasLinkReachedLoadState(game, 4))
+            LevelGameObject_AdvanceLoadState(game, true);
         break;
     default:
         break;
@@ -344,19 +344,19 @@ void UsesStr_dlc_upsell_dialog_helper_823D6538(LevelGameObject* game)
         if (static_cast<float>(static_cast<double>(now - game->deferTime)) <= 2.0f)
             return;
         g_runsDeferredElements = 1;
-        WorldHook4_util_8236AA08(game->gameLevel->world);
+        LevelElements_RunDeferred(game->gameLevel->world);
         g_runsDeferredElements = 0;
     }
-    UsesStr_dlc_upsell_dialog_helper_823D6670(game);
+    LevelGameObject_RecoverTeamScorer(game);
     game->ownerChanged = 0;
 }
 
 // 0x823D6670
-void UsesStr_dlc_upsell_dialog_helper_823D6670(LevelGameObject* game)
+void LevelGameObject_RecoverTeamScorer(LevelGameObject* game)
 {
     uint32_t best[4] = {};
     LevelGameNetFields* const fields = LevelGameFields(game);
-    TeamScorerField_util(&fields->teamScorer, best);
+    TeamScorerField_Read(&fields->teamScorer, best);
     bool has = best[0] != 0;
     uint32_t greatest = best[1];
     for (const auto& [key, machine] : game->party->links)
@@ -369,7 +369,7 @@ void UsesStr_dlc_upsell_dialog_helper_823D6670(LevelGameObject* game)
             values[i] = static_cast<uint32_t>(BitStream_ReadBitsChecked(&stream, kSideWidths[i]));
         if (values[0] && (!has || values[1] > greatest))
         {
-            TeamScorerField_util_823D7E20(&fields->teamScorer, values);
+            TeamScorerField_Write(&fields->teamScorer, values);
             has = values[0] != 0;
             greatest = values[1];
         }
@@ -377,40 +377,40 @@ void UsesStr_dlc_upsell_dialog_helper_823D6670(LevelGameObject* game)
 }
 
 // 0x823D5808
-void UsesStr_dlc_upsell_dialog(LevelGameObject* game)
+void LevelGameObject_Update(LevelGameObject* game)
 {
-    if (!LevelGameObject_util(game))
+    if (!LevelGameObject_LinkLevel(game))
         return;
     if (game->ownerChanged)
     {
-        UsesStr_dlc_upsell_dialog_helper_823D6538(game);
+        LevelGameObject_UpdateAfterTakeover(game);
         return;
     }
-    if (NetObj_IsLocal(game) && !Common_util_8267BBF0(game))
+    if (NetObj_IsLocal(game) && !NetObj_IsCreatedOnAllLinks(game))
         return;
     game->wasTimeoutChecked = 0;
-    switch (WorldHook4_util_823D7378(game))
+    switch (LevelGameObject_GetLoadState(game))
     {
     case 0:
         if (game->isLevelReady)
-            Group823D73E0(game, false);
+            LevelGameObject_AdvanceLoadState(game, false);
         game->unk90 = 0;
         break;
     case 1:
         if (!game->areObjectsSent)
-            game->areObjectsSent = UsesStr_dlc_upsell_dialog_helper_823D76E8();
+            game->areObjectsSent = LevelGameObject_AreLocalObjectsSent();
         if (game->areObjectsSent && game->party->clock.isSynced)
-            Group823D73E0(game, false);
+            LevelGameObject_AdvanceLoadState(game, false);
         break;
     case 2:
-        if (!NetObj_IsLocal(game) || UsesStr_dlc_upsell_dialog_helper_823D74C8(game, 2))
-            Group823D73E0(game, true);
+        if (!NetObj_IsLocal(game) || LevelGameObject_AreLinksAtLoadState(game, 2))
+            LevelGameObject_AdvanceLoadState(game, true);
         break;
     case 3:
         if (!NetObj_IsLocal(game))
-            Group823D73E0(game, true);
+            LevelGameObject_AdvanceLoadState(game, true);
         else if (game->hasSentResults && ScoresSent(game))
-            Group823D73E0(game, true);
+            LevelGameObject_AdvanceLoadState(game, true);
         ShowDlcUpsell(game);
         break;
     case 4:
@@ -420,12 +420,12 @@ void UsesStr_dlc_upsell_dialog(LevelGameObject* game)
         break;
     }
 
-    game->playerValue = WorldHook4_util_823D7378(game);
+    game->playerValue = LevelGameObject_GetLoadState(game);
     MultiplayerObjectCursor cursor;
-    for (Common_util_822B5100(&cursor); !Common_util_822B5180(&cursor); ++cursor.current)
+    for (LocalNetPlayers_Begin(&cursor); !LocalNetPlayers_IsAtEnd(&cursor); ++cursor.current)
     {
         MultiplayerObject* const player = cursor.current->second;
-        const auto state = static_cast<uint8_t>(WorldHook4_util_823D7378(game));
+        const auto state = static_cast<uint8_t>(LevelGameObject_GetLoadState(game));
         NetField_SetByteInRange(&SlavePlayerFields(player)->loadState, state);
     }
 }
@@ -488,7 +488,7 @@ LevelGameObject::~LevelGameObject()
     {
         if (upload)
         {
-            ReplaySaving_util_823D4E10(upload);
+            StatsUpload_Destroy(upload);
             upload = nullptr;
         }
     }
@@ -517,7 +517,7 @@ uint8_t* LevelGameObject::vf2()
 // 0x823D5800
 bool LevelGameObject::vf3()
 {
-    return LevelGameObject_util(this);
+    return LevelGameObject_LinkLevel(this);
 }
 
 // 0x8267EE90
@@ -545,7 +545,7 @@ bool LevelGameObject::vf7()
 }
 
 // 0x824B1228
-MultiplayerObject_vf8 LevelGameObject::vf8()
+NetObjOwnershipPermission LevelGameObject::vf8()
 {
     return {1, 0};
 }
@@ -564,7 +564,7 @@ void LevelGameObject::vf9(NetMachine*)
 void LevelGameObject::vf10(NetPriorityOrigin*) {}
 
 // 0x82357AA8
-MultiplayerObject_vf11 LevelGameObject::vf11()
+NetObjHandoverPriority LevelGameObject::vf11()
 {
     return {0.0f};
 }
@@ -651,7 +651,7 @@ bool LevelGameObject::vf26()
 }
 
 // 0x824C1690. Bit widths from unk_82143384.
-void MultiplayerPrompts_util_824C1690(NetField* field, const LiveChallengeChoice* challenge)
+void NetField_SetChallengeChoice(NetField* field, const LiveChallengeChoice* challenge)
 {
     static constexpr int32_t kWidths[2] = {6, 1};
     uint8_t bytes[16] = {};
@@ -659,11 +659,11 @@ void MultiplayerPrompts_util_824C1690(NetField* field, const LiveChallengeChoice
     const uint32_t values[2] = {challenge->id, challenge->isRandom ? 1u : 0u};
     for (int32_t i = 0; i < 2; ++i)
         BitStream_WriteBits(&stream, values[i], kWidths[i]);
-    EntityAvatarTerroriumMudMonster_util_822B5270(field, bytes);
+    NetField_SetPackedByte(field, bytes);
 }
 
 // 0x824C1728. Bit widths from unk_82143384.
-LiveChallengeChoice* Group824AD130_824C1728(LiveChallengeChoice* out, NetField* field)
+LiveChallengeChoice* NetField_GetChallengeChoice(LiveChallengeChoice* out, NetField* field)
 {
     static constexpr int32_t kWidths[2] = {6, 1};
     uint8_t bytes[16];
@@ -674,7 +674,7 @@ LiveChallengeChoice* Group824AD130_824C1728(LiveChallengeChoice* out, NetField* 
         values[i] = static_cast<uint32_t>(BitStream_ReadBitsChecked(&stream, kWidths[i]));
     out->id = values[0];
     out->isRandom = values[1] != 0;
-    out->challenge = MultiPlayerMenu_util(values[0]);
+    out->challenge = LiveChallenges_GetById(values[0]);
     out->category = out->challenge->category;
     return out;
 }

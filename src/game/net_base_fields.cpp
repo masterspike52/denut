@@ -140,24 +140,24 @@ WarpSignalField::~WarpSignalField() = default;
 // 0x8235E5F0
 void WarpSignalField::vf3()
 {
-    WarpSignalField_vf3_helper(this);
+    WarpSignalField_OnChanged(this);
 }
 
 // 0x8235E5F0
 void WarpSignalField::vf11()
 {
-    WarpSignalField_vf3_helper(this);
+    WarpSignalField_OnChanged(this);
 }
 
 // 0x8235F1F0
-void WarpSignalField_vf3_helper(WarpSignalField* field)
+void WarpSignalField_OnChanged(WarpSignalField* field)
 {
     const uint32_t delta = NetCounter_Delta(field, &field->lastCount);
     auto* const net = static_cast<AvatarNetObj*>(Watcher(field->watcher));
     if (net && field == &net->Fields()->warpSignal && net->linkedObject && delta)
     {
         Entity* const entity = net->GetEntity();
-        if (EntityAvatarTerroriumMudMonster_util_822B2CC0(net, net->linkedObject, &net->netPosition, &net->netRotation))
+        if (AvatarNetObj_WarpEntity(net, net->linkedObject, &net->netPosition, &net->netRotation))
         {
             net->warpHoldEndTime = SystemClock_GetInstance()->GetMilliseconds() + kWarpHoldMs;
             if (entity->world)
@@ -180,11 +180,11 @@ ObjNetFieldDescs::~ObjNetFieldDescs() = default;
 void ObjNetFieldDescs::vf1()
 {
     NetDef_SetRange(&assetHash, 0, 0, 255);
-    Group8267B128(&assetHash, this, "Asset hash");
+    NetDef_AddToBlock(&assetHash, this, "Asset hash");
     NetDef_SetRange(&flags, 0, 0, 0xFFFFFFFF);
-    Group8267B128(&flags, this, "Flags");
+    NetDef_AddToBlock(&flags, this, "Flags");
     NetDef_SetRange(&criticalId, 0, 0, 31);
-    Group8267B128(&criticalId, this, "Critical ID");
+    NetDef_AddToBlock(&criticalId, this, "Critical ID");
 }
 
 // 0x8235A588
@@ -199,11 +199,11 @@ void ObjNetFields::vf2()
 {
     auto* const descs = static_cast<ObjNetFieldDescs*>(this->descs);
     InstallField(this, &assetHash, &descs->assetHash);
-    Common_util_8227F428(&assetHash.current, &descs->assetHash.defaultValue);
+    NetFieldValue_Assign(&assetHash.current, &descs->assetHash.defaultValue);
     InstallField(this, &flags, &descs->flags);
-    Common_util_8227F428(&flags.current, &descs->flags.defaultValue);
+    NetFieldValue_Assign(&flags.current, &descs->flags.defaultValue);
     InstallField(this, &criticalId, &descs->criticalId);
-    Common_util_8227F428(&criticalId.current, &descs->criticalId.defaultValue);
+    NetFieldValue_Assign(&criticalId.current, &descs->criticalId.defaultValue);
 }
 
 // 0x8235A830
@@ -222,5 +222,5 @@ void BallNetFieldDescs::vf1()
 {
     AvatarNetFieldDescs::vf1();
     NetDef_SetRange(&lastContactId, 8, 0, 8);
-    Group8267B128(&lastContactId, this, "Last Contact ID");
+    NetDef_AddToBlock(&lastContactId, this, "Last Contact ID");
 }

@@ -63,7 +63,7 @@ inline SlaveGlobalFields* SlaveFields(const MultiplayerSession* slave)
     return static_cast<SlaveGlobalFields*>(slave->globalObject->fields);
 }
 // The "Slave" party's "Global" class's 0x24.
-NetFieldBlock* SlaveNetParty_vf20_callback(MultiplayerObject* object); // 0x824C02A0
+NetFieldBlock* SlaveGlobalFields_Create(MultiplayerObject* object); // 0x824C02A0
 
 // vtable 0x821433FC, 104 bytes in the game: the "Slave" party's "Global" object, its globalObject.
 class SlaveGlobalObject : public PartyGlobalObject
@@ -119,13 +119,13 @@ public:
     void vf11() override;         // 0x824BEFB8
 };
 // Once the field changed, the player's state goes to its level: its score, pair and time, and whether it finished.
-void PlayerStateField_vf3_helper(SlavePlayerObject* player, NetField* field); // 0x824B2650
+void SlavePlayerObject_OnPlayerStateChange(SlavePlayerObject* player, NetField* field); // 0x824B2650
 // Reads the 10 packed bytes back, the score and the pair 100 down.
-void PlayerStateField_vf3_helper_824B2898(NetField* field, int32_t* score, int32_t* pair, uint32_t* ms,
+void PlayerStateField_Read(NetField* field, int32_t* score, int32_t* pair, uint32_t* ms,
                                        bool* finished); // 0x824B2898
 // Notes the player value's score, pair, time and finish; a finish of a player with a net object refreshes the finish
 // positions. The Xbox builds a debug line of the player's name that nothing reads.
-void UsesStr_font_color_green(WorldLevel* level, Profile* player, int32_t score, const int32_t* pair,
+void LevelGame_SetPlayerState(WorldLevel* level, Profile* player, int32_t score, const int32_t* pair,
                               float time, bool finished); // 0x824FE628
 
 // vtable 0x82142FA0: the "Player score" field, whose change goes to the level's scores.
@@ -136,9 +136,9 @@ public:
     void vf3() override;          // 0x824BF0A0
     void vf11() override;         // 0x824BF0A0
 };
-void PlayerScoreField_vf3_helper(SlavePlayerObject* player, NetField* field); // 0x824B2738
+void SlavePlayerObject_OnPlayerScoreChange(SlavePlayerObject* player, NetField* field); // 0x824B2738
 // Reads the 6 packed bytes back, each 100 down.
-void PlayerScoreField_vf3_helper_824B2990(NetField* field, int32_t* score, int32_t* pair); // 0x824B2990
+void PlayerScoreField_Read(NetField* field, int32_t* score, int32_t* pair); // 0x824B2990
 
 // vtable 0x82142FFC: the "Ready for Challenge Group" field, whose change goes to the level.
 class ReadyGroupField : public NetWatchedField<NetByteField>
@@ -149,9 +149,9 @@ public:
     void vf3() override;         // 0x824BF818
     void vf11() override;        // 0x824BF818
 };
-void FnTable82142FFC_3_helper(SlavePlayerObject* player, NetField* field); // 0x824B2808
+void SlavePlayerObject_OnReadyGroupChange(SlavePlayerObject* player, NetField* field); // 0x824B2808
 // Notes the group the player value is ready for, and when. The Xbox builds a debug line nothing reads.
-void UsesStr_font_color_green_824FE710(WorldLevel* level, Profile* player, uint8_t group); // 0x824FE710
+void LevelGame_SetPlayerFinishedRound(WorldLevel* level, Profile* player, uint8_t group); // 0x824FE710
 
 // vtable 0x82142EF4, 684 bytes in the game: the world's own class for a player's fields, which adds nothing.
 class WorldPlayerFields : public StatsPlayerFields
@@ -189,8 +189,8 @@ inline SlavePlayerFieldBlock* SlavePlayerFields(const MultiplayerObject* player)
     return static_cast<SlavePlayerFieldBlock*>(player->fields);
 }
 // The "Slave" party's "Player" class's 0x24 and 0x28.
-NetFieldBlock* SlaveNetParty_vf20_callback_824C0360(MultiplayerObject* object); // 0x824C0360
-void SlaveNetParty_vf20_callback_824C03B0(RemoteObjectParams* params);            // 0x824C03B0
+NetFieldBlock* SlavePlayerFieldBlock_Create(MultiplayerObject* object); // 0x824C0360
+void SlavePlayerObject_Create(RemoteObjectParams* params);            // 0x824C03B0
 
 // vtable 0x82116238, 120 bytes in the game: a player object over PlayerNetObject that numbers its AI players, and
 // tells the world when a player that had a slot leaves.
@@ -253,7 +253,7 @@ public:
 
     void vf0(int32_t flags) override;     // 0x824B11A8
     bool vf3() override;                  // 0x826B9BC8
-    MultiplayerObject_vf8 vf8() override; // 0x824B1228
+    NetObjOwnershipPermission vf8() override; // 0x824B1228
     uint16_t vf14() override;             // 0x826B0B70, 17
     intptr_t vf18() override;             // 0x824B1240, also once the settings fields reached every machine
     bool vf19() override;                 // 0x824B13E0, also once the current world is loaded
@@ -265,14 +265,14 @@ public:
     bool vf26() override;                 // 0x824BC6E0
 };
 // The game's lobby class's 0x28: a remote lobby, which takes the settings.
-void UsesStr_banjoactorNetObj_c_callback_824C0DA8(RemoteObjectParams* params); // 0x824C0DA8
+void SlaveLobby_Create(RemoteObjectParams* params); // 0x824C0DA8
 // The lobby's going: the match's world unloads, or its level stops loading, and the session's holders go.
-void SlaveLobby_vf0_helper(); // 0x824B1E48
+void SlaveLobby_UnloadLevel(); // 0x824B1E48
 // The match's level: the co-op one, or the team one for a team game.
-const AssetId* SlaveLobby_shared(); // 0x824B2158
+const AssetId* SlaveLobby_GetMatchLevel(); // 0x824B2158
 extern uint32_t g_aiPlayerCount; // the AI players GamePlayerObject has counted
 // Takes the lobby as g_matchSettings: a local one gets the menu's settings, a remote one gives them.
-void SlaveNetParty_util_824B1970(SlaveLobby* lobby); // 0x824B1970
+void SlaveLobby_SyncMatchSettings(SlaveLobby* lobby); // 0x824B1970
 
 // A net object class the "Slave" party adds in its vf20, 56 bytes in the game.
 struct NetObjectClassInfo // 0x82E289B0
@@ -291,7 +291,7 @@ extern NetObjectClassInfo g_baseNetObjectClasses[6];
 // The game's, 8 to 18, from "banjoactorNetObj_c" to "challengeManNetObj_c", made by another (0x82CF06C8).
 extern NetObjectClassInfo g_gameNetObjectClasses[11];
 // Adds the world's object classes to the party.
-void SlaveNetParty_vf20_helper(MultiplayerSession* party); // 0x8235B7A8
+void MultiplayerSession_AddWorldObjectClasses(MultiplayerSession* party); // 0x8235B7A8
 
 // The "Slave" party, vtable 0x82004C00: the match itself, with the game's net objects.
 struct SlaveNetParty : MultiplayerSession
@@ -315,10 +315,10 @@ struct SlaveNetParty : MultiplayerSession
     void vf23() override;                                      // 0x824BC548
     void vf24(PartyMessage* message) override;                 // 0x8235BAE0
     void vf25(PartyMessage* message, Object* object) override; // 0x8235BB30
-    bool vf26() override;                                      // 0x824BC640, SlaveNetParty_vf26
+    bool vf26() override;                                      // 0x824BC640, SlaveParty_HasNoPlayerInChallenge
     void vf27() override {}                                    // 0x824E3AD0
 };
 // The party's phase changed: phase 1 drops the deferred elements, 2 starts the players and lobby over, 3 stops the
 // lobby's local update.
-void SlaveNetParty_vf7_helper(int32_t to); // 0x823536A0
+void SlaveParty_OnStateChange(int32_t to); // 0x823536A0
 extern uint8_t g_sendsNetObjects; // set with g_makesNetObjects in phase 2

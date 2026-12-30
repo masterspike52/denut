@@ -77,14 +77,14 @@ bool InReach(const CoasterStrategy* self, const Entity* entity, const TargetBox*
 }
 
 // Drops the goals of the old mode for those of the new.
-void ChangeMode(CoasterStrategy* self, EntityAC8* body, int32_t bodyMode, float min, float max, int32_t mode)
+void ChangeMode(CoasterStrategy* self, ActorBody* body, int32_t bodyMode, float min, float max, int32_t mode)
 {
     if (body->bodyMode != bodyMode)
         body->wantedBasis = bodyMode;
     self->modeTimeLeft = RandomBetween(min, max);
-    entityStrategyCoaster_util(body->entity, mode == kCoasterGround);
+    Entity_SetNavigationObstacle(body->entity, mode == kCoasterGround);
     self->mode = mode;
-    Common_util_8227E078(Mind(self), nullptr);
+    actorMind_ClearGoals(Mind(self), nullptr);
 }
 } // namespace
 
@@ -117,11 +117,11 @@ static int32_t entityStrategyCoaster_Init(Object* object, const ObjCreateParams*
 }
 
 // 0x8247D1A8. Takes off and lands as its times run out.
-static void entityStrategyCoaster_Slot5_helper_8247D1A8(CoasterStrategy* self)
+static void entityStrategyCoaster_UpdateMode(CoasterStrategy* self)
 {
     constexpr int32_t kBodyWalks = 2;
     constexpr int32_t kBodyFlies = 1;
-    EntityAC8* const body = self->entity->body;
+    ActorBody* const body = self->entity->body;
     if (self->mode != kCoasterGround || Flag(body, kActorBodyFlagIsOnTheFloor))
         CountDown(&self->modeTimeLeft, body->entity->frameTime);
     if (self->modeTimeLeft > 0.0f)
@@ -133,8 +133,8 @@ static void entityStrategyCoaster_Slot5_helper_8247D1A8(CoasterStrategy* self)
 }
 
 // 0x8247D368. Notes a vehicle on top of it; whether it stands clear of any, and has landed if it was carried or down.
-static bool entityStrategyCoaster_Slot5_helper_8247D368(CoasterStrategy* self, const Entity* entity,
-                                                        const EntityAC8* body)
+static bool entityStrategyCoaster_IsClearOfVehicles(CoasterStrategy* self, const Entity* entity,
+                                                        const ActorBody* body)
 {
     constexpr uint32_t kContactFlag2 = 2;
     constexpr int32_t kTag183 = 183;
@@ -167,19 +167,19 @@ static bool entityStrategyCoaster_Slot5_helper_8247D368(CoasterStrategy* self, c
 }
 
 // 0x8247CF90. Its target, or the one it finds in reach.
-static TargetBox* entityStrategyCoaster_Slot5_helper(CoasterStrategy* self, Entity_AC4* mind, Entity* entity)
+static TargetBox* entityStrategyCoaster_FindTargetInReach(CoasterStrategy* self, ActorMind* mind, Entity* entity)
 {
     if (mind->target)
         return mind->target;
-    TargetBox* const found = Common_util_82274130(self);
+    TargetBox* const found = actorStrategy_FindTarget(self);
     if (!found || !InReach(self, entity, found))
         return nullptr;
-    Common_util_8227E238(mind, found, 0);
+    actorMind_SetTarget(mind, found, 0);
     return found;
 }
 
 // 0x8247C4E0
-static void entityStrategyCoaster_Slot5(Object* object, Entity_AC4* mind, EntityAC8* body, Entity* entity,
+static void entityStrategyCoaster_Step(Object* object, ActorMind* mind, ActorBody* body, Entity* entity,
                                         GameWorld* world)
 {
     constexpr int32_t kWorldKind = 7;
@@ -187,10 +187,10 @@ static void entityStrategyCoaster_Slot5(Object* object, Entity_AC4* mind, Entity
     constexpr uint8_t kMaterial = 12;
     constexpr uint32_t kAchievement = 0x19;
     CoasterStrategy* const self = Self(object);
-    banjoactorStrategy_Slot5(object, mind, body, entity, world);
-    entityStrategyCoaster_Slot5_helper_8247D1A8(self);
-    const bool clear = entityStrategyCoaster_Slot5_helper_8247D368(self, entity, body);
-    if (Common_util_821EFE20(self))
+    banjoactorStrategy_Step(object, mind, body, entity, world);
+    entityStrategyCoaster_UpdateMode(self);
+    const bool clear = entityStrategyCoaster_IsClearOfVehicles(self, entity, body);
+    if (actorStrategy_CanChangeStrategy(self))
     {
         if (IsHelpless(body))
             actorStrategy_SetState(self, kActorStrategyKnockedDown);
@@ -198,7 +198,7 @@ static void entityStrategyCoaster_Slot5(Object* object, Entity_AC4* mind, Entity
             actorStrategy_SetState(self, kActorStrategyCarried);
     }
     if (Flag(body, kActorBodyFlagIsAtWaterTop))
-        entityStateTreadWater_util(entity, true, false);
+        Entity_LeaveWaterRipple(entity, true, false);
     switch (self->currentStrategy)
     {
     case kActorStrategyAttackKnockDown:
@@ -241,16 +241,16 @@ static void entityStrategyCoaster_Slot5(Object* object, Entity_AC4* mind, Entity
         }
         else
         {
-            Common_util_821F4728(self, -1.0f);
+            actorStrategy_UpdatePlayerNear(self, -1.0f);
         }
         if (!entity->isPlayerNear)
             break;
-        if (!clear && Common_util_821EFE20(self))
+        if (!clear && actorStrategy_CanChangeStrategy(self))
             actorStrategy_SetState(self, kActorStrategyCarried);
         if (CountDown(&self->searchDelay, entity->frameTime))
         {
             self->searchDelay = Random() + 1.0f;
-            if (entityStrategyCoaster_Slot5_helper(self, mind, entity))
+            if (entityStrategyCoaster_FindTargetInReach(self, mind, entity))
             {
                 actorStrategy_SetState(self, kActorStrategyEvade);
                 break;
@@ -260,7 +260,7 @@ static void entityStrategyCoaster_Slot5(Object* object, Entity_AC4* mind, Entity
             actorStrategy_SetState(self, kActorStrategyFar);
         break;
     case kActorStrategyKnockedDown:
-        if (HasGoals(mind) || IsHelpless(body) || !Common_util_822012A8(entity))
+        if (HasGoals(mind) || IsHelpless(body) || !Entity_IsGroupReleased(entity))
             break;
         if (self->holderCount > 0 || self->carriedTimeLeft > 0.0f || Flag(body, kActorBodyFlagIsDizzy))
             actorStrategy_SetState(self, kActorStrategyCarried);
@@ -278,15 +278,15 @@ static void entityStrategyCoaster_Slot5(Object* object, Entity_AC4* mind, Entity
 }
 
 // 0x8247D050. Keeps it carried while something holds it, and runs carriedTimeLeft down once it lands.
-static void entityStrategyCoaster_Slot6_helper(CoasterStrategy* self)
+static void entityStrategyCoaster_UpdateCarried(CoasterStrategy* self)
 {
     constexpr uint8_t kMotionKeyframed = 6;
     constexpr uint8_t kMotionFixed = 7;
     constexpr uint8_t kPlaceWater = 2;
     const Entity* const entity = self->entity;
-    const EntityAC8* const body = entity->body;
+    const ActorBody* const body = entity->body;
     Entity* const owner = body->entity;
-    if (Common_util_821EFE20(self))
+    if (actorStrategy_CanChangeStrategy(self))
     {
         const void* const ground = body->contacts[0].isHit ? body->contacts[0].body : nullptr;
         if (self->holderCount)
@@ -312,7 +312,7 @@ static void entityStrategyCoaster_Slot6_helper(CoasterStrategy* self)
 }
 
 // 0x8247D480. Slips out sideways from under a vehicle that came down on it.
-static void entityStrategyCoaster_Slot6_helper_8247D480(CoasterStrategy* self, Entity* entity, const EntityAC8* body)
+static void entityStrategyCoaster_SlipFromUnderVehicle(CoasterStrategy* self, Entity* entity, const ActorBody* body)
 {
     constexpr float kPushSpeed = 10.0f;
     void* const rigid = entity->rigidBody;
@@ -331,21 +331,21 @@ static void entityStrategyCoaster_Slot6_helper_8247D480(CoasterStrategy* self, E
     const float size = hkpRigidBody_getMass(HavokEntity_Motion(rigid)) * kPushSpeed;
     const Vec4 impulse = {way.x * size, way.y * size, way.z * size, way.w * size};
     hkpEntity_Activate(rigid);
-    HavokMotion_Vf19(HavokEntity_Motion(rigid), &impulse, &self->contactPoint);
+    HavokMotion_ApplyPointImpulse(HavokEntity_Motion(rigid), &impulse, &self->contactPoint);
     self->contactNormal = Vec4{};
     self->contactPoint = Vec4{};
     self->isLandedOn = 0;
 }
 
 // 0x8247CA18
-static void entityStrategyCoaster_Slot6(Object* object, Entity_AC4*, EntityAC8* body, Entity* entity,
+static void entityStrategyCoaster_LateStep(Object* object, ActorMind*, ActorBody* body, Entity* entity,
                                         GameWorld*)
 {
     CoasterStrategy* const self = Self(object);
     if (self->currentStrategy == kActorStrategyKnockedDown)
         hkpEntity_Activate(entity->rigidBody);
-    entityStrategyCoaster_Slot6_helper(self);
-    entityStrategyCoaster_Slot6_helper_8247D480(self, entity, body);
+    entityStrategyCoaster_UpdateCarried(self);
+    entityStrategyCoaster_SlipFromUnderVehicle(self, entity, body);
 }
 
 // 0x8247CA68
@@ -356,16 +356,16 @@ static void entityStrategyCoaster_HandleMessage(Object* object, void* message)
     constexpr uint32_t kProperty = 0x2022;
     CoasterStrategy* const self = Self(object);
     Entity* const entity = self->entity;
-    EntityAC8* const body = entity->body;
+    ActorBody* const body = entity->body;
     banjoactorStrategy_HandleMessage(object, message);
     switch (static_cast<const WorldMessage*>(message)->type)
     {
     case kMsgAvatarCarryActionAdded:
         self->carriedTimeLeft = self->carriedTime;
         ++self->holderCount;
-        if (Common_util_821EFE20(self))
+        if (actorStrategy_CanChangeStrategy(self))
             actorStrategy_SetState(self, kActorStrategyCarried);
-        Common_util_82223698(body->entity, kCalloutCarried, nullptr);
+        Entity_RunCallouts(body->entity, kCalloutCarried, nullptr);
         break;
     case kMsgAvatarCarryActionLost:
         --self->holderCount;
@@ -399,11 +399,11 @@ static void entityStrategyCoaster_HandleMessage(Object* object, void* message)
         break;
     }
     case kObjMsgSceneBegin:
-        self->carriedTime = Common_util_823D09D0(body->entity, kStatCarriedTime);
+        self->carriedTime = Entity_GetStat(body->entity, kStatCarriedTime);
         break;
     case kVehicleMsgHitByEMP:
         // The Xbox skips this when the sender's mind, not its entity, is this entity, which never holds.
-        if (Common_util_821EFE20(self))
+        if (actorStrategy_CanChangeStrategy(self))
             actorStrategy_SetState(self, kActorStrategyCarried);
         self->carriedTimeLeft += static_cast<const VehicleMessageEMP*>(message)->duration;
         break;
@@ -429,7 +429,7 @@ static void entityStrategyCoaster_HandleMessage(Object* object, void* message)
         if (!entity->removalLink.prev)
         {
             const Vec4 position = SetupPosition(entity);
-            Common_util_821D23E0(entity, &position, entity->placedAngles, 0, 0);
+            Entity_MoveToPosition(entity, &position, entity->placedAngles, 0, 0);
         }
         break;
     default:
@@ -438,12 +438,12 @@ static void entityStrategyCoaster_HandleMessage(Object* object, void* message)
 }
 
 // 0x8247CD28
-static void entityStrategyCoaster_Slot7(Object* object, int32_t state, int32_t old)
+static void entityStrategyCoaster_OnEnter(Object* object, int32_t state, int32_t old)
 {
     constexpr int32_t kBodyState = 141;
     CoasterStrategy* const self = Self(object);
-    Entity_AC4* const mind = Mind(self);
-    EntityAC8* const body = self->entity->body;
+    ActorMind* const mind = Mind(self);
+    ActorBody* const body = self->entity->body;
     switch (state)
     {
     case kActorStrategyAttackKnockDown:
@@ -455,7 +455,7 @@ static void entityStrategyCoaster_Slot7(Object* object, int32_t state, int32_t o
             !Flag(body, kActorBodyFlagIsBeingHit) && !Flag(body, kActorBodyFlagUnderSuckUpControl) &&
             !Flag(body, kActorBodyFlagIsBeingZapped))
         {
-            Common_util_8227E078(mind, nullptr);
+            actorMind_ClearGoals(mind, nullptr);
             PlayAction(mind, "carried");
         }
         self->carriedTimeLeft = self->carriedTime;
@@ -479,19 +479,19 @@ static void entityStrategyCoaster_Slot7(Object* object, int32_t state, int32_t o
             PlayAction(mind, "wanderair");
         break;
     case kActorStrategyKnockedDown:
-        Common_util_8227E078(mind, nullptr);
+        actorMind_ClearGoals(mind, nullptr);
         self->carriedTimeLeft = self->carriedTime;
         ++self->busyCount;
         ++body->mover->playsImpactCallout;
         break;
     default:
-        actorStrategy_Slot7(object, state, old);
+        actorStrategy_OnEnter(object, state, old);
         break;
     }
 }
 
 // 0x8247CF10
-static void entityStrategyCoaster_Slot8(Object* object, int32_t old, int32_t)
+static void entityStrategyCoaster_OnLeave(Object* object, int32_t old, int32_t)
 {
     CoasterStrategy* const self = Self(object);
     switch (old)
@@ -517,10 +517,10 @@ const ObjectClass* EntityStrategyCoaster_GetClass()
     static const ActorStrategyClass objectClass = {
         {entityStrategyCoaster_GetSize, entityStrategyCoaster_Init, ObjectClass_DoNothing,
          entityStrategyCoaster_HandleMessage, nullptr},
-        entityStrategyCoaster_Slot5,
-        entityStrategyCoaster_Slot6,
-        entityStrategyCoaster_Slot7,
-        entityStrategyCoaster_Slot8,
+        entityStrategyCoaster_Step,
+        entityStrategyCoaster_LateStep,
+        entityStrategyCoaster_OnEnter,
+        entityStrategyCoaster_OnLeave,
     };
     return &objectClass;
 }

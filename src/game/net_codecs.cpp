@@ -53,8 +53,8 @@ bool NetFieldCodec::vf8(NetVarMsg_c* message)
     NetField* const field = vf9(message->party, &message->scope, message->desc);
     if (!field)
         return scopeKind != 0;
-    NetMachine* const machine = Common_util_8268C338(field->party, message->peer);
-    return FWNetObjSpamMessage_util_82679CF8(field, machine, true, message->syncNumber, &message->fieldValue);
+    NetMachine* const machine = MultiplayerSession_FindMachineByPeer(field->party, message->peer);
+    return NetField_ReceiveValue(field, machine, true, message->syncNumber, &message->fieldValue);
 }
 
 // 0x826B16A0
@@ -78,7 +78,7 @@ void MachineFieldCodec::vf2(MultiplayerSession* party)
     for (const auto& [key, machine] : party->machines)
     {
         if (machine->fields)
-            ObjectFieldCodec_util_8267B3C8(machine->fields);
+            NetFieldBlock_Remake(machine->fields);
     }
 }
 
@@ -108,7 +108,7 @@ void MachineFieldCodec::vf6(MultiplayerSession* party, NetMachine*)
     for (const auto& [key, machine] : party->machines)
     {
         if (machine->fields)
-            ObjectFieldCodec_util_8267B468(machine->fields, machine);
+            NetFieldBlock_ResetForMachine(machine->fields, machine);
     }
 }
 
@@ -118,14 +118,14 @@ void MachineFieldCodec::vf7(MultiplayerSession* party, NetMachine* machine)
     for (const auto& [key, other] : party->machines)
     {
         if (other->fields)
-            ObjectFieldCodec_util_8267B4D8(other->fields, machine);
+            NetFieldBlock_DropMachine(other->fields, machine);
     }
 }
 
 // 0x826B13E0
 NetField* MachineFieldCodec::vf9(MultiplayerSession* party, const NetFieldScope* scope, const NetFieldDesc* desc)
 {
-    NetMachine* const machine = Common_util_8268C498(party, static_cast<uint32_t>(scope->key));
+    NetMachine* const machine = MultiplayerSession_FindMachineBySlot(party, static_cast<uint32_t>(scope->key));
     if (!machine || !machine->fields)
         return nullptr;
     NetFieldBlock* const block = machine->fields;
@@ -180,7 +180,7 @@ void ObjectFieldCodec::vf1(MultiplayerSession* party)
 void ObjectFieldCodec::vf2(MultiplayerSession* party)
 {
     for (const auto& [key, object] : party->netObjects->objects)
-        ObjectFieldCodec_util_8267B3C8(object->fields);
+        NetFieldBlock_Remake(object->fields);
 }
 
 // 0x8267C390. A link that's up also gets the create of each local object that announces itself.
@@ -188,14 +188,14 @@ void ObjectFieldCodec::vf6(MultiplayerSession* party, NetMachine* machine)
 {
     for (const auto& [key, object] : party->netObjects->objects)
     {
-        ObjectFieldCodec_util_8267B468(object->fields, machine);
+        NetFieldBlock_ResetForMachine(object->fields, machine);
         if (!machine->vf5())
             continue;
         NetMachine* const link = machine->vf3();
         NetFieldBlock* const block = object->fields;
         const bool local = block && block->owner && block->owner->vf4();
         if (local && object->tellsLinks)
-            ObjectFieldCodec_util_8267CDE8(object, link);
+            NetObj_SendCreate(object, link);
     }
 }
 
@@ -209,20 +209,20 @@ void ObjectFieldCodec::vf7(MultiplayerSession* party, NetMachine* machine)
     {
         if (static_cast<int32_t>(machine->peerSlot) >= 0)
             object->createAcked[machine->peerSlot] = false;
-        ObjectFieldCodec_util_8267B4D8(object->fields, machine);
+        NetFieldBlock_DropMachine(object->fields, machine);
         if (machine->key != object->fields->owner->key)
             continue;
-        if (!machine->vf5() || ObjectFieldCodec_vf7_helper_8268BC28(party))
+        if (!machine->vf5() || MultiplayerSession_IsEnding(party))
         {
             doomed.push_back(object->key);
             continue;
         }
-        if (!object->vf5() || !Common_util_8268C768(party))
+        if (!object->vf5() || !MultiplayerSession_HasHost(party))
         {
             doomed.push_back(object->key);
             continue;
         }
-        NetMachine* const host = Common_util_8268C6B8(party);
+        NetMachine* const host = MultiplayerSession_FindHost(party);
         if (host->key == machine->key)
         {
             doomed.push_back(object->key);
@@ -230,7 +230,7 @@ void ObjectFieldCodec::vf7(MultiplayerSession* party, NetMachine* machine)
         }
         if (host->vf4())
         {
-            Common_util_8267F340(object, host, true);
+            NetObj_HandOver(object, host, true);
             continue;
         }
         NetMachine* const link = host->vf3();
@@ -239,15 +239,15 @@ void ObjectFieldCodec::vf7(MultiplayerSession* party, NetMachine* machine)
             doomed.push_back(object->key);
             continue;
         }
-        ObjectFieldCodec_util_8267B5B8(object->fields, link);
-        ObjectFieldCodec_util_8267B548(object->fields, false);
-        ObjectFieldCodec_util_8267F490(object);
-        ObjectFieldCodec_vf7_helper(objects, object);
+        NetFieldBlock_SetOwner(object->fields, link);
+        NetFieldBlock_MakeOwnerSides(object->fields, false);
+        NetObj_ClearDefaultOnlyChecks(object);
+        PartyNetObjects_MarkForDestruction(objects, object);
     }
     party->netObjects->isDroppingMachine = 0;
     for (const NetObjKey& key : doomed)
     {
-        MultiplayerObject* const object = Class821638AC_FindNetObj(party->netObjects, &key);
+        MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, &key);
         if (!object)
             continue;
         if (object->objectClass->destroy)
@@ -262,7 +262,7 @@ NetField* ObjectFieldCodec::vf9(MultiplayerSession* party, const NetFieldScope* 
 {
     NetObjKey key = kNoNetObjKey;
     NetObjID_FromPacked(&key, static_cast<uint32_t>(scope->key));
-    MultiplayerObject* const object = Class821638AC_FindNetObj(party->netObjects, &key);
+    MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, &key);
     if (!object)
         return nullptr;
     NetFieldBlock* const block = object->fields;
@@ -334,7 +334,7 @@ void NetObjID_FromPacked(NetObjKey* key, uint32_t packed)
 }
 
 // 0x8267B3C8
-void ObjectFieldCodec_util_8267B3C8(NetFieldBlock* block)
+void NetFieldBlock_Remake(NetFieldBlock* block)
 {
     if (block->descs)
     {
@@ -343,7 +343,7 @@ void ObjectFieldCodec_util_8267B3C8(NetFieldBlock* block)
         {
             if (i < block->descs->fieldCount && block->fields[i])
             {
-                ObjectFieldCodec_shared(block->fields[i]);
+                NetField_DeleteOwnerSide(block->fields[i]);
                 if (i < block->descs->fieldCount)
                     block->fields[i] = nullptr;
             }
@@ -353,48 +353,48 @@ void ObjectFieldCodec_util_8267B3C8(NetFieldBlock* block)
 }
 
 // 0x8267B468
-void ObjectFieldCodec_util_8267B468(NetFieldBlock* block, NetMachine* machine)
+void NetFieldBlock_ResetForMachine(NetFieldBlock* block, NetMachine* machine)
 {
     const uint32_t count = block->descs->fieldCount;
     for (uint32_t i = 0; i < count; ++i)
     {
         if (i < block->descs->fieldCount && block->fields[i])
-            ObjectFieldCodec_util_826797F0(block->fields[i], machine);
+            NetField_ResetPeer(block->fields[i], machine);
     }
 }
 
 // 0x8267B4D8
-void ObjectFieldCodec_util_8267B4D8(NetFieldBlock* block, NetMachine* machine)
+void NetFieldBlock_DropMachine(NetFieldBlock* block, NetMachine* machine)
 {
     const uint32_t count = block->descs->fieldCount;
     for (uint32_t i = 0; i < count; ++i)
     {
         if (i < block->descs->fieldCount && block->fields[i])
-            ObjectFieldCodec_util_helper_82679A50(block->fields[i], machine);
+            NetField_DropMachine(block->fields[i], machine);
     }
 }
 
 // 0x82679A50
-void ObjectFieldCodec_util_helper_82679A50(NetField* field, NetMachine* machine)
+void NetField_DropMachine(NetField* field, NetMachine* machine)
 {
     NetFieldOwner* const owner = field->owner;
     if (owner && owner->vf1())
     {
-        ObjectFieldCodec_util_82677FF8(field, machine);
+        NetField_DropQueuedMessageTo(field, machine);
         return;
     }
     if (owner && owner->vf3())
     {
         if (machine == owner->vf3()->machine)
         {
-            ObjectFieldCodec_util_826780A8(field);
-            ObjectFieldCodec_shared(field);
+            NetField_DropQueuedMessageToOwner(field);
+            NetField_DeleteOwnerSide(field);
         }
         return;
     }
     if (owner && owner->vf5())
     {
-        ObjectFieldCodec_util_82677FF8(field, machine);
+        NetField_DropQueuedMessageTo(field, machine);
         return;
     }
     NetMachine* holder;
@@ -409,17 +409,17 @@ void ObjectFieldCodec_util_helper_82679A50(NetField* field, NetMachine* machine)
         holder = owner->vf6()->machine;
     }
     if (machine == holder)
-        ObjectFieldCodec_shared(field);
+        NetField_DeleteOwnerSide(field);
 }
 
 // 0x82680DB8
-void ObjectFieldCodec_vf7_helper(PartyNetObjects* objects, MultiplayerObject* object)
+void PartyNetObjects_MarkForDestruction(PartyNetObjects* objects, MultiplayerObject* object)
 {
     objects->objectsToDestroy[object] = SystemClock_GetInstance()->GetMilliseconds();
 }
 
 // 0x8268BC28
-bool ObjectFieldCodec_vf7_helper_8268BC28(MultiplayerSession* party)
+bool MultiplayerSession_IsEnding(MultiplayerSession* party)
 {
     return party->state == 7 || party->state == 6;
 }

@@ -48,4 +48,4 @@ int32_t ChallengeSelect_CreateInstance(void* object, void** instance);          
 int32_t ChallengeSelect_ListChallenges_CreateInstance(void* object, void** instance); // 0x8255E6A8
 void ChallengeSelect_RegisterClasses();                                               // 0x8255EC70
 // A scene's ProcessMessage that plays the move sound on notify 4, from the second on; MainMenu's too.
-int32_t SharedVf1_825660F8(UIScene* scene, XuiMessage* message); // 0x825660F8
+int32_t UIScene_ProcessMessageWithMoveSound(UIScene* scene, XuiMessage* message); // 0x825660F8

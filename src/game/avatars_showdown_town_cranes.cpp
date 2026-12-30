@@ -49,12 +49,12 @@ constexpr int32_t kActionMemoryClass = 41;
 constexpr int32_t kPhantomMemoryClass = 49;
 constexpr int32_t kPhantomSize = sizeof(HavokAabbPhantom); // 208 on the Xbox
 
-Entity_AC0Crane& Crane(Entity* entity)
+EntityAvatarCraneState& Crane(Entity* entity)
 {
     return entity->crane;
 }
 
-Entity_AC0CraneSmall& CraneSmall(Entity* entity)
+EntityAvatarCraneSmallState& CraneSmall(Entity* entity)
 {
     return entity->craneSmall;
 }
@@ -73,7 +73,7 @@ ModelInstance* WorldModel(const Entity* entity)
 // Whether the player presses the button that lets go; the avatar takes note of it being asked for.
 bool ReleasePressed(GameWorld* world)
 {
-    Entity* const avatar = Common_util_821F4D38(world);
+    Entity* const avatar = World_GetLocalPlayerActor(world);
     const WorldPad* const pad = avatar->pad;
     if (!pad)
         return false;
@@ -85,9 +85,9 @@ void ShowReleaseButton(GameWorld* world, int32_t& shown, Profile*& player)
 {
     if (shown)
         return;
-    player = Common_util_821F4D38(world)->player;
+    player = World_GetLocalPlayerActor(world)->player;
     IngameView_ShowButtonMenu(player, kButtonMenuRelease);
-    Common_util_825525F0(player, "crane_release");
+    FullButtonMenu_SetXLabel(player, "crane_release");
     shown = 1;
 }
 
@@ -109,7 +109,7 @@ void StopCutscene(Entity* entity, Cutscene*& cutscene)
 void PlaceCutsceneCamera(Entity* entity)
 {
     if (CutscenePlayer* const player = entity->world->cutscenePlayer)
-        WorldHook4_util_82265440(player->current, &player->camera);
+        Cutscene_UpdateCamera(player->current, &player->camera);
 }
 
 // A step of going back: the speed grows towards a tenth a second as it goes on.
@@ -133,13 +133,13 @@ void UpdateSounds(Entity* entity, int32_t state, float speed, float& slider)
     }
     else if (!AudioEmitter_IsPlaying(turned))
     {
-        Common_util_82223698(entity, kCalloutTurned, nullptr);
+        Entity_RunCallouts(entity, kCalloutTurned, nullptr);
     }
     else
     {
         slider = std::clamp((Clamp01(speed * 3.5f) * 100.0f - slider) * 0.5f + slider, 0.0f, 100.0f);
         AudioEmitter_SetSliderValue(turned->emitter, "crane_speed", slider);
-        VehicleEngine_util(turned->emitter, "crane_speed");
+        LevelScript_RecordCueSlider(turned->emitter, "crane_speed");
     }
 
     AudioEmitterHandle* const goingBack = &entity->soundSlots[kSoundGoingBack].handle;
@@ -149,13 +149,13 @@ void UpdateSounds(Entity* entity, int32_t state, float speed, float& slider)
     }
     else if (!AudioEmitter_IsPlaying(goingBack))
     {
-        Common_util_82223698(entity, kCalloutGoingBack, nullptr);
+        Entity_RunCallouts(entity, kCalloutGoingBack, nullptr);
     }
     else
     {
         slider = Clamp01(std::fabs(speed)) * 100.0f;
         AudioEmitter_SetSliderValue(goingBack->emitter, "crane_speed", slider);
-        VehicleEngine_util(goingBack->emitter, "crane_speed");
+        LevelScript_RecordCueSlider(goingBack->emitter, "crane_speed");
     }
 }
 
@@ -165,7 +165,7 @@ void SetAttachmentTime(const ModelInstanceAttachment* attachment, float time)
     if (!slot->eventAnimation)
         return;
     AnimClipNode_SetTime(slot->eventAnimation, time, false);
-    ModelAttachments_util(&slot->eventAnimation->clip, AnimPlayhead_GetTime_thisadj(&slot->eventAnimation->clip));
+    AnimClip_SetPreviousTime(&slot->eventAnimation->clip, AnimPlayhead_GetTime_thisadj(&slot->eventAnimation->clip));
 }
 
 float AttachmentTime(const ModelInstanceAttachment* attachment)
@@ -174,13 +174,13 @@ float AttachmentTime(const ModelInstanceAttachment* attachment)
     return animation ? AnimPlayhead_GetTime_thisadj(&animation->clip) : 0.0f;
 }
 
-Vec4 HeldPosition(const Entity_AC0Crane& own)
+Vec4 HeldPosition(const EntityAvatarCraneState& own)
 {
     return Vec4_Add(own.magnetPosition, own.cargoOffset);
 }
 
 // Whether the magnet looks for something: at rest, holding nothing, and nothing taken before.
-bool MagnetIdle(const Entity_AC0Crane& own)
+bool MagnetIdle(const EntityAvatarCraneState& own)
 {
     return own.state == kStateRest && !PlayerHasFlag(own.holdingFlag) && !own.cargo;
 }
@@ -189,7 +189,7 @@ void LowerGroups(Entity* entity, int32_t& raised)
 {
     if (!raised)
         return;
-    Common_util_82383B88(&entity->world->holds, kAllGroups, 1);
+    EntityGroupPauses_HoldOrRelease(&entity->world->holds, kAllGroups, 1);
     raised = 0;
 }
 } // namespace
@@ -211,8 +211,8 @@ const ObjectClass* EntityAvatarShowDownTownCrane_GetClass()
         table.init = EntityAvatarShowDownTownCrane_Init;
         table.destroy = ObjectClass_DoNothing;
         table.handleMessage = EntityAvatarShowDownTownCrane_HandleMessage;
-        table.step = EntityAvatarShowDownTownCrane_Slot5;
-        table.stepAfterPhysics = EntityAvatarShowDownTownCrane_Slot6;
+        table.step = EntityAvatarShowDownTownCrane_Step;
+        table.stepAfterPhysics = EntityAvatarShowDownTownCrane_StepAfterPhysics;
         return table;
     }();
     return &objectClass;
@@ -223,7 +223,7 @@ int32_t EntityAvatarShowDownTownCrane_Init(Object* object, const ObjCreateParams
 {
     Entity* const entity = AsEntity(object);
     const auto* const params = static_cast<const EntityAvatarShowDownTownCraneParams*>(createParams);
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     own.cargoAsset = params->cargoAsset;
     if (void* const asset = Asset_Get(&own.cargoAsset, 0))
     {
@@ -250,8 +250,8 @@ int32_t EntityAvatarShowDownTownCrane_Init(Object* object, const ObjCreateParams
     own.releaseCutscene = params->releaseCutscene;
     own.goingBackTime = 0.0f;
     own.replacementType = ObjType_FindByName(params->replacementTypeName);
-    Common_util_8229B1C8(entity, 0, 1);
-    Common_util_8229B5A8(entity, 0);
+    Avatar_SetAnimLayerWrapMode(entity, 0, 1);
+    Avatar_HoldAnimLayer(entity, 0);
     if (PlayerHasFlag(own.doneFlag) && PlayerHasFlag(own.holdingFlag))
         Player_ClearProgressBit(g_session.players[0], 0, own.holdingFlag);
     EntityAvatarShowDownTownCrane_SetState(entity, kStateRest);
@@ -259,17 +259,17 @@ int32_t EntityAvatarShowDownTownCrane_Init(Object* object, const ObjCreateParams
 }
 
 // 0x8241AAB8
-void EntityAvatarShowDownTownCrane_Slot5(Entity* entity, GameWorld* world)
+void EntityAvatarShowDownTownCrane_Step(Entity* entity, GameWorld* world)
 {
-    Entity_AC0Crane& own = Crane(entity);
-    EntityAvatarShowDownTownCrane_GetClass_callback_helper(entity);
-    EntityAvatarShowDownTownCrane_GetClass_callback_helper_8241B598(entity);
-    avatar_Slot5(entity, world);
+    EntityAvatarCraneState& own = Crane(entity);
+    EntityAvatarShowDownTownCrane_ChooseState(entity);
+    EntityAvatarShowDownTownCrane_StepState(entity);
+    avatar_Step(entity, world);
     own.turnStep = 0.0f;
     if (!own.cargo)
         return;
     if (own.state == kStateTurned || own.state == kStateGoingBack)
-        EntityAvatarShowDownTownCrane_util_8241BB70(entity, 1);
+        EntityAvatarShowDownTownCrane_UpdateMagnetPosition(entity, 1);
     if (!own.isPulling)
         MoveTo(own.cargo, HeldPosition(own));
 }
@@ -278,15 +278,15 @@ void EntityAvatarShowDownTownCrane_Slot5(Entity* entity, GameWorld* world)
 void EntityAvatarShowDownTownCrane_HandleMessage(Object* object, void* message)
 {
     Entity* const entity = AsEntity(object);
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     switch (static_cast<const WorldMessage*>(message)->type)
     {
     case kObjMsgAvatarSceneInsert:
         avatar_HandleMessage(object, message);
         own.magnetLocator = LocatorList_FindByName(&Model(entity)->effects, "MagnetLocator");
         if (PlayerHasFlag(own.holdingFlag))
-            UsesStr_Magnetic_attract_to_action_helper_8241BC20(entity);
-        UsesStr_Magnetic_attract_to_action_helper_8241C120(entity);
+            EntityAvatarShowDownTownCrane_SpawnCargo(entity);
+        EntityAvatarShowDownTownCrane_FindAttachment(entity);
         return;
     case kObjMsgSceneAvatarRemoved:
     {
@@ -301,10 +301,10 @@ void EntityAvatarShowDownTownCrane_HandleMessage(Object* object, void* message)
                     Player_ClearProgressBit(g_session.players[0], 0, own.holdingFlag);
             }
             if (HavokPhantom_World(own.reachPhantom))
-                Common_util_8238EB90(&removed->world->physics, own.reachPhantom, 1);
+                WorldPhysics_RemovePhantom(&removed->world->physics, own.reachPhantom, 1);
             hkReferencedObject_removeReference(own.reachPhantom);
             own.reachPhantom = nullptr;
-            EntityAvatarShowDownTownCrane_util(own.magnetAction);
+            HavokArrayAction_RemoveAndClear(own.magnetAction);
             HavokReferencedObject_RemoveReference(own.magnetAction);
             own.magnetAction = nullptr;
         }
@@ -324,8 +324,8 @@ void EntityAvatarShowDownTownCrane_HandleMessage(Object* object, void* message)
     }
     case kObjMsgSceneBegin:
     {
-        EntityAvatarShowDownTownCrane_util_8241BB70(entity, 1);
-        Common_util_82542F10(entity, 1, 0, 0, 0.0f, -1.0f, 1);
+        EntityAvatarShowDownTownCrane_UpdateMagnetPosition(entity, 1);
+        Entity_RegisterBoltHead(entity, 1, 0, 0, 0.0f, -1.0f, 1);
         own.replacement = nullptr;
         const InlineArray& objects = entity->world->objects;
         for (const auto* entry = InlineArray_Begin<WorldObjectEntry>(objects);
@@ -373,7 +373,7 @@ void EntityAvatarShowDownTownCrane_HandleMessage(Object* object, void* message)
     }
     case kObjMsgBanjoBoltHeadLockOn:
         static_cast<WorldMessageBoltHeadLockOn*>(message)->canBeTurned =
-            UsesStr_Magnetic_attract_to_action_helper_8241C070(entity);
+            EntityAvatarShowDownTownCrane_StartTurning(entity);
         break;
     case kObjMsgBanjoBoltHeadRelease:
         own.isBoltHeadHeld = 0;
@@ -398,17 +398,17 @@ void EntityAvatarShowDownTownCrane_HandleMessage(Object* object, void* message)
 }
 
 // 0x8241B0F0. At rest its phantom looks for something to pull; what it pulls stays put once within 4 metres.
-void EntityAvatarShowDownTownCrane_Slot6(Entity* entity, GameWorld* world)
+void EntityAvatarShowDownTownCrane_StepAfterPhysics(Entity* entity, GameWorld* world)
 {
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     if (MagnetIdle(own))
     {
         if (!HavokPhantom_World(own.reachPhantom))
-            Common_util_8238EB08(&world->physics, own.reachPhantom, 0);
+            WorldPhysics_AddPhantom(&world->physics, own.reachPhantom, 0);
     }
     else if (HavokPhantom_World(own.reachPhantom))
     {
-        Common_util_8238EB90(&world->physics, own.reachPhantom, 0);
+        WorldPhysics_RemovePhantom(&world->physics, own.reachPhantom, 0);
     }
 
     if (MagnetIdle(own))
@@ -419,8 +419,8 @@ void EntityAvatarShowDownTownCrane_Slot6(Entity* entity, GameWorld* world)
             auto* const found = static_cast<Entity*>(HavokPhantom_OverlapUserData(own.reachPhantom, i));
             if (!found || found->tag != own.cargoType)
                 continue;
-            EntityAvatarShowDownTownCrane_util_8241BA48(entity, found);
-            EntityAvatarShowDownTownCrane_GetClass_callback_helper_8241BFC0(entity, 1);
+            EntityAvatarShowDownTownCrane_SetCargo(entity, found);
+            EntityAvatarShowDownTownCrane_SetPulling(entity, 1);
             own.magnetAction->point = HeldPosition(own);
             break;
         }
@@ -428,7 +428,7 @@ void EntityAvatarShowDownTownCrane_Slot6(Entity* entity, GameWorld* world)
 
     if (!own.isPulling || Vec4_Distance3(own.cargo->position, HeldPosition(own)) > 4.0f)
         return;
-    EntityAvatarShowDownTownCrane_util(own.magnetAction);
+    HavokArrayAction_RemoveAndClear(own.magnetAction);
     own.isPulling = 0;
     if (!own.cargo->keyframedCount)
         HoldBody(own.cargo);
@@ -436,19 +436,19 @@ void EntityAvatarShowDownTownCrane_Slot6(Entity* entity, GameWorld* world)
 }
 
 // 0x8241B360
-void Group8241B360(Entity* entity, float time)
+void EntityAvatarShowDownTownCrane_SetAnimTime(Entity* entity, float time)
 {
     if (HasSlotAnim(entity))
-        Common_util_822084C8(entity, 0, time);
+        Avatar_SetAnimLayerTime(entity, 0, time);
     const ModelInstanceAttachment* const attachment = Crane(entity).attachment;
     if (attachment && attachment->animSlots)
         SetAttachmentTime(attachment, time);
 }
 
 // 0x8241B440
-void EntityAvatarShowDownTownCrane_GetClass_callback_helper(Entity* entity)
+void EntityAvatarShowDownTownCrane_ChooseState(Entity* entity)
 {
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     const float time = Actor_GetPrimaryAnimTime(entity);
     switch (own.state)
     {
@@ -464,8 +464,8 @@ void EntityAvatarShowDownTownCrane_GetClass_callback_helper(Entity* entity)
                 EntityAvatarShowDownTownCrane_SetState(entity, kStateEnd);
                 break;
             }
-            Common_util_82542FC8(entity, 0);
-            Common_util_82542FC8(entity, 1);
+            Entity_SetBoltHeadActive(entity, 0);
+            Entity_SetBoltHeadActive(entity, 1);
             StopCutscene(entity, own.playingMoveCutscene);
             EntityAvatarShowDownTownCrane_SetState(entity, kStateGoingBack);
         }
@@ -486,9 +486,9 @@ void EntityAvatarShowDownTownCrane_GetClass_callback_helper(Entity* entity)
 }
 
 // 0x8241B598
-void EntityAvatarShowDownTownCrane_GetClass_callback_helper_8241B598(Entity* entity)
+void EntityAvatarShowDownTownCrane_StepState(Entity* entity)
 {
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     const float time = Actor_GetPrimaryAnimTime(entity);
     const float deltaTime = entity->frameTime;
     switch (own.state)
@@ -525,26 +525,26 @@ void EntityAvatarShowDownTownCrane_GetClass_callback_helper_8241B598(Entity* ent
     default:
         return;
     }
-    UsesStr_crane_speed(entity);
+    EntityAvatarShowDownTownCrane_UpdateAnimAndSound(entity);
 }
 
 // 0x8241B808
-void UsesStr_crane_speed(Entity* entity)
+void EntityAvatarShowDownTownCrane_UpdateAnimAndSound(Entity* entity)
 {
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     if (own.animationShare <= kLeastTime)
         own.animationShare = 0.0f;
     if (HasSlotAnim(entity))
-        Group8241B360(entity, own.animationShare);
+        EntityAvatarShowDownTownCrane_SetAnimTime(entity, own.animationShare);
     if (own.playingMoveCutscene)
         Cutscene_SeekNormalized(own.playingMoveCutscene, own.animationShare, true);
     UpdateSounds(entity, own.state, own.animationSpeed, own.soundSpeed);
 }
 
 // 0x8241BA48
-void EntityAvatarShowDownTownCrane_util_8241BA48(Entity* entity, Entity* held)
+void EntityAvatarShowDownTownCrane_SetCargo(Entity* entity, Entity* held)
 {
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     if (own.magnetLocator)
         own.magnetPosition = own.magnetLocator->placedPosition;
     own.cargo = held;
@@ -561,31 +561,31 @@ void EntityAvatarShowDownTownCrane_util_8241BA48(Entity* entity, Entity* held)
 }
 
 // 0x8241BB70. Takes the magnet's position from its locator, placed anew when asked.
-int32_t EntityAvatarShowDownTownCrane_util_8241BB70(Entity* entity, int32_t place)
+int32_t EntityAvatarShowDownTownCrane_UpdateMagnetPosition(Entity* entity, int32_t place)
 {
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     if (!own.magnetLocator)
         return 0;
     if (place)
     {
         own.magnetLocator->transform = entity->transform;
         own.magnetLocator->transformChanged = 1;
-        Common_util_82220E40(own.magnetLocator->instance, entity->world, true);
+        EffectInstance_UpdatePlacement(own.magnetLocator->instance, entity->world, true);
     }
     own.magnetPosition = own.magnetLocator->placedPosition;
     return 1;
 }
 
 // 0x8241BC20
-void UsesStr_Magnetic_attract_to_action_helper_8241BC20(Entity* entity)
+void EntityAvatarShowDownTownCrane_SpawnCargo(Entity* entity)
 {
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     const float angles[3] = {};
-    Object* const made = Common_util_82384028(entity->world, &own.cargoAsset, &own.magnetPosition, angles, 1.0f, 0, 0, 0);
-    EntityAvatarShowDownTownCrane_util_8241BA48(entity, AsEntity(made));
+    Object* const made = World_CreateObjectAt(entity->world, &own.cargoAsset, &own.magnetPosition, angles, 1.0f, 0, 0, 0);
+    EntityAvatarShowDownTownCrane_SetCargo(entity, AsEntity(made));
     WorldMessageObject message;
     WorldMessage_Init(&message, kObjMsgBanjoShowdownTownCraneGlobeIsOnMagnet);
-    Common_util_82395100(entity->world, &message, kTypeLOGsPalace);
+    World_SendToObjectsOfType(entity->world, &message, kTypeLOGsPalace);
     HoldBody(own.cargo);
     MoveTo(own.cargo, HeldPosition(own));
 }
@@ -593,7 +593,7 @@ void UsesStr_Magnetic_attract_to_action_helper_8241BC20(Entity* entity)
 // 0x8241BCF8
 void EntityAvatarShowDownTownCrane_SetState(Entity* entity, int32_t state)
 {
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     if (own.state == state)
         return;
     if (own.state == kStateEnd && own.showsReleaseButton)
@@ -610,7 +610,7 @@ void EntityAvatarShowDownTownCrane_SetState(Entity* entity, int32_t state)
     case kStateRest:
         own.animationShare = 0.0f;
         StopCutscene(entity, own.playingMoveCutscene);
-        Group8241B360(entity, 0.0f);
+        EntityAvatarShowDownTownCrane_SetAnimTime(entity, 0.0f);
         if (own.cargo)
         {
             if (!own.cargo->keyframedCount)
@@ -620,11 +620,11 @@ void EntityAvatarShowDownTownCrane_SetState(Entity* entity, int32_t state)
         break;
     case kStateEnd:
         own.animationShare = 1.0f;
-        Group8241B360(entity, 1.0f);
-        EntityAvatarShowDownTownCrane_util_8241BB70(entity, 1);
+        EntityAvatarShowDownTownCrane_SetAnimTime(entity, 1.0f);
+        EntityAvatarShowDownTownCrane_UpdateMagnetPosition(entity, 1);
         if (!own.holdsGroupsRaised)
         {
-            Common_util_82383B88(&world->holds, kAllGroups, 0);
+            EntityGroupPauses_HoldOrRelease(&world->holds, kAllGroups, 0);
             own.holdsGroupsRaised = 1;
         }
         ShowReleaseButton(world, own.showsReleaseButton, own.buttonProfile);
@@ -642,7 +642,7 @@ void EntityAvatarShowDownTownCrane_SetState(Entity* entity, int32_t state)
             own.playingReleaseCutscene = CutscenePlayer_Play(world->cutscenePlayer, &own.releaseCutscene, 1, 0, 1);
             if (own.cargo)
             {
-                Common_util_82384340(own.cargo, 0);
+                Entity_RemoveWithChildren(own.cargo, 0);
                 own.cargo = nullptr;
             }
             if (own.replacement)
@@ -663,12 +663,12 @@ void EntityAvatarShowDownTownCrane_SetState(Entity* entity, int32_t state)
 }
 
 // 0x8241BFC0
-void EntityAvatarShowDownTownCrane_GetClass_callback_helper_8241BFC0(Entity* entity, int32_t pull)
+void EntityAvatarShowDownTownCrane_SetPulling(Entity* entity, int32_t pull)
 {
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     if (!pull)
     {
-        EntityAvatarShowDownTownCrane_util(own.magnetAction);
+        HavokArrayAction_RemoveAndClear(own.magnetAction);
         own.isPulling = 0;
         return;
     }
@@ -679,9 +679,9 @@ void EntityAvatarShowDownTownCrane_GetClass_callback_helper_8241BFC0(Entity* ent
 }
 
 // 0x8241C070
-int32_t UsesStr_Magnetic_attract_to_action_helper_8241C070(Entity* entity)
+int32_t EntityAvatarShowDownTownCrane_StartTurning(Entity* entity)
 {
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     if (own.playingMoveCutscene)
         return 0;
     own.isBoltHeadHeld = 1;
@@ -692,16 +692,16 @@ int32_t UsesStr_Magnetic_attract_to_action_helper_8241C070(Entity* entity)
     own.playingMoveCutscene = CutscenePlayer_Play(entity->world->cutscenePlayer, &own.moveCutscene, 1, 0, 0);
     if (own.playingMoveCutscene)
     {
-        EntityAvatarShowDownTownCraneSmall_util(own.playingMoveCutscene, 1);
+        Cutscene_SetHeld(own.playingMoveCutscene, 1);
         PlaceCutsceneCamera(entity);
     }
     return 1;
 }
 
 // 0x8241C120
-int32_t UsesStr_Magnetic_attract_to_action_helper_8241C120(Entity* entity)
+int32_t EntityAvatarShowDownTownCrane_FindAttachment(Entity* entity)
 {
-    Entity_AC0Crane& own = Crane(entity);
+    EntityAvatarCraneState& own = Crane(entity);
     if (!own.parentAsset || !own.attachmentAsset)
         return 0;
     const ModelInstance* const model = WorldModel(entity);
@@ -744,8 +744,8 @@ const ObjectClass* EntityAvatarShowDownTownCraneSmall_GetClass()
         table.init = EntityAvatarShowDownTownCraneSmall_Init;
         table.destroy = ObjectClass_DoNothing;
         table.handleMessage = EntityAvatarShowDownTownCraneSmall_HandleMessage;
-        table.step = EntityAvatarShowDownTownCraneSmall_Slot5;
-        table.stepAfterPhysics = EntityAvatarShowDownTownCraneSmall_Slot6;
+        table.step = EntityAvatarShowDownTownCraneSmall_Step;
+        table.stepAfterPhysics = EntityAvatarShowDownTownCraneSmall_StepAfterPhysics;
         return table;
     }();
     return &objectClass;
@@ -756,7 +756,7 @@ int32_t EntityAvatarShowDownTownCraneSmall_Init(Object* object, const ObjCreateP
 {
     Entity* const entity = AsEntity(object);
     const auto* const params = static_cast<const EntityAvatarShowDownTownCraneSmallParams*>(createParams);
-    Entity_AC0CraneSmall& own = CraneSmall(entity);
+    EntityAvatarCraneSmallState& own = CraneSmall(entity);
     if (!params->attachmentAsset || !params->attachmentName[0])
         return 0;
     own.attachmentAsset = params->attachmentAsset;
@@ -771,12 +771,12 @@ int32_t EntityAvatarShowDownTownCraneSmall_Init(Object* object, const ObjCreateP
 }
 
 // 0x82424FB0
-void EntityAvatarShowDownTownCraneSmall_Slot5(Entity* entity, GameWorld* world)
+void EntityAvatarShowDownTownCraneSmall_Step(Entity* entity, GameWorld* world)
 {
-    Entity_AC0CraneSmall& own = CraneSmall(entity);
-    EntityAvatarShowDownTownCraneSmall_GetClass_callback_helper(entity);
-    EntityAvatarShowDownTownCraneSmall_GetClass_callback_helper_824255F0(entity);
-    avatar_Slot5(entity, world);
+    EntityAvatarCraneSmallState& own = CraneSmall(entity);
+    EntityAvatarShowDownTownCraneSmall_ChooseState(entity);
+    EntityAvatarShowDownTownCraneSmall_StepState(entity);
+    avatar_Step(entity, world);
     own.turnStep = 0.0f;
     if (!own.crate)
         return;
@@ -784,9 +784,9 @@ void EntityAvatarShowDownTownCraneSmall_Slot5(Entity* entity, GameWorld* world)
         (own.state == kStateRest && own.isBoltHeadHeld))
     {
         if (own.crateLocator)
-            EntityAvatarShowDownTownCraneSmall_shared(entity);
+            EntityAvatarShowDownTownCraneSmall_UpdateCratePlace(entity);
         MoveTo(own.crate, own.cratePosition, own.crateAngles);
-        Common_util_82217AC8(own.crate);
+        Entity_UpdateTransform(own.crate);
     }
 }
 
@@ -794,28 +794,28 @@ void EntityAvatarShowDownTownCraneSmall_Slot5(Entity* entity, GameWorld* world)
 void EntityAvatarShowDownTownCraneSmall_HandleMessage(Object* object, void* message)
 {
     Entity* const entity = AsEntity(object);
-    Entity_AC0CraneSmall& own = CraneSmall(entity);
+    EntityAvatarCraneSmallState& own = CraneSmall(entity);
     switch (static_cast<const WorldMessage*>(message)->type)
     {
     case kObjMsgGeneralActivate:
-        EntityAvatarShowDownTownCraneSmall_util_82425BA8(entity);
+        EntityAvatarShowDownTownCraneSmall_ReleaseCrate(entity);
         break;
     case kObjMsgSceneAvatarRemoved:
         if (static_cast<const WorldMessageAvatarInserted*>(message)->object == own.crate)
             own.crate = nullptr;
         break;
     case kObjMsgSceneBegin:
-        Common_util_82542F10(entity, 1, 0, 0, 0.0f, 0.0f, 1);
+        Entity_RegisterBoltHead(entity, 1, 0, 0, 0.0f, 0.0f, 1);
         EntityAvatarShowDownTownCraneSmall_FindCrateLocator(entity);
         if (!own.attachment)
         {
-            Common_util_82384340(entity, 0);
+            Entity_RemoveWithChildren(entity, 0);
         }
         else
         {
             if (own.crateLocator)
-                EntityAvatarShowDownTownCraneSmall_shared(entity);
-            own.crate = Common_util_8239D8C8(entity->world, entity, &own.cratePosition, own.crateType, 2.0f);
+                EntityAvatarShowDownTownCraneSmall_UpdateCratePlace(entity);
+            own.crate = World_FindNearestObject(entity->world, entity, &own.cratePosition, own.crateType, 2.0f);
             if (own.crate)
             {
                 TreeNode_RemovePromoteChildren(&own.crate->node);
@@ -823,7 +823,7 @@ void EntityAvatarShowDownTownCraneSmall_HandleMessage(Object* object, void* mess
             }
         }
         if (!own.crate)
-            Common_util_82542FC8(entity, 0);
+            Entity_SetBoltHeadActive(entity, 0);
         break;
     case kObjMsgSceneCutsceneFree:
     {
@@ -833,20 +833,20 @@ void EntityAvatarShowDownTownCraneSmall_HandleMessage(Object* object, void* mess
             own.attachment->flags &= ~kAttachmentHeld;
             if (own.blocksAvatar)
             {
-                if (Entity* const avatar = Common_util_821F4D38(entity->world))
+                if (Entity* const avatar = World_GetLocalPlayerActor(entity->world))
                 {
                     --avatar->body->noInputCount;
                     own.blocksAvatar = 0;
                 }
             }
-            Common_util_82542FC8(entity, 0);
-            Common_util_82542FC8(entity, 1);
-            Common_util_82542FC8(entity, 0);
+            Entity_SetBoltHeadActive(entity, 0);
+            Entity_SetBoltHeadActive(entity, 1);
+            Entity_SetBoltHeadActive(entity, 0);
             if (own.crate)
             {
                 if (own.hidesCrate)
                     Unhide(own.crate);
-                EntityAvatarShowDownTownCraneSmall_util_82425FF0(entity, 1);
+                EntityAvatarShowDownTownCraneSmall_SetCrateIndicator(entity, 1);
                 own.crate = nullptr;
             }
             own.playingReleaseCutscene = nullptr;
@@ -857,14 +857,14 @@ void EntityAvatarShowDownTownCraneSmall_HandleMessage(Object* object, void* mess
     }
     case kObjMsgBanjoBoltHeadLockOn:
         static_cast<WorldMessageBoltHeadLockOn*>(message)->canBeTurned =
-            EntityAvatarShowDownTownCraneSmall_GetClass_callback_helper_82425A70(entity);
+            EntityAvatarShowDownTownCraneSmall_StartTurning(entity);
         break;
     case kObjMsgBanjoBoltHeadRelease:
         own.isBoltHeadHeld = 0;
         own.turnStep = 0.0f;
         own.turnedAmount = 0.0f;
         if (own.state != kStateLettingGo)
-            EntityAvatarShowDownTownCraneSmall_util_82425FF0(entity, 1);
+            EntityAvatarShowDownTownCraneSmall_SetCrateIndicator(entity, 1);
         StopCutscene(entity, own.playingMoveCutscene);
         break;
     case kObjMsgBanjoBoltHeadProgress:
@@ -883,9 +883,9 @@ void EntityAvatarShowDownTownCraneSmall_HandleMessage(Object* object, void* mess
 }
 
 // 0x82425368
-void EntityAvatarShowDownTownCraneSmall_Slot6(Entity* entity, GameWorld*)
+void EntityAvatarShowDownTownCraneSmall_StepAfterPhysics(Entity* entity, GameWorld*)
 {
-    const Entity_AC0CraneSmall& own = CraneSmall(entity);
+    const EntityAvatarCraneSmallState& own = CraneSmall(entity);
     if (own.state == kStateLettingGo && own.crate)
         hkpEntity_Activate(own.crate->rigidBody);
 }
@@ -899,19 +899,19 @@ void EntityAvatarShowDownTownCraneSmall_SetAnimTime(Entity* entity, float time)
 }
 
 // 0x82425400
-int32_t EntityAvatarShowDownTownCraneSmall_shared(Entity* entity)
+int32_t EntityAvatarShowDownTownCraneSmall_UpdateCratePlace(Entity* entity)
 {
-    Entity_AC0CraneSmall& own = CraneSmall(entity);
+    EntityAvatarCraneSmallState& own = CraneSmall(entity);
     own.crateLocator->transform = *own.attachment->firstFrame;
     own.crateLocator->transformChanged = 1;
-    Common_util_82220E40(own.crateLocator->instance, entity->world, true);
+    EffectInstance_UpdatePlacement(own.crateLocator->instance, entity->world, true);
     own.cratePosition = own.crateLocator->placedPosition;
-    EntityAvatarShowDownTownCraneSmall_util_82317590(own.crateAngles, own.crateLocator);
+    Effect_GetPlacedAngles(own.crateAngles, own.crateLocator);
     return 1;
 }
 
 // 0x82317590
-float* EntityAvatarShowDownTownCraneSmall_util_82317590(float* out, const Effect* locator)
+float* Effect_GetPlacedAngles(float* out, const Effect* locator)
 {
     Euler_FromMatrixNormalized(
         out, Matrix44{{locator->placedXAxis, locator->placedYAxis, locator->placedAxis, Vec4{0.0f, 0.0f, 0.0f, 1.0f}}});
@@ -919,9 +919,9 @@ float* EntityAvatarShowDownTownCraneSmall_util_82317590(float* out, const Effect
 }
 
 // 0x824254B8
-void EntityAvatarShowDownTownCraneSmall_GetClass_callback_helper(Entity* entity)
+void EntityAvatarShowDownTownCraneSmall_ChooseState(Entity* entity)
 {
-    Entity_AC0CraneSmall& own = CraneSmall(entity);
+    EntityAvatarCraneSmallState& own = CraneSmall(entity);
     const float time = AttachmentTime(own.attachment);
     switch (own.state)
     {
@@ -958,9 +958,9 @@ void EntityAvatarShowDownTownCraneSmall_GetClass_callback_helper(Entity* entity)
 }
 
 // 0x824255F0
-void EntityAvatarShowDownTownCraneSmall_GetClass_callback_helper_824255F0(Entity* entity)
+void EntityAvatarShowDownTownCraneSmall_StepState(Entity* entity)
 {
-    Entity_AC0CraneSmall& own = CraneSmall(entity);
+    EntityAvatarCraneSmallState& own = CraneSmall(entity);
     switch (own.state)
     {
     case kStateEnd:
@@ -996,7 +996,7 @@ void EntityAvatarShowDownTownCraneSmall_GetClass_callback_helper_824255F0(Entity
 // 0x82425868
 void EntityAvatarShowDownTownCraneSmall_UpdateAnimAndSound(Entity* entity)
 {
-    Entity_AC0CraneSmall& own = CraneSmall(entity);
+    EntityAvatarCraneSmallState& own = CraneSmall(entity);
     if (own.animationShare <= kLeastTime)
         own.animationShare = 0.0f;
     if (own.attachment->animSlots)
@@ -1007,9 +1007,9 @@ void EntityAvatarShowDownTownCraneSmall_UpdateAnimAndSound(Entity* entity)
 }
 
 // 0x82425A70. Whether the bolt head can turn it: not while its cutscene is up.
-int32_t EntityAvatarShowDownTownCraneSmall_GetClass_callback_helper_82425A70(Entity* entity)
+int32_t EntityAvatarShowDownTownCraneSmall_StartTurning(Entity* entity)
 {
-    Entity_AC0CraneSmall& own = CraneSmall(entity);
+    EntityAvatarCraneSmallState& own = CraneSmall(entity);
     if (own.playingMoveCutscene)
         return 0;
     own.isBoltHeadHeld = 1;
@@ -1017,19 +1017,19 @@ int32_t EntityAvatarShowDownTownCraneSmall_GetClass_callback_helper_82425A70(Ent
     own.turnedAmount = 0.0f;
     if (!own.moveCutscene)
         return 1;
-    EntityAvatarShowDownTownCraneSmall_util_82425FF0(entity, 0);
+    EntityAvatarShowDownTownCraneSmall_SetCrateIndicator(entity, 0);
     if (!own.playingMoveCutscene)
         own.playingMoveCutscene = CutscenePlayer_Play(entity->world->cutscenePlayer, &own.moveCutscene, 1, 0, 0);
     if (own.crate)
     {
         if (own.crateLocator)
-            EntityAvatarShowDownTownCraneSmall_shared(entity);
+            EntityAvatarShowDownTownCraneSmall_UpdateCratePlace(entity);
         MoveTo(own.crate, own.cratePosition, own.crateAngles);
-        Common_util_82217AC8(own.crate);
+        Entity_UpdateTransform(own.crate);
     }
     if (own.playingMoveCutscene)
     {
-        EntityAvatarShowDownTownCraneSmall_util(own.playingMoveCutscene, 1);
+        Cutscene_SetHeld(own.playingMoveCutscene, 1);
         own.playingMoveCutscene->flags &= ~0x10u;
         Cutscene_SeekNormalized(own.playingMoveCutscene, own.animationShare, true);
         PlaceCutsceneCamera(entity);
@@ -1038,9 +1038,9 @@ int32_t EntityAvatarShowDownTownCraneSmall_GetClass_callback_helper_82425A70(Ent
 }
 
 // 0x82425BA8. The crate goes back in the tree beside the crane.
-void EntityAvatarShowDownTownCraneSmall_util_82425BA8(Entity* entity)
+void EntityAvatarShowDownTownCraneSmall_ReleaseCrate(Entity* entity)
 {
-    Entity_AC0CraneSmall& own = CraneSmall(entity);
+    EntityAvatarCraneSmallState& own = CraneSmall(entity);
     if (!own.crate)
         return;
     EntityNode* const node = &own.crate->node;
@@ -1058,13 +1058,13 @@ void EntityAvatarShowDownTownCraneSmall_util_82425BA8(Entity* entity)
         Unhide(own.crate);
         own.hidesCrate = 0;
     }
-    EntityAvatarShowDownTownCraneSmall_util_82425FF0(entity, 1);
+    EntityAvatarShowDownTownCraneSmall_SetCrateIndicator(entity, 1);
 }
 
 // 0x82425C88
 int32_t EntityAvatarShowDownTownCraneSmall_FindCrateLocator(Entity* entity)
 {
-    Entity_AC0CraneSmall& own = CraneSmall(entity);
+    EntityAvatarCraneSmallState& own = CraneSmall(entity);
     const ModelInstance* const model = WorldModel(entity);
     for (int32_t i = 0; i < model->attachmentCount; ++i)
     {
@@ -1086,7 +1086,7 @@ int32_t EntityAvatarShowDownTownCraneSmall_FindCrateLocator(Entity* entity)
 // 0x82425DC8
 void EntityAvatarShowDownTownCraneSmall_SetState(Entity* entity, int32_t state)
 {
-    Entity_AC0CraneSmall& own = CraneSmall(entity);
+    EntityAvatarCraneSmallState& own = CraneSmall(entity);
     if (own.state == state)
         return;
     if (own.state == kStateEnd && own.showsReleaseButton)
@@ -1113,7 +1113,7 @@ void EntityAvatarShowDownTownCraneSmall_SetState(Entity* entity, int32_t state)
     case kStateEnd:
         own.animationShare = 1.0f;
         EntityAvatarShowDownTownCraneSmall_SetAnimTime(entity, 1.0f);
-        if (Entity* const avatar = Common_util_821F4D38(entity->world))
+        if (Entity* const avatar = World_GetLocalPlayerActor(entity->world))
         {
             ++avatar->body->noInputCount;
             own.blocksAvatar = 1;
@@ -1125,7 +1125,7 @@ void EntityAvatarShowDownTownCraneSmall_SetState(Entity* entity, int32_t state)
         StopCutscene(entity, own.playingMoveCutscene);
         if (!own.releaseCutscene)
         {
-            EntityAvatarShowDownTownCraneSmall_util_82425BA8(entity);
+            EntityAvatarShowDownTownCraneSmall_ReleaseCrate(entity);
             break;
         }
         own.playingReleaseCutscene = CutscenePlayer_Play(entity->world->cutscenePlayer, &own.releaseCutscene, 1, 0, 1);
@@ -1146,7 +1146,7 @@ void EntityAvatarShowDownTownCraneSmall_SetState(Entity* entity, int32_t state)
 }
 
 // 0x82425FF0
-void EntityAvatarShowDownTownCraneSmall_util_82425FF0(Entity* entity, int32_t status)
+void EntityAvatarShowDownTownCraneSmall_SetCrateIndicator(Entity* entity, int32_t status)
 {
     Entity* const crate = CraneSmall(entity).crate;
     if (!crate)

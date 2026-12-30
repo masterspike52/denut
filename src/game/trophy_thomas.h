@@ -104,17 +104,17 @@ extern void* g_trophyThomasSceneClass;  // the XuiScene class, with it
 int32_t TrophyThomas_c_CreateInstance(void* object, void** instance);               // 0x825D50E0
 int32_t TrophyThomas_ListToolBar_CreateInstance(void* object, void** instance);     // 0x825D5270
 // Takes a list's focus move: the challenges' refreshes their icons, the toolbar's switches the world.
-int32_t Class82160518_vf1_helper(TrophyThomas* scene, void* source, const int32_t* move,
+int32_t TrophyThomas_c_OnSelectionChanged(TrophyThomas* scene, void* source, const int32_t* move,
                                  int32_t* handled); // 0x825D5870
 void TrophyThomas_c_SetView(TrophyThomas* scene, int32_t view); // 0x825D5B08
 // Starts the row's challenge: in this world through its entity, else through a level load.
-void Class82160518_vf13_helper(TrophyThomas* scene, const TrophyThomasRow* row); // 0x825D5D88
+void TrophyThomas_c_StartChallenge(TrophyThomas* scene, const TrophyThomasRow* row); // 0x825D5D88
 struct GameWorld;
 // Makes the challenge the pending level load: started at once in the current world, else loaded with its world.
-int32_t Class82160518_vf13_helper_82543350(const AssetId* challenge, const uint32_t* world,
+int32_t Level_StartOrLoadChallenge(const AssetId* challenge, const uint32_t* world,
                                            GameWorld* current, uint8_t ignoreHandles); // 0x82543350
 // Queues the scene's dialog when its asset is there; nonzero once queued.
-int32_t JinjoBingo_util_825D5E70(UIScene* scene, const AssetId* dialog); // 0x825D5E70
+int32_t UIScene_QueueDialog(UIScene* scene, const AssetId* dialog); // 0x825D5E70
 void TrophyThomas_c_RegisterClasses(); // 0x825D69C8
 
 int32_t TrophyThomas_ListChallenges_CreateInstance(void* object, void** instance); // 0x825D51F0

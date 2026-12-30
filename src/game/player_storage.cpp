@@ -136,7 +136,7 @@ UIScene* WaitingScene(int32_t scene)
     return UIScene_FromObject(App_FindScene(g_app, static_cast<uint32_t>(scene)));
 }
 
-// Inlined twice in UsesStr_storage_cancelsavedevice: mounts a storage database for the request's profile.
+// Inlined twice in Storage_OnDeviceSelectorClosed: mounts a storage database for the request's profile.
 void MountForRequest(PlayerSaveRequest* request, Profile* profile, uint32_t database)
 {
     ContentDatabase storage(static_cast<uint8_t>(database), 4, 2, profile, request->changesSaveDevice, false, g_fileManager);
@@ -144,7 +144,7 @@ void MountForRequest(PlayerSaveRequest* request, Profile* profile, uint32_t data
     std::memset(data, 0, sizeof(AssetRequestData));
     data->callbackData = request;
     ++request->mountsRunning;
-    FileManager_AddDatabase(&storage, UsesStr_storage_cancelsavedevice_callback, data);
+    FileManager_AddDatabase(&storage, Storage_OnDeviceMounted, data);
     IoThread_Kick();
 }
 } // namespace
@@ -154,21 +154,21 @@ void Player_ReleaseStorage(Profile* profile)
 {
     if (profile->isGuest || profile->isSignedOut)
         return;
-    const uint32_t database = Profile_FindLocal_wrapper_82287AC8(profile);
+    const uint32_t database = Profile_GetDlcDatabase(profile);
     if (database == kNoStorageDatabase)
         return;
 
-    Player_util_82287BF8(profile, 0);
-    Player_util_82287B28(profile, 0);
-    Player_util_82287A58(profile, kNoStorageDatabase);
+    Profile_SetDlcReady(profile, 0);
+    Profile_SetDlcDevice(profile, 0);
+    Profile_SetDlcDatabase(profile, kNoStorageDatabase);
     --g_loadedDlcCount;
     IoThread_Kick();
-    Player_util_826CBDE0(static_cast<uint8_t>(database));
+    FileManager_UnmountDatabase(static_cast<uint8_t>(database));
     g_storageDatabasesInUse[database - kFirstStorageDatabase] = 0;
 }
 
-// 0x8228DD60. The callback of Player_OnInviteAccepted's mount; frees its request data.
-void Mem_Free_static_82E18238(IoResult* result, void* userData)
+// 0x8228DD60. The callback of Profile_MountContent's mount; frees its request data.
+void Storage_OnDlcMounted(IoResult* result, void* userData)
 {
     auto* data = static_cast<AssetRequestData*>(userData);
     const uint32_t status = result->status;
@@ -182,9 +182,9 @@ void Mem_Free_static_82E18238(IoResult* result, void* userData)
 
 // 0x8228E728. Unless the sponsoring profile's isDlcReady is set, mounts a database for the profile under the first
 // free id, or 255 when all are taken.
-void Player_OnInviteAccepted(Profile* profile)
+void Profile_MountContent(Profile* profile)
 {
-    if (Profile_FindLocal_wrapper_82287C68(profile))
+    if (Profile_IsDlcReady(profile))
         return;
 
     auto* data = static_cast<AssetRequestData*>(Mem_Alloc(sizeof(AssetRequestData)));
@@ -203,11 +203,11 @@ void Player_OnInviteAccepted(Profile* profile)
     }
 
     ContentDatabase storage(static_cast<uint8_t>(database), 4, 2, profile, 0, true, g_fileManager);
-    FileManager_AddDatabase(&storage, Mem_Free_static_82E18238, data);
+    FileManager_AddDatabase(&storage, Storage_OnDlcMounted, data);
 }
 
 // 0x8228E318. True while any of g_storageMessageBoxIds, or g_dlcCorruptMessageBoxId, isn't -1.
-bool Live_HasPendingInvite()
+bool Storage_IsMessageBoxOpen()
 {
     for (int32_t value : g_storageMessageBoxIds)
     {
@@ -236,18 +236,18 @@ void* Storage_LoadAssetSync(const AssetId* id, Profile* profile, int32_t fromSav
     if (profile->isGuest)
         profile = Profile_FindLocal(profile->sponsorPad);
 
-    const uint32_t database = fromSaveDatabase    ? Profile_FindLocal_wrapper_822879F8(profile)
-                              : fromDlcDatabase ? Profile_FindLocal_wrapper_82287AC8(profile)
-                                     : Profile_FindLocal_wrapper_82287788(profile);
+    const uint32_t database = fromSaveDatabase    ? Profile_GetSaveDatabase(profile)
+                              : fromDlcDatabase ? Profile_GetDlcDatabase(profile)
+                                     : Profile_GetContentDatabase(profile);
     if (static_cast<int32_t>(database) < static_cast<int32_t>(kFirstStorageDatabase) ||
         static_cast<int32_t>(database) > static_cast<int32_t>(kLastStorageDatabase) || profile->isSignedOut)
         return nullptr;
     if (fromSaveDatabase)
     {
-        if (!Profile_FindLocal_wrapper_82287928(profile))
+        if (!Profile_IsSaveDeviceReady(profile))
             return nullptr;
     }
-    else if (!fromDlcDatabase && !Profile_FindLocal_wrapper(profile))
+    else if (!fromDlcDatabase && !Profile_IsContentDeviceReady(profile))
     {
         return nullptr;
     }
@@ -271,12 +271,12 @@ void* Storage_LoadAssetSync(const AssetId* id, Profile* profile, int32_t fromSav
 // 0x8228D578. A thunk.
 void Storage_OnDevicesChanged(const uint32_t* param)
 {
-    UsesStr_continuewithoutsave(param);
+    Storage_HandleRemovedDevices(param);
 }
 
 namespace
 {
-constexpr int kSceneBucketStorage = 30;  // the app's scene table buckets UsesStr_continuewithoutsave empties first
+constexpr int kSceneBucketStorage = 30;  // the app's scene table buckets Storage_HandleRemovedDevices empties first
 constexpr int kSceneBucketStorage2 = 31;
 
 // Closes the first scene of the app's scene table bucket, if it has one.
@@ -293,31 +293,31 @@ void CloseFirstScene(int bucket)
 
 // 0x8228D580. For each local player, a removed save or content device detaches the player and asks whether to
 // choose another or go on without saving; a removed storage device releases it.
-void UsesStr_continuewithoutsave(const uint32_t*)
+void Storage_HandleRemovedDevices(const uint32_t*)
 {
     for (uint32_t slot = 0; slot < 2; ++slot)
     {
         Profile* const profile = Session_GetLocalPlayerInSlot(slot, false);
         if (!profile || profile->isGuest || profile->isSignedOut)
             continue;
-        const bool contentRemoved = Profile_FindLocal_wrapper(profile) &&
-                                    Profile_FindLocal_wrapper_82287788(profile) != 0xFF &&
-                                    XamContentGetDeviceState(static_cast<uint32_t>(Player_Owner(profile)), nullptr) != 0;
+        const bool contentRemoved = Profile_IsContentDeviceReady(profile) &&
+                                    Profile_GetContentDatabase(profile) != 0xFF &&
+                                    XamContentGetDeviceState(static_cast<uint32_t>(Profile_GetContentDevice(profile)), nullptr) != 0;
         bool saveRemoved = false;
-        if (Profile_FindLocal_wrapper_82287928(profile) && Profile_FindLocal_wrapper_822879F8(profile) != 0xFF &&
-            XamContentGetDeviceState(static_cast<uint32_t>(Profile_FindLocal_wrapper_82287858(profile)), nullptr) != 0)
+        if (Profile_IsSaveDeviceReady(profile) && Profile_GetSaveDatabase(profile) != 0xFF &&
+            XamContentGetDeviceState(static_cast<uint32_t>(Profile_GetSaveDevice(profile)), nullptr) != 0)
         {
             saveRemoved = true;
             profile->canSave = 0;
         }
-        if (Profile_FindLocal_wrapper_82287C68(profile) && Profile_FindLocal_wrapper_82287AC8(profile) != 0xFF)
+        if (Profile_IsDlcReady(profile) && Profile_GetDlcDatabase(profile) != 0xFF)
         {
             uint32_t device = profile->dlcDevice;
             if (profile->isGuest)
             {
                 Profile* const sponsor =
                     profile->sponsorPad == 0xFF ? g_session.players[0] : Profile_FindLocal(profile->sponsorPad);
-                device = Profile_FindLocal_wrapper_82287B98(sponsor);
+                device = Profile_GetDlcDevice(sponsor);
             }
             if (XamContentGetDeviceState(device, nullptr))
                 Player_ReleaseStorage(profile);
@@ -325,7 +325,7 @@ void UsesStr_continuewithoutsave(const uint32_t*)
         if (!saveRemoved && !contentRemoved)
             continue;
 
-        Player_DetachFromSession(profile, saveRemoved);
+        Profile_UnmountStorage(profile, saveRemoved);
         CloseFirstScene(kSceneBucketStorage);
         CloseFirstScene(kSceneBucketStorage2);
         constexpr uint32_t kLongTextLength = 2048;
@@ -342,7 +342,7 @@ void UsesStr_continuewithoutsave(const uint32_t*)
         request->mountsRunning = 0;
         request->isAfterDeviceRemoval = 1;
         g_storageBoxState = 1;
-        g_storageMessageBoxIds[pad] = MessageBox_ShowYesNo(profile, nullptr, text, "ChooseStorageDevice", Storage_callback,
+        g_storageMessageBoxIds[pad] = MessageBox_ShowYesNo(profile, nullptr, text, "ChooseStorageDevice", Storage_OnChooseDevice,
                                                    request, "continuewithoutsave",
                                                    StorageInserted_OnContinueWithoutSave, request, nullptr, nullptr,
                                                    1);
@@ -357,21 +357,21 @@ int32_t ShowNoSpaceMessage(Profile* profile)
 {
     char16_t text[kTextLength] = {};
     GameText_GetFrontEnd("storage_nospace", text, kTextLength, 1);
-    return MessageBox_ShowYesNo(profile, nullptr, text, "continue", Group82288940, nullptr, "ChooseStorageDevice",
-                                Group82288970, nullptr, 0, 0, 1);
+    return MessageBox_ShowYesNo(profile, nullptr, text, "continue", StorageCheck_OnContinueWithoutSave, nullptr, "ChooseStorageDevice",
+                                StorageCheck_OnChooseDevice, nullptr, 0, 0, 1);
 }
 } // namespace
 
 // 0x82288940. Sets the pad's focus scene to -1 and clears the profile's canSave.
-bool Group82288940(void*, Profile* profile)
+bool StorageCheck_OnContinueWithoutSave(void*, Profile* profile)
 {
     g_session.focusScenes[profile->padIndex] = -1;
     profile->canSave = 0;
     return true;
 }
 
-// 0x82288970. Like Group82288940, then loads the save.
-bool Group82288970(void*, Profile* profile)
+// 0x82288970. Like StorageCheck_OnContinueWithoutSave, then loads the save.
+bool StorageCheck_OnChooseDevice(void*, Profile* profile)
 {
     g_session.focusScenes[profile->padIndex] = -1;
     bool transition = false;
@@ -382,14 +382,14 @@ bool Group82288970(void*, Profile* profile)
         transition = Level_IsTransition(&id);
     }
     profile->canSave = 0;
-    Player_LoadSave(profile, 1, Session_OnSaveLoaded, !transition, 1);
+    Profile_ChooseSaveDevice(profile, 1, Session_OnSaveLoaded, !transition, 1);
     return true;
 }
 
 // 0x82288840. With a storage that has room for two saves sets canSave, else asks again.
-bool Player_callback(void*, Profile* profile)
+bool StorageCheck_OnConfirm(void*, Profile* profile)
 {
-    if (Profile_FindLocal_wrapper_82287928(profile))
+    if (Profile_IsSaveDeviceReady(profile))
     {
         if (Storage_HasFreeSpace(profile, Player_GetSaveDataSize() * 2, 1))
             profile->canSave = 1;
@@ -400,7 +400,7 @@ bool Player_callback(void*, Profile* profile)
 }
 
 // 0x82288768. Player_LoadSaveAsync's callback: sets canSave, or asks about the corrupt save.
-void Player_CheckStorage_callback(Profile* profile, uintptr_t, bool ok)
+void StorageCheck_OnSaveLoaded(Profile* profile, uintptr_t, bool ok)
 {
     if (ok)
     {
@@ -411,14 +411,14 @@ void Player_CheckStorage_callback(Profile* profile, uintptr_t, bool ok)
     char16_t text[kLongTextLength] = {};
     GameText_GetFrontEnd("startmenu_multiplayergamesavecorrupted", text, kLongTextLength, 1);
     const int32_t pad = profile->padIndex;
-    g_session.focusScenes[pad] = MessageBox_ShowYesNo(profile, nullptr, text, "mpfrontend_yes", Player_callback,
-                                                      nullptr, "mpfrontend_no", Group82288940, nullptr, 0, 0, 1);
+    g_session.focusScenes[pad] = MessageBox_ShowYesNo(profile, nullptr, text, "mpfrontend_yes", StorageCheck_OnConfirm,
+                                                      nullptr, "mpfrontend_no", StorageCheck_OnContinueWithoutSave, nullptr, 0, 0, 1);
 }
 
 // 0x82288558. Session_Update calls it while needsStorageCheck is set; clears that and asksAboutExistingSave.
 void Player_CheckStorage(Profile* profile)
 {
-    if (!Profile_FindLocal_wrapper_82287928(profile))
+    if (!Profile_IsSaveDeviceReady(profile))
     {
         profile->canSave = 0;
     }
@@ -431,18 +431,18 @@ void Player_CheckStorage(Profile* profile)
             void* const world = g_currentWorldSlot ? g_currentWorldSlot->world : nullptr;
             const int32_t pad = profile->padIndex;
             g_session.focusScenes[pad] =
-                MessageBox_ShowWithContext(profile, world, text, "confirm", Player_callback, nullptr,
-                                           "continuewithoutsave", Group82288940, nullptr, "ChooseStorageDevice",
-                                           Group82288970, nullptr, 1);
+                MessageBox_ShowWithContext(profile, world, text, "confirm", StorageCheck_OnConfirm, nullptr,
+                                           "continuewithoutsave", StorageCheck_OnContinueWithoutSave, nullptr, "ChooseStorageDevice",
+                                           StorageCheck_OnChooseDevice, nullptr, 1);
         }
         else if (!g_demoFlag[0])
         {
-            Player_LoadSaveAsync(profile, 0, Player_CheckStorage_callback, 0);
+            Player_LoadSaveAsync(profile, 0, StorageCheck_OnSaveLoaded, 0);
         }
     }
     else
     {
-        if (Profile_FindLocal_wrapper_82287928(profile))
+        if (Profile_IsSaveDeviceReady(profile))
         {
             if (Storage_HasFreeSpace(profile, Player_GetSaveDataSize() * 2, 1))
             {
@@ -463,7 +463,7 @@ void Player_CheckStorage(Profile* profile)
 
 // 0x8228D880. A guest waits for its sponsor to choose a device; anyone else queues the device selector with a
 // waiting box up. A profile with isSignedOut set gets the callback straight away.
-void Player_LoadSave(Profile* profile, int32_t forceSelector, PlayerSaveCallback callback, uintptr_t context, int32_t changesSaveDevice)
+void Profile_ChooseSaveDevice(Profile* profile, int32_t forceSelector, PlayerSaveCallback callback, uintptr_t context, int32_t changesSaveDevice)
 {
     constexpr uint32_t kLongTextLength = 2048;
     if (profile->isSignedOut)
@@ -489,21 +489,21 @@ void Player_LoadSave(Profile* profile, int32_t forceSelector, PlayerSaveCallback
         if (g_gameText)
         {
             GameText_GetFrontEnd("storage_waitforstorage", text, kLongTextLength, 1);
-            request->waitingScene = static_cast<int32_t>(Common_util_8255AE48(profile, nullptr, text));
+            request->waitingScene = static_cast<int32_t>(MessageBox_ShowWithoutButtons(profile, nullptr, text));
         }
         if (g_app)
             ++WaitingScene(request->waitingScene)->hideCount;
-        Player_DetachFromSession(profile, changesSaveDevice);
+        Profile_UnmountStorage(profile, changesSaveDevice);
         if (changesSaveDevice)
             profile->isSaveDeviceSettled = 0;
-        Player_util_822F5EC0(profile, forceSelector, request, changesSaveDevice);
+        SaveQueue_RequestSave(profile, forceSelector, request, changesSaveDevice);
         return;
     }
 
     char16_t waiting[kLongTextLength] = {};
     GameText_GetFrontEnd("storage_waitforsponsor", waiting, kLongTextLength, 1);
     void* world = g_currentWorldSlot ? g_currentWorldSlot->world : nullptr;
-    request->waitingScene = static_cast<int32_t>(Common_util_8255AE48(profile, world, waiting));
+    request->waitingScene = static_cast<int32_t>(MessageBox_ShowWithoutButtons(profile, world, waiting));
     ++WaitingScene(request->waitingScene)->hideCount;
 
     // The sponsor's name is narrow, so every "%s" past the first character becomes "%S".
@@ -520,7 +520,7 @@ void Player_LoadSave(Profile* profile, int32_t forceSelector, PlayerSaveCallback
     const int32_t sponsor = profile->sponsorPad;
     world = g_currentWorldSlot ? g_currentWorldSlot->world : nullptr;
     const int32_t scene = MessageBox_ShowYesNo(Sponsor(sponsor), world, text, "ChooseStorageDevice",
-                                               Player_LoadSave_callback, request, "cancel",
+                                               Storage_OnSponsorChooseDevice, request, "cancel",
                                                StorageInserted_OnContinueWithoutSave, request,
                                                StorageInserted_OnContinueWithoutSave, request, 1);
     // Stored for sponsor 255 too, past the end of the array.
@@ -529,61 +529,61 @@ void Player_LoadSave(Profile* profile, int32_t forceSelector, PlayerSaveCallback
 
 // 0x8228DC50. Unmounts the profile's content database, and with detachesSaveDevice set its save one too unless
 // they're the same.
-void Player_DetachFromSession(Profile* profile, int32_t detachesSaveDevice)
+void Profile_UnmountStorage(Profile* profile, int32_t detachesSaveDevice)
 {
     if (profile->isGuest || profile->isSignedOut)
         return;
-    const uint32_t content = Profile_FindLocal_wrapper_82287788(profile);
-    const bool shared = Profile_FindLocal_wrapper_822879F8(profile) == content;
-    const uint32_t database = Profile_FindLocal_wrapper_82287788(profile);
+    const uint32_t content = Profile_GetContentDatabase(profile);
+    const bool shared = Profile_GetSaveDatabase(profile) == content;
+    const uint32_t database = Profile_GetContentDatabase(profile);
     if (database != kNoStorageDatabase)
     {
-        SaveQueue_util(profile, 0);
-        Player_SetStorageDeviceId(profile, 0);
-        Player_util_82287718(profile, kNoStorageDatabase);
+        Profile_SetContentDeviceReady(profile, 0);
+        Profile_SetContentDevice(profile, 0);
+        Profile_SetContentDatabase(profile, kNoStorageDatabase);
         IoThread_Kick();
-        Player_util_826CBDE0(static_cast<uint8_t>(database));
+        FileManager_UnmountDatabase(static_cast<uint8_t>(database));
         g_storageDatabasesInUse[database - kFirstStorageDatabase] = 0;
     }
     if (!detachesSaveDevice || shared)
         return;
-    const uint32_t save = Profile_FindLocal_wrapper_822879F8(profile);
+    const uint32_t save = Profile_GetSaveDatabase(profile);
     if (save == kNoStorageDatabase)
         return;
-    SaveQueue_util_822878B8(profile, 0);
-    SaveQueue_util_822877E8(profile, 0);
-    Player_util_82287988(profile, kNoStorageDatabase);
+    Profile_SetSaveDeviceReady(profile, 0);
+    Profile_SetSaveDevice(profile, 0);
+    Profile_SetSaveDatabase(profile, kNoStorageDatabase);
     IoThread_Kick();
-    Player_util_826CBDE0(static_cast<uint8_t>(save));
+    FileManager_UnmountDatabase(static_cast<uint8_t>(save));
     g_storageDatabasesInUse[save - kFirstStorageDatabase] = 0;
 }
 
 // 0x8228DD98. The save queue's callback once the device selector closes: mounts the chosen device's databases,
 // or without a device asks whether to go on without saving.
-void UsesStr_storage_cancelsavedevice(void* arg, Profile* profile)
+void Storage_OnDeviceSelectorClosed(void* arg, Profile* profile)
 {
     auto* request = static_cast<PlayerSaveRequest*>(arg);
-    Player_OnInviteAccepted(profile);
-    if (Profile_FindLocal_wrapper(profile))
+    Profile_MountContent(profile);
+    if (Profile_IsContentDeviceReady(profile))
     {
         if (request->changesSaveDevice)
         {
-            SaveQueue_util_822877E8(profile, Player_Owner(profile));
-            SaveQueue_util_822878B8(profile, 1);
+            Profile_SetSaveDevice(profile, Profile_GetContentDevice(profile));
+            Profile_SetSaveDeviceReady(profile, 1);
             const uint32_t save = TakeStorageDatabase();
-            Player_util_82287988(profile, save);
+            Profile_SetSaveDatabase(profile, save);
             MountForRequest(request, profile, save);
         }
         const uint32_t content = TakeStorageDatabase();
-        Player_util_82287718(profile, content);
+        Profile_SetContentDatabase(profile, content);
         MountForRequest(request, profile, content);
         return;
     }
 
     if (request->changesSaveDevice)
     {
-        SaveQueue_util_822877E8(profile, Player_Owner(profile));
-        SaveQueue_util_822878B8(profile, 0);
+        Profile_SetSaveDevice(profile, Profile_GetContentDevice(profile));
+        Profile_SetSaveDeviceReady(profile, 0);
     }
     constexpr uint32_t kLongTextLength = 2048;
     char16_t text[kLongTextLength] = {};
@@ -598,16 +598,16 @@ void UsesStr_storage_cancelsavedevice(void* arg, Profile* profile)
     }
     g_storageMessageBoxIds[pad] = MessageBox_ShowYesNo(profile, nullptr, text, "continue",
                                                StorageInserted_OnContinueWithoutSave, request,
-                                               "ChooseStorageDevice", Storage_callback, request, nullptr, nullptr, 1);
+                                               "ChooseStorageDevice", Storage_OnChooseDevice, request, nullptr, nullptr, 1);
 }
 
 // 0x8228E368. "ChooseStorageDevice": detaches and queues the device selector again.
-bool Storage_callback(void* arg, Profile* owner)
+bool Storage_OnChooseDevice(void* arg, Profile* owner)
 {
     auto* request = static_cast<PlayerSaveRequest*>(arg);
     g_storageMessageBoxIds[owner->padIndex] = kNoSceneId;
-    Player_DetachFromSession(owner, request->changesSaveDevice);
-    Player_util_822F5EC0(owner, 1, request, request->changesSaveDevice);
+    Profile_UnmountStorage(owner, request->changesSaveDevice);
+    SaveQueue_RequestSave(owner, 1, request, request->changesSaveDevice);
     GiveUpWaitingScene(request);
     g_isStoragePromptDone = 1;
     return true;
@@ -643,8 +643,8 @@ bool StorageInserted_OnContinue(void* data, Profile* owner)
     return true;
 }
 
-// 0x8228E500. A mount of UsesStr_storage_cancelsavedevice's has finished; the last one ends the request.
-void UsesStr_storage_cancelsavedevice_callback(IoResult*, void* userData)
+// 0x8228E500. A mount of Storage_OnDeviceSelectorClosed's has finished; the last one ends the request.
+void Storage_OnDeviceMounted(IoResult*, void* userData)
 {
     auto* data = static_cast<AssetRequestData*>(userData);
     auto* request = static_cast<PlayerSaveRequest*>(data->callbackData);
@@ -672,13 +672,13 @@ void UsesStr_storage_cancelsavedevice_callback(IoResult*, void* userData)
 }
 
 // 0x8228E5F8. "ChooseStorageDevice" for a guest: queues the device selector for it.
-bool Player_LoadSave_callback(void* arg, Profile* owner)
+bool Storage_OnSponsorChooseDevice(void* arg, Profile* owner)
 {
     auto* request = static_cast<PlayerSaveRequest*>(arg);
-    if (Profile_FindLocal_wrapper_82287788(owner) != kNoStorageDatabase)
-        Player_DetachFromSession(owner, request->changesSaveDevice);
+    if (Profile_GetContentDatabase(owner) != kNoStorageDatabase)
+        Profile_UnmountStorage(owner, request->changesSaveDevice);
     --WaitingScene(request->waitingScene)->hideCount;
-    Player_util_822F5EC0(owner, request->forceSelector, request, request->changesSaveDevice);
+    SaveQueue_RequestSave(owner, request->forceSelector, request, request->changesSaveDevice);
     return true;
 }
 
@@ -707,16 +707,16 @@ bool DlcCorrupt_OnNo(void*, Profile*)
 }
 
 // 0x8228B2E0. A guest looks in its sponsor's storage; false for a profile without a storage database.
-bool SharedVf6_util_8228B2E0(AssetIdList* list, uint32_t type, Profile* profile)
+bool Storage_FindAssetsByType(AssetIdList* list, uint32_t type, Profile* profile)
 {
     uint32_t database = kNoStorageDatabase;
     if (profile)
     {
         if (profile->isGuest)
             profile = Profile_FindLocal(profile->sponsorPad);
-        if (profile->isSignedOut || !Profile_FindLocal_wrapper(profile))
+        if (profile->isSignedOut || !Profile_IsContentDeviceReady(profile))
             return false;
-        database = static_cast<uint8_t>(Profile_FindLocal_wrapper_82287788(profile));
+        database = static_cast<uint8_t>(Profile_GetContentDatabase(profile));
         if (database < kFirstStorageDatabase || database > kLastStorageDatabase)
             return false;
     }
@@ -791,7 +791,7 @@ void Storage_Update()
                 request->isAfterDeviceRemoval = 1;
                 g_storageMessageBoxIds[owner] = MessageBox_ShowWithContext(
                     profile, nullptr, text, "continue", StorageInserted_OnContinue, request, "continuewithoutsave",
-                    StorageInserted_OnContinueWithoutSave, request, "ChooseStorageDevice", Storage_callback, request, 1);
+                    StorageInserted_OnContinueWithoutSave, request, "ChooseStorageDevice", Storage_OnChooseDevice, request, 1);
             }
             else
             {
@@ -855,7 +855,7 @@ bool Player_LoadSaveSync(Profile* profile)
 }
 
 // 0x824E8B88
-void Class8214D970_util_824E8B88(Profile* profile)
+void Player_ResetForNewGame(Profile* profile)
 {
     // 0x82146028: the counters a new game keeps.
     static constexpr uint32_t kKeptCounters[25] = {1,    2,    3,    4,    0x4A, 8,    9,    10,   11,
@@ -968,7 +968,7 @@ void Player_ProcessFinishedSaveLoads()
     }
 }
 
-// 0x824E8838. Writes the player's progress to save slot 0 and keeps a copy for AudioVolumes_Update to write to
+// 0x824E8838. Writes the player's progress to save slot 0 and keeps a copy for AutoSave_Update to write to
 // slot 1. A save that fails to start still counts as in flight, so no later one starts.
 bool Player_SaveGame(Profile* player)
 {
@@ -976,7 +976,7 @@ bool Player_SaveGame(Profile* player)
         return false;
     if (g_savesInFlight.load() > 0 || player->isGuest || player->isSignedOut)
         return false;
-    Player_SaveGame_helper(Common_util_824B4CE0());
+    MultiplayerOptions_WriteCounters(MultiplayerOptions_Get());
     char16_t name[kSaveNameSize] = {};
     wcsncpy_s(reinterpret_cast<wchar_t*>(name), kSaveNameSize, reinterpret_cast<const wchar_t*>(g_saveDisplayName),
               kSaveNameSize - 1);
@@ -992,7 +992,7 @@ bool Player_SaveGame(Profile* player)
     backup->saveCopy = copy;
     backup->profile = player;
     if (!Storage_SaveAssetAsync(&id, reinterpret_cast<const wchar_t*>(name), reinterpret_cast<uintptr_t>(data),
-                                AudioVolumes_callback, Mem_Free_wrapper_824E9330, backup, player, true))
+                                Player_FetchSaveData, Player_OnSaveWritten, backup, player, true))
     {
         Mem_Free(data);
         Mem_Free(copy);
@@ -1143,18 +1143,18 @@ bool Player_ApplySaveData(Profile* profile, const void* data, uint32_t size)
     if (bytes + size < cursor)
         return false;
 
-    AudioVolumes_util_helper(profile);
+    Achievements_QueueFlagged(profile);
     if (profile->globalFlags->data[kAchievement41 >> 3] & (1 << (kAchievement41 & 7)))
         profile->hasAchievement41 = 1;
     if (profile->hasAchievement41)
         Player_AwardAchievement(profile, kAchievement41);
     if (g_session.hasFirstPlayer && g_session.players[0]->profileKey == profile->profileKey)
-        AudioVolumes_util_helper_824B5908(Common_util_824B4CE0());
+        MultiplayerOptions_ReadCounters(MultiplayerOptions_Get());
     return true;
 }
 
 // 0x824E92F8. The save's fetch: saveData is the save data itself.
-bool AudioVolumes_callback(uintptr_t saveData, void** data, uint32_t* size)
+bool Player_FetchSaveData(uintptr_t saveData, void** data, uint32_t* size)
 {
     *data = reinterpret_cast<void*>(saveData);
     *size = Player_GetSaveDataSize();
@@ -1162,7 +1162,7 @@ bool AudioVolumes_callback(uintptr_t saveData, void** data, uint32_t* size)
 }
 
 // 0x824E9330. A save is written: the slot 0 one hands its copy over for slot 1, and the slot 1 one ends the save.
-void Mem_Free_wrapper_824E9330(IoResult*, void* userData)
+void Player_OnSaveWritten(IoResult*, void* userData)
 {
     if (!userData)
     {
@@ -1177,7 +1177,7 @@ void Mem_Free_wrapper_824E9330(IoResult*, void* userData)
 
 // 0x822649E8. Saves each player a minute after their last save, or ten seconds after their last progress, except
 // on the main menu; writes each finished save's copy to slot 1, then applies finished loads.
-void AudioVolumes_Update()
+void AutoSave_Update()
 {
     for (int32_t i = 0; i < g_session.playerCount; ++i)
     {
@@ -1205,7 +1205,7 @@ void AudioVolumes_Update()
             Player_GetSaveSlotAssetId(1, &id);
             void* data = player->backupSave;
             if (!Storage_SaveAssetAsync(&id, reinterpret_cast<const wchar_t*>(name), reinterpret_cast<uintptr_t>(data),
-                                        AudioVolumes_callback, Mem_Free_wrapper_824E9330, nullptr, player, true))
+                                        Player_FetchSaveData, Player_OnSaveWritten, nullptr, player, true))
                 Mem_Free(data);
             player->hasBackupToWrite = 0;
             player->backupSave = nullptr;
@@ -1242,7 +1242,7 @@ bool Player_LoadSaveAsync(Profile* profile, int32_t slot, PlayerLoadCallback cal
     request->context = context;
     if (Storage_LoadAssetAsync(&id, nullptr, Player_OnSaveLoadComplete, request, profile, true))
     {
-        request->loadingBox = static_cast<int32_t>(Common_util_8255AE48(profile, nullptr, u"Loading"));
+        request->loadingBox = static_cast<int32_t>(MessageBox_ShowWithoutButtons(profile, nullptr, u"Loading"));
         ++WaitingScene(request->loadingBox)->hideCount;
         Player_AddPendingSaveLoad(&request);
     }
@@ -1277,9 +1277,9 @@ void Player_AddPendingSaveLoad(SaveLoadRequest** request)
     g_pendingSaveLoads.push_back(*request);
 }
 
-// 0x8228F978. Posts Group8228F978_826CCA60's request for the asset to the profile's content database, or its
+// 0x8228F978. Posts AssetRequest_PostRemove's request for the asset to the profile's content database, or its
 // sponsor's for a guest, and waits for it; nothing without an id, a profile or a ready database.
-void Group8228F978(const AssetId* id, Profile* profile)
+void Storage_RemoveAssetSync(const AssetId* id, Profile* profile)
 {
     if (!*id || !profile)
         return;
@@ -1287,12 +1287,12 @@ void Group8228F978(const AssetId* id, Profile* profile)
     AssetRequestData data = {};
     if (profile->isGuest)
         profile = Profile_FindLocal(profile->sponsorPad);
-    const uint32_t database = Profile_FindLocal_wrapper_82287788(profile);
+    const uint32_t database = Profile_GetContentDatabase(profile);
     if (database < kFirstStorageDatabase || database > kLastStorageDatabase || profile->isSignedOut ||
-        !Profile_FindLocal_wrapper(profile))
+        !Profile_IsContentDeviceReady(profile))
         return;
     data.event = AssetGet_TakeEvent();
-    Group8228F978_826CCA60(&key, static_cast<uint8_t>(database), &data);
+    AssetRequest_PostRemove(&key, static_cast<uint8_t>(database), &data);
     IoThread_Kick();
     WaitForSingleObject(data.event, kInfinite);
     g_syncLoadCount.fetch_sub(1);
@@ -1301,10 +1301,10 @@ void Group8228F978(const AssetId* id, Profile* profile)
 // 0x8228FA80. Whether the device has room for two saves, plus size bytes when onSaveDevice is clear.
 bool Storage_HasFreeSpace(Profile* profile, uint32_t size, int32_t onSaveDevice)
 {
-    const uint32_t device = onSaveDevice ? static_cast<uint32_t>(Profile_FindLocal_wrapper_82287858(profile))
-                                : static_cast<uint32_t>(Player_Owner(profile));
+    const uint32_t device = onSaveDevice ? static_cast<uint32_t>(Profile_GetSaveDevice(profile))
+                                : static_cast<uint32_t>(Profile_GetContentDevice(profile));
     XDeviceData data;
-    j_XamContentGetDeviceData(device, &data);
+    XamContentGetDeviceData(device, &data);
     uint32_t needed = 0;
     if (!onSaveDevice)
         needed = XContentCalculateSize(size, 0);
@@ -1354,15 +1354,15 @@ void Settings_ApplyBrightnessAndVolumes(Profile* profile)
     if (!g_audioReady)
         return;
     g_sfxVolume = static_cast<float>(static_cast<uint32_t>(profile->counters[kSfxVolumeCounter])) * 0.01f;
-    Group82B48CB0("Sfx", g_sfxVolume, 0.0f);
+    Audio_FadeCategory("Sfx", g_sfxVolume, 0.0f);
     if (!g_audioReady)
         return;
     g_musicVolume = static_cast<float>(static_cast<uint32_t>(profile->counters[kMusicVolumeCounter])) * 0.01f;
-    Group82B48CB0("Music", g_musicVolume, 0.0f);
+    Audio_FadeCategory("Music", g_musicVolume, 0.0f);
     if (!g_audioReady)
         return;
     g_speechVolume = static_cast<float>(static_cast<uint32_t>(profile->counters[kSpeechVolumeCounter])) * 0.01f;
-    Group82B48CB0("Speech", g_speechVolume, 0.0f);
+    Audio_FadeCategory("Speech", g_speechVolume, 0.0f);
 }
 
 // 0x82288488. Whether the setting's value is above zero, by the type in its id; other types are false.
@@ -1391,19 +1391,19 @@ bool XUserProfileSetting_IsPositive(const void* results, uint32_t index)
 bool Storage_ContainsAsset(const AssetId* id, Profile* profile, bool saveDatabase, bool inDlcDatabase)
 {
     const AssetKey key(*id);
-    if (profile->isSignedOut || (inDlcDatabase && !Profile_FindLocal_wrapper_82287C68(profile)))
+    if (profile->isSignedOut || (inDlcDatabase && !Profile_IsDlcReady(profile)))
         return false;
     if (saveDatabase)
     {
-        if (!Profile_FindLocal_wrapper_82287928(profile))
+        if (!Profile_IsSaveDeviceReady(profile))
             return false;
-        return FileManager_Contains(&key, static_cast<uint8_t>(Profile_FindLocal_wrapper_822879F8(profile)));
+        return FileManager_Contains(&key, static_cast<uint8_t>(Profile_GetSaveDatabase(profile)));
     }
     if (inDlcDatabase)
-        return FileManager_Contains(&key, static_cast<uint8_t>(Profile_FindLocal_wrapper_82287AC8(profile)));
-    if (!Profile_FindLocal_wrapper(profile))
+        return FileManager_Contains(&key, static_cast<uint8_t>(Profile_GetDlcDatabase(profile)));
+    if (!Profile_IsContentDeviceReady(profile))
         return false;
-    return FileManager_Contains(&key, static_cast<uint8_t>(Profile_FindLocal_wrapper_82287788(profile)));
+    return FileManager_Contains(&key, static_cast<uint8_t>(Profile_GetContentDatabase(profile)));
 }
 
 // 0x8228ED60. Posts a load from the profile's save or content database; false when that isn't ready.
@@ -1421,8 +1421,8 @@ bool Storage_LoadAssetAsync(const AssetId* id, void** out, void (*callback)(IoRe
 
     profile = StorageProfile(profile);
     const uint32_t database =
-        saveDatabase ? Profile_FindLocal_wrapper_822879F8(profile) : Profile_FindLocal_wrapper_82287788(profile);
-    const bool ready = saveDatabase ? Profile_FindLocal_wrapper_82287928(profile) : Profile_FindLocal_wrapper(profile);
+        saveDatabase ? Profile_GetSaveDatabase(profile) : Profile_GetContentDatabase(profile);
+    const bool ready = saveDatabase ? Profile_IsSaveDeviceReady(profile) : Profile_IsContentDeviceReady(profile);
     if (static_cast<int32_t>(database) < static_cast<int32_t>(kFirstStorageDatabase) ||
         static_cast<int32_t>(database) > static_cast<int32_t>(kLastStorageDatabase) || profile->isSignedOut || !ready)
     {
@@ -1438,7 +1438,7 @@ bool Storage_LoadAssetAsync(const AssetId* id, void** out, void (*callback)(IoRe
 }
 
 // 0x8228F550. A save is written: runs its callback, frees its file and lets the saving icon close.
-void Common_util_callback(IoResult* result, void* userData)
+void Storage_OnAsyncSaveWritten(IoResult* result, void* userData)
 {
     auto* data = static_cast<AssetRequestData*>(userData);
     if (data->callback)
@@ -1459,11 +1459,11 @@ bool Storage_SaveAssetAsync(const AssetId* id, const wchar_t* tag, uintptr_t fet
     if (!g_session.hasFirstPlayer)
         return false;
     profile = StorageProfile(profile);
-    const auto database = static_cast<uint8_t>(saveDatabase ? Profile_FindLocal_wrapper_822879F8(profile)
-                                                             : Profile_FindLocal_wrapper_82287788(profile));
+    const auto database = static_cast<uint8_t>(saveDatabase ? Profile_GetSaveDatabase(profile)
+                                                             : Profile_GetContentDatabase(profile));
     if (profile->isSignedOut)
         return false;
-    if (!(saveDatabase ? Profile_FindLocal_wrapper_82287928(profile) : Profile_FindLocal_wrapper(profile)))
+    if (!(saveDatabase ? Profile_IsSaveDeviceReady(profile) : Profile_IsContentDeviceReady(profile)))
         return false;
 
     auto* data = static_cast<AssetRequestData*>(Mem_Alloc(sizeof(AssetRequestData)));
@@ -1471,7 +1471,7 @@ bool Storage_SaveAssetAsync(const AssetId* id, const wchar_t* tag, uintptr_t fet
     data->fetch = fetch;
     data->callback = callback;
     data->callbackData = userData;
-    const int32_t owner = saveDatabase ? Profile_FindLocal_wrapper_82287858(profile) : Player_Owner(profile);
+    const int32_t owner = saveDatabase ? Profile_GetSaveDevice(profile) : Profile_GetContentDevice(profile);
     const ContentFileDesc desc(tag, id, nullptr, static_cast<uint32_t>(owner), 0, profile, nullptr);
     data->file = new AssetFileDesc(desc);
 
@@ -1482,12 +1482,12 @@ bool Storage_SaveAssetAsync(const AssetId* id, const wchar_t* tag, uintptr_t fet
             g_savingIconScene = static_cast<int32_t>(App_OpenScene(g_app, kSavingIconScene, nullptr,
                                                                 Player_SlotFromController(profile), 0, 0, 0, 0, 0));
         }
-        UsesStr_TextDisplay_c();
+        SavingIcon_ShowText();
         g_savingIconOpen = 1;
         g_savingIconOpenTime = Time_SinceStartup();
     }
     ++g_savingIconHolds;
-    Class82159308_util_826CC928(&key, data->file, database, fetchArg, Common_util_callback, data);
+    AssetRequest_PostAdd(&key, data->file, database, fetchArg, Storage_OnAsyncSaveWritten, data);
     IoThread_Kick();
     return true;
 }
@@ -1512,14 +1512,14 @@ bool Storage_SaveAssetSync(const AssetId* id, const wchar_t* tag, uintptr_t fetc
     if (!g_session.hasFirstPlayer)
         return false;
     profile = StorageProfile(profile);
-    const uint32_t database = Profile_FindLocal_wrapper_82287788(profile);
+    const uint32_t database = Profile_GetContentDatabase(profile);
     if (static_cast<int32_t>(database) < static_cast<int32_t>(kFirstStorageDatabase) ||
         static_cast<int32_t>(database) > static_cast<int32_t>(kLastStorageDatabase) || profile->isSignedOut ||
-        !Profile_FindLocal_wrapper(profile))
+        !Profile_IsContentDeviceReady(profile))
         return false;
 
     data.event = AssetGet_TakeEvent();
-    const ContentFileDesc desc(tag, id, nullptr, static_cast<uint32_t>(Player_Owner(profile)), 0, profile, nullptr);
+    const ContentFileDesc desc(tag, id, nullptr, static_cast<uint32_t>(Profile_GetContentDevice(profile)), 0, profile, nullptr);
     AssetFileDesc file(desc);
     if (!g_savingIconHolds)
     {
@@ -1528,12 +1528,12 @@ bool Storage_SaveAssetSync(const AssetId* id, const wchar_t* tag, uintptr_t fetc
             g_savingIconScene = static_cast<int32_t>(App_OpenScene(g_app, kSavingIconScene, nullptr,
                                                                 Player_SlotFromController(profile), 0, 0, 0, 0, 0));
         }
-        UsesStr_TextDisplay_c();
+        SavingIcon_ShowText();
         g_savingIconOpen = 1;
         g_savingIconOpenTime = Time_SinceStartup();
     }
     ++g_savingIconHolds;
-    Class82159308_util_826CC928(&key, &file, static_cast<uint8_t>(database), fetchArg, Storage_OnSaveWritten, &data);
+    AssetRequest_PostAdd(&key, &file, static_cast<uint8_t>(database), fetchArg, Storage_OnSaveWritten, &data);
     IoThread_Kick();
     WaitForSingleObject(data.event, kInfinite);
     g_syncLoadCount.fetch_sub(1);
@@ -1541,14 +1541,14 @@ bool Storage_SaveAssetSync(const AssetId* id, const wchar_t* tag, uintptr_t fetc
 }
 
 // 0x8228F4A8. Writes what fetch gives for fetchArg under the id to database 0x83, waiting until it's done.
-bool Group8221A350(const AssetId* id, uintptr_t fetchArg, AssetDataFetch fetch)
+bool Storage_SaveAssetInMemory(const AssetId* id, uintptr_t fetchArg, AssetDataFetch fetch)
 {
     AssetRequestData data;
     std::memset(&data, 0, sizeof(data));
     data.fetch = fetch;
     const AssetKey key(*id);
     data.event = AssetGet_TakeEvent();
-    Class82159308_util_826CC928(&key, nullptr, kAssetDatabaseDlc, fetchArg, AssetBundle_OnLoaded, &data);
+    AssetRequest_PostAdd(&key, nullptr, kAssetDatabaseDlc, fetchArg, AssetBundle_OnLoaded, &data);
     IoThread_Kick();
     WaitForSingleObject(data.event, kInfinite);
     g_syncLoadCount.fetch_sub(1);

@@ -43,7 +43,7 @@ public:
 
     void vf0(int32_t flags) override;     // 0x823F3138
     bool vf5() override;                  // 0x826B9BD0
-    MultiplayerObject_vf8 vf8() override; // 0x823F31A0
+    NetObjOwnershipPermission vf8() override; // 0x823F31A0
     uint16_t vf14() override;             // 0x82299350, 12
     void vf24(Profile* player) override;  // 0x823F31D0
     bool vf31() override;                 // 0x826B9BD0
@@ -60,7 +60,7 @@ public:
 
     void vf0(int32_t flags) override;     // 0x824167F8
     bool vf5() override;                  // 0x826B9BC8
-    MultiplayerObject_vf8 vf8() override; // 0x82417240, {0, 23}: it never changes owner
+    NetObjOwnershipPermission vf8() override; // 0x82417240, {0, 23}: it never changes owner
     bool vf13(NetMachine* link) override; // 0x82417258, once a turn of g_localProjectileNetObjs
     uint16_t vf14() override;             // 0x828B0D88, 13
     bool vf17() override;                 // 0x82416908, launches one of its firing block's own projectiles
@@ -93,7 +93,7 @@ public:
 
     void vf0(int32_t flags) override;     // 0x82434BD0
     bool vf5() override;                  // 0x826B9BD0
-    MultiplayerObject_vf8 vf8() override; // 0x82434C38, {0, 25}
+    NetObjOwnershipPermission vf8() override; // 0x82434C38, {0, 25}
     uint16_t vf14() override;             // 0x82A57B08, 15
 };
 
@@ -104,9 +104,9 @@ EntityAvatarProjectileNetObj* EntityAvatarProjectileNetObj_New(MultiplayerSessio
 MultiplayerObject* EntityAvatarHoopNetObj_New(MultiplayerSession* party);
 
 // Launches one of the firing block's projectiles as its fields say and gives it that one; false when none is idle.
-bool EntityAvatarProjectileNetObj_vf17_helper(EntityAvatarProjectileNetObj* net, MultiplayerObject* blockNet); // 0x824177B8
+bool EntityAvatarProjectileNetObj_FireFromBlock(EntityAvatarProjectileNetObj* net, MultiplayerObject* blockNet); // 0x824177B8
 // Launches the first of the weapon's remote projectiles at rest without a net object, or gives null.
-AvatarProjectile* EntityAvatarProjectileNetObj_vf17_helper_82626070(VehicleBlock* block, const Vec4* position,
+AvatarProjectile* vehicleBlockWeapon_FireRemoteProjectile(VehicleBlock* block, const Vec4* position,
                                                      const Vec4* rotation, const Vec4* velocity); // 0x82626070
 // Frees the projectile's net object, or lets go of a remote one, and ends its flight.
-void WeaponBlockNetObject_vf9_helper(AvatarProjectile* projectile); // 0x824178A8
+void AvatarProjectile_EndFlightAndNetObject(AvatarProjectile* projectile); // 0x824178A8

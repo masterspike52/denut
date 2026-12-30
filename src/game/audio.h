@@ -17,7 +17,7 @@ struct NetVoiceRoute; // 0x826B1A58
 
 extern int32_t g_audioReady;    // set once Music_Init has the audio managers up; Audio_Update waits for it
 extern float g_compressorGain;  // compressor argument; nothing writes it
-extern float flt_82D9CF8C;      // -6.0; also read by rendering and avatar code
+extern float g_compressorThreshold;      // -6.0; also read by rendering and avatar code
 extern float g_compressorRatio; // 0.661
 extern void* g_underwaterSound; // the "underwater" cue while it plays
 extern bool g_isUnderwater;     // whether the underwater state is on; true at boot
@@ -73,7 +73,7 @@ struct VoicePacket // 0x826B7C98
     uint8_t payload[10] = {};       // 0x18, the packet
 };
 // Makes the packet, stale after half a second when soon is set, else after two.
-void LocalVoiceTalker_util_826B7C98(VoicePacket* packet, NetVoiceRoute* route, const uint8_t* data,
+void VoicePacket_Init(VoicePacket* packet, NetVoiceRoute* route, const uint8_t* data,
                                  bool soon); // 0x826B7C98
 
 struct VoiceChat; // 0x8226C170
@@ -150,67 +150,67 @@ struct VoiceChat
 };
 
 // Steps the voice list: sets the routing again after a profile change, then each registered talker's vf5.
-void MultiplayerPrompts_util_helper_8268E1B0(VoiceChat* voice); // 0x8268E1B0
+void VoiceChat_Step(VoiceChat* voice); // 0x8268E1B0
 // Adds the player's net object to the talker with its XUID, making one when there's none.
-void Common_shared_helper_8268DB68(VoiceChat* voice, MultiplayerObject* player); // 0x8268DB68
+void VoiceChat_AddPlayer(VoiceChat* voice, MultiplayerObject* player); // 0x8268DB68
 // Drops the player's net object from the talker with its XUID, and the talker once it holds none.
-void PlayerNetObject_util_helper(VoiceChat* voice, MultiplayerObject* player); // 0x8268DDE0
-void Common_shared_helper_826B7120(VoiceTalker* talker, MultiplayerObject* player); // 0x826B7120
-void PlayerNetObject_util_helper_826B71A8(VoiceTalker* talker, MultiplayerObject* player); // 0x826B71A8
-void LocalVoiceTalker_util_826B7A00(VoiceTalker* talker); // 0x826B7A00, drops the stale packets at the front
+void VoiceChat_RemovePlayer(VoiceChat* voice, MultiplayerObject* player); // 0x8268DDE0
+void VoiceTalker_AddNetObject(VoiceTalker* talker, MultiplayerObject* player); // 0x826B7120
+void VoiceTalker_RemoveNetObject(VoiceTalker* talker, MultiplayerObject* player); // 0x826B71A8
+void VoiceTalker_DropStalePackets(VoiceTalker* talker); // 0x826B7A00, drops the stale packets at the front
 
 void Audio_Update(); // 0x821BA060
 void Music_Init();   // 0x82299C78
 void* Audio_PlayCueHash(const uint32_t* cue, uint32_t workspace, float volume); // 0x82299E88
 void* audioMainPlayHashPosDir(const uint32_t* cue, const float* position, const float* direction,
                               uint32_t workspace, float volume); // 0x82299F18
-void* R1_Audio_audioCuePrepareDispatcher_wrapper(uint32_t cue, Entity* entity, int32_t index,
+void* Audio_PrepareCueOnEntity(uint32_t cue, Entity* entity, int32_t index,
                                                  uint32_t workspace); // 0x822617A8
 void* audioMainPlayHashAvatar(const uint32_t* cue, Entity* entity, int32_t index, float volume,
                               uint32_t workspace); // 0x82261718
-VoiceChat* Common_util_8226C170();                                      // 0x8226C170
+VoiceChat* VoiceChat_GetInstance();                                      // 0x8226C170
 // The voice list's talker with the player's XUID, or null.
-VoiceTalker* FnTable82166A18_util(VoiceChat* voice, MultiplayerObject* player); // 0x8268E0A8
-bool LocalVoiceTalker_util(VoiceChat* voice, uint32_t user);                    // 0x8268E298
+VoiceTalker* VoiceChat_FindTalker(VoiceChat* voice, MultiplayerObject* player); // 0x8268E0A8
+bool VoiceChat_IsLocalUserTalking(VoiceChat* voice, uint32_t user);                    // 0x8268E298
 // Whether the remote talker with the key's XUID talked in the last 350 milliseconds.
-bool FnTable8211623C_util_helper_8268E308(VoiceChat* voice, const uint64_t* xuid); // 0x8268E308
+bool VoiceChat_IsRemoteUserTalking(VoiceChat* voice, const uint64_t* xuid); // 0x8268E308
 // Whether any local talker holds the player's remote talker's XUID.
-bool Common_util_helper_8268E788(VoiceChat* voice, MultiplayerObject* player); // 0x8268E788
-bool PlayerNetObject_util_826B7ED8(const VoiceTalker* local, const VoiceTalker* remote); // 0x826B7ED8
+bool VoiceChat_HasPlayerMutedLocalUser(VoiceChat* voice, MultiplayerObject* player); // 0x8268E788
+bool VoiceTalker_IsMutedBy(const VoiceTalker* local, const VoiceTalker* remote); // 0x826B7ED8
 // Sets each local talker's routing to each remote one: heard unless either muted the other, they share no party
 // or a local profile lacks the communications privilege. Tells the remote talker's machine of a mute change.
-void Common_util_8268E510(VoiceChat* voice); // 0x8268E510
-void Common_util_helper_826B7FA0(VoiceTalker* local, VoiceTalker* remote, bool muted); // 0x826B7FA0
+void VoiceChat_UpdateRouting(VoiceChat* voice); // 0x8268E510
+void VoiceTalker_SetMuted(VoiceTalker* local, VoiceTalker* remote, bool muted); // 0x826B7FA0
 // Whether any of the local talker's net objects shares a party with one of the remote talker's.
-bool Common_util_helper_826B7D18(const VoiceTalker* local, const VoiceTalker* remote); // 0x826B7D18
-bool Common_util_helper_826B7DE8(const VoiceTalker* remote, MultiplayerObject* object);     // 0x826B7DE8
+bool VoiceTalker_SharesPartyWith(const VoiceTalker* local, const VoiceTalker* remote); // 0x826B7D18
+bool VoiceTalker_IsInPartyOf(const VoiceTalker* remote, MultiplayerObject* object);     // 0x826B7DE8
 // Adds or drops the XUID among those that muted the local talker, setting the routing again on a change.
-void FnTable82166A18_util_826B8358(VoiceTalker* local, bool mute, const uint64_t* xuid); // 0x826B8358
+void VoiceTalker_SetMutedBy(VoiceTalker* local, bool mute, const uint64_t* xuid); // 0x826B8358
 // Takes the local talker's queued packets, 10 bytes each, emptying the queue; false when there are none.
-bool FnTable8211623C_util_helper_826B7B50(VoiceTalker* local, std::vector<uint8_t>* bytes,
+bool VoiceTalker_TakeQueuedPackets(VoiceTalker* local, std::vector<uint8_t>* bytes,
                                           uint32_t* count); // 0x826B7B50
 // Sends the local player's queued voice through the route, from the player's machine.
-void FnTable8211623C_util_8268E430(VoiceChat* voice, NetVoiceRoute* route,
+void VoiceChat_SendQueuedVoice(VoiceChat* voice, NetVoiceRoute* route,
                                    MultiplayerObject* player); // 0x8268E430
 
 // Music_Init's callbacks for the audio engine.
-float Music_Init_callback(uint32_t value);                                              // 0x8229A0C0
-void Music_Init_callback_8229A0D8(const float* position, uint32_t workspace, int32_t* reverb,
+float Audio_LoudnessToRadius(uint32_t value);                                              // 0x8229A0C0
+void Audio_GetReverbAt(const float* position, uint32_t workspace, int32_t* reverb,
                                   float* reverbLevel);                                  // 0x8229A0D8
-int32_t Music_Init_callback_8229A2A8();                                                 // 0x8229A2A8
-bool Music_Init_callback_8229A2E8(const float* position);                               // 0x8229A2E8
-void UsesStr_player_embedded(uint32_t viewport, float* position, float* velocity, float* forward, float* up,
+int32_t Audio_GetViewportMode();                                                 // 0x8229A2A8
+bool Audio_IsPointUnderwater(const float* position);                               // 0x8229A2E8
+void Audio_GetViewportListener(uint32_t viewport, float* position, float* velocity, float* forward, float* up,
                              int32_t* reverb, float* reverbLevel);                      // 0x8229A3F0
-void Music_Init_callback_8229A920(Entity* entity, int32_t index, float* position, float* velocity, float* front,
+void Audio_GetEntitySoundFrame(Entity* entity, int32_t index, float* position, float* velocity, float* front,
                                   float* up);                                           // 0x8229A920
-void Music_Init_callback_8229AA98(const char* name, AudioFileOpened onOpened, void* userData,
+void Audio_OpenFile(const char* name, AudioFileOpened onOpened, void* userData,
                                   bool isStreamed);                                            // 0x8229AA98
-void Music_Init_callback_8229AB70(IoResult* result, void* userData);                     // 0x8229AB70
+void Audio_OnFileOpened(IoResult* result, void* userData);                     // 0x8229AB70
 uint32_t meFileReadNow(AssetFileReader* reader, uint32_t offset, uint32_t size, void* buffer, AudioFileRead onRead,
                        void* userData);                                                 // 0x8229ABC8
-uint32_t meFileReadNow_helper(AssetFileReader* reader, uint32_t offset, uint32_t size, void* buffer,
+uint32_t Audio_QueueFileRead(AssetFileReader* reader, uint32_t offset, uint32_t size, void* buffer,
                               void* context);                          // 0x82265C38
 void meFileWasReadAsync(IoResult* result, void* userData);             // 0x8229ACA8
-void Music_Init_callback_8229AD50(AssetFileReader* reader);            // 0x8229AD50
-void Music_Init_callback_8229AEF8(AudioFrameInfo* out);                // 0x8229AEF8
-void Music_Init_callback_helper_829FBAB0(const float* in, float* out); // 0x829FBAB0
+void Audio_CloseFile(AssetFileReader* reader);            // 0x8229AD50
+void Audio_GetFrameInfo(AudioFrameInfo* out);                // 0x8229AEF8
+void Vector3_Normalize(const float* in, float* out); // 0x829FBAB0

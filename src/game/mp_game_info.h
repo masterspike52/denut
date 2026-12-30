@@ -101,8 +101,8 @@ void MultiPlayerMenu_GameInfo_c_UpdatePageTransition(MultiPlayerMenu_GameInfo_c*
 void MultiPlayerMenu_GameInfo_c_ShowCurrentPage(MultiPlayerMenu_GameInfo_c* info); // 0x82574300
 bool MultiPlayerMenu_GameInfo_c_ShowPlaylistInfo(MultiPlayerMenu_GameInfo_c* info); // 0x825743B0
 // The game page: the challenge being played, the slave's or the menu's choice; false while it's unknown.
-bool UsesStr_tex_mpGameInfo0x(MultiPlayerMenu_GameInfo_c* info); // 0x82574650
+bool MultiPlayerMenu_GameInfo_c_ShowGameInfo(MultiPlayerMenu_GameInfo_c* info); // 0x82574650
 void MultiPlayerMenu_GameInfo_c_UpdateVehicleAndTeamTexts(MultiPlayerMenu_GameInfo_c* info); // 0x82574C28
 bool MultiPlayerMenu_GameInfo_c_ShowSeriesInfo(MultiPlayerMenu_GameInfo_c* info); // 0x82574E70
 // The series' current game while one runs and has games left, else the current game.
-LiveChallenge* Class82151840_util(); // 0x82574058
+LiveChallenge* Multiplayer_GetUpcomingChallenge(); // 0x82574058

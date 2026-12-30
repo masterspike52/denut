@@ -83,12 +83,12 @@ float Length3(const Vec4& v)
     return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
-const DialogActorAsset* AssetOf(const Dialog_100_00* actor)
+const DialogActorAsset* AssetOf(const LoadedDialogActor* actor)
 {
     return static_cast<const DialogActorAsset*>(actor->asset);
 }
 
-void Release(Dialog_100_00* actor)
+void Release(LoadedDialogActor* actor)
 {
     if (--actor->referenceCount == 0)
     {
@@ -131,20 +131,20 @@ Entity* FindWorldEntry(GameWorld* world, int32_t id)
 }
 
 // Frames the entity with the actor on the camera, outside any dialog.
-void FrameEntity(Camera* camera, Entity* entity, const Dialog_100_00* actor)
+void FrameEntity(Camera* camera, Entity* entity, const LoadedDialogActor* actor)
 {
     Vec4 eye{};
     Vec4 target{};
     float size = 0.0f;
-    if (WorldHook7_shared_82546930(entity, actor, &eye, &target, &size, 0, 0.0f))
-        WorldHook7_shared_82546FE0(nullptr, camera, &eye, &target, size);
+    if (DialogCamera_PlaceFacingEntity(entity, actor, &eye, &target, &size, 0, 0.0f))
+        DialogCamera_LookFrom(nullptr, camera, &eye, &target, size);
 }
 } // namespace
 
 // 0x823E9610. Counts the asset's talk anims per set, keeping each set's first.
-Dialog_100_00* WorldHook7_util_823E9610(const AssetId* id)
+LoadedDialogActor* LoadedDialogActor_Create(const AssetId* id)
 {
-    auto* const actor = static_cast<Dialog_100_00*>(Mem_Alloc(sizeof(Dialog_100_00)));
+    auto* const actor = static_cast<LoadedDialogActor*>(Mem_Alloc(sizeof(LoadedDialogActor)));
     actor->referenceCount = 1;
     for (int i = 0; i < 4; ++i)
     {
@@ -154,8 +154,8 @@ Dialog_100_00* WorldHook7_util_823E9610(const AssetId* id)
     actor->asset = Asset_Get(id, 1);
     const uint32_t size = Asset_GetSize(actor->asset);
     const DialogActorAsset* const asset = AssetOf(actor);
-    const Dialog_100_00_04* const anims = asset->talkAnims;
-    const auto count = static_cast<int32_t>((size - offsetof(DialogActorAsset, talkAnims)) / sizeof(Dialog_100_00_04));
+    const DialogTalkAnim* const anims = asset->talkAnims;
+    const auto count = static_cast<int32_t>((size - offsetof(DialogActorAsset, talkAnims)) / sizeof(DialogTalkAnim));
     for (int32_t i = 0; i < count; ++i)
     {
         const uint32_t set = anims[i].animSet;
@@ -171,7 +171,7 @@ Dialog_100_00* WorldHook7_util_823E9610(const AssetId* id)
 }
 
 // 0x823E97D0
-int32_t Class8215F948_util(const char* name)
+int32_t DialogCharacter_IndexFromName(const char* name)
 {
     for (int32_t i = 0; i < 33; ++i)
     {
@@ -182,24 +182,24 @@ int32_t Class8215F948_util(const char* name)
 }
 
 // 0x82546E70. The original fills w from a constant register, but the turn drops it.
-Vec4 WorldHook7_shared_82546E70(const Dialog_100_00* actor, Entity* entity)
+Vec4 LoadedDialogActor_GetLookAtPoint(const LoadedDialogActor* actor, Entity* entity)
 {
     const DialogActorAsset* const asset = AssetOf(actor);
     Vec4 point{asset->lookAtPoint[0], asset->lookAtPoint[1], asset->lookAtPoint[2], 0.0f};
     if (!entity)
         return point;
-    if (Common_util_822179F0(entity))
+    if (Entity_GetParent(entity))
         point.y *= asset->parentedHeightScale;
     return Add(Quat_Rotate(entity->rotation, point), entity->position);
 }
 
 // 0x82546930. The Xbox takes the scale's reciprocal estimate to undo it on the forward axis.
-bool WorldHook7_shared_82546930(Entity* entity, const Dialog_100_00* actor, Vec4* eye, Vec4* target, float* size,
+bool DialogCamera_PlaceFacingEntity(Entity* entity, const LoadedDialogActor* actor, Vec4* eye, Vec4* target, float* size,
                                 int32_t half, float extra)
 {
     if (!entity)
         return false;
-    *target = WorldHook7_shared_82546E70(actor, entity);
+    *target = LoadedDialogActor_GetLookAtPoint(actor, entity);
     float distance = entity->capsuleRadius * entity->scaleZ * entity->modelScale * 4.0f;
     *size = distance;
     if (half)
@@ -208,12 +208,12 @@ bool WorldHook7_shared_82546930(Entity* entity, const Dialog_100_00* actor, Vec4
     const float scale = entity->scaleZ * entity->modelScale;
     const Vec4 forward = Scale(entity->transform.r[2], 1.0f / scale);
     *eye = Add(Scale(forward, distance), *target);
-    WorldHook7_shared_helper(entity, eye, target);
+    DialogCamera_TurnToClearView(entity, eye, target);
     return true;
 }
 
 // 0x82547168
-void WorldHook7_shared_helper(Entity* entity, Vec4* eye, const Vec4* target)
+void DialogCamera_TurnToClearView(Entity* entity, Vec4* eye, const Vec4* target)
 {
     constexpr float kTurns[4] = {45.0f, -45.0f, 85.0f, -85.0f};
     constexpr uint32_t kLayers = 34;
@@ -224,30 +224,30 @@ void WorldHook7_shared_helper(Entity* entity, Vec4* eye, const Vec4* target)
         GameWorld* const world = entity->world;
         if (!world)
             return;
-        WorldQuery* const entry = Common_util_8223A330(world->queries);
+        WorldQuery* const entry = WorldQueries_ClaimQuery(world->queries);
         Vec4 to = *eye;
         PushEntity(&entry->ignored, entity);
         entry->collisionLayers = kLayers;
-        const bool blocked = Common_util_82394E98(entry, target, &to, kCastRadius, kMask, 0, 1, 1) != 0;
+        const bool blocked = WorldQuery_SphereCast(entry, target, &to, kCastRadius, kMask, 0, 1, 1) != 0;
         ReleaseQuery(entry);
         if (!blocked)
             return;
         if (i == 3)
             *eye = start;
         else
-            *eye = Add(WorldHook7_util(Sub(start, *target), kTurns[i] * kDegreesToRadians), *target);
+            *eye = Add(Vector3_RotateAboutY(Sub(start, *target), kTurns[i] * kDegreesToRadians), *target);
     }
 }
 
 // 0x82546FE0. depthOfField[2] and [3] sit half the size, at least 2.5, either side of the target's distance; [2] stays
 // at least 0.5 and [3] at least 5.
-void WorldHook7_shared_82546FE0(Dialog* dialog, Camera* camera, const Vec4* eye, const Vec4* target, float size)
+void DialogCamera_LookFrom(Dialog* dialog, Camera* camera, const Vec4* eye, const Vec4* target, float size)
 {
     constexpr float kMinSize = 5.0f; // flt_82104B08
     camera->position = *eye;
     const float half = (size - kMinSize >= 0.0f ? size : kMinSize) * 0.5f;
     const float distance = Length3(Sub(*eye, *target));
-    WorldHook7_util_822BD840(camera, target);
+    Camera_LookAt(camera, target);
 
     uint32_t flags = camera->flags;
     if (dialog)
@@ -257,7 +257,7 @@ void WorldHook7_shared_82546FE0(Dialog* dialog, Camera* camera, const Vec4* eye,
             return;
         Vec4 position = camera->position;
         float height = 0.0f;
-        if (world->water && Common_util_8221D328(world->water, &position.x, &height, nullptr, 0) &&
+        if (world->water && LevelWater_GetHeight(world->water, &position.x, &height, nullptr, 0) &&
             !(position.y >= height))
         {
             camera->flags = (flags & ~(kCameraFlag10 | kCameraFlagUnderwater)) | kCameraFlagUnderwater;
@@ -281,7 +281,7 @@ void WorldHook7_shared_82546FE0(Dialog* dialog, Camera* camera, const Vec4* eye,
 
 // 0x82546BD0. Each cast takes the first record of each result: a body's entity goes on hiddenBodyEntities unless its
 // flags keep it, other entities on hiddenEntities unless they belong to the pair or are already counted.
-bool WorldHook7_shared_82546BD0(Dialog* dialog, const Dialog_100_00* actor, Entity* entity, Entity* other,
+bool DialogCamera_HideObstructions(Dialog* dialog, const LoadedDialogActor* actor, Entity* entity, Entity* other,
                                 const Vec4* eye)
 {
     constexpr uint32_t kLayers = 142;
@@ -289,7 +289,7 @@ bool WorldHook7_shared_82546BD0(Dialog* dialog, const Dialog_100_00* actor, Enti
     GameWorld* const world = entity->world;
     if (!world || !dialog)
         return false;
-    WorldQuery* const entry = Common_util_8223A330(world->queries);
+    WorldQuery* const entry = WorldQueries_ClaimQuery(world->queries);
     PushEntity(&entry->ignored, entity);
     if (other)
         PushEntity(&entry->ignored, other);
@@ -301,10 +301,10 @@ bool WorldHook7_shared_82546BD0(Dialog* dialog, const Dialog_100_00* actor, Enti
     {
         if (!target)
             continue;
-        Vec4 to = WorldHook7_shared_82546E70(actor, target);
-        Common_util_82394E98(entry, eye, &to, kCastRadius, kMask, 0, 0, 0);
+        Vec4 to = LoadedDialogActor_GetLookAtPoint(actor, target);
+        WorldQuery_SphereCast(entry, eye, &to, kCastRadius, kMask, 0, 0, 0);
         if (entry->resultCount == 0)
-            Common_util_82394E98(entry, eye, &to, kCastRadius, kMask, 0, 0, 0);
+            WorldQuery_SphereCast(entry, eye, &to, kCastRadius, kMask, 0, 0, 0);
         const int32_t count = entry->resultCount;
         for (int32_t i = 0; i < count; ++i)
         {
@@ -341,21 +341,21 @@ bool WorldHook7_shared_82546BD0(Dialog* dialog, const Dialog_100_00* actor, Enti
 }
 
 // 0x82546B38
-void WorldHook7_shared(Dialog* dialog, Camera* camera, Entity* entity, const Dialog_100_00* actor, int32_t half,
+void DialogCamera_FrameFacingEntity(Dialog* dialog, Camera* camera, Entity* entity, const LoadedDialogActor* actor, int32_t half,
                        float extra)
 {
     Vec4 eye{};
     Vec4 target{};
     float size = 0.0f;
-    if (!WorldHook7_shared_82546930(entity, actor, &eye, &target, &size, half, extra))
+    if (!DialogCamera_PlaceFacingEntity(entity, actor, &eye, &target, &size, half, extra))
         return;
-    WorldHook7_shared_82546FE0(dialog, camera, &eye, &target, size);
+    DialogCamera_LookFrom(dialog, camera, &eye, &target, size);
     if (dialog)
-        WorldHook7_shared_82546BD0(dialog, actor, entity, nullptr, &eye);
+        DialogCamera_HideObstructions(dialog, actor, entity, nullptr, &eye);
 }
 
 // 0x82546508. The original fills the offset's w from a constant register, but the turn drops it.
-bool WorldHook7_helper_82546508(Entity* speaker, const Dialog_100_00* actor, Entity* other, Vec4* eye, Vec4* target,
+bool DialogCamera_PlaceOverShoulder(Entity* speaker, const LoadedDialogActor* actor, Entity* other, Vec4* eye, Vec4* target,
                                 float* size)
 {
     constexpr float kAhead = 5.0f; // 0x82104AEC's eighth word
@@ -363,7 +363,7 @@ bool WorldHook7_helper_82546508(Entity* speaker, const Dialog_100_00* actor, Ent
         return false;
     const DialogActorAsset* const asset = AssetOf(actor);
     Vec4 offset{asset->cameraOffset[0], asset->cameraOffset[1], asset->cameraOffset[2], 0.0f};
-    if (Common_util_822179F0(speaker))
+    if (Entity_GetParent(speaker))
         offset.y *= asset->parentedHeightScale;
     const Vec4 position = speaker->position;
     if (other && !other->isDialogActor)
@@ -379,26 +379,26 @@ bool WorldHook7_helper_82546508(Entity* speaker, const Dialog_100_00* actor, Ent
     float yaw;
     Vector3_ToYaw(&yaw, Sub(*target, position));
     *size = speaker->modelScale * speaker->capsuleRadius * speaker->scaleZ;
-    *eye = Add(position, WorldHook7_util(offset, yaw));
+    *eye = Add(position, Vector3_RotateAboutY(offset, yaw));
     return true;
 }
 
 // 0x82546A80
-void WorldHook7_helper_82546A80(Dialog* dialog, Camera* camera, Entity* speaker, const Dialog_100_00* actor,
+void DialogCamera_FrameOverShoulder(Dialog* dialog, Camera* camera, Entity* speaker, const LoadedDialogActor* actor,
                                 Entity* other)
 {
     Vec4 eye{};
     Vec4 target{};
     float size = 0.0f;
-    if (!WorldHook7_helper_82546508(speaker, actor, other, &eye, &target, &size))
+    if (!DialogCamera_PlaceOverShoulder(speaker, actor, other, &eye, &target, &size))
         return;
-    WorldHook7_shared_82546FE0(dialog, camera, &eye, &target, size);
-    if (WorldHook7_shared_82546BD0(dialog, actor, speaker, other, &eye))
-        WorldHook7_shared(dialog, camera, speaker, actor, 1, 0.0f);
+    DialogCamera_LookFrom(dialog, camera, &eye, &target, size);
+    if (DialogCamera_HideObstructions(dialog, actor, speaker, other, &eye))
+        DialogCamera_FrameFacingEntity(dialog, camera, speaker, actor, 1, 0.0f);
 }
 
 // 0x825466E8. Without the other entity it turns v39 | v71, unit z, by the speaker's yaw; nothing sets v39.
-bool WorldHook7_helper_825466E8(Entity* speaker, Entity* other, Vec4* eye, Vec4* target, float* size, int32_t left,
+bool DialogCamera_PlaceSideOn(Entity* speaker, Entity* other, Vec4* eye, Vec4* target, float* size, int32_t left,
                                 float extra, int32_t angle)
 {
     constexpr float kHalfView = 0.96f; // flt_8210A4D0
@@ -416,7 +416,7 @@ bool WorldHook7_helper_825466E8(Entity* speaker, Entity* other, Vec4* eye, Vec4*
         const float otherHeight = other->capsuleHeight * other->scaleZ * other->modelScale;
         reach = other->capsuleRadius * other->scaleZ * other->modelScale + reach;
         target->y = (height - otherHeight >= 0.0f ? height : otherHeight) * 0.5f + target->y;
-        const float out = Length3(apart) / Common_util_821D66C8(kHalfView) + reach;
+        const float out = Length3(apart) / Math_Tan(kHalfView) + reach;
         const Vec4 flat{apart.x, 0.0f, apart.z, apart.w};
         const float flatLength = Length3(flat);
         direction = flatLength == 0.0f ? Vec4{} : Scale(flat, out / flatLength);
@@ -424,18 +424,18 @@ bool WorldHook7_helper_825466E8(Entity* speaker, Entity* other, Vec4* eye, Vec4*
     else
     {
         float angles[3];
-        Common_util_82217FD0(speaker, angles);
-        direction = Scale(WorldHook7_util(Vec4{0.0f, 0.0f, 1.0f, 0.0f}, angles[1]), reach + kAhead);
+        Entity_GetWorldAngles(speaker, angles);
+        direction = Scale(Vector3_RotateAboutY(Vec4{0.0f, 0.0f, 1.0f, 0.0f}, angles[1]), reach + kAhead);
     }
     const float base = static_cast<float>(angle) * kDegreesToRadians;
     const float turn = left ? base + kQuarterTurn : base - kQuarterTurn;
-    *eye = Add(WorldHook7_util(direction, turn), *target);
+    *eye = Add(Vector3_RotateAboutY(direction, turn), *target);
     *size = speaker->modelScale * speaker->capsuleRadius * speaker->scaleZ;
     return true;
 }
 
 // 0x823ED3C8. Adds the queue's camera for the dialog first, then frames a waiting line by its cameraFraming.
-void WorldHook7_helper_823ED3C8(DialogLine* line, Dialog* dialog)
+void DialogCamera_FrameLine(DialogLine* line, Dialog* dialog)
 {
     if (!dialog->usesCamera || dialog->cutscene)
         return;
@@ -448,21 +448,21 @@ void WorldHook7_helper_823ED3C8(DialogLine* line, Dialog* dialog)
         return;
 
     Camera* const camera = &dialog->queue->camera;
-    const Dialog_100_00* const speakerActor = dialog->actors[line->speakerSlot].loadedActor;
-    const Dialog_100_00* const otherActor = dialog->actors[line->listenerSlot].loadedActor;
+    const LoadedDialogActor* const speakerActor = dialog->actors[line->speakerSlot].loadedActor;
+    const LoadedDialogActor* const otherActor = dialog->actors[line->listenerSlot].loadedActor;
     switch (line->cameraFraming)
     {
     case 0:
-        WorldHook7_helper_82546A80(dialog, camera, line->speaker, speakerActor, line->listener);
+        DialogCamera_FrameOverShoulder(dialog, camera, line->speaker, speakerActor, line->listener);
         break;
     case 1:
-        WorldHook7_helper_82546A80(dialog, camera, line->listener, otherActor, line->speaker);
+        DialogCamera_FrameOverShoulder(dialog, camera, line->listener, otherActor, line->speaker);
         break;
     case 2:
-        WorldHook7_shared(dialog, camera, line->speaker, speakerActor, 0, line->cameraDistance);
+        DialogCamera_FrameFacingEntity(dialog, camera, line->speaker, speakerActor, 0, line->cameraDistance);
         break;
     case 3:
-        WorldHook7_shared(dialog, camera, line->listener, otherActor, 0, line->cameraDistance);
+        DialogCamera_FrameFacingEntity(dialog, camera, line->listener, otherActor, 0, line->cameraDistance);
         break;
     case 4:
     case 5:
@@ -474,12 +474,12 @@ void WorldHook7_helper_823ED3C8(DialogLine* line, Dialog* dialog)
         Vec4 eye{};
         Vec4 target{};
         float size = 0.0f;
-        if (!WorldHook7_helper_825466E8(speaker, other, &eye, &target, &size, line->cameraFraming == 4, line->cameraDistance,
+        if (!DialogCamera_PlaceSideOn(speaker, other, &eye, &target, &size, line->cameraFraming == 4, line->cameraDistance,
                                         line->cameraAngle))
             return;
-        WorldHook7_shared_82546FE0(dialog, camera, &eye, &target, size);
-        if (WorldHook7_shared_82546BD0(dialog, speakerActor, speaker, other, &eye))
-            WorldHook7_shared(dialog, camera, speaker, speakerActor, 1, 0.0f);
+        DialogCamera_LookFrom(dialog, camera, &eye, &target, size);
+        if (DialogCamera_HideObstructions(dialog, speakerActor, speaker, other, &eye))
+            DialogCamera_FrameFacingEntity(dialog, camera, speaker, speakerActor, 1, 0.0f);
         break;
     }
     default:
@@ -488,7 +488,7 @@ void WorldHook7_helper_823ED3C8(DialogLine* line, Dialog* dialog)
 }
 
 // 0x825CC878. Once, frames Boggy's world entry with his dialog actor asset.
-void WorldHook7_helper_825CC878(UIScene* base)
+void BoggysGym_FrameBoggy(UIScene* base)
 {
     auto* const scene = static_cast<BoggysGym*>(base);
     if (!scene->needsFraming)
@@ -497,12 +497,12 @@ void WorldHook7_helper_825CC878(UIScene* base)
     NamedAssets_Find("character_info_mapping", &id);
     auto* const mapping = static_cast<CharacterInfoMapping*>(Asset_Get(&id, 0));
     const auto count = static_cast<int32_t>(Asset_GetSize(mapping) / sizeof(CharacterInfoMapping));
-    Dialog_100_00* actor = nullptr;
+    LoadedDialogActor* actor = nullptr;
     for (int32_t i = 0; i < count; ++i)
     {
-        if (Class8215F948_util(mapping[i].characterName) == kCharacterBoggy)
+        if (DialogCharacter_IndexFromName(mapping[i].characterName) == kCharacterBoggy)
         {
-            actor = WorldHook7_util_823E9610(&mapping[i].dialogActor);
+            actor = LoadedDialogActor_Create(&mapping[i].dialogActor);
             break;
         }
     }
@@ -518,12 +518,12 @@ void WorldHook7_helper_825CC878(UIScene* base)
 }
 
 // 0x825CEA60. Once, frames the world entry with the scene's dialog actor asset.
-void WorldHook7_helper_825CEA60(UIScene* base)
+void CommonShop_FrameShopkeeper(UIScene* base)
 {
     auto* const scene = static_cast<CommonShop*>(base);
     if (!scene->needsFraming)
         return;
-    Dialog_100_00* const actor = WorldHook7_util_823E9610(&scene->shopkeeperDialogActor);
+    LoadedDialogActor* const actor = LoadedDialogActor_Create(&scene->shopkeeperDialogActor);
     if (!actor)
         return;
     if (Entity* const entity = FindWorldEntry(scene->app->activeWorld, scene->shopkeeperType))
@@ -535,18 +535,18 @@ void WorldHook7_helper_825CEA60(UIScene* base)
 }
 
 // 0x82546478
-Dialog_100_00* EntityAvatarShowDownTownLOGsPalace_util(int32_t type)
+LoadedDialogActor* LoadedDialogActor_CreateForObjectType(int32_t type)
 {
     AssetId id = 0;
     NamedAssets_Find("character_info_mapping", &id);
     auto* const mapping = static_cast<CharacterInfoMapping*>(Asset_Get(&id, 0));
     const auto count = static_cast<int32_t>(Asset_GetSize(mapping) / sizeof(CharacterInfoMapping));
-    Dialog_100_00* actor = nullptr;
+    LoadedDialogActor* actor = nullptr;
     for (int32_t i = 0; i < count; ++i)
     {
         if (ObjType_FindByName(mapping[i].objectTypeName) == type)
         {
-            actor = WorldHook7_util_823E9610(&mapping[i].dialogActor);
+            actor = LoadedDialogActor_Create(&mapping[i].dialogActor);
             break;
         }
     }

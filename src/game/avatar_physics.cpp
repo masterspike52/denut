@@ -72,7 +72,7 @@ const uint32_t* SoundCue(const SwingSound* sound, size_t offset)
 void SetSlider(AudioEmitterHandle* handle, const char* name, float value)
 {
     AudioEmitter_SetSliderValue(handle->emitter, name, value);
-    VehicleEngine_util(handle->emitter, name);
+    LevelScript_RecordCueSlider(handle->emitter, name);
 }
 } // namespace
 
@@ -86,7 +86,7 @@ void avatar_InitPhysics(Entity* entity, const AvatarParams* params)
         if (!id && params->modelId)
         {
             id = params->modelId;
-            Common_util_82BF3C38(&id, kHavokAssetType);
+            AssetId_SetType(&id, kHavokAssetType);
         }
         if (id)
         {
@@ -110,13 +110,13 @@ void avatar_InitPhysics(Entity* entity, const AvatarParams* params)
     entity->friction = params->friction;
     entity->restitution = params->restitution;
 
-    InlineArray_Init(&entity->swings, sizeof(Entity_490), 0, 0);
-    InlineArray_Init(&entity->bodyListeners, sizeof(Entity_4A4), 0, 0);
+    InlineArray_Init(&entity->swings, sizeof(EntitySwing), 0, 0);
+    InlineArray_Init(&entity->bodyListeners, sizeof(EntityBodyListener), 0, 0);
     InlineArray_Init(&entity->unk4C0, 64, 0, 0);
     entity->collisionFlags |= 1;
     CollisionInfo_Init(&entity->collisionInfo, params->hasCollisionSound ? params->collisionSoundName : nullptr, params->collisionEffectName, params->unk1B0,
                        reinterpret_cast<GameWorld*>(Caff_Pointer(params->worldAddress)));
-    avatar_Init_helper_8229F0C0(entity);
+    avatar_InitNetMotion(entity);
 
     entity->makesProbe = static_cast<int32_t>(params->makesProbe);
     entity->unk608 = params->unk164 == 0;
@@ -126,13 +126,13 @@ void avatar_InitPhysics(Entity* entity, const AvatarParams* params)
         entity->probe = nullptr;
         entity->probeAction = nullptr;
         entity->totalVolume = 0.0f;
-        avatar_Init_helper_822ACF50(entity, &params->probeId, params->mass);
+        avatar_CreateProbeFromAsset(entity, &params->probeId, params->mass);
     }
-    InlineArray_Init(&entity->waterContacts, sizeof(Entity_630), 8, 0);
+    InlineArray_Init(&entity->waterContacts, sizeof(WaterContact), 8, 0);
     std::memset(entity->probeIdFlags, 0, sizeof(entity->probeIdFlags));
 
-    InlineArray_Init(&entity->bodyPartList, sizeof(Entity_744), 0, 0);
-    InlineArray_Init(&entity->movingPartList, sizeof(Entity_758), 0, 0);
+    InlineArray_Init(&entity->bodyPartList, sizeof(EntityBodyPart), 0, 0);
+    InlineArray_Init(&entity->movingPartList, sizeof(MovingPart), 0, 0);
     InlineArray_Init(&entity->unk76C, sizeof(void*), 0, 0);
     InlineArray_Init(&entity->unk780, sizeof(void*), 0, 0);
     InlineArray_Init(&entity->physicsSystemList, sizeof(void*), 0, 0);
@@ -144,7 +144,7 @@ void avatar_InitPhysics(Entity* entity, const AvatarParams* params)
 }
 
 // 0x8229F0C0
-void avatar_Init_helper_8229F0C0(Entity* entity)
+void avatar_InitNetMotion(Entity* entity)
 {
     entity->targetForceScale = kOnes;
     entity->followsNet = 0;
@@ -167,13 +167,13 @@ void avatar_Init_helper_8229F0C0(Entity* entity)
 }
 
 // 0x822ACF50. All spheres or all boxes make the simple probes; anything else one of the asset's records.
-void avatar_Init_helper_822ACF50(Entity* entity, const AssetId* id, float mass)
+void avatar_CreateProbeFromAsset(Entity* entity, const AssetId* id, float mass)
 {
     if (!*id)
         return;
     constexpr int32_t kProbeSection = 3;
     auto* const asset = static_cast<const uint32_t*>(Asset_Get(id, 0));
-    if (const uint32_t* const section = vehicleBlock_util_822D6250(asset, kProbeSection))
+    if (const uint32_t* const section = CellsAsset_GetSection(asset, kProbeSection))
     {
         const auto count = static_cast<int32_t>(section[0]);
         const uint8_t* const records = reinterpret_cast<const uint8_t*>(section) + kProbeRecordsOffset;
@@ -187,7 +187,7 @@ void avatar_Init_helper_822ACF50(Entity* entity, const AssetId* id, float mass)
             const uint8_t* const record = records + kProbeRecordSize * static_cast<size_t>(i);
             const auto kind = Read<int32_t>(record + kProbeRecordKind);
             const auto* const size = reinterpret_cast<const float*>(record + offsetof(ProbeRecord, size));
-            total += avatar_Init_helper_8234E788(static_cast<uint32_t>(kind));
+            total += ProbeShape_GetVolume(static_cast<uint32_t>(kind));
             if (kind == kProbeSphere)
                 sphereVolume += size[2] * size[1] * size[0] * 12.566371f * (1.0f / 3.0f);
             else
@@ -229,7 +229,7 @@ void avatar_Init_helper_822ACF50(Entity* entity, const AssetId* id, float mass)
             const Vec4 extent{size[0], size[1], size[2], 0.0f};
 
             ProbeFaceParams faces[kProbeFaces]{};
-            const int32_t faceCount = avatar_util_8234E6D0(kind);
+            const int32_t faceCount = ProbeShape_GetFaceCount(kind);
             for (int32_t j = 0; j < faceCount && j < kProbeFaces; ++j)
             {
                 const auto* const values =
@@ -270,7 +270,7 @@ void avatar_Init_helper_822ACF50(Entity* entity, const AssetId* id, float mass)
 }
 
 // 0x822D6890. An object leaves the asset's list along with its last reference.
-void avatar_Destroy_helper_822D6890(HavokAsset* asset)
+void HavokAsset_FreeUnusedObjects(HavokAsset* asset)
 {
     auto* const objects = reinterpret_cast<Array*>(Caff_Pointer(asset->loadedObjects));
     const uint32_t count = Array_Count(objects);
@@ -308,7 +308,7 @@ void avatar_DestroyPhysics(Entity* entity)
     InlineArray_Free(&entity->unk4C0);
     InlineArray_Free(&entity->swings);
     CollisionInfo_Free(&entity->collisionInfo);
-    for (auto* it = InlineArray_Begin<Entity_4A4>(entity->bodyListeners); it < InlineArray_End<Entity_4A4>(entity->bodyListeners);
+    for (auto* it = InlineArray_Begin<EntityBodyListener>(entity->bodyListeners); it < InlineArray_End<EntityBodyListener>(entity->bodyListeners);
          ++it)
     {
         if (it->listener)
@@ -316,12 +316,12 @@ void avatar_DestroyPhysics(Entity* entity)
     }
     InlineArray_Free(&entity->bodyListeners);
 
-    for (Entity_758* part = entity->movingParts; part < entity->movingPartsEnd; ++part)
+    for (MovingPart* part = entity->movingParts; part < entity->movingPartsEnd; ++part)
     {
         if (part->navigation)
         {
             if (part->navigation->navigation)
-                avatar_util_823975A8(part->navigation->navigation);
+                Navigation_Free(part->navigation->navigation);
             Mem_Free(part->navigation);
             part->navigation = nullptr;
         }
@@ -342,7 +342,7 @@ void avatar_DestroyPhysics(Entity* entity)
         hkReferencedObject_removeReference(entity->rigidBody);
     entity->rigidBody = nullptr;
     delete entity->ragdollNode;
-    if (Entity_7B0* const bodies = entity->ragdoll)
+    if (EntityRagdoll* const bodies = entity->ragdoll)
     {
         if (bodies->bodies)
         {
@@ -356,11 +356,11 @@ void avatar_DestroyPhysics(Entity* entity)
                                            kElementSize * bodies->innerChains.capacityAndFlags, kArrayMemoryClass);
         Mem_Free(bodies);
     }
-    if (Entity_7B4* const ragdoll = entity->ragdollHolder)
+    if (RagdollDefinition* const ragdoll = entity->ragdollHolder)
     {
         if (ragdoll->asset)
         {
-            avatar_Destroy_helper_822D6890(ragdoll->asset);
+            HavokAsset_FreeUnusedObjects(ragdoll->asset);
             Asset_Release(ragdoll->asset);
             ragdoll->asset = nullptr;
         }
@@ -390,16 +390,16 @@ void SwingSound_Update(SwingSound* sound, Entity* entity, const Vec4* position, 
     {
         if (!sound->isSwingPlaying)
         {
-            Common_util_82261608(workspace, &sound->swingEmitter, SoundCue(sound, kSwingCue), nullptr, kLooping, position,
+            AudioEmitter_PlayCue(workspace, &sound->swingEmitter, SoundCue(sound, kSwingCue), nullptr, kLooping, position,
                                  nullptr, 1.0f);
             sound->isSwingPlaying = 1;
         }
         SetSlider(&sound->swingEmitter, "swing_speed", Math_Remap(speed, kEnds, 2.5f, 0.0f, 100.0f));
-        Common_util_82204B98(&sound->swingEmitter, position);
+        AudioEmitter_SetPosition(&sound->swingEmitter, position);
     }
     else if (sound->isSwingPlaying)
     {
-        Common_util_8239F790(&sound->swingEmitter, true, 0);
+        AudioEmitter_Release(&sound->swingEmitter, true, 0);
         sound->isSwingPlaying = 0;
     }
 
@@ -418,9 +418,9 @@ void SwingSound_Update(SwingSound* sound, Entity* entity, const Vec4* position, 
                 {
                     sound->hitForce = 0.0f;
                     sound->isHitPlaying = 0;
-                    Common_util_8239F790(&sound->hitEmitter, true, 0);
+                    AudioEmitter_Release(&sound->hitEmitter, true, 0);
                 }
-                Common_util_82261608(workspace, &sound->hitEmitter, SoundCue(sound, kHitCue), nullptr, 0, position, nullptr,
+                AudioEmitter_PlayCue(workspace, &sound->hitEmitter, SoundCue(sound, kHitCue), nullptr, 0, position, nullptr,
                                      1.0f);
                 SetSlider(&sound->hitEmitter, "impact_force", force);
                 sound->hitDelay = 1.0f;
@@ -433,13 +433,13 @@ void SwingSound_Update(SwingSound* sound, Entity* entity, const Vec4* position, 
     {
         if (!AudioEmitter_IsPlaying(&sound->hitEmitter))
         {
-            Common_util_8239F790(&sound->hitEmitter, true, 0);
+            AudioEmitter_Release(&sound->hitEmitter, true, 0);
             sound->hitForce = 0.0f;
             sound->isHitPlaying = 0;
         }
         else
         {
-            Common_util_82204B98(&sound->hitEmitter, position);
+            AudioEmitter_SetPosition(&sound->hitEmitter, position);
         }
     }
     sound->lastAngle = angle;

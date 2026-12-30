@@ -90,7 +90,7 @@ void* SceneObject(const SceneStacks* stacks, uint32_t sceneId)
     return entry ? entry->object : nullptr;
 }
 
-// Inlined in CommonSharedVideo_vf4_callback: once the movie's done, tells the scene's params' callback.
+// Inlined in CommonSharedVideo_OnMovieStateChange: once the movie's done, tells the scene's params' callback.
 void MovieEnded(const CommonSharedVideoContext* context)
 {
     Movie* const movie = context->movie;
@@ -207,7 +207,7 @@ int32_t UIScene::ProcessMessage(XuiMessage* message)
             return UIScene_OnPressNotify(this, notify->source, static_cast<const uint8_t*>(notify->payload),
                                          &message->isHandled);
         if (notify->kind == kNotify7)
-            return UIScene_OnNotify7(this, notify->source, static_cast<XuiNotify7Data*>(notify->payload),
+            return UIScene_OnPressingNotify(this, notify->source, static_cast<XuiPressingData*>(notify->payload),
                                      &message->isHandled);
     }
 
@@ -519,7 +519,7 @@ int32_t UIScene_OnPressNotify(UIScene* scene, void* source, const uint8_t* user,
 }
 
 // 0x823B32F8. Like UIScene_OnPressNotify, with vf13; a notify it takes without vf13 has blocksPress set.
-int32_t UIScene_OnNotify7(UIScene* scene, void* source, XuiNotify7Data* data, int32_t* handled)
+int32_t UIScene_OnPressingNotify(UIScene* scene, void* source, XuiPressingData* data, int32_t* handled)
 {
     if (!scene->isReady || scene->transitionState || ButtonClass() == XuiGetObjectClass(source))
     {
@@ -594,12 +594,12 @@ void UIScene_CreateRenderTarget(UIScene* scene, float width, float height)
     D3DTexture* const texture = scene->renderTexture;
     auto* const target = static_cast<UISceneRenderTarget*>(Mem_Alloc(sizeof(UISceneRenderTarget)));
     std::memset(target, 0, sizeof(UISceneRenderTarget));
-    UIScene_CreateRenderTarget_helper(target, texture);
+    UISceneRenderTarget_SetTexture(target, texture);
     scene->renderTarget = target;
 }
 
 // 0x82BC4D70
-void UIScene_CreateRenderTarget_helper(UISceneRenderTarget* target, D3DTexture* texture)
+void UISceneRenderTarget_SetTexture(UISceneRenderTarget* target, D3DTexture* texture)
 {
     target->texture = texture;
     target->unk1C = 0;
@@ -703,7 +703,7 @@ bool SceneStacks_IsFocusTarget(SceneStacks* stacks, uint32_t sceneId, uint8_t sl
     void* const topObject = SceneObject(stacks, top);
     void* const object = SceneObject(stacks, sceneId);
     return XuiHandleIsValid(topObject) && XuiHandleIsValid(object) &&
-           XuiElementIsDescendant_thunk(topObject, object) != 0;
+           XuiElement_HasDescendant(topObject, object) != 0;
 }
 
 // 0x823B4DD0
@@ -776,16 +776,16 @@ int32_t CommonSharedVideo::OnInit(const void* data)
     movieContext.endContext = params->endContext;
     movieContext.movie = movie;
     movieContext.videoElement = &videoElement;
-    movie->callback1 = XuiKillTimer_wrapper;
+    movie->callback1 = CommonSharedVideo_StopTimerOnceStopped;
     movie->callback1Context = &movieContext;
     if (movie->player)
-        Common_util_82A67DC0(movie->player, 1, XuiKillTimer_wrapper, &movieContext);
-    movie->callback2 = CommonSharedVideo_vf4_callback;
+        XMedia2Player_SetCallback(movie->player, 1, CommonSharedVideo_StopTimerOnceStopped, &movieContext);
+    movie->callback2 = CommonSharedVideo_OnMovieStateChange;
     movie->callback2Context = &movieContext;
     if (movie->player)
-        Common_util_82A67DC0(movie->player, 2, CommonSharedVideo_vf4_callback, &movieContext);
+        XMedia2Player_SetCallback(movie->player, 2, CommonSharedVideo_OnMovieStateChange, &movieContext);
     void* const player = Movie_OpenAndStart(movie, params->movieId);
-    CommonSharedVideo_vf4_helper(videoElement, player);
+    XuiVideo_AttachPlayer(videoElement, player);
     usesSceneStacks = 0;
     return 1;
 }
@@ -798,7 +798,7 @@ void CommonSharedVideo::vf5()
 
 // 0x823BAF70. The movie's second callback: starts the scene's timer once it plays, and calls the params' callback
 // once it stops or ends.
-void CommonSharedVideo_vf4_callback(void* context)
+void CommonSharedVideo_OnMovieStateChange(void* context)
 {
     const auto* const video = static_cast<const CommonSharedVideoContext*>(context);
     Movie* const movie = video->movie;
@@ -806,7 +806,7 @@ void CommonSharedVideo_vf4_callback(void* context)
         return;
     XMediaPlayerStatus status;
     if (movie->player)
-        World_util_82A67D58(movie->player, &status);
+        XMedia2Player_GetStatus(movie->player, &status);
     else
         status.state = kPlayerStopped;
     switch (status.state)
@@ -833,7 +833,7 @@ void CommonSharedVideo_vf4_callback(void* context)
 }
 
 // 0x823BB080. The movie's first callback: kills the scene's timer once the movie stops playing.
-void XuiKillTimer_wrapper(void* context)
+void CommonSharedVideo_StopTimerOnceStopped(void* context)
 {
     const auto* const video = static_cast<const CommonSharedVideoContext*>(context);
     Movie* const movie = video->movie;

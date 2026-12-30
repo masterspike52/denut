@@ -153,7 +153,7 @@ void GameInformation_SetLeaderboardHeaderText(GameInformation* scene, int32_t wo
 void GameInformation_EnterGameStats(GameInformation* scene);           // 0x82562848
 int32_t GameInformation_OnGameStatsPress(GameInformation* scene, void* source); // 0x82562958
 // Notify 4 from a list of the page: a sound as its current item moves; data is the move's.
-int32_t UsesStr_detailedstatistics_82562AA8(GameInformation* scene, void* source, const int32_t* data,
+int32_t GameInformation_OnSelectionChanged(GameInformation* scene, void* source, const int32_t* data,
                                             int32_t* handled); // 0x82562AA8
 void GameInformation_RegisterClasses(); // 0x82562DD0
 
@@ -166,14 +166,14 @@ void GameStatsList_FillOverallItem(int32_t index, GameListItem* item);          
 void GameStatsList_RegisterClasses(); // 0x82563AD0
 
 // The first player's stats, by world.
-int32_t GameStatsList_util_824A2060(int32_t world);   // 0x824A2060, the jiggies of challenges with trophyFlag set
-int32_t GameStatsList_shared(int32_t world);          // 0x824A2110, the jiggies of challenges with jiggyFlag set
-int32_t GameStatsList_shared_824A21C0(int32_t world); // 0x824A21C0, the type 3 entries with their flag
-int32_t GameStatsList_util_824A2428();                // 0x824A2428, flags 1716 to 1721 set
-int32_t GameStatsList_util_824A2478();                // 0x824A2478, a quarter of 824A2060 over the worlds
-int32_t GameStatsList_util_824A24E8();                // 0x824A24E8, flags 1727 to 1731 set
-int32_t GameStatsList_vf10_helper_824A2538(int32_t world); // 0x824A2538, the jiggies banked
+int32_t GameStatsList_CountWonTTTokens(int32_t world);   // 0x824A2060, the jiggies of challenges with trophyFlag set
+int32_t GameStatsList_CountWonJiggies(int32_t world);          // 0x824A2110, the jiggies of challenges with jiggyFlag set
+int32_t GameStatsList_CountCompletedJinjoGames(int32_t world); // 0x824A21C0, the type 3 entries with their flag
+int32_t GameStatsList_CountTamperedJiggies();                // 0x824A2428, flags 1716 to 1721 set
+int32_t GameStatsList_CountTTJiggies();                // 0x824A2478, a quarter of 824A2060 over the worlds
+int32_t GameStatsList_CountJollyDodgerJiggies();                // 0x824A24E8, flags 1727 to 1731 set
+int32_t GameStatsList_CountBankedJiggies(int32_t world); // 0x824A2538, the jiggies banked
 
 int32_t WorldToolBar_CreateInstance(void* object, void** instance); // 0x825A3720
 // Empties the bar and fills it for the mode: 1 the worlds alone, 0 with the totals and Showdown Town first.
-void Class8214D060_util_825A38D0(WorldToolBar* bar, int32_t mode); // 0x825A38D0
+void WorldToolBar_SetWorldsOnly(WorldToolBar* bar, int32_t mode); // 0x825A38D0

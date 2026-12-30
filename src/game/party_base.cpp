@@ -90,23 +90,23 @@ void MultiplayerSession::vf0()
     if (isInitialised == 1)
         return;
     isInitialised = 1;
-    broadcastId = SharedVf0_helper_8266B0E0();
+    broadcastId = Network_GetOrAddBroadcastPeer();
     freePeerSlots.resize(16);
     for (uint32_t slot = 0; slot < 16; ++slot)
         freePeerSlots[slot] = slot;
-    SharedVf0_helper_826B0E88(this);
+    MultiplayerSession_SetUpNetObjects(this);
     std::memset(listedFriends, 0, sizeof(listedFriends));
     friendsListener = XNotifyCreateListener(128);
     if (friendsListener)
     {
         SharedVf0_util_82C0B3C8(listedFriends);
-        SharedVf0_util_826ADAA8(this);
+        MultiplayerSession_DrainFriendNotifications(this);
     }
-    SharedVf0_util(this, 0.1f);
+    MultiplayerSession_Update(this, 0.1f);
 }
 
 // 0x826B0E88
-void SharedVf0_helper_826B0E88(MultiplayerSession* party)
+void MultiplayerSession_SetUpNetObjects(MultiplayerSession* party)
 {
     party->vf20();
     PartyNetObjects* const objects = party->netObjects;
@@ -156,7 +156,7 @@ void MultiplayerSession::vf18(NetMachine* machine)
 // 0x826881C8
 void MultiplayerSession::vf21(int32_t peer, BitStream*, bool acked)
 {
-    NetMachine* const machine = Common_util_8268C338(this, peer);
+    NetMachine* const machine = MultiplayerSession_FindMachineByPeer(this, peer);
     if (!machine)
         return;
     const float now = SystemClock_GetInstance()->GetSeconds();
@@ -168,10 +168,10 @@ void MultiplayerSession::vf21(int32_t peer, BitStream*, bool acked)
 // 0x82688230
 void MultiplayerSession::vf22(int32_t from, int32_t origin, BitStream*)
 {
-    if (NetMachine* const machine = Common_util_8268C338(this, from))
+    if (NetMachine* const machine = MultiplayerSession_FindMachineByPeer(this, from))
         machine->lastHeardTime = SystemClock_GetInstance()->GetSeconds();
     if (origin == from || origin == -1)
         return;
-    if (NetMachine* const machine = Common_util_8268C338(this, origin))
+    if (NetMachine* const machine = MultiplayerSession_FindMachineByPeer(this, origin))
         machine->lastHeardTime = SystemClock_GetInstance()->GetSeconds();
 }

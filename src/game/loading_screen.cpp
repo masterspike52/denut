@@ -39,8 +39,8 @@ void PresentFrontBuffer()
     D3DDevice_Resolve(g_device, 0, nullptr, g_frontBuffers[g_frontBufferIndex], nullptr, 0, 0, nullptr, 1.0f,
                       0, nullptr);
     Display_SetShaderGprPreset(0);
-    Common_util_82258778(g_device, 0);
-    D3DDevice_Swap_822554F8(g_device, g_frontBuffers[g_frontBufferIndex], nullptr);
+    D3DDevice_SynchronizeToPresentationInterval(g_device, 0);
+    D3DDevice_Swap(g_device, g_frontBuffers[g_frontBufferIndex], nullptr);
     Display_SetShaderGprPreset(7);
 }
 } // namespace
@@ -69,7 +69,7 @@ void LoadingScreen_KeepAlive()
             while (!g_mainThreadOwnsDevice)
             {
             }
-            D3DDevice_Swap_822554F8(g_device, g_frontBuffers[g_frontBufferIndex], nullptr);
+            D3DDevice_Swap(g_device, g_frontBuffers[g_frontBufferIndex], nullptr);
         }
     }
 
@@ -91,7 +91,7 @@ void LoadingScreen_KeepAlive()
             if (g_loadingScreenReady)
             {
                 const float frameTime = std::min(static_cast<float>(elapsed) * 0.001f, kMaxFrameTime);
-                Game_util_82246AF0(63);
+                Display_BeginFrame(63);
                 if (!g_isUpdatingUi)
                 {
                     g_isUpdatingUi = 1;
@@ -100,11 +100,11 @@ void LoadingScreen_KeepAlive()
                     g_isUpdatingUi = 0;
                 }
                 Transitions_Update(frameTime);
-                Game_util_82257990();
-                LoadingScreen_util();
-                LoadingScreen_util_823BBA30();
+                Transitions_Draw();
+                Display_ResolveSceneTextures();
+                Render_RestoreSceneColourAndDepth();
                 if (!g_klungoPongScenes && g_app)
-                    Game_util_821D7858(g_app, 0, 0);
+                    App_DrawScenes(g_app, 0, 0);
                 PresentFrontBuffer();
                 g_lastLoadingPumpTime = static_cast<int32_t>(now);
             }

@@ -26,20 +26,20 @@ public:
 
     uint8_t isSeries = 0;   // 0x08, set for a series
     int32_t seriesType = 4; // 0x0C, the series type, as MultiplayerInfo::seriesType
-    std::vector<MultiPlayerMenu_SpecificChallengeMenu_c_24> challenges; // 0x10, a custom series' challenges
+    std::vector<ChallengeMenuEntry> challenges; // 0x10, a custom series' challenges
     uint8_t includesDlc = 0; // 0x28, g_loadedDlcCount was above 0
 };
 GameLiveSeriesVDT* GameLiveSeriesVDT_Create(); // 0x824B7188
 
 // The online prompt's series step: the host sends the series and its next game, everyone follows its rounds, and a
 // series ends once its last game is played.
-void MultiplayerPrompts_Update_helper_824E3C78(MultiplayerInfo* info); // 0x824E3C78
+void MultiplayerSeries_Update(MultiplayerInfo* info); // 0x824E3C78
 // Ends a running series; a custom one draws its random challenges again.
-void Common_util_824E4558(MultiplayerInfo* info); // 0x824E4558
+void MultiplayerSeries_End(MultiplayerInfo* info); // 0x824E4558
 // The menu's world came back: a running series that didn't finish its rounds ends, and the transition is held.
-void Class82150178_vf18_helper(MultiplayerInfo* info); // 0x824E4A70
+void MultiplayerSeries_OnReturnToMenu(MultiplayerInfo* info); // 0x824E4A70
 // The challenge of the game after the party's current round.
-LiveChallengeChoice* MultiplayerPrompts_util_824E45C8(LiveChallengeChoice* out, MultiplayerInfo* info); // 0x824E45C8
+LiveChallengeChoice* MultiplayerSeries_GetCurrentChallenge(LiveChallengeChoice* out, MultiplayerInfo* info); // 0x824E45C8
 // The series' challenge for the game: from category 6, 3 or 2 by the type, a custom series' own, or challenge 0.
-LiveChallengeChoice* MultiplayerPrompts_util_824E4B48(LiveChallengeChoice* out, const MultiplayerInfo* info,
+LiveChallengeChoice* MultiplayerSeries_GetChallenge(LiveChallengeChoice* out, const MultiplayerInfo* info,
                                                  uint32_t game); // 0x824E4B48

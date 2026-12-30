@@ -52,64 +52,64 @@ AnimEventType g_animEventTypes[kAnimEventTypeCount] = { // 0x82D9CA38
     {CutsceneEvent_PlayCue, nullptr},
     {CutsceneEvent_PlayActorSound, nullptr},
     {nullptr, nullptr},
-    {Unreferenced_822D2F20, nullptr},
+    {CutsceneEvent_SpawnParticles, nullptr},
     {CutsceneEvent_DoNothing, nullptr},
-    {Unreferenced_822D3338, nullptr},
-    {Unreferenced_822D3400, nullptr},
-    {Unreferenced_822D2A60, nullptr},
+    {CutsceneEvent_SetLight, nullptr},
+    {CutsceneEvent_SetAmbientColour, nullptr},
+    {CutsceneEvent_ShowFakePauseScreen, nullptr},
     {CutsceneEvent_DoNothing, nullptr},
-    {Unreferenced_822D2410, nullptr},
-    {Unreferenced_822D2450, nullptr},
+    {CutsceneEvent_SetActiveValue, nullptr},
+    {CutsceneEvent_ClearActiveValue, nullptr},
     {CutsceneEvent_PlaySound, nullptr},
     {Unreferenced_822D2550, nullptr},
-    {Unreferenced_822D25D0, nullptr},
+    {CutsceneEvent_ActivateObjects, nullptr},
     {nullptr, nullptr},
     {nullptr, nullptr},
-    {DataRef_82D9CAC0, nullptr},
-    {Asset_Get_wrapper, nullptr},
-    {DataRef_82D9CAD0, nullptr},
-    {DataRef_82D9CAD8, nullptr},
-    {DataRef_82D9CAE0, nullptr},
-    {DataRef_82D9CAE8, nullptr},
+    {CutsceneEvent_ReportValue, nullptr},
+    {CutsceneEvent_SetCameraPath, nullptr},
+    {CutsceneEvent_SpawnParticlesAtPoint, nullptr},
+    {CutsceneEvent_SpawnParticlesAtPointKinds, nullptr},
+    {CutsceneEvent_SpawnParticlesAtBone, nullptr},
+    {CutsceneEvent_RumblePad, nullptr},
     {CutsceneEvent_DoNothing, nullptr},
     {CutsceneEvent_DoNothing, nullptr},
     {CutsceneEvent_DoNothing, nullptr},
     {CutsceneEvent_PlayCue, nullptr},
     {nullptr, nullptr},
     {nullptr, nullptr},
-    {DataRef_82D9CB20, nullptr},
-    {DataRef_82D9CB28, nullptr},
+    {CutsceneEvent_ShakeCamera, nullptr},
+    {CutsceneEvent_SpawnActorMotionBlur, nullptr},
     {CutsceneEvent_DoNothing, nullptr},
-    {DataRef_82D9CB38, nullptr},
-    {DataRef_82D9CB40, nullptr},
-    {DataRef_82D9CB48, nullptr},
-    {DataRef_82D9CB50, nullptr},
-    {DataRef_82D9CB58, nullptr},
-    {DataRef_82D9CB60, nullptr},
-    {DataRef_82D9CB68, nullptr},
-    {DataRef_82D9CB70, nullptr},
-    {DataRef_82D9CB78, nullptr},
-    {DataRef_82D9CB80, nullptr},
-    {DataRef_82D9CB88, nullptr},
-    {DataRef_82D9CB90, nullptr},
-    {DataRef_82D9CB98, nullptr},
-    {DataRef_82D9CBA0, nullptr},
-    {DataRef_82D9CBA8, nullptr},
-    {DataRef_82D9CBB0, nullptr},
-    {DataRef_82D9CBB8, nullptr},
-    {UsesStr_Music_822D2B78, nullptr},
+    {CutsceneEvent_BlendOnValueChange, nullptr},
+    {CutsceneEvent_ShakeCameraOnCurve, nullptr},
+    {CutsceneEvent_OverrideDepthOfField, nullptr},
+    {CutsceneEvent_SetSoundDistanceScale, nullptr},
+    {CutsceneEvent_LoopWhileHeld, nullptr},
+    {CutsceneEvent_SetActorModelValue, nullptr},
+    {CutsceneEvent_PlayCustomStateAnim, nullptr},
+    {CutsceneEvent_StartActorEffects, nullptr},
+    {CutsceneEvent_StopActorEffects, nullptr},
+    {CutsceneEvent_ForceSceneryDetail, nullptr},
+    {CutsceneEvent_RestoreSceneryDetail, nullptr},
+    {CutsceneEvent_PlayAvatarCustomAnim, nullptr},
+    {CutsceneEvent_TurnOnVehicleChameleon, nullptr},
+    {CutsceneEvent_TurnOffVehicleChameleon, nullptr},
+    {CutsceneEvent_BlendBloomTint, nullptr},
+    {CutsceneEvent_PulseActorTint, nullptr},
+    {CutsceneEvent_ZapBetweenActors, nullptr},
+    {CutsceneEvent_SetCategoryVolumes, nullptr},
     {CutsceneEvent_SetActorTint, nullptr},
-    {DataRef_82D9CBD0, nullptr},
-    {DataRef_82D9CBD8, nullptr},
-    {DataRef_82D9CBE0, nullptr},
-    {DataRef_82D9CBE8, nullptr},
-    {DataRef_82D9CBF0, nullptr},
-    {DataRef_82D9CBF8, nullptr},
-    {DataRef_82D9CC00, nullptr},
-    {DataRef_82D9CC08, nullptr},
-    {DataRef_82D9CC10, nullptr},
-    {DataRef_82D9CC18, nullptr},
-    {DataRef_82D9CC20, nullptr},
+    {CutsceneEvent_HideActor, nullptr},
+    {CutsceneEvent_ActivateAvatarChild, nullptr},
+    {CutsceneEvent_BlurScreen, nullptr},
+    {CutsceneEvent_OverrideLighting, nullptr},
+    {CutsceneEvent_BlendLightingIntensity, nullptr},
+    {CutsceneEvent_HideAmbientEffects, nullptr},
+    {CutsceneEvent_BreakUpActor, nullptr},
+    {CutsceneEvent_PlayMovie, nullptr},
+    {CutsceneEvent_SetUnderwaterView, nullptr},
+    {CutsceneEvent_HideObject, nullptr},
+    {CutsceneEvent_PlayCueForLanguage, nullptr},
 };
 
 const uint32_t kAnimEventSizes[kAnimEventTypeCount] = { // 0x82110FF8
@@ -210,7 +210,7 @@ void PostCutsceneMessage(GameWorld* world, int32_t type, Cutscene* cutscene)
     WorldMessageObject message;
     WorldMessage_Init(&message, type);
     message.object = cutscene;
-    Common_util_8220B828(world, &message);
+    World_SendToObjects(world, &message);
     WorldMessages_Post(world, &message);
 }
 
@@ -219,7 +219,7 @@ ModelInstance* Instance(const Entity* entity)
     return reinterpret_cast<ModelInstance*>(entity->model);
 }
 
-// The model asset an entity's model leads to, as entityMindPlayer_util_822D96B0 takes it, or null.
+// The model asset an entity's model leads to, as ModelAsset_SetTopMipsWanted takes it, or null.
 ModelAsset* EntityModel(const Entity* entity)
 {
     return entity->model ? Instance(entity)->asset : nullptr;
@@ -403,7 +403,7 @@ int32_t CutCam_AdvanceKeyframe(CutCam* cutCam, float frameTime)
             state = key->moveKind == 0 ? kKeyDone : (static_cast<uint32_t>(key->moveKind) < 3 ? kKeyMoving : kKeyHolding);
         break;
     case kKeyMoving:
-        state = WorldHook3_helper_822D19C0(key, cutCam, frameTime);
+        state = CutCam_MoveTowardNextKey(key, cutCam, frameTime);
         break;
     case kKeyDone:
         state = kKeyDone;
@@ -436,7 +436,7 @@ int32_t CutCam_AdvanceKeyframe(CutCam* cutCam, float frameTime)
 
 // 0x822D19C0. Moves the camera from the key toward the next: on the first update it works out the rates, mode 1 at
 // a steady speed and mode 2 speeding up to halfway then slowing. Done once the position and angles arrive.
-int32_t WorldHook3_helper_822D19C0(CutCamKey* key, CutCam* cutCam, float frameTime)
+int32_t CutCam_MoveTowardNextKey(CutCamKey* key, CutCam* cutCam, float frameTime)
 {
     constexpr Vec4 kZero{0.0f, 0.0f, 0.0f, 0.0f};
     const CutCamKey* const next = NextKey(cutCam);
@@ -497,14 +497,14 @@ int32_t WorldHook3_helper_822D19C0(CutCamKey* key, CutCam* cutCam, float frameTi
     else
         key->position = next->position;
     for (int i = 0; i < 3; ++i)
-        key->angles[i] = Common_util_823665E0(key->angles[i], next->angles[i], key->turnSpeed, frameTime);
+        key->angles[i] = Angle_StepToward(key->angles[i], next->angles[i], key->turnSpeed, frameTime);
     key->fov += key->fovSpeed * frameTime;
     for (int i = 0; i < 4; ++i)
         key->depthOfField[i] += key->depthOfFieldChange[i] * frameTime;
     ApplyKey(&cutCam->camera, key);
 
     const bool arrived = next->position.x == key->position.x && next->position.y == key->position.y && next->position.z == key->position.z;
-    if (arrived && WorldHook3_helper_82368C30(key->angles, next->angles))
+    if (arrived && EulerAngles_AreSameRotation(key->angles, next->angles))
         return kKeyDone;
     return key->state;
 }
@@ -530,14 +530,14 @@ void CutCamQueue_PopFront(CutCamQueue* queue)
 }
 
 // 0x822D1F70. Fills the shared spawn params with the entity's place and scale, attached as given.
-ParticleSpawnParams* Group822D1F70(Entity* entity, const ParticleSpawnAttach* attach)
+ParticleSpawnParams* ParticleSpawnParams_InitFromEntity(Entity* entity, const ParticleSpawnAttach* attach)
 {
     static ParticleSpawnParams params{}; // 0x82E2B760
     params.flags = 0;
     params.attach = attach;
     params.flags |= 8;
     float angles[3];
-    Common_util_82217FD0(entity, angles);
+    Entity_GetWorldAngles(entity, angles);
     params.position[0] = entity->position.x;
     params.position[1] = entity->position.y;
     params.position[2] = entity->position.z;
@@ -587,8 +587,8 @@ void Cutscene_FinishEvents(Cutscene* cutscene, CutsceneEventState* state, Cutsce
     state->activeEventValue = 0;
 }
 
-// 0x822D2268. Runs ScriptCommand_shared_82393940 on the data of each type 58 event in the asset.
-void ScriptCommand_Actors_helper(void* context, const AssetId* id)
+// 0x822D2268. Runs World_PreopenMovie on the data of each type 58 event in the asset.
+void Cutscene_PreopenMovies(void* context, const AssetId* id)
 {
     AssetKey key(*id);
     if (!FileManager_Contains(&key, kAnyDatabase))
@@ -599,7 +599,7 @@ void ScriptCommand_Actors_helper(void* context, const AssetId* id)
     for (CutsceneEvent* event = events; event->type; event = NextEvent(event))
     {
         if (event->type == 58)
-            ScriptCommand_shared_82393940(static_cast<GameWorld*>(context),
+            World_PreopenMovie(static_cast<GameWorld*>(context),
                                           reinterpret_cast<const AssetId*>(event + 1));
     }
     Asset_Release(events);
@@ -640,37 +640,37 @@ void Cutscene_PrecacheEventAssets(CutsceneEvent* events)
 }
 
 // 0x822D2410. Notes the event's value in the state as it starts, unless finishing.
-void Unreferenced_822D2410(Cutscene*, CutsceneEventState* state, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_SetActiveValue(Cutscene*, CutsceneEventState* state, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase != kAnimEventFinish)
         state->activeEventValue = *reinterpret_cast<const uint32_t*>(event + 1);
 }
 
 // 0x822D2450. Clears the state's value when it's this event's.
-void Unreferenced_822D2450(Cutscene*, CutsceneEventState* state, CutsceneEvent* event, Entity*, int32_t)
+void CutsceneEvent_ClearActiveValue(Cutscene*, CutsceneEventState* state, CutsceneEvent* event, Entity*, int32_t)
 {
     if (state->activeEventValue == *reinterpret_cast<const uint32_t*>(event + 1))
         state->activeEventValue = 0;
 }
 
 // 0x822D2470. Turns on the chameleon blocks of the actor's vehicle (type 267) as it starts.
-void DataRef_82D9CB98(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_TurnOnVehicleChameleon(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase != kAnimEventStart)
         return;
     Entity* const entity = ActorEntity(cutscene, EventValue<uint8_t>(event, 0x10));
     if (entity && entity->type == 267)
-        vehicleBlockChameleon_util(entity, 1, EventValue<uint32_t>(event, 0x14));
+        Vehicle_SetChameleon(entity, 1, EventValue<uint32_t>(event, 0x14));
 }
 
 // 0x822D24E0. Turns them off as it starts.
-void DataRef_82D9CBA0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_TurnOffVehicleChameleon(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase != kAnimEventStart)
         return;
     Entity* const entity = ActorEntity(cutscene, EventValue<uint8_t>(event, 0x10));
     if (entity && entity->type == 267)
-        vehicleBlockChameleon_util(entity, 0, EventValue<uint32_t>(event, 0x14));
+        Vehicle_SetChameleon(entity, 0, EventValue<uint32_t>(event, 0x14));
 }
 
 // 0x822D2550. Sets the actor's unk18 while the event runs.
@@ -691,14 +691,14 @@ void SendToEventObjects(Cutscene* cutscene, const CutsceneEvent* event, WorldMes
     const uint32_t id = EventValue<uint32_t>(event, 0x50);
     GameWorld* const world = CutsceneWorld(cutscene);
     if (!id)
-        Common_util_82395100(world, message, ObjType_FindByName(EventString(event, 0x10)));
+        World_SendToObjectsOfType(world, message, ObjType_FindByName(EventString(event, 0x10)));
     else if (WorldEntityObject* const object = FindObjectById(world, static_cast<uint16_t>(id)))
         object->vf3(message);
 }
 } // namespace
 
 // 0x822D25D0. Activates the event's objects as it starts and deactivates them as it ends; finishing does both.
-void Unreferenced_822D25D0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_ActivateObjects(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     WorldMessage activate;
     WorldMessage deactivate;
@@ -724,8 +724,8 @@ void Unreferenced_822D25D0(Cutscene* cutscene, CutsceneEventState*, CutsceneEven
 }
 
 // 0x822D27F0. Raises the hiddenCount of the object with the id (0x10) as it starts, from 0 only, and lowers it as it
-// ends or finishes; each change goes to Common_util_82529A80.
-void DataRef_82D9CC18(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+// ends or finishes; each change goes to LevelScript_RecordVisibility.
+void CutsceneEvent_HideObject(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase != kAnimEventStart && phase != kAnimEventEnd && phase != kAnimEventFinish)
         return;
@@ -747,18 +747,18 @@ void DataRef_82D9CC18(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
             return;
         --entity->hiddenCount;
     }
-    Common_util_82529A80(entity);
+    LevelScript_RecordVisibility(entity);
 }
 
 // 0x822D28E8. Hands the event's value to the cutscene's callback, every phase.
-void DataRef_82D9CAC0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
+void CutsceneEvent_ReportValue(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
     if (cutscene->valueCallback)
         cutscene->valueCallback(cutscene, cutscene->valueContext, EventValue<uint32_t>(event, 0x10));
 }
 
 // 0x822D2908. Takes the camera path from the event, every phase; the one held before isn't released.
-void Asset_Get_wrapper(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
+void CutsceneEvent_SetCameraPath(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
     CutscenePlayer* const player = cutscene->player;
     auto* const path = static_cast<CutsceneCameraPath*>(Asset_Get(EventAsset(event, 0x10), 0));
@@ -767,7 +767,7 @@ void Asset_Get_wrapper(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* e
 }
 
 // 0x822D2948. Holds the cutscene from the event's start to its end: at the end, while held, it seeks back to the start.
-void DataRef_82D9CB58(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_LoopWhileHeld(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase == kAnimEventStart)
     {
@@ -787,27 +787,27 @@ void DataRef_82D9CB58(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 }
 
 // 0x822D29A0. Sets one of the actor's 4-bit model values, every phase.
-void DataRef_82D9CB60(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
+void CutsceneEvent_SetActorModelValue(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
     if (Entity* const entity = ActorEntity(cutscene, EventValue<uint8_t>(event, 0x10)))
-        Common_util_822B0CC0(entity, static_cast<uint8_t>(EventValue<uint32_t>(event, 0x14)),
+        Entity_SetModelValue(entity, static_cast<uint8_t>(EventValue<uint32_t>(event, 0x14)),
                              static_cast<uint8_t>(EventValue<uint32_t>(event, 0x18)), false);
 }
 
 // 0x822D2A08. Sends objMsgId_Actor_PlayCustomStateAnimation with the event's two anims to the objects of its named
 // type, every phase.
-void DataRef_82D9CB68(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
+void CutsceneEvent_PlayCustomStateAnim(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
     const int32_t type = ObjType_FindByName(EventString(event, 0x10));
     WorldMessageCustomStateAnim message;
     WorldMessage_Init(&message, kObjMsgActorPlayCustomStateAnimation);
     message.animationId = EventValue<uint32_t>(event, 0x50);
     message.unk0C = EventValue<uint32_t>(event, 0x54);
-    Common_util_82395100(CutsceneWorld(cutscene), &message, type);
+    World_SendToObjectsOfType(CutsceneWorld(cutscene), &message, type);
 }
 
 // 0x822D2A60. Opens scene 80 as it starts, keeping its id in the event, and closes it as it ends or finishes.
-void Unreferenced_822D2A60(Cutscene*, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_ShowFakePauseScreen(Cutscene*, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     uint32_t* const scene = EventData<uint32_t>(event, 0x10);
     if (phase == kAnimEventStart)
@@ -825,36 +825,36 @@ void Unreferenced_822D2A60(Cutscene*, CutsceneEventState*, CutsceneEvent* event,
 }
 
 // 0x822D2B08. Posts objMsgId_Avatar_PlayCustomAnim with the event's four values, every phase.
-void DataRef_82D9CB90(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
+void CutsceneEvent_PlayAvatarCustomAnim(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
     WorldMessageCustomAnim message;
     WorldMessage_Init(&message, kObjMsgAvatarPlayCustomAnim);
     for (int i = 0; i < 4; ++i)
         message.unk04[i] = EventValue<uint32_t>(event, 0x10 + i * 4);
-    Common_util_8220B828(CutsceneWorld(cutscene), &message);
+    World_SendToObjects(CutsceneWorld(cutscene), &message);
 }
 
 // 0x822D2B78. Fades the Sfx, Music and Speech categories to the event's volume at once as it starts, and back to the
 // Sfx volume as it ends or finishes.
-void UsesStr_Music_822D2B78(Cutscene*, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_SetCategoryVolumes(Cutscene*, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase == kAnimEventStart)
     {
         const float volume = EventValue<float>(event, 0x10);
-        Group82B48CB0("Sfx", volume, 0.0f);
-        Group82B48CB0("Music", volume, 0.0f);
-        Group82B48CB0("Speech", volume, 0.0f);
+        Audio_FadeCategory("Sfx", volume, 0.0f);
+        Audio_FadeCategory("Music", volume, 0.0f);
+        Audio_FadeCategory("Speech", volume, 0.0f);
     }
     else if (phase == kAnimEventEnd || phase == kAnimEventFinish)
     {
-        Group82B48CB0("Sfx", g_sfxVolume, 0.0f);
-        Group82B48CB0("Music", g_sfxVolume, 0.0f);
-        Group82B48CB0("Speech", g_sfxVolume, 0.0f);
+        Audio_FadeCategory("Sfx", g_sfxVolume, 0.0f);
+        Audio_FadeCategory("Music", g_sfxVolume, 0.0f);
+        Audio_FadeCategory("Speech", g_sfxVolume, 0.0f);
     }
 }
 
 // 0x822D2C40. Posts objMsgId_Avatar_ActivateChild with the event's two values, on as it starts and off as it ends.
-void DataRef_82D9CBD8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_ActivateAvatarChild(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase != kAnimEventStart && phase != kAnimEventEnd)
         return;
@@ -863,7 +863,7 @@ void DataRef_82D9CBD8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
     message.vehicleId = EventValue<uint32_t>(event, 0x10);
     message.blockAssetId = EventValue<uint32_t>(event, 0x14);
     message.isActive = phase == kAnimEventStart;
-    Common_util_8220B828(CutsceneWorld(cutscene), &message);
+    World_SendToObjects(CutsceneWorld(cutscene), &message);
 }
 
 namespace
@@ -902,28 +902,28 @@ void SetEventEffects(const Cutscene* cutscene, const CutsceneEvent* event, int32
 } // namespace
 
 // 0x822D2CA8. Starts the named effects as it starts (parameter 5), with the event's scale (parameter 20) unless 1.
-void DataRef_82D9CB70(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_StartActorEffects(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase == kAnimEventStart)
         SetEventEffects(cutscene, event, 5, true);
 }
 
 // 0x822D2E00. Stops the named effects as it starts (parameter 0).
-void DataRef_82D9CB78(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_StopActorEffects(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase == kAnimEventStart)
         SetEventEffects(cutscene, event, 0, false);
 }
 
 // 0x822D2F20. Spawns the event's particle asset, every phase.
-void Unreferenced_822D2F20(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
+void CutsceneEvent_SpawnParticles(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
     ParticleManager_SpawnFromAsset(&CutsceneWorld(cutscene)->particles, EventAsset(event, 0x10), nullptr);
 }
 
 // 0x822D2F40. Rumbles the first player's pad with the event's asset as it starts, from the actor (0x10), else from the
 // camera, else from the origin.
-void DataRef_82D9CAE8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_RumblePad(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase != kAnimEventStart || !EventValue<uint32_t>(event, 0x14))
         return;
@@ -936,7 +936,7 @@ void DataRef_82D9CAE8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
     else
         position = Vec4{0.0f, 0.0f, 0.0f, 0.0f};
     if (Profile* const player = g_session.players[0])
-        avatar_util_821CB3B0(EventAsset(event, 0x14), &position, 1.0f, player->padIndex);
+        RumbleEffects_Play(EventAsset(event, 0x14), &position, 1.0f, player->padIndex);
 }
 
 namespace
@@ -960,7 +960,7 @@ bool ActorPlaceAndScale(const Cutscene* cutscene, uint8_t id, bool scaleByModel,
 
 // 0x822D3000. Starts a camera shake of the event's kind, scaled by the actor and placed at it when 0x20 is set.
 // Without an actor that place is a register nothing sets.
-void DataRef_82D9CB20(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_ShakeCamera(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase != kAnimEventStart)
         return;
@@ -970,7 +970,7 @@ void DataRef_82D9CB20(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
                        &scale);
     const float offset = EventValue<float>(event, 0x18) * scale;
     const float decay = EventValue<float>(event, 0x1C);
-    CameraEffect* const request = avatar_util_822BD5B0(static_cast<uint8_t>(EventValue<uint32_t>(event, 0x14)));
+    CameraEffect* const request = CameraEffects_Add(static_cast<uint8_t>(EventValue<uint32_t>(event, 0x14)));
     request->offset = offset;
     request->decay = decay;
     if (EventValue<uint32_t>(event, 0x20))
@@ -984,7 +984,7 @@ void DataRef_82D9CB20(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 
 // 0x822D3100. Starts a camera shake on the curve at 0x1C for the event's length, scaled by the actor; with
 // 0x5C set it's placed at the actor, or without one at the cutscene's cameraScale.
-void DataRef_82D9CB40(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_ShakeCameraOnCurve(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase != kAnimEventStart)
         return;
@@ -995,7 +995,7 @@ void DataRef_82D9CB40(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
     const float length = event->endTime - event->startTime;
     const float strength = EventValue<float>(event, 0x18) * scale;
     const bool placed = EventValue<uint32_t>(event, 0x5C) != 0;
-    CameraEffect* const request = avatar_util_822BD5B0(static_cast<uint8_t>(EventValue<uint32_t>(event, 0x14)));
+    CameraEffect* const request = CameraEffects_Add(static_cast<uint8_t>(EventValue<uint32_t>(event, 0x14)));
     request->curveKeyCount = 8;
     std::memcpy(request->curve, EventData<uint8_t>(event, 0x1C), sizeof(request->curve));
     request->amplitude = strength;
@@ -1012,9 +1012,9 @@ void DataRef_82D9CB40(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
     }
 }
 
-// 0x822D3268. Zeroes the actor's unk2F8 as it starts and runs avatar_util_823A5B18 at the event's rate while it runs;
+// 0x822D3268. Zeroes the actor's unk2F8 as it starts and runs Entity_SpawnMotionBlur at the event's rate while it runs;
 // with 0x18 set a 4-bit model value (0x1C) is set to 0x1D around the call, then put back.
-void DataRef_82D9CB28(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_SpawnActorMotionBlur(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     Entity* const entity = ActorEntity(cutscene, EventValue<uint8_t>(event, 0x10));
     if (!entity)
@@ -1031,12 +1031,12 @@ void DataRef_82D9CB28(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
     uint8_t saved = 0;
     if (swap)
     {
-        saved = Common_util_822B0D58(entity, index);
-        Common_util_822B0CC0(entity, index, EventValue<uint8_t>(event, 0x1D), false);
+        saved = Entity_GetModelValue(entity, index);
+        Entity_SetModelValue(entity, index, EventValue<uint8_t>(event, 0x1D), false);
     }
-    avatar_util_823A5B18(entity, EventValue<float>(event, 0x14), &entity->unk2F8);
+    Entity_SpawnMotionBlur(entity, EventValue<float>(event, 0x14), &entity->unk2F8);
     if (swap)
-        Common_util_822B0CC0(entity, index, saved, false);
+        Entity_SetModelValue(entity, index, saved, false);
 }
 
 namespace
@@ -1051,30 +1051,30 @@ Vec4 EventColor(const CutsceneEvent* event)
 } // namespace
 
 // 0x822D3338. Sets the light colour and its direction, unit z turned by the event's angles (0x14), every phase.
-void Unreferenced_822D3338(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
+void CutsceneEvent_SetLight(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
     const Vec4 color = EventColor(event);
     WorldEnvironment* const environment = CutsceneWorld(cutscene)->environment;
     // Unit z is v39 | v71, and nothing sets v39.
-    const Vec4 direction = Common_util_82234CA8(EventData<float>(event, 0x14), Vec4{0.0f, 0.0f, 1.0f, 0.0f});
+    const Vec4 direction = Vector3_RotateByEulerXYZ(EventData<float>(event, 0x14), Vec4{0.0f, 0.0f, 1.0f, 0.0f});
     environment->records[0].lightColor = color;
     environment->records[0].lightDirection = direction;
 }
 
 // 0x822D3400. Sets the ambient colour and posts objMsgId_Scene_LightingUpdated, every phase.
-void Unreferenced_822D3400(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
+void CutsceneEvent_SetAmbientColour(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
     WorldMessage message;
     WorldEnvironment* const environment = CutsceneWorld(cutscene)->environment;
     environment->isApplied = 0;
     environment->records[0].ambientColor = EventColor(event);
     WorldMessage_Init(&message, kObjMsgSceneLightingUpdated);
-    Common_util_8220B828(environment->world, &message);
+    World_SendToObjects(environment->world, &message);
 }
 
 // 0x822D34D0. From its start, follows the value at 0x14: when it changes the old one goes to 0x20 and the blend (0x18)
 // to 1, which then falls by the event's progress until it reaches 0 and the event stops following.
-void DataRef_82D9CB38(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_BlendOnValueChange(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     uint32_t* const active = EventData<uint32_t>(event, 0x1C);
     float* const blend = EventData<float>(event, 0x18);
@@ -1103,7 +1103,7 @@ void DataRef_82D9CB38(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 }
 
 // 0x822D3568. Turns on the world's 0x680 effect with the event's four values as it starts, and off as it ends.
-void DataRef_82D9CB48(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_OverrideDepthOfField(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     WorldDepthOfField* const effect = CutsceneWorld(cutscene)->depthOfField;
     if (phase == kAnimEventStart)
@@ -1123,7 +1123,7 @@ void DataRef_82D9CB48(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 
 // 0x822D35D8. While it runs, blends both environment records' bloomTint from 0x10 to 0x14 over the event; as it
 // ends or finishes, with 0x18 set, puts them back to 1.
-void DataRef_82D9CBA8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_BlendBloomTint(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     WorldEnvironment* const environment = CutsceneWorld(cutscene)->environment;
     if (phase == kAnimEventRun)
@@ -1142,7 +1142,7 @@ void DataRef_82D9CBA8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 
 // 0x822D3670. While it runs, tints the actor (0x14) towards the event's colour (0x10) scaled by 0x18, pulsing at a rate
 // blended from 0x1C to 0x20; as it ends or finishes, with 0x24 set, clears the tint.
-void DataRef_82D9CBB0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_PulseActorTint(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     static const float kDefaultTint[4] = {1.0f, 1.0f, 1.0f, 1.0f}; // 0x821060A0
     Entity* const entity = ActorEntity(cutscene, EventValue<uint8_t>(event, 0x14));
@@ -1180,7 +1180,7 @@ void DataRef_82D9CBB0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 
 // 0x822D37E8. Makes a zapper (ZapperEffect) from the actor at 0x10 to the one at 0x11 as it starts, and sends
 // objMsgId_Effect_StopZapper for the first as it ends or finishes.
-void DataRef_82D9CBB8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_ZapBetweenActors(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase == kAnimEventStart)
     {
@@ -1198,7 +1198,7 @@ void DataRef_82D9CBB8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
         WorldMessageObject message;
         WorldMessage_Init(&message, kObjMsgEffectStopZapper);
         message.object = from;
-        World_util_8238B010(CutsceneWorld(cutscene)->objectHolder, &message);
+        WorldObjectHolder_SendMessage(CutsceneWorld(cutscene)->objectHolder, &message);
     }
 }
 
@@ -1219,8 +1219,8 @@ void CutsceneEvent_SetActorTint(Cutscene* cutscene, CutsceneEventState*, Cutscen
 }
 
 // 0x822D39B8. Raises the actor's hiddenCount as it starts and, with 0x14 set, lowers it as it ends or finishes; each
-// change goes to Common_util_82529A80.
-void DataRef_82D9CBD0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+// change goes to LevelScript_RecordVisibility.
+void CutsceneEvent_HideActor(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     Entity* const entity = ActorEntity(cutscene, EventValue<uint8_t>(event, 0x10));
     if (!entity)
@@ -1231,11 +1231,11 @@ void DataRef_82D9CBD0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
         --entity->hiddenCount;
     else
         return;
-    Common_util_82529A80(entity);
+    LevelScript_RecordVisibility(entity);
 }
 
 // 0x822D3A48. Makes a ScreenBlurEffect for the event's length (at least 0.01) as it starts.
-void DataRef_82D9CBE0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_BlurScreen(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase != kAnimEventStart)
         return;
@@ -1246,12 +1246,12 @@ void DataRef_82D9CBE0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 }
 
 // 0x822D3AD8. Sets the environment from the event as it starts, and goes back to record 0 as it ends or finishes.
-void DataRef_82D9CBE8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_OverrideLighting(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     GameWorld* const world = CutsceneWorld(cutscene);
     if (phase == kAnimEventStart)
     {
-        Group8221EEB8(world->environment, EventValue<uint32_t>(event, 0x10), EventValue<uint32_t>(event, 0x14),
+        WorldEnvironment_OverrideLighting(world->environment, EventValue<uint32_t>(event, 0x10), EventValue<uint32_t>(event, 0x14),
                       EventData<float>(event, 0x20), EventValue<uint32_t>(event, 0x18), world,
                       EventValue<uint32_t>(event, 0x1C), EventValue<float>(event, 0x2C), EventValue<float>(event, 0x3C),
                       EventValue<float>(event, 0x40), EventValue<float>(event, 0x44), EventValue<float>(event, 0x48),
@@ -1267,7 +1267,7 @@ void DataRef_82D9CBE8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 
 // 0x822D3B80. Sets record 0's intensity: 1 with 0x18 set, else blended from 0x10 to 0x14 over the event, ending at
 // 0x14.
-void DataRef_82D9CBF0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_BlendLightingIntensity(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     WorldEnvironment* const environment = CutsceneWorld(cutscene)->environment;
     float value;
@@ -1282,7 +1282,7 @@ void DataRef_82D9CBF0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 }
 
 // 0x822D3BF8. Sets the world objects' hidesAmbientEffects as it starts and clears it as it ends or finishes.
-void DataRef_82D9CBF8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent*, Entity*, int32_t phase)
+void CutsceneEvent_HideAmbientEffects(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent*, Entity*, int32_t phase)
 {
     WorldObjectHolder* const objects = CutsceneWorld(cutscene)->objectHolder;
     if (phase == kAnimEventStart)
@@ -1292,7 +1292,7 @@ void DataRef_82D9CBF8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent*, E
 }
 
 // 0x822D3C30. Makes a EntityBreakUpEffect on the actor (0x10) in its world as it starts.
-void DataRef_82D9CC00(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_BreakUpActor(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     Entity* const entity = ActorEntity(cutscene, EventValue<uint8_t>(event, 0x10));
     if (!entity || phase != kAnimEventStart)
@@ -1321,11 +1321,11 @@ void SpawnActorParticle(Cutscene* cutscene, CutsceneEvent* event, uint32_t mode)
         g_particleSpawnAttach.attachPoint.id = EventValue<uint16_t>(event, 0x18);
     else
         g_particleSpawnAttach.attachPoint.kinds = EventValue<uint32_t>(event, 0x18);
-    ParticleSpawnParams* const params = Group822D1F70(entity, &g_particleSpawnAttach);
+    ParticleSpawnParams* const params = ParticleSpawnParams_InitFromEntity(entity, &g_particleSpawnAttach);
     params->scale = entity->scaleZ * EventValue<float>(event, 0x20);
     params->flags |= 0x40;
     if (ParticleManager_SpawnFromAsset(&world->particles, EventAsset(event, 0x14), params) != -1)
-        avatar_util_823A93D8(world, EventValue<uint32_t>(event, 0x1C) ? event->endTime - event->startTime : -2.0f);
+        World_EndLastEmitterWhenDone(world, EventValue<uint32_t>(event, 0x1C) ? event->endTime - event->startTime : -2.0f);
     const uint32_t* const cue = EventData<uint32_t>(event, 0x2C);
     if (*cue)
         avatar_PlaySlotSound(entity, EventValue<int32_t>(event, 0x28), cue, nullptr, nullptr, 0);
@@ -1333,21 +1333,21 @@ void SpawnActorParticle(Cutscene* cutscene, CutsceneEvent* event, uint32_t mode)
 } // namespace
 
 // 0x822D3CF0. Spawns the particle attached by id (mode 1).
-void DataRef_82D9CAD0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_SpawnParticlesAtPoint(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase == kAnimEventStart)
         SpawnActorParticle(cutscene, event, 1);
 }
 
 // 0x822D3E60. Spawns the particle attached by kinds (mode 0).
-void DataRef_82D9CAD8(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_SpawnParticlesAtPointKinds(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase == kAnimEventStart)
         SpawnActorParticle(cutscene, event, 0);
 }
 
 // 0x822D3FD0. Spawns the particle attached to a bone (mode 2).
-void DataRef_82D9CAE0(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_SpawnParticlesAtBone(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase == kAnimEventStart)
         SpawnActorParticle(cutscene, event, 2);
@@ -1379,16 +1379,16 @@ void CutsceneEvent_PlaySound(Cutscene* cutscene, CutsceneEventState* state, Cuts
 
 // 0x822D4208. Plays the movie (0x10) as it starts, looping when 0x18 is above 0, and stops it as it ends or finishes.
 // While it runs, a loop within 0x18 of its end marks where it started.
-void DataRef_82D9CC08(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_PlayMovie(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     GameWorld* const world = CutsceneWorld(cutscene);
     const float loop = EventValue<float>(event, 0x18);
     if (phase == kAnimEventStart)
     {
         const bool looping = loop > 0.0f;
-        if (!Group82393A10(world, 0, looping))
+        if (!World_PlayPreopenedMovie(world, 0, looping))
             World_PlayMovie(world, EventAsset(event, 0x10), 0, looping);
-        WorldHook4_util_82393AF0(world, 0, 0);
+        World_StartMoviePlayback(world, 0, 0);
         world->movie.fadeInTime = EventValue<float>(event, 0x14);
     }
     else if (phase == kAnimEventEnd || phase == kAnimEventFinish)
@@ -1408,7 +1408,7 @@ void DataRef_82D9CC08(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 }
 
 // 0x822D4308. Plays the cue for the language (0x14 to 0x50 by language index, else 0x10) as it starts.
-void DataRef_82D9CC20(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_PlayCueForLanguage(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     // Per language index from 2 to 18, the offset of its cue.
     static constexpr uint8_t kLanguageCue[17] = {0x1C, 0x20, 0x40, 0x40, 0x24, 0x44, 0x2C, 0x4C, 0x3C,
@@ -1424,7 +1424,7 @@ void DataRef_82D9CC20(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
     const float volume = EventValue<float>(event, 0x54);
     GameWorld* const world = CutsceneWorld(cutscene);
     Audio_PlayCueHash(&cue, world->audioWorkspace, volume);
-    Common_util_822617F0(nullptr, &cue, nullptr, nullptr, world->audioWorkspace, false, nullptr, volume);
+    LevelScript_RecordCue(nullptr, &cue, nullptr, nullptr, world->audioWorkspace, false, nullptr, volume);
 }
 
 // 0x822D4460. Plays the cue (0x10) on the actor whose id is at 0x1C as it starts.
@@ -1450,11 +1450,11 @@ void CutsceneEvent_PlayCue(Cutscene* cutscene, CutsceneEventState*, CutsceneEven
     if (!*cue)
         return;
     Audio_PlayCueHash(cue, world->audioWorkspace, volume);
-    Common_util_822617F0(nullptr, cue, nullptr, nullptr, world->audioWorkspace, false, nullptr, volume);
+    LevelScript_RecordCue(nullptr, cue, nullptr, nullptr, world->audioWorkspace, false, nullptr, volume);
 }
 
 // 0x822D4578. Sets the world's sound distance scale to the event's (1 when not above 0) as it starts.
-void DataRef_82D9CB50(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
+void CutsceneEvent_SetSoundDistanceScale(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
     if (phase != kAnimEventStart)
         return;
@@ -1465,7 +1465,7 @@ void DataRef_82D9CB50(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 }
 
 // 0x822D45B0. Sets flag 0x4000000 on the attachment of the world's avatar with the event's name, every phase.
-void DataRef_82D9CB80(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
+void CutsceneEvent_ForceSceneryDetail(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
     const auto* const avatar = static_cast<const Entity*>(CutsceneWorld(cutscene)->background);
     if (!avatar || !Instance(avatar))
@@ -1476,15 +1476,15 @@ void DataRef_82D9CB80(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* ev
 }
 
 // 0x822D4610. Clears flag 0x4000000 on all the attachments of the world's avatar, every phase.
-void DataRef_82D9CB88(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent*, Entity*, int32_t)
+void CutsceneEvent_RestoreSceneryDetail(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent*, Entity*, int32_t)
 {
     const auto* const avatar = static_cast<const Entity*>(CutsceneWorld(cutscene)->background);
     if (avatar && Instance(avatar))
-        WorldHook4_util_822E70A8(Instance(avatar), 0);
+        ModelAttachments_SetFullDetail(Instance(avatar), 0);
 }
 
 // 0x822D3CE0. Sets the cutscene's unkF0 to the event's value, every phase.
-void DataRef_82D9CC10(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
+void CutsceneEvent_SetUnderwaterView(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
     cutscene->unkF0 = EventValue<int32_t>(event, 0x10);
 }
@@ -1540,17 +1540,17 @@ Cutscene* Cutscene_Begin(CutscenePlayer* player, const AssetId* id, uint32_t fla
     if (*id)
     {
         events = *id;
-        Common_util_82BF3C38(&events, 9);
+        AssetId_SetType(&events, 9);
     }
     Cutscene_LoadEvents(cutscene, &events);
 
     if (asset->cameraCount && camera && !player->current)
-        WorldHook4_util_82265440(cutscene, camera);
+        Cutscene_UpdateCamera(cutscene, camera);
     for (int32_t i = 0; i < cutscene->actorCount; ++i)
     {
         const Entity* const entity = cutscene->actors[i].entity;
         if (entity && EntityModel(entity))
-            entityMindPlayer_util_822D96B0(EntityModel(entity), 1);
+            ModelAsset_SetTopMipsWanted(EntityModel(entity), 1);
     }
 
     PostCutsceneMessage(player->world, kObjMsgSceneCutsceneAlloc, cutscene);
@@ -1558,7 +1558,7 @@ Cutscene* Cutscene_Begin(CutscenePlayer* player, const AssetId* id, uint32_t fla
     if (camera)
         camera->flags &= ~0x80u;
     if (cutscene->pad)
-        cutscene->showsSkipPrompt = UsesStr_skip(Session_GetLocalPlayerInSlot(0, false));
+        cutscene->showsSkipPrompt = IngameView_ShowSkipPrompt(Session_GetLocalPlayerInSlot(0, false));
     return cutscene;
 }
 
@@ -1569,7 +1569,7 @@ void Cutscene_End(Cutscene* cutscene, CutscenePlayer* player)
     {
         const Entity* const entity = cutscene->actors[i].entity;
         if (entity && EntityModel(entity))
-            entityMindPlayer_util_822D96B0(EntityModel(entity), 0);
+            ModelAsset_SetTopMipsWanted(EntityModel(entity), 0);
     }
     if (WorldPad* const pad = cutscene->pad)
     {
@@ -1579,7 +1579,7 @@ void Cutscene_End(Cutscene* cutscene, CutscenePlayer* player)
     }
     if (cutscene->showsSkipPrompt)
     {
-        Common_util_823B9450(g_app->layoutStack, Session_GetLocalPlayerInSlot(0, false), 0);
+        IngameView_HideReturnUI(g_app->layoutStack, Session_GetLocalPlayerInSlot(0, false), 0);
         cutscene->showsSkipPrompt = 0;
     }
     PostCutsceneMessage(player->world, kObjMsgSceneCutsceneFree, cutscene);
@@ -1599,7 +1599,7 @@ void Cutscene_End(Cutscene* cutscene, CutscenePlayer* player)
     if (const Entity* const avatar = static_cast<const Entity*>(cutscene->player->world->background))
     {
         if (ModelInstance* const instance = Instance(avatar))
-            WorldHook4_util_822E70A8(instance, 0);
+            ModelAttachments_SetFullDetail(instance, 0);
     }
 
     cutscene->isCameraCut = 0;
@@ -1620,7 +1620,7 @@ void Cutscene_End(Cutscene* cutscene, CutscenePlayer* player)
         if (AudioEmitter_IsHandlePlaying(cue))
             Audio_StopCue(cue, 0);
     }
-    Level_util_82B48D48();
+    Audio_UnloadIdleWavebanks();
     Mem_Free(cutscene);
 }
 
@@ -1637,21 +1637,21 @@ void Cutscene_StartActorAnim(const CutsceneAsset* asset, Entity* entity, GameWor
     params.endMode = 64;
     params.playFade = 0.2f;
     const uint32_t anim = Tracks(asset)[index].animation;
-    EntityAnimSlots* const slots = avatar_util(entity, 1);
+    EntityAnimSlots* const slots = Entity_GetOrCreateAnimSlots(entity, 1);
     AnimRef ref;
     ref.id = nullptr;
     ref.asset = Caff_Pointer(anim);
-    avatar_util_82249C80(slots, 0, Animation_Create(&ref, 0.0f, 1.0f, 0), &params);
+    EntityAnimSlots_PlayAnimation(slots, 0, Animation_Create(&ref, 0.0f, 1.0f, 0), &params);
 
     const AnimSlot* const slot = entity->animSlots->slots[0];
     if (slot->eventAnimation)
-        Set32_B8(&slot->eventAnimation->clip, 1);
+        AnimClip_SetBlendsKeys(&slot->eventAnimation->clip, 1);
     float point[3] = {0.0f, 0.0f, 0.0f};
     if (slot->animation)
-        WorldHook4_util_helper_829FA280(&slot->eventAnimation->clip, &point[0], &point[1], &point[2]);
+        AnimClip_GetRootStartPosition(&slot->eventAnimation->clip, &point[0], &point[1], &point[2]);
     const float scale = entity->scaleZ;
     const Vec4 local{point[0] * scale, point[1] * scale, point[2] * scale, 0.0f};
-    if (Common_util_82217A50(entity))
+    if (Entity_GetParentKind(entity))
     {
         const Matrix44& m = entity->attachment->inverseParentFrame;
         entity->translation = Vec4{local.x * m.r[0].x + local.y * m.r[1].x + local.z * m.r[2].x + m.r[3].x,
@@ -1665,11 +1665,11 @@ void Cutscene_StartActorAnim(const CutsceneAsset* asset, Entity* entity, GameWor
     }
     entity->hasTransform = 0;
     entity->wantedPosition = entity->translation;
-    Common_util_82217AC8(entity);
+    Entity_UpdateTransform(entity);
     if (entity->animPlayer)
         AnimPlayer_Step(entity->animPlayer, 0.0f);
-    avatar_util_8221AB58(entity, world);
-    Common_util_8229B5A8(entity, 0);
+    Entity_PoseModel(entity, world);
+    Avatar_HoldAnimLayer(entity, 0);
     AsObject(entity)->vf3(&message);
 }
 
@@ -1708,7 +1708,7 @@ void Cutscene_SpawnActors(Cutscene* cutscene, GameWorld* world, const CutsceneAs
                 actor.spawnedEntity = spawn(cutscene, world, i, &entity->position, &entity->rotation, &values[0], &values[1],
                                     &values[2], &values[3], &position, (track.trackFlags >> 1) & 1, track.suspensionShare, &extra);
                 if (extra)
-                    Common_util_823A5D18(entity);
+                    Entity_RemoveFromVisibleList(entity);
             }
         }
         CutsceneActor& actor = cutscene->actors[i];
@@ -1741,7 +1741,7 @@ Entity* Cutscene_CreateActor(Cutscene* cutscene, const CutsceneAsset* asset, int
     }
     else
     {
-        Common_util_822B9B40(&local);
+        AvatarParams_InitDefaults(&local);
         params = &local;
     }
 
@@ -1799,8 +1799,8 @@ void Cutscene_UpdateActors(Cutscene* cutscene, GameWorld* world, float time)
         CutsceneEvent* const events = cutscene->actors[i].events;
         if (!cutscene->actors[i].skipsAnimation)
         {
-            Common_util_821B8AD0(entity, &cutscene->cameraScale, 0);
-            Common_util_822084C8(entity, 0, time);
+            Entity_SetScaleVector(entity, &cutscene->cameraScale, 0);
+            Avatar_SetAnimLayerTime(entity, 0, time);
         }
         if (events)
             Cutscene_DispatchEvents(cutscene, &cutscene->eventState, events, entity, cutscene->time, cutscene->previousTime, 0, 0);
@@ -1821,7 +1821,7 @@ void Cutscene_SeekNormalized(Cutscene* cutscene, float time, bool dispatchEvents
     for (int32_t i = 0; i < cutscene->actorCount; ++i)
     {
         if (Entity* const entity = cutscene->actors[i].entity)
-            Common_util_822084C8(entity, 0, time);
+            Avatar_SetAnimLayerTime(entity, 0, time);
     }
     const float previous = cutscene->time;
     cutscene->time = cutscene->length * time;
@@ -1834,7 +1834,7 @@ void Cutscene_SeekNormalized(Cutscene* cutscene, float time, bool dispatchEvents
 
 // 0x822D5C80. Takes (hold 1) or releases (0) a hold on the actors' animations and the cues; releasing the last one
 // calls releaseCallback. The Xbox pauses the cues for any hold other than 1.
-void EntityAvatarShowDownTownCraneSmall_util(Cutscene* cutscene, int32_t hold)
+void Cutscene_SetHeld(Cutscene* cutscene, int32_t hold)
 {
     cutscene->holdCount += hold ? 1 : -1;
     for (int32_t i = 0; i < cutscene->actorCount; ++i)
@@ -1846,14 +1846,14 @@ void EntityAvatarShowDownTownCraneSmall_util(Cutscene* cutscene, int32_t hold)
         if (hold)
         {
             if (actor.skipsAnimation)
-                Common_util_8229B5A8(entity, 1);
-            Common_util_8229B5A8(entity, 0);
+                Avatar_HoldAnimLayer(entity, 1);
+            Avatar_HoldAnimLayer(entity, 0);
         }
         else
         {
             if (actor.skipsAnimation)
-                Common_util_8229B650(entity, 1);
-            Common_util_8229B650(entity, 0);
+                Avatar_ReleaseAnimLayer(entity, 1);
+            Avatar_ReleaseAnimLayer(entity, 0);
         }
     }
     if (!(cutscene->flags & 8))
@@ -1883,10 +1883,10 @@ void Cutscene_DestroyActor(Cutscene* cutscene, int32_t index)
     CutsceneActor& actor = cutscene->actors[index];
     if (actor.entity)
     {
-        Common_util_82384340(actor.entity, 0);
+        Entity_RemoveWithChildren(actor.entity, 0);
         if (actor.spawnedEntity)
         {
-            Common_util_82384340(actor.spawnedEntity, 0);
+            Entity_RemoveWithChildren(actor.spawnedEntity, 0);
             actor.spawnedEntity = nullptr;
         }
         actor.entity = nullptr;
@@ -1927,7 +1927,7 @@ void CutscenePlayer_StopAll(CutscenePlayer* player)
     }
     if (player->heldGroups)
     {
-        Common_util_82383B88(&player->world->holds, player->heldGroups, 1);
+        EntityGroupPauses_HoldOrRelease(&player->world->holds, player->heldGroups, 1);
         player->heldGroups = 0;
     }
     g_activeModeBits &= ~1u;
@@ -1974,7 +1974,7 @@ Cutscene* CutscenePlayer_Play(CutscenePlayer* player, const AssetId* id, int32_t
     {
         CameraSystem_AddCamera(0, &player->camera, 1);
         player->cameraAdded = 1;
-        WorldHook4_util_82265440(player->current, &player->camera);
+        Cutscene_UpdateCamera(player->current, &player->camera);
     }
     player->state = 1;
     player->unk110 = 0.0f;
@@ -2004,7 +2004,7 @@ void CutscenePlayer_Stop(CutscenePlayer* player, Cutscene* cutscene)
 
 // 0x8226EB00. Ends the front cutscene once it's done, unless its endsWhenDone is clear; then starts the next one,
 // taking the camera, or stops everything once none is left.
-void WorldHook4_helper_8226EB00(CutscenePlayer* player)
+void CutscenePlayer_UpdateQueue(CutscenePlayer* player)
 {
     if (const Cutscene* const cutscene = player->current)
     {
@@ -2036,7 +2036,7 @@ void WorldHook4_helper_8226EB00(CutscenePlayer* player)
             {
                 CameraSystem_AddCamera(0, &player->camera, 1);
                 player->cameraAdded = 1;
-                WorldHook4_util_82265440(player->current, &player->camera);
+                Cutscene_UpdateCamera(player->current, &player->camera);
             }
         }
         player->state = 1;
@@ -2058,7 +2058,7 @@ void CutscenePlayer_Update(CutscenePlayer* player)
     const float step = WorldFrameTime(player->world);
     player->lastTime = player->time;
     player->time += step;
-    WorldHook4_util_82264F38(player->current, &player->camera, step);
+    Cutscene_Step(player->current, &player->camera, step);
     CutsceneCameraPath* const path = player->cameraPath;
     if (!path)
         return;
@@ -2066,7 +2066,7 @@ void CutscenePlayer_Update(CutscenePlayer* player)
     if (player->pathTime >= path->length)
         player->pathTime -= path->length;
     Vec4 offset;
-    WorldHook4_util_82265750(Caff_Pointer(path->path) + 4, player->pathTime, &offset, 1);
+    CutsceneTrack_SamplePosition(Caff_Pointer(path->path) + 4, player->pathTime, &offset, 1);
     Vec4& position = player->camera.position;
     position = Vec4{position.x + offset.x, position.y + offset.y, position.z + offset.z, position.w + offset.w};
 }
@@ -2125,7 +2125,7 @@ static int32_t (*s_keepsCutsceneHeld)() = nullptr; // 0x82E185F0
 
 // 0x82264F38. Steps the cutscene: skip on the pad ends it, then the time, events, camera and actors move on.
 // The camera goes under water (flag 0x20) by the world's water; 1 once done or skipped.
-int32_t WorldHook4_util_82264F38(Cutscene* cutscene, Camera* camera, float step)
+int32_t Cutscene_Step(Cutscene* cutscene, Camera* camera, float step)
 {
     const WorldPad* const pad = cutscene->pad;
     if (pad && pad->state.samples[pad->state.latestIndex].pressed & 0x8000)
@@ -2138,7 +2138,7 @@ int32_t WorldHook4_util_82264F38(Cutscene* cutscene, Camera* camera, float step)
         return 1;
     }
     if (cutscene->holdCount && cutscene->autoReleasesHold && !(s_keepsCutsceneHeld ? s_keepsCutsceneHeld() : 0))
-        EntityAvatarShowDownTownCraneSmall_util(cutscene, 0);
+        Cutscene_SetHeld(cutscene, 0);
     if (!cutscene->holdCount)
     {
         const float previous = cutscene->time;
@@ -2158,7 +2158,7 @@ int32_t WorldHook4_util_82264F38(Cutscene* cutscene, Camera* camera, float step)
     cutscene->cameraCutTime = 0.0f;
     cutscene->isCameraCut = 0;
     if (cutscene->asset->cameraCount && camera)
-        WorldHook4_util_82265440(cutscene, camera);
+        Cutscene_UpdateCamera(cutscene, camera);
 
     Cutscene_UpdateActors(cutscene, cutscene->player->world,
                           (cutscene->isCameraCut ? cutscene->cameraCutTime : cutscene->time) / cutscene->length);
@@ -2166,8 +2166,8 @@ int32_t WorldHook4_util_82264F38(Cutscene* cutscene, Camera* camera, float step)
     const float time = (cutscene->isCameraCut ? cutscene->cameraCutTime : cutscene->time) / cutscene->length;
     if (Entity* const avatar = cutscene->avatar)
     {
-        Common_util_821B8AD0(avatar, &cutscene->cameraScale, 0);
-        Common_util_822084C8(avatar, 0, time);
+        Entity_SetScaleVector(avatar, &cutscene->cameraScale, 0);
+        Avatar_SetAnimLayerTime(avatar, 0, time);
     }
 
     if (camera)
@@ -2177,7 +2177,7 @@ int32_t WorldHook4_util_82264F38(Cutscene* cutscene, Camera* camera, float step)
             const Vec4 point = camera->position;
             float height = 0.0f;
             if (LevelWater* const water = cutscene->player->world->water;
-                water && Common_util_8221D328(water, &point.x, &height, nullptr, 0) && point.y < height)
+                water && LevelWater_GetHeight(water, &point.x, &height, nullptr, 0) && point.y < height)
                 camera->flags |= 0x20;
             else
                 camera->flags &= ~0x20u;
@@ -2197,7 +2197,7 @@ int32_t WorldHook4_util_82264F38(Cutscene* cutscene, Camera* camera, float step)
 }
 
 // 0x82265750. Samples the x, y and z channels; blend set mixes the keys either side.
-void WorldHook4_util_82265750(const void* path, float time, Vec4* out, int32_t blend)
+void CutsceneTrack_SamplePosition(const void* path, float time, Vec4* out, int32_t blend)
 {
     const auto* const channels = static_cast<const CutsceneCameraChannel*>(path);
     float* const values[3] = {&out->x, &out->y, &out->z};
@@ -2271,7 +2271,7 @@ float KeyDistance(const Vec4& from, const Vec4& to)
 
 // 0x822750A8. 1 when the camera cuts after the frame the time falls in: a jump fifty times the steps either side,
 // or a turn past 45 degrees. A cut gives that frame's time in cutTime.
-int32_t WorldHook4_util_helper_822750A8(const CutsceneCameraChannel* channels, float length, float time, int32_t frames,
+int32_t CutsceneTrack_FindCameraCut(const CutsceneCameraChannel* channels, float length, float time, int32_t frames,
                                         float* cutTime)
 {
     const float frameCount = static_cast<float>(frames);
@@ -2302,7 +2302,7 @@ int32_t WorldHook4_util_helper_822750A8(const CutsceneCameraChannel* channels, f
 }
 
 // 0x822652B0. Slerps between the keys of the four rotation channels either side of the time.
-void WorldHook4_util_helper_822652B0(const CutsceneCameraChannel* x, const CutsceneCameraChannel* y, const CutsceneCameraChannel* z,
+void CutsceneTrack_SampleRotation(const CutsceneCameraChannel* x, const CutsceneCameraChannel* y, const CutsceneCameraChannel* z,
                                      const CutsceneCameraChannel* w, float time, Vec4* out)
 {
     Vec4 first{};
@@ -2316,13 +2316,13 @@ void WorldHook4_util_helper_822652B0(const CutsceneCameraChannel* x, const Cutsc
 
 // 0x822D5268. The played camera's position and rotation at the time, placed by the cutscene's scale, angles and
 // origin; either may be null.
-void WorldHook4_util_helper_822D5268(const Cutscene* cutscene, Vec4* position, Vec4* rotation, float time)
+void Cutscene_GetCameraPlacement(const Cutscene* cutscene, Vec4* position, Vec4* rotation, float time)
 {
     const CutsceneCameraChannel* const channels = PlayedCamera(cutscene)->channels;
     const int32_t blend = BlendCameraKeys(cutscene);
     if (position)
     {
-        WorldHook4_util_82265750(channels, time, position, blend);
+        CutsceneTrack_SamplePosition(channels, time, position, blend);
         const Vec4& scale = cutscene->cameraScale;
         const Vec4 scaled{position->x * scale.x, position->y * scale.y, position->z * scale.z, position->w * scale.w};
         const Vec4 turned = Vector3_RotateByEuler(cutscene->cameraAngles, scaled);
@@ -2333,7 +2333,7 @@ void WorldHook4_util_helper_822D5268(const Cutscene* cutscene, Vec4* position, V
         return;
     if (blend)
     {
-        WorldHook4_util_helper_822652B0(&channels[3], &channels[4], &channels[5], &channels[6], time, rotation);
+        CutsceneTrack_SampleRotation(&channels[3], &channels[4], &channels[5], &channels[6], time, rotation);
     }
     else
     {
@@ -2346,7 +2346,7 @@ void WorldHook4_util_helper_822D5268(const Cutscene* cutscene, Vec4* position, V
 }
 
 // 0x822D5830. Samples the played camera's last four channels; a null output is skipped.
-void WorldHook4_util_helper_822D5830(const Cutscene* cutscene, float* a, float* b, float* c, float* d, float time,
+void Cutscene_GetCameraDepthOfField(const Cutscene* cutscene, float* a, float* b, float* c, float* d, float time,
                                      int32_t blend)
 {
     const CutsceneCameraChannel* const channels = PlayedCamera(cutscene)->channels;
@@ -2360,15 +2360,15 @@ void WorldHook4_util_helper_822D5830(const Cutscene* cutscene, float* a, float* 
 
 // 0x82265440. Moves the camera along the cutscene's played camera, blending in from blendFromPosition and
 // blendFromRotation while blendTimeLeft runs down; it looks lookAheadDistance ahead.
-void WorldHook4_util_82265440(Cutscene* cutscene, Camera* camera)
+void Cutscene_UpdateCamera(Cutscene* cutscene, Camera* camera)
 {
     const CutsceneCameraChannel* const channels = PlayedCamera(cutscene)->channels;
     cutscene->isCameraCut =
-        WorldHook4_util_helper_822750A8(channels, cutscene->length, cutscene->time, cutscene->asset->cameraFrameCount,
+        CutsceneTrack_FindCameraCut(channels, cutscene->length, cutscene->time, cutscene->asset->cameraFrameCount,
                                         &cutscene->cameraCutTime);
     Vec4 position{};
     Vec4 rotation{};
-    WorldHook4_util_helper_822D5268(cutscene, &position, &rotation, cutscene->time);
+    Cutscene_GetCameraPlacement(cutscene, &position, &rotation, cutscene->time);
     if (cutscene->blendTimeLeft > 0.0f)
     {
         const float t = Math_Remap(cutscene->blendTimeLeft, cutscene->blendTime, 0.0f, 0.0f, 1.0f);
@@ -2378,12 +2378,12 @@ void WorldHook4_util_82265440(Cutscene* cutscene, Camera* camera)
         rotation = Quat_Slerp(cutscene->blendFromRotation, rotation, t);
     }
     camera->position = position;
-    Common_util_821B8DF8(camera, &rotation);
+    Camera_SetRotation(camera, &rotation);
     const int32_t blend = BlendCameraKeys(cutscene);
     camera->focalLength = SampleChannel(&channels[7], cutscene->time, blend);
 
     float values[4] = {};
-    WorldHook4_util_helper_822D5830(cutscene, &values[0], &values[1], &values[2], &values[3], cutscene->time, blend);
+    Cutscene_GetCameraDepthOfField(cutscene, &values[0], &values[1], &values[2], &values[3], cutscene->time, blend);
     if (values[0] == 0.0f && values[1] == 0.0f && values[2] == 0.0f && values[3] == 0.0f)
     {
         camera->flags &= ~kCameraFlag10;
@@ -2397,7 +2397,7 @@ void WorldHook4_util_82265440(Cutscene* cutscene, Camera* camera)
 
     cutscene->lookAheadDistance = 6.0f;
     Vec4 direction{};
-    entityMindPlayer_util_8221E908(camera, &direction);
+    Camera_GetDirection(camera, &direction);
     const Vec4& eye = camera->position;
     const float ahead = cutscene->lookAheadDistance;
     camera->lookAt = Vec4{direction.x * ahead + eye.x, direction.y * ahead + eye.y, direction.z * ahead + eye.z,

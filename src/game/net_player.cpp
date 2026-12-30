@@ -35,10 +35,10 @@ PendingSessionPlayer SlotEntry(MultiplayerObject* player, bool join, bool privat
 // Hands the entry on now, or queues it while a call is under way.
 void SubmitSlotEntry(MultiplayerSession* party, const PendingSessionPlayer& entry)
 {
-    if (SharedVf0_util_82693C28(party))
+    if (MultiplayerSession_IsBusy(party))
         party->pendingSessionPlayers.push_back(entry);
     else
-        SharedVf0_util_82693E60(party, &entry);
+        MultiplayerSession_ApplyPendingPlayer(party, &entry);
 }
 } // namespace
 
@@ -55,9 +55,9 @@ PlayerNetObject::PlayerNetObject(MultiplayerSession* party, Profile* profile, bo
     NetField_SetByteInRange(fields->userIndex(), static_cast<uint8_t>(profile->padIndex));
     NetField_SetBool(fields->isPrivateSlot(), privateSlot);
     NetField_SetBool(fields->isAi(), profile->isAI != 0);
-    NetField_SetBool(fields->hasGamercard(), Class821554F8_util_826C8E98(profile));
+    NetField_SetBool(fields->hasGamercard(), Profile_HasGamercard(profile));
     NetField_SetBool(fields->isGuest(), profile->isGuest != 0);
-    Common_shared_82693788(this);
+    PlayerNetObject_JoinParty(this);
 }
 
 // 0x82692BD8. Without the owner's peer the profile maker gets a null address.
@@ -69,15 +69,15 @@ PlayerNetObject::PlayerNetObject(const RemoteObjectParams* params) : Multiplayer
     uint64_t xuid;
     fields->xuid()->vf15(&xuid);
     const auto user = static_cast<uint8_t>(fields->userIndex()->vf14());
-    profile = FnTable821007C8_util_826C9028(Common_util_82693270(this), &xuid, user, address);
+    profile = Profile_AcquireRemote(NetPlayer_GetName(this), &xuid, user, address);
     profile->remoteHasGamercard = static_cast<uint8_t>(fields->hasGamercard()->vf14());
-    Common_shared_82693788(this);
+    PlayerNetObject_JoinParty(this);
 }
 
 // 0x82692B70 without the free
 PlayerNetObject::~PlayerNetObject()
 {
-    PlayerNetObject_util(this);
+    PlayerNetObject_LeaveParty(this);
 }
 
 // 0x82692B70
@@ -117,7 +117,7 @@ std::string PlayerNetObject::vf4(bool html)
     const char* const kind = static_cast<uint8_t>(fields->isAi()->vf14()) ? "AI" : "human";
     const char* const side = NetObj_IsLocal(this) ? "local" : "remote";
     const auto user = static_cast<unsigned long>(static_cast<uint8_t>(fields->userIndex()->vf14()));
-    const std::string name = Common_util_82693270(this);
+    const std::string name = NetPlayer_GetName(this);
     std::ostringstream text;
     if (html)
         text << "<font color=blue>PLAYER</font>{<font color=green>" << name << "</font>, " << side << ", " << kind
@@ -147,7 +147,7 @@ bool PlayerNetObject::vf7()
 }
 
 // 0x82357AB8
-MultiplayerObject_vf8 PlayerNetObject::vf8()
+NetObjOwnershipPermission PlayerNetObject::vf8()
 {
     return {0, 1};
 }
@@ -159,7 +159,7 @@ void PlayerNetObject::vf9(NetMachine*) {}
 void PlayerNetObject::vf10(NetPriorityOrigin*) {}
 
 // 0x82357AA8
-MultiplayerObject_vf11 PlayerNetObject::vf11()
+NetObjHandoverPriority PlayerNetObject::vf11()
 {
     return {0.0f};
 }
@@ -245,44 +245,44 @@ bool PlayerNetObject::vf26()
 }
 
 // 0x8235F490
-void StatsNetParty_vf20_callback_8235F490(RemoteObjectParams* params)
+void PlayerNetObject_Create(RemoteObjectParams* params)
 {
     if (void* const block = Mem_Alloc(sizeof(PlayerNetObject)))
         new (block) PlayerNetObject(params);
 }
 
 // 0x82693788
-void Common_shared_82693788(PlayerNetObject* player)
+void PlayerNetObject_JoinParty(PlayerNetObject* player)
 {
     PlayerNetFields* const fields = player->Fields();
     if (static_cast<uint8_t>(fields->isAi()->vf14()))
         return;
     if (player->party->mode != kLocalPlay)
-        Common_shared_helper_8268DB68(Common_util_8226C170(), player);
-    Common_shared_helper_82693C90(player->party, player, static_cast<uint8_t>(fields->isPrivateSlot()->vf14()) != 0);
+        VoiceChat_AddPlayer(VoiceChat_GetInstance(), player);
+    MultiplayerSession_SubmitPlayerJoin(player->party, player, static_cast<uint8_t>(fields->isPrivateSlot()->vf14()) != 0);
     player->fields->owner->players.insert(player);
 }
 
 // 0x82693850. The Xbox erases what its find gives, even the end when the player isn't there.
-void PlayerNetObject_util(PlayerNetObject* player)
+void PlayerNetObject_LeaveParty(PlayerNetObject* player)
 {
     PlayerNetFields* const fields = player->Fields();
     if (static_cast<uint8_t>(fields->isAi()->vf14()))
         return;
     if (player->party->mode != kLocalPlay)
-        PlayerNetObject_util_helper(Common_util_8226C170(), player);
-    PlayerNetObject_util_helper_82693D78(player->party, player, static_cast<uint8_t>(fields->isPrivateSlot()->vf14()) != 0);
+        VoiceChat_RemovePlayer(VoiceChat_GetInstance(), player);
+    MultiplayerSession_SubmitPlayerLeave(player->party, player, static_cast<uint8_t>(fields->isPrivateSlot()->vf14()) != 0);
     player->fields->owner->players.erase(player);
 }
 
 // 0x82693C90
-void Common_shared_helper_82693C90(MultiplayerSession* party, MultiplayerObject* player, bool privateSlot)
+void MultiplayerSession_SubmitPlayerJoin(MultiplayerSession* party, MultiplayerObject* player, bool privateSlot)
 {
     SubmitSlotEntry(party, SlotEntry(player, true, privateSlot));
 }
 
 // 0x82693D78
-void PlayerNetObject_util_helper_82693D78(MultiplayerSession* party, MultiplayerObject* player, bool privateSlot)
+void MultiplayerSession_SubmitPlayerLeave(MultiplayerSession* party, MultiplayerObject* player, bool privateSlot)
 {
     SubmitSlotEntry(party, SlotEntry(player, false, privateSlot));
 }

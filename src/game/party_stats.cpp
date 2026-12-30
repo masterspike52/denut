@@ -69,7 +69,7 @@ bool PartyGlobalObject::vf7()
 }
 
 // 0x8269E760
-MultiplayerObject_vf8 PartyGlobalObject::vf8()
+NetObjOwnershipPermission PartyGlobalObject::vf8()
 {
     return {0, 5};
 }
@@ -81,7 +81,7 @@ void PartyGlobalObject::vf9(NetMachine*) {}
 void PartyGlobalObject::vf10(NetPriorityOrigin*) {}
 
 // 0x82357AA8
-MultiplayerObject_vf11 PartyGlobalObject::vf11()
+NetObjHandoverPriority PartyGlobalObject::vf11()
 {
     return {0.0f};
 }
@@ -201,10 +201,10 @@ void StatsNetParty::vf19()
 // 0x8235B988
 void StatsNetParty::vf20()
 {
-    SlaveNetParty_util_8267C018("Global", kGlobalClass, 1, NetObjectFields_Create, PartyGlobalObject_Create, nullptr,
+    MultiplayerSession_AddNetObjectClass("Global", kGlobalClass, 1, NetObjectFields_Create, PartyGlobalObject_Create, nullptr,
                                 new LiveNetFieldDescs(), this, false);
-    SlaveNetParty_util_8267C018("Player", kPlayerClass, 1, StatsNetParty_vf20_callback_8235F440,
-                                StatsNetParty_vf20_callback_8235F490, nullptr, new PlayerNetFieldDescs(), this, false);
+    MultiplayerSession_AddNetObjectClass("Player", kPlayerClass, 1, PlayerNetFields_Create,
+                                PlayerNetObject_Create, nullptr, new PlayerNetFieldDescs(), this, false);
 }
 
 // Slots 23 to 27 aren't in the Xbox vtable; a call through them would run whatever follows it.

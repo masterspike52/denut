@@ -60,7 +60,7 @@ void RemoveIf(VehicleBlockContainer* self, Test test)
     for (auto* it = Begin(self); it < End(self);)
     {
         if (test(*it))
-            InlineArray_Remove_822ED9F0(&self->entries, it);
+            InlineArray_RemoveUnordered(&self->entries, it);
         else
             ++it;
     }
@@ -108,7 +108,7 @@ void MoveBox(VehicleBlockContainer* self, const Vec4& position, const Vec4& rota
     hkRotation_setFromQuaternion(&transform, &rotation);
     transform.r[3] = position;
     Vec4 aabb[2];
-    VehicleBlockContainer_util(&transform, &self->innerHalfSize, kBoxTolerance, aabb);
+    Matrix44_GetBoxAabb(&transform, &self->innerHalfSize, kBoxTolerance, aabb);
     hkpAabbPhantom_SetAabb(self->phantom, aabb);
 }
 
@@ -129,7 +129,7 @@ void SpawnEffect(VehicleBlockContainer* self, Entity* vehicle, GameWorld* world)
                        : Effect_Spawn(world->effectManager, &self->emptyEffectAsset, &params, false, 0, nullptr, world->clock.time,
                                       -1.0f, nullptr, nullptr);
     if ((world->level->gameRef & vehicle->gameRef) && self->emptyEffect)
-        Common_util_821DDB40(self->emptyEffect);
+        Effect_Activate(self->emptyEffect);
 }
 
 // Awards achievement 29 once three things of tag 382 with different assets are inside.
@@ -198,11 +198,11 @@ const ObjectClass* VehicleBlockContainer_GetClass()
         table->destroy = VehicleBlockContainer_Destroy;
         table->handleMessage = VehicleBlockContainer_HandleMessage;
         table->attachToVehicle = VehicleBlockContainer_AttachToVehicle;
-        table->detachFromVehicle = vehicleBlock_Slot6_wrapper;
+        table->detachFromVehicle = VehicleBlockContainer_DetachFromVehicle;
         table->update = VehicleBlockContainer_Update;
-        table->secondUpdate = VehicleBlockContainer_GetClass_callback;
-        table->enterWorld = VehicleBlockContainer_GetClass_callback_82608148;
-        table->leaveWorld = VehicleBlockContainer_GetClass_callback_82259C48;
+        table->secondUpdate = VehicleBlockContainer_SecondUpdate;
+        table->enterWorld = VehicleBlockContainer_EnterWorld;
+        table->leaveWorld = VehicleBlockContainer_LeaveWorld;
     }>();
 }
 
@@ -217,7 +217,7 @@ int32_t VehicleBlockContainer_Init(Object* object, const ObjCreateParams* create
     self->leastKeptMass = params->leastKeptMass;
     self->emptyEffectAsset = params->emptyEffectAsset;
     Vec4 aabb[2];
-    VehicleBlockContainer_util(Matrix4_GetIdentity(), &self->innerHalfSize, kBoxTolerance, aabb);
+    Matrix44_GetBoxAabb(Matrix4_GetIdentity(), &self->innerHalfSize, kBoxTolerance, aabb);
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, sizeof(VehicleContainerPhantom), kPhantomMemoryClass);
     self->phantom = new (memory) VehicleContainerPhantom(aabb);
     self->phantom->memSizeAndFlags = sizeof(VehicleContainerPhantom);
@@ -248,7 +248,7 @@ void VehicleBlockContainer_HandleMessage(Object* object, void* message)
     switch (static_cast<const WorldMessage*>(message)->type)
     {
     case kVehicleMsgInteractiveObjectQuery:
-        if (VehicleBlockContainer_GetClass_callback_helper(self) && !self->keptObject)
+        if (VehicleBlockContainer_IsUpright(self) && !self->keptObject)
             ++static_cast<VehicleMessageInteractive*>(message)->freeContainerCount;
         break;
     case kObjMsgSceneAvatarRemoved:
@@ -259,7 +259,7 @@ void VehicleBlockContainer_HandleMessage(Object* object, void* message)
         {
             self->keptObject = nullptr;
             if (self->emptyEffect)
-                Common_util_821DDB40(self->emptyEffect);
+                Effect_Activate(self->emptyEffect);
         }
         break;
     }
@@ -278,7 +278,7 @@ void VehicleBlockContainer_HandleMessage(Object* object, void* message)
         break;
     case kBlockMsgCheckForContainers:
     {
-        if (!VehicleBlockContainer_GetClass_callback_helper(self))
+        if (!VehicleBlockContainer_IsUpright(self))
             break;
         auto* const check = static_cast<BlockMessageCheckForContainers*>(message);
         const auto distance = [check](const VehicleBlock* block) {
@@ -313,7 +313,7 @@ void VehicleBlockContainer_HandleMessage(Object* object, void* message)
     {
         const int32_t edited = static_cast<const VehicleMessageInt*>(message)->unk04;
         if (!edited || !self->entries.count)
-            Common_util_8260FDC8(self, 1, edited != 0);
+            vehicleBlock_SetModelValue(self, 1, edited != 0);
         break;
     }
     default:
@@ -328,58 +328,58 @@ int32_t VehicleBlockContainer_AttachToVehicle(VehicleBlock* block, Entity* vehic
 {
     constexpr uint32_t kSlot5Flags = 0x1220283;
     auto* const self = Container(block);
-    if (!vehicleBlock_Slot5(self, vehicle, position, rotation, shift, flags | kSlot5Flags))
+    if (!vehicleBlock_AttachToVehicle(self, vehicle, position, rotation, shift, flags | kSlot5Flags))
         return 0;
     ++vehicle->containerCount;
     self->phantom->vehicle = vehicle;
-    self->phantom->driver = Common_util_82200AA0(vehicle);
+    self->phantom->driver = Vehicle_GetDriver(vehicle);
     return 1;
 }
 
 // 0x826080C8
-void vehicleBlock_Slot6_wrapper(VehicleBlock* block, Entity* vehicle, GameWorld* world)
+void VehicleBlockContainer_DetachFromVehicle(VehicleBlock* block, Entity* vehicle, GameWorld* world)
 {
     --vehicle->containerCount;
-    vehicleBlock_Slot6(block, vehicle, world);
+    vehicleBlock_DetachFromVehicle(block, vehicle, world);
 }
 
 // 0x826080D8
 void VehicleBlockContainer_Update(VehicleBlock* block, Entity* vehicle, float dt)
 {
-    Common_util_8225BCE8(vehicle, block, kFloorPoint, &Container(block)->floorCentre, nullptr, nullptr, nullptr);
-    vehicleBlock_Slot7(block, vehicle, dt);
+    vehicleBlock_GetPointWorldPlacement(vehicle, block, kFloorPoint, &Container(block)->floorCentre, nullptr, nullptr, nullptr);
+    vehicleBlock_Update(block, vehicle, dt);
 }
 
 // 0x82243B78
-void VehicleBlockContainer_GetClass_callback(VehicleBlock* block, Entity* vehicle, float dt)
+void VehicleBlockContainer_SecondUpdate(VehicleBlock* block, Entity* vehicle, float dt)
 {
     auto* const self = Container(block);
     if (self->phantom && HavokPhantom_World(self->phantom))
     {
         self->phantom->vehicle = vehicle;
-        self->phantom->driver = Common_util_82200AA0(vehicle);
+        self->phantom->driver = Vehicle_GetDriver(vehicle);
         if (self->keepsOneObject)
-            VehicleBlockContainer_GetClass_callback_helper_82608DC0(vehicle, self, dt);
+            VehicleBlockContainer_UpdateKeptObject(vehicle, self, dt);
         else
-            VehicleBlockContainer_GetClass_callback_helper_826091E8(vehicle, self);
+            VehicleBlockContainer_UpdateEntries(vehicle, self);
     }
-    Common_util_8260F5C8(self, vehicle, dt);
+    vehicleBlock_UpdateShapeCollision(self, vehicle, dt);
 }
 
 // 0x82608148
-void VehicleBlockContainer_GetClass_callback_82608148(VehicleBlock* block, Entity* vehicle,
+void VehicleBlockContainer_EnterWorld(VehicleBlock* block, Entity* vehicle,
                                                       GameWorld* world)
 {
     auto* const self = Container(block);
-    Vehicle_util_8260E3C0(vehicle, self);
-    Common_util_8225BCE8(vehicle, self, kFloorPoint, &self->floorCentre, nullptr, nullptr, nullptr);
+    vehicleBlock_UpdateWorldTransform(vehicle, self);
+    vehicleBlock_GetPointWorldPlacement(vehicle, self, kFloorPoint, &self->floorCentre, nullptr, nullptr, nullptr);
     if (self->phantom)
     {
         const Vec4 middle = Quat_Rotate(WorldRotation(self), Vec4{0.0f, self->innerHalfSize.y, 0.0f, 0.0f});
         Matrix44 transform;
         Transform_CopyInSetHomogeneousW(&transform, &self->transform);
         Vec4 aabb[2];
-        VehicleBlockContainer_util(&transform, &self->innerHalfSize, kBoxTolerance, aabb);
+        Matrix44_GetBoxAabb(&transform, &self->innerHalfSize, kBoxTolerance, aabb);
         aabb[0] = Add(aabb[0], middle);
         aabb[1] = Add(aabb[1], middle);
         hkpAabbPhantom_SetAabb(self->phantom, aabb);
@@ -389,11 +389,11 @@ void VehicleBlockContainer_GetClass_callback_82608148(VehicleBlock* block, Entit
     }
     if (self->emptyEffectAsset)
         SpawnEffect(self, vehicle, world);
-    vehicleBlock_Slot9(self, vehicle, world);
+    vehicleBlock_EnterWorld(self, vehicle, world);
 }
 
 // 0x82259C48. It doesn't call the base's.
-void VehicleBlockContainer_GetClass_callback_82259C48(VehicleBlock* block, Entity* vehicle,
+void VehicleBlockContainer_LeaveWorld(VehicleBlock* block, Entity* vehicle,
                                                       GameWorld* world)
 {
     auto* const self = Container(block);
@@ -401,7 +401,7 @@ void VehicleBlockContainer_GetClass_callback_82259C48(VehicleBlock* block, Entit
         hkpWorld_RemovePhantom(world->physics.havokWorld, self->phantom);
     if (self->emptyEffect)
     {
-        Common_util_821ED860(world->effectManager, self->emptyEffect);
+        EffectManager_RemoveEffect(world->effectManager, self->emptyEffect);
         self->emptyEffect = nullptr;
     }
     for (const auto* it = Begin(self); it < End(self); ++it)
@@ -411,7 +411,7 @@ void VehicleBlockContainer_GetClass_callback_82259C48(VehicleBlock* block, Entit
 }
 
 // 0x82609A90. A quarter of its height above the floor, and one cell high also by a fixed height for its width.
-void VehicleBlockContainer_shared(const VehicleBlockContainer* block, Vec4* position, Vec4* rotation)
+void VehicleBlockContainer_GetInnerPlacement(const VehicleBlockContainer* block, Vec4* position, Vec4* rotation)
 {
     constexpr float kLowHeight = 0.53f;
     constexpr float kWideLowHeight = 0.69f;
@@ -425,14 +425,14 @@ void VehicleBlockContainer_shared(const VehicleBlockContainer* block, Vec4* posi
 }
 
 // 0x82608AD0
-bool VehicleBlockContainer_GetClass_callback_helper(const VehicleBlockContainer* block)
+bool VehicleBlockContainer_IsUpright(const VehicleBlockContainer* block)
 {
     constexpr float kLeastUp = 0.40000001f;
     return Vec3_Normalize(Quat_Rotate(WorldRotation(block), kAxisY)).y > kLeastUp;
 }
 
 // 0x826088B0
-void VehicleBlockContainer_GetClass_callback_helper_826088B0(Entity* entity, void* body, const void* vehicleBody,
+void VehicleBlockContainer_CarryBody(Entity* entity, void* body, const void* vehicleBody,
                                                              const Vec4& position, const Vec4& up, float side,
                                                              float along, float follow, float size)
 {
@@ -466,7 +466,7 @@ void VehicleBlockContainer_GetClass_callback_helper_826088B0(Entity* entity, voi
 }
 
 // 0x82608DC0. The game puts the sphere's shape on the heap. What it can't keep it shakes about.
-void VehicleBlockContainer_GetClass_callback_helper_82608DC0(Entity* vehicle, VehicleBlockContainer* block, float dt)
+void VehicleBlockContainer_UpdateKeptObject(Entity* vehicle, VehicleBlockContainer* block, float dt)
 {
     constexpr float kSphereRadius = 0.25f;
     constexpr float kCastFrom = -0.25f;
@@ -474,7 +474,7 @@ void VehicleBlockContainer_GetClass_callback_helper_82608DC0(Entity* vehicle, Ve
     constexpr float kShake = 75.0f;
     Vec4 position;
     Vec4 rotation;
-    VehicleBlockContainer_shared(block, &position, &rotation);
+    VehicleBlockContainer_GetInnerPlacement(block, &position, &rotation);
     MoveBox(block, position, rotation);
     if (block->keptObject || !HavokPhantom_OverlapCount(block->phantom))
         return;
@@ -483,7 +483,7 @@ void VehicleBlockContainer_GetClass_callback_helper_82608DC0(Entity* vehicle, Ve
     hkRotation_setFromQuaternion(&from, &rotation);
     from.r[3] = MulAdd(kAxisY, kCastFrom, block->floorCentre);
     HavokSphereShape sphere;
-    hkpSphereShape_ctor_8292ACF0(&sphere, kSphereRadius);
+    hkpSphereShape_ctor(&sphere, kSphereRadius);
     HavokCollidable collidable;
     hkpCollidable_ctor(&collidable, &sphere, &from, 0);
     HavokLinearCastInput input{};
@@ -523,18 +523,18 @@ void VehicleBlockContainer_GetClass_callback_helper_82608DC0(Entity* vehicle, Ve
     }
     vehicle->bodyFlags &= ~kVehicleFlag10;
     if (block->emptyEffect)
-        Common_util_821DA768(block->emptyEffect);
+        Effect_Deactivate(block->emptyEffect);
 }
 
 // 0x826091E8
-void VehicleBlockContainer_GetClass_callback_helper_826091E8(Entity* vehicle, VehicleBlockContainer* block)
+void VehicleBlockContainer_UpdateEntries(Entity* vehicle, VehicleBlockContainer* block)
 {
     constexpr float kLeastSpeed = 0.60000002f;
     constexpr float kLeastUp = 0.1f;
     constexpr int32_t kFramesKept = 10;
     Vec4 position;
     Vec4 rotation;
-    VehicleBlockContainer_shared(block, &position, &rotation);
+    VehicleBlockContainer_GetInnerPlacement(block, &position, &rotation);
     MoveBox(block, position, rotation);
     const Vec4 up = Quat_Rotate(rotation, kAxisY);
     const bool carries = vehicle->editorCount <= 0 && !vehicle->isPickedUp &&
@@ -553,7 +553,7 @@ void VehicleBlockContainer_GetClass_callback_helper_826091E8(Entity* vehicle, Ve
             continue;
         auto* const entity = static_cast<Entity*>(HavokEntity_UserData(body));
         if (entity && carries)
-            VehicleBlockContainer_GetClass_callback_helper_826088B0(entity, body, vehicle->rigidBody, position, up,
+            VehicleBlockContainer_CarryBody(entity, body, vehicle->rigidBody, position, up,
                                                                     block->centrePush, block->floorPush, 1.0f, block->sizeSquared);
         if (!Moves(body))
             continue;
@@ -590,7 +590,7 @@ void VehicleBlockContainer_GetClass_callback_helper_826091E8(Entity* vehicle, Ve
         }
         const VehicleBlockContainerEntry gone = *it;
         LetGo(block, gone);
-        InlineArray_Remove_822ED9F0(&block->entries, it);
+        InlineArray_RemoveUnordered(&block->entries, it);
     }
     block->countedCount = counted;
 }

@@ -6,7 +6,7 @@
 #include "game/localization.h"
 #include "game/xui_list.h"
 
-struct Dialog_100_00;
+struct LoadedDialogActor;
 
 // What the settings scenes are opened with; AudioSettings reads the first two.
 struct SettingsParams
@@ -35,7 +35,7 @@ struct AudioSettings : UIScene
     int32_t isMovingSlider = 0;         // 0xD4, set while a slider is being moved
     uint32_t buttonBarScene = 0xFFFFFFFFu; // 0xD8, the button bar scene
     const char* backLabel = nullptr; // 0xDC, the B button's label key
-    Dialog_100_00* speechSpeaker = nullptr; // 0xE0, the speaker whose line the speech slider plays
+    LoadedDialogActor* speechSpeaker = nullptr; // 0xE0, the speaker whose line the speech slider plays
     void* speechCue = nullptr;       // 0xE4, that line's cue while it plays
     uint8_t unkE8[8];
 };
@@ -101,14 +101,14 @@ extern void* g_fakePauseScreenBaseClass; // the XuiScene class, with it
 
 int32_t AudioSettings_CreateInstance(void* object, void** instance); // 0x8255DD28
 // Starts or ends moving the focused slider, and puts the navigation back once it ends.
-void UsesStr_sfxVolumeSlider(AudioSettings* scene, int32_t editing); // 0x8255E078
-void UsesStr_changesfxvolume(AudioSettings* scene);                  // 0x8255E1B0, the button bar's labels
+void AudioSettings_SetMovingSlider(AudioSettings* scene, int32_t editing); // 0x8255E078
+void AudioSettings_UpdateButtonBar(AudioSettings* scene);                  // 0x8255E1B0, the button bar's labels
 // Notify 11, a slider moved: the volume follows it and the first player keeps it.
-int32_t UsesStr_Speech(AudioSettings* scene, void* source, const int32_t* data, int32_t* handled); // 0x8255E290
+int32_t AudioSettings_OnSliderMoved(AudioSettings* scene, void* source, const int32_t* data, int32_t* handled); // 0x8255E290
 
 int32_t ControlSettings_CreateInstance(void* object, void** instance); // 0x825604A8
-void Class82155C60_util(ControlSettings* list);                // 0x82560628, toggles the current item's flag
-void UsesStr_tick(ControlSettings* list, int32_t index);       // 0x825606F8, shows the item's tick for its flag
+void ControlSettings_ToggleSelected(ControlSettings* list);                // 0x82560628, toggles the current item's flag
+void ControlSettings_UpdateTick(ControlSettings* list, int32_t index);       // 0x825606F8, shows the item's tick for its flag
 
 int32_t DisplaySettings_CreateInstance(void* object, void** instance); // 0x825607F8
 void DisplaySettings_SetSliderEditing(DisplaySettingsScene* scene, int32_t editing); // 0x82560C58

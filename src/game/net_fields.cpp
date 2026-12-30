@@ -40,7 +40,7 @@ NetField::NetField(uint32_t bytes)
 }
 
 // 0x826775D0 is the deleting form: the destructor and Mem_Free.
-// 0x826776D0. Unlike ObjectFieldCodec_shared, it checks for a party and leaves checksDefaultOnly alone.
+// 0x826776D0. Unlike NetField_DeleteOwnerSide, it checks for a party and leaves checksDefaultOnly alone.
 NetField::~NetField()
 {
     NetFieldOwner* const owner = this->owner;
@@ -49,38 +49,38 @@ NetField::~NetField()
         if (party)
         {
             for (const auto& [key, machine] : party->machines)
-                ObjectFieldCodec_util_82677FF8(this, machine);
+                NetField_DropQueuedMessageTo(this, machine);
         }
     }
     else if (owner && owner->vf3())
     {
-        ObjectFieldCodec_util_826780A8(this);
+        NetField_DropQueuedMessageToOwner(this);
     }
     else if (owner && owner->vf5())
     {
         if (party)
         {
             for (const auto& [key, machine] : party->machines)
-                ObjectFieldCodec_util_82677FF8(this, machine);
+                NetField_DropQueuedMessageTo(this, machine);
         }
     }
     if (party)
-        SharedVf0_util_826887B8(party, this);
+        MultiplayerSession_RemoveDirtyField(party, this);
     delete this->owner;
     this->owner = nullptr;
-    Class82116C18_Dtor(&current);
+    NetFieldValue_Destroy(&current);
 }
 
 // 0x824BE980
 void NetBytesField::vf14(uint8_t* out, uint32_t offset, uint32_t size, const NetMachine* machine)
 {
-    std::memcpy(out, SharedVf14_util_8235EDD8(this, machine) + offset, size);
+    std::memcpy(out, NetField_GetBytesForMachine(this, machine) + offset, size);
 }
 
 // 0x824BEFD8
 void NetBytesField::vf16(uint8_t* out, uint32_t offset, uint32_t size)
 {
-    std::memcpy(out, SharedVf16_util(this) + offset, size);
+    std::memcpy(out, NetField_GetBytesForLocalMachine(this) + offset, size);
 }
 
 template <uint32_t Bytes>
@@ -217,7 +217,7 @@ NetObjectFields::~NetObjectFields() = default;
 // 0x8267D128
 bool NetObjectFields::vf1(NetField* field, NetMachine* machine)
 {
-    return SharedVf1_util_8267CD50(object, field, machine);
+    return NetObj_CanSendFieldToLink(object, field, machine);
 }
 
 // 0x8235F328
@@ -240,21 +240,21 @@ void PlayerNetFields::vf2()
     InstallField(this, &xuidField, &descs->xuid);
     InstallField(this, &gamerTagField, &descs->gamerTag);
     InstallField(this, &userIndexField, &descs->userIndex);
-    Common_util_8227F428(&userIndexField.current, &descs->userIndex.defaultValue);
+    NetFieldValue_Assign(&userIndexField.current, &descs->userIndex.defaultValue);
     InstallField(this, &headsetField, &descs->hasHeadset);
-    Common_util_8227F428(&headsetField.current, &descs->hasHeadset.defaultValue);
+    NetFieldValue_Assign(&headsetField.current, &descs->hasHeadset.defaultValue);
     InstallField(this, &privateSlotField, &descs->usesPrivateSlot);
-    Common_util_8227F428(&privateSlotField.current, &descs->usesPrivateSlot.defaultValue);
+    NetFieldValue_Assign(&privateSlotField.current, &descs->usesPrivateSlot.defaultValue);
     InstallField(this, &aiField, &descs->isAi);
-    Common_util_8227F428(&aiField.current, &descs->isAi.defaultValue);
+    NetFieldValue_Assign(&aiField.current, &descs->isAi.defaultValue);
     InstallField(this, &gamercardField, &descs->hasValidGamercard);
-    Common_util_8227F428(&gamercardField.current, &descs->hasValidGamercard.defaultValue);
+    NetFieldValue_Assign(&gamercardField.current, &descs->hasValidGamercard.defaultValue);
     InstallField(this, &guestField, &descs->isGuest);
-    Common_util_8227F428(&guestField.current, &descs->isGuest.defaultValue);
+    NetFieldValue_Assign(&guestField.current, &descs->isGuest.defaultValue);
 }
 
 // 0x8235F440
-NetFieldBlock* StatsNetParty_vf20_callback_8235F440(MultiplayerObject* object)
+NetFieldBlock* PlayerNetFields_Create(MultiplayerObject* object)
 {
     return new PlayerNetFields(object);
 }
@@ -280,6 +280,6 @@ void NetMachineFields::vf2()
 // 0x82362218
 void NetMachineFields::vf3(NetMachine*)
 {
-    Common_util_82678268(&migrationStateField, machine->vf4(), machine);
-    Common_util_82678268(&migrationSessionField, machine->vf4(), machine);
+    NetField_InitPeersSide(&migrationStateField, machine->vf4(), machine);
+    NetField_InitPeersSide(&migrationSessionField, machine->vf4(), machine);
 }

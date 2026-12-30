@@ -53,33 +53,33 @@ Vec4 Rotated(const Matrix44* transform, const Vec4& v)
 } // namespace
 
 // 0x825E6670. Makes the listener, then puts it on the vehicle's probe.
-void VehicleEngine1060::vf1()
+void VehicleEngine::vf1()
 {
     if (!listener)
         listener = new VehicleEngineListener;
     if (listener)
-        Common_util_825F75C0(vehicle, listener);
+        Vehicle_AddProbeListener(vehicle, listener);
 }
 
 // 0x825E6720
-void VehicleEngine1060::vf2(bool on)
+void VehicleEngine::vf2(bool on)
 {
     if (listener)
         listener->isEnabled = on;
 }
 
 // 0x825E6738
-void VehicleEngine1060::vf3()
+void VehicleEngine::vf3()
 {
     if (!listener)
         return;
-    Common_util_825F7620(vehicle, listener);
+    Vehicle_RemoveProbeListener(vehicle, listener);
     delete listener;
     listener = nullptr;
 }
 
 // 0x8224D630. It's on unless the vehicle is in the air or has its engine off.
-void VehicleEngine1060::vf5(float)
+void VehicleEngine::vf5(float)
 {
     constexpr uint32_t kFlagDriven = 1;
     const uint32_t flags = vehicle->vehicleState;
@@ -88,33 +88,33 @@ void VehicleEngine1060::vf5(float)
 }
 
 // 0x821DCA28
-void VehicleEngine1060::vf6(float)
+void VehicleEngine::vf6(float)
 {
-    const Entity_18E8_08* const driver = IsFrozen(vehicle) ? nullptr : Common_util_82201350(vehicle, false);
+    const VehicleDriverPad* const driver = IsFrozen(vehicle) ? nullptr : Vehicle_GetDriverPad(vehicle, false);
     throttle = 0.0f;
     if (driver)
     {
-        const float forward = Common_util_825DC468(vehicle, driver, 1);
-        throttle = forward - Common_util_825DC468(vehicle, driver, 0);
+        const float forward = Vehicle_GetTriggerInput(vehicle, driver, 1);
+        throttle = forward - Vehicle_GetTriggerInput(vehicle, driver, 0);
     }
-    HeapAllocator_vf6_helper(this, driver);
+    VehicleEngine_UpdateSteering(this, driver);
 }
 
 // 0x821DB9D0
-void HeapAllocator_vf6_helper(VehicleEngine1060* engine, const Entity_18E8_08* driver)
+void VehicleEngine_UpdateSteering(VehicleEngine* engine, const VehicleDriverPad* driver)
 {
     float stick[2]{};
     if (driver)
-        Common_util_825DC418(engine->vehicle, driver, stick);
+        Vehicle_GetStickInput(engine->vehicle, driver, stick);
     engine->steerX = -stick[0];
     engine->steerY = stick[1];
     engine->cameraSteerX = -stick[0];
     engine->cameraSteerZ = stick[1];
-    const Entity* const rider = Common_util_82200AA0(engine->vehicle);
+    const Entity* const rider = Vehicle_GetDriver(engine->vehicle);
     if (!rider || !rider->camera)
         return;
     Vec4 view;
-    Common_util_82261F10(&rider->camera->camera, &view);
+    Camera_GetRotation(&rider->camera->camera, &view);
     const Vec4 local =
         BlockMath::InverseRotate(engine->vehicle->rotation, Quat_Rotate(view, Vec4{stick[0], 0.0f, -stick[1], 0.0f}));
     engine->cameraSteerX = local.x;
@@ -122,7 +122,7 @@ void HeapAllocator_vf6_helper(VehicleEngine1060* engine, const Entity_18E8_08* d
 }
 
 // 0x821DCAE0. Gives the listener what it steps by; the byte wheelCount needs a driver, the others don't.
-void VehicleEngine1060::vf7(float deltaTime)
+void VehicleEngine::vf7(float deltaTime)
 {
     if (listener)
     {
@@ -132,7 +132,7 @@ void VehicleEngine1060::vf7(float deltaTime)
         listener->isOffGround = IsOffGround(vehicle);
         listener->sinceAirSteer = listener->steeredInAir ? 0.0f : listener->sinceAirSteer + deltaTime;
         listener->dragScale = CountScale_Get(vehicle, listener->isLocal);
-        listener->controlsWork = Common_util_825DC4F0(vehicle);
+        listener->controlsWork = Vehicle_CanUseControls(vehicle);
         listener->isLocal = !g_isOnline || IsLocal(vehicle);
         if (listener->steeredInAir)
             vehicle->vehicleState |= kFlagSteersInAir;
@@ -141,7 +141,7 @@ void VehicleEngine1060::vf7(float deltaTime)
         const bool held = vehicle->editorCount > 0 || vehicle->isPickedUp;
         listener->balloonCount = held ? 0 : vehicle->balloonCount;
         listener->cushionCount = held ? 0 : vehicle->hoverCushionCount;
-        const bool driven = !IsFrozen(vehicle) && Common_util_82201350(vehicle, false) && vehicle->wheelCount;
+        const bool driven = !IsFrozen(vehicle) && Vehicle_GetDriverPad(vehicle, false) && vehicle->wheelCount;
         listener->dampsTurn =
             driven || listener->balloonCount > 0 || vehicle->selfPoweredJetCount || vehicle->engineJetCount || vehicle->springCount || cushionCount;
         listener->steerX = steerX;
@@ -152,13 +152,13 @@ void VehicleEngine1060::vf7(float deltaTime)
     if (!cushionCount)
         return;
     if (this->vehicle->rigidBody)
-        HavokMotion_Vf5(HavokEntity_Motion(this->vehicle->rigidBody), &inertia);
+        HavokMotion_GetInertiaLocal(HavokEntity_Motion(this->vehicle->rigidBody), &inertia);
     else
         inertia.r[0] = inertia.r[1] = inertia.r[2] = kZero;
 }
 
 // 0x821D65A8
-void VehicleEngine1060::vf8(float)
+void VehicleEngine::vf8(float)
 {
     if (listener)
         listener->isEnabled = activity >= 0.5f;
@@ -166,7 +166,7 @@ void VehicleEngine1060::vf8(float)
 
 // 0x825E6790. out is a turned by c, moved by d and placed on the vehicle, and b turned the same way is its push; a
 // vehicle with a part of kind 2 splits that between out2 and out3.
-float VehicleEngine1060::vf9(int32_t, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e,
+float VehicleEngine::vf9(int32_t, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e,
                              int32_t f, int32_t g, float h, Vec4* out, Vec4* out2, Vec4* out3, Vec4* out4)
 {
     constexpr float kShare = 0.1f; // 0x3DCCCCD0
@@ -189,7 +189,7 @@ float VehicleEngine1060::vf9(int32_t, const Vec4* a, const Vec4* b, const Vec4* 
 
     const float strength = !f && h != 0.0f ? std::fabs(throttle) * h : throttle;
     const Vec4 push = Quat_Rotate(rotation, Quat_Rotate(*c, BlockMath::Scale(*b, strength)));
-    if (Vehicle_util_825F6710(vehicle, 2, 0, 0))
+    if (Vehicle_CountPlaces(vehicle, 2, 0, 0))
     {
         *out3 = BlockMath::Scale(push, kRest);
         *out2 = BlockMath::Scale(push, kShare);
@@ -210,9 +210,9 @@ void VehicleEngineListener::vf0(void* body, const Matrix44* transform, RigidBody
         return;
     const float scale = dragScale;
     if (InlineArray* const list = probe->vf7(1))
-        Group8234C6A0(list, scale);
+        ProbeImpulse_ScaleList(list, scale);
     if (cushionCount > 0)
-        UsesStr_fff_fff_fff_helper_825E7308(this, body, transform, probe, deltaTime);
+        VehicleEngineListener_TurnWithHoverCushions(this, body, transform, probe, deltaTime);
     if (!isOffGround)
         return;
     if (dampsTurn)
@@ -221,11 +221,11 @@ void VehicleEngineListener::vf0(void* body, const Matrix44* transform, RigidBody
         probe->spinScale = Vec4{probe->spinScale.x * kKept, probe->spinScale.y * kKept, probe->spinScale.z * kKept, 0.0f};
     }
     if (balloonCount > 0)
-        UsesStr_fff_fff_fff_helper(this, body, transform, probe, deltaTime);
+        VehicleEngineListener_SteerWithBalloons(this, body, transform, probe, deltaTime);
 }
 
 // 0x825E6FA8. Pushes it along the way steered below 8 mph, turns its up to the world's, and turns it about it.
-void UsesStr_fff_fff_fff_helper(VehicleEngineListener* listener, void* body, const Matrix44* transform, RigidBodyProbe* probe,
+void VehicleEngineListener_SteerWithBalloons(VehicleEngineListener* listener, void* body, const Matrix44* transform, RigidBodyProbe* probe,
                                 float deltaTime)
 {
     constexpr float kPush = 500.0f;
@@ -245,7 +245,7 @@ void UsesStr_fff_fff_fff_helper(VehicleEngineListener* listener, void* body, con
         if (speed < kMostPushedSpeed && listener->controlsWork)
         {
             const Vec4 push = BlockMath::Scale(way, length);
-            VehicleFlightListener_util(probe, 3, -5, &push);
+            RigidBodyProbe_AddLinearImpulse(probe, 3, -5, &push);
         }
     }
 
@@ -255,19 +255,19 @@ void UsesStr_fff_fff_fff_helper(VehicleEngineListener* listener, void* body, con
     {
         const float mass = hkpRigidBody_getMass(HavokEntity_Motion(body));
         const Vec4 turn = BlockMath::Scale(axis, mass * kUprightTurn * deltaTime / tilt);
-        VehicleFlightListener_util_8234C4F8(probe, -1, &turn);
+        RigidBodyProbe_AddAngularImpulse(probe, -1, &turn);
     }
 
     Matrix44 inertia{};
-    HavokMotion_Vf5(HavokEntity_Motion(body), &inertia);
+    HavokMotion_GetInertiaLocal(HavokEntity_Motion(body), &inertia);
     const Vec4 about{0.0f, listener->cameraSteerX * inertia.r[1].y * scale * kSteerTurn, 0.0f, 0.0f};
     const Vec4 turn = BlockMath::Scale(Rotated(transform, about), deltaTime);
-    VehicleFlightListener_util_8234C4F8(probe, -1, &turn);
+    RigidBodyProbe_AddAngularImpulse(probe, -1, &turn);
     listener->steeredInAir = 1;
 }
 
 // 0x825E7308
-void UsesStr_fff_fff_fff_helper_825E7308(VehicleEngineListener* listener, void* body, const Matrix44* transform,
+void VehicleEngineListener_TurnWithHoverCushions(VehicleEngineListener* listener, void* body, const Matrix44* transform,
                                          RigidBodyProbe* probe, float deltaTime)
 {
     constexpr float kTurn = 3.0f;
@@ -275,8 +275,8 @@ void UsesStr_fff_fff_fff_helper_825E7308(VehicleEngineListener* listener, void* 
     if (!body || listener->cushionCount <= 0)
         return;
     Matrix44 inertia{};
-    HavokMotion_Vf5(HavokEntity_Motion(body), &inertia);
+    HavokMotion_GetInertiaLocal(HavokEntity_Motion(body), &inertia);
     const Vec4 about{0.0f, std::min(listener->steerX * inertia.r[1].y * kTurn, kMostTurn), 0.0f, 0.0f};
     const Vec4 turn = BlockMath::Scale(Rotated(transform, about), deltaTime);
-    VehicleFlightListener_util_8234C4F8(probe, -1, &turn);
+    RigidBodyProbe_AddAngularImpulse(probe, -1, &turn);
 }

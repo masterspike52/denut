@@ -246,7 +246,7 @@ float ThetaDeath(uint16_t life, float birth)
 {
     const float death = HalfToFloat(life) + birth;
     uint16_t rounded;
-    Common_util_826FDEC0(&rounded, &death, 1);
+    D3DXFloat32To16Array(&rounded, &death, 1);
     return HalfToFloat(rounded);
 }
 
@@ -299,27 +299,27 @@ void SetFetchBits(D3DDevice* device, uint32_t sampler, uint32_t shift, uint32_t 
     device->dirtyFetchConstants |= SamplerBit(sampler);
 }
 
-void SetBit2934(D3DDevice* device, uint32_t bit)
+void SetDepthWrite(D3DDevice* device, uint32_t bit)
 {
     device->depthStencil = (device->depthStencil & ~4u) | ((bit & 1) << 2);
     device->dirtyStates |= 0x800;
 }
 
-void SetLow2948(D3DDevice* device, uint32_t value)
+void SetCullMode(D3DDevice* device, uint32_t value)
 {
     device->rasterMode = (device->rasterMode & ~7u) | (value & 7);
     device->dirtyStates |= 0x40;
 }
 
 // colourWriteMasks's low nibble follows colourWriteMask only while a render target is set.
-void Set2E5C(D3DDevice* device, uint32_t value)
+void SetColourWriteEnable(D3DDevice* device, uint32_t value)
 {
     device->colourWriteMask = value;
     device->colourWriteMasks = (device->colourWriteMasks & ~0xFu) | ((device->renderTarget ? value : 0) & 0xF);
     device->dirtyStates |= 1ull << 37;
 }
 
-void SetBit293C3(D3DDevice* device, uint32_t bit)
+void SetAlphaTestEnabled(D3DDevice* device, uint32_t bit)
 {
     device->alphaTest = (device->alphaTest & ~8u) | ((bit & 1) << 3);
     device->dirtyStates |= 0x40200;
@@ -349,7 +349,7 @@ void PutColumn(float* out, const Matrix44& m, int column)
 // The texture's middle frame.
 D3DTexture* MiddleFrame(const TextureAsset* texture)
 {
-    const uint8_t frames = static_cast<uint8_t>(Common_util_821C3A78(texture));
+    const uint8_t frames = static_cast<uint8_t>(TextureAsset_GetFrameCount(texture));
     D3DTexture* first;
     TextureResource_D3DTexture(texture, &first);
     return first + (frames >> 1);
@@ -785,7 +785,7 @@ void GpuParticleBuffer_Destroy(GpuParticleBuffer* buffer)
 
 // 0x823210C8. Remakes the vertices and records World_OnLeaving released, cleared, and lets the buffer run again.
 // The Xbox makes kind 3's vertices then releases them at once for want of records, leaving it stopped.
-void World_OnActivated_helper_823210C8(GpuParticleBuffer* buffer)
+void GpuParticleBuffer_Restart(GpuParticleBuffer* buffer)
 {
     if (!buffer->isStopped)
         return;
@@ -967,7 +967,7 @@ int32_t GpuParticleBuffer_EmitThetaColouredRing(GpuParticleBuffer* buffer, const
 
 // 0x821F9DC8. Vertex constants 192 to 214 carry the camera, screen and fades; the blend picks the lighting or
 // perturbation inputs. Draws the newest vertexCount less undrawnCount vertices, in two ranges when they wrap.
-void Common_util_821F9DC8(GpuParticleBuffer* buffer, float time, uint32_t viewport, bool tiled)
+void GpuParticleBuffer_Draw(GpuParticleBuffer* buffer, float time, uint32_t viewport, bool tiled)
 {
     D3DDevice* const device = Device();
     if (buffer->drawnThisFrame)
@@ -1099,7 +1099,7 @@ void Common_util_821F9DC8(GpuParticleBuffer* buffer, float time, uint32_t viewpo
     {
         PutConstant(device->pixelConstant4, Vec4{buffer->perturbationScale, buffer->perturbationScale, 0.0f, 0.0f}, device, kPixelConstants4To7);
         PutConstant(device->pixelConstant5, LoadColor(ArgbToRgba(buffer->colour)), device, kPixelConstants4To7);
-        D3DDevice_SetTexture(device, 1, Game_util_821FFF38(static_cast<int32_t>(viewport)), SamplerBit(1));
+        D3DDevice_SetTexture(device, 1, PostProcess_GetCurrentViewportCopy(static_cast<int32_t>(viewport)), SamplerBit(1));
         SetFetchBits(device, 1, 10, 2);
         SetFetchBits(device, 1, 13, 2);
         if (buffer->shadingMode == 3)
@@ -1111,31 +1111,31 @@ void Common_util_821F9DC8(GpuParticleBuffer* buffer, float time, uint32_t viewpo
 
     if (buffer->blendMode == 1 || buffer->blendMode == 2)
     {
-        D3DDevice_SetStateBits5(device, buffer->blendMode == 2 ? 4 : 0);
-        D3DDevice_SetStateBits0(device, 6);
-        D3DDevice_SetStateBits8(device, 1);
+        D3DDevice_SetBlendOp(device, buffer->blendMode == 2 ? 4 : 0);
+        D3DDevice_SetSrcBlend(device, 6);
+        D3DDevice_SetDestBlend(device, 1);
     }
     else
     {
-        D3DDevice_SetStateBits5(device, 0);
-        D3DDevice_SetStateBits0(device, 6);
-        D3DDevice_SetStateBits8(device, 7);
+        D3DDevice_SetBlendOp(device, 0);
+        D3DDevice_SetSrcBlend(device, 6);
+        D3DDevice_SetDestBlend(device, 7);
     }
     if (buffer->blendFactorAlpha > 0.0f)
     {
-        D3DDevice_SetStateBit30(device, 1);
-        D3DDevice_SetStateBits21(device, 0);
-        D3DDevice_SetStateBits16(device, 12);
-        D3DDevice_SetStateBits24(device, 7);
+        D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+        D3DDevice_SetBlendOpAlpha(device, 0);
+        D3DDevice_SetSrcBlendAlpha(device, 12);
+        D3DDevice_SetDestBlendAlpha(device, 7);
         const uint8_t alpha = static_cast<uint8_t>(static_cast<int64_t>(buffer->blendFactorAlpha * 255.0f));
-        Common_util_8223D118(device, (static_cast<uint32_t>(alpha) << 24) | 0xFFFFFF);
+        D3DDevice_SetBlendFactor(device, (static_cast<uint32_t>(alpha) << 24) | 0xFFFFFF);
     }
     else
     {
-        D3DDevice_SetStateBit30(device, 1);
-        D3DDevice_SetStateBits21(device, 4);
-        D3DDevice_SetStateBits16(device, 1);
-        D3DDevice_SetStateBits24(device, 1);
+        D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+        D3DDevice_SetBlendOpAlpha(device, 4);
+        D3DDevice_SetSrcBlendAlpha(device, 1);
+        D3DDevice_SetDestBlendAlpha(device, 1);
     }
     if (buffer->ignoresLight && !buffer->isShadowed)
     {
@@ -1148,8 +1148,8 @@ void Common_util_821F9DC8(GpuParticleBuffer* buffer, float time, uint32_t viewpo
         PutConstant(device->pixelConstant196, buffer->secondLightColour, device, kPixelConstants196To199);
     }
 
-    D3DDevice_SetStateBit31(device, 1);
-    SetBit2934(device, 0);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
+    SetDepthWrite(device, 0);
     device->stencilEnabled = 0;
     device->depthStencil &= ~1u;
     device->dirtyStates |= 0x20800;
@@ -1161,7 +1161,7 @@ void Common_util_821F9DC8(GpuParticleBuffer* buffer, float time, uint32_t viewpo
     SetFetchBits(device, 0, 10, 2);
     SetFetchBits(device, 0, 13, 2);
     D3DDevice_SetStreamSource(device, 0, buffer->vertexBuffer, 0, 0, 1);
-    Common_util_helper_822371C0(g_device, buffer->halfPointSize);
+    D3DDevice_SetPointSizeMax(g_device, buffer->halfPointSize);
     const float size = buffer->halfPointSize * 2.0f;
     SetPointScale(device, size / static_cast<float>(width) + 1.0f, size / static_cast<float>(height) + 1.0f);
 
@@ -1200,9 +1200,9 @@ void Common_util_821F9DC8(GpuParticleBuffer* buffer, float time, uint32_t viewpo
     }
 
     SetPointScale(device, 1.0f, 1.0f);
-    SetBit2934(device, 1);
-    D3DDevice_SetStateBit31(device, 0);
-    D3DDevice_SetStateBit30(device, 0);
+    SetDepthWrite(device, 1);
+    D3DDevice_SetAlphaBlendEnable(device, 0);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 0);
 }
 
 // 0x822F86F8. Trap: the Xbox clears the vertices after unlocking them, through the pointer it keeps.
@@ -1328,7 +1328,7 @@ int32_t GpuParticleIndependent_AddParticle(GpuParticleIndependent* particles, co
 }
 
 // 0x822FA068. Alpha-tested quads; the device's states come back as they were.
-void ExplosionEffectInstance_vf0_helper(GpuParticleIndependent* particles, float time, uint32_t viewport)
+void GpuParticleIndependent_Draw(GpuParticleIndependent* particles, float time, uint32_t viewport)
 {
     if (time > particles->lastDeathTime)
         return;
@@ -1353,11 +1353,11 @@ void ExplosionEffectInstance_vf0_helper(GpuParticleIndependent* particles, float
     const uint32_t saved2934 = (device->depthStencil >> 2) & 1;
     const uint32_t saved2948 = device->rasterMode & 7;
     SetAlphaRef(device, static_cast<float>(particles->alphaReference) * kInv255);
-    SetBit293C3(device, 1);
-    D3DDevice_SetStateBit31(g_device, 1);
-    SetLow2948(g_device, 0);
-    Set2E5C(g_device, 7);
-    SetBit2934(g_device, particles->unk14);
+    SetAlphaTestEnabled(device, 1);
+    D3DDevice_SetAlphaBlendEnable(g_device, 1);
+    SetCullMode(g_device, 0);
+    SetColourWriteEnable(g_device, 7);
+    SetDepthWrite(g_device, particles->unk14);
     device = g_device;
     device->vertexDeclaration = nullptr;
     device->dirtyStates |= 0x80000;
@@ -1368,11 +1368,11 @@ void ExplosionEffectInstance_vf0_helper(GpuParticleIndependent* particles, float
     D3DDevice_SetTexture(g_device, 1, particles->secondTexture, SamplerBit(1));
     D3DDevice_DrawVertices(g_device, kQuadList, 0, 4 * particles->particleCount);
 
-    SetBit2934(g_device, saved2934);
-    Set2E5C(g_device, saved2E5C);
-    SetLow2948(g_device, saved2948);
-    D3DDevice_SetStateBit31(g_device, savedBit31);
-    SetBit293C3(g_device, savedAlphaTest);
+    SetDepthWrite(g_device, saved2934);
+    SetColourWriteEnable(g_device, saved2E5C);
+    SetCullMode(g_device, saved2948);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedBit31);
+    SetAlphaTestEnabled(g_device, savedAlphaTest);
     SetAlphaRef(g_device, static_cast<float>(savedRef) * kInv255);
 }
 
@@ -1455,15 +1455,15 @@ ExplosionEffectInstance::~ExplosionEffectInstance()
 // 0x8231D8D0
 void ExplosionEffectInstance::vf0(float time, uint32_t viewport)
 {
-    D3DDevice_SetTexture(g_device, 1, Common_util_82208B50(), SamplerBit(1));
+    D3DDevice_SetTexture(g_device, 1, PostProcess_GetViewportDepth(), SamplerBit(1));
     if (quads)
-        ExplosionEffectInstance_vf0_helper(quads, time, viewport);
+        GpuParticleIndependent_Draw(quads, time, viewport);
     for (GpuParticleBuffer* buffer : {thetaBuffer, colouredBuffer, fallingBuffer})
     {
         if (!buffer)
             continue;
         buffer->drawnThisFrame = 0;
-        Common_util_821F9DC8(buffer, time, viewport, true);
+        GpuParticleBuffer_Draw(buffer, time, viewport, true);
     }
 }
 
@@ -1474,7 +1474,7 @@ int32_t ExplosionEffectInstance::vf1(int32_t param, uintptr_t value)
         return EffectInstance::vf1(param, value);
     quadClock = fallingClock = colouredClock = thetaClock = startTime = lastUpdateTime;
     ownerEffect->isActive = 1;
-    Common_util_8221BA90(this, 5, 0, 0);
+    EffectInstance_RecordParameter(this, 5, 0, 0);
     return 0;
 }
 
@@ -1813,7 +1813,7 @@ bool EffectHandlerKind3_CanShareAsset(const QuadParticleDef* asset, const GpuPar
 
 // 0x8223E138. Alpha-tested quads, blended by blendMode; the blend and blend factor states are left as set, the rest
 // come back as they were.
-void QuadParticleSystem_vf7_helper(GpuParticleAsset* particles, float time, uint32_t viewport)
+void GpuParticleAsset_Draw(GpuParticleAsset* particles, float time, uint32_t viewport)
 {
     D3DDevice* const device = g_device;
     if (time > particles->lastDeathTime)
@@ -1856,39 +1856,39 @@ void QuadParticleSystem_vf7_helper(GpuParticleAsset* particles, float time, uint
     const uint32_t saved2948 = device->rasterMode & 7;
     const int64_t savedRef = static_cast<int64_t>(device->alphaReference * 255.0f + 0.5f);
     SetAlphaRef(device, static_cast<float>(particles->alphaReference) * kInv255);
-    SetBit293C3(device, 1);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
-    D3DDevice_SetStateBit31(device, 1);
-    SetLow2948(device, 0);
-    Set2E5C(device, 15);
+    SetAlphaTestEnabled(device, 1);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
+    SetCullMode(device, 0);
+    SetColourWriteEnable(device, 15);
     if (particles->blendMode == 1 || particles->blendMode == 2)
     {
-        D3DDevice_SetStateBits5(device, particles->blendMode == 2 ? 4 : 0);
-        D3DDevice_SetStateBits0(device, 6);
-        D3DDevice_SetStateBits8(device, 1);
+        D3DDevice_SetBlendOp(device, particles->blendMode == 2 ? 4 : 0);
+        D3DDevice_SetSrcBlend(device, 6);
+        D3DDevice_SetDestBlend(device, 1);
     }
     else
     {
-        D3DDevice_SetStateBits5(device, 0);
-        D3DDevice_SetStateBits0(device, 6);
-        D3DDevice_SetStateBits8(device, 7);
+        D3DDevice_SetBlendOp(device, 0);
+        D3DDevice_SetSrcBlend(device, 6);
+        D3DDevice_SetDestBlend(device, 7);
     }
     if (particles->blendFactorAlpha > 0.0f)
     {
-        D3DDevice_SetStateBit30(device, 1);
-        D3DDevice_SetStateBits21(device, 0);
-        D3DDevice_SetStateBits16(device, 12);
-        D3DDevice_SetStateBits24(device, 7);
+        D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+        D3DDevice_SetBlendOpAlpha(device, 0);
+        D3DDevice_SetSrcBlendAlpha(device, 12);
+        D3DDevice_SetDestBlendAlpha(device, 7);
         const uint8_t alpha = static_cast<uint8_t>(static_cast<int64_t>(particles->blendFactorAlpha * 255.0f));
-        Common_util_8223D118(device, (static_cast<uint32_t>(alpha) << 24) | 0xFFFFFF);
+        D3DDevice_SetBlendFactor(device, (static_cast<uint32_t>(alpha) << 24) | 0xFFFFFF);
     }
     else
     {
-        D3DDevice_SetStateBit30(device, 1);
-        D3DDevice_SetStateBits21(device, 4);
-        D3DDevice_SetStateBits16(device, 1);
-        D3DDevice_SetStateBits24(device, 1);
+        D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+        D3DDevice_SetBlendOpAlpha(device, 4);
+        D3DDevice_SetSrcBlendAlpha(device, 1);
+        D3DDevice_SetDestBlendAlpha(device, 1);
     }
     device->vertexDeclaration = nullptr;
     device->dirtyStates |= 0x80000;
@@ -1924,12 +1924,12 @@ void QuadParticleSystem_vf7_helper(GpuParticleAsset* particles, float time, uint
     if (particles->secondRangeCount)
         D3DDevice_DrawVertices(device, kQuadList, 4 * particles->secondRangeStart, 4 * particles->secondRangeCount);
 
-    Set2E5C(device, saved2E5C);
-    SetLow2948(device, saved2948);
-    D3DDevice_SetStateBit30(device, savedBit30);
-    D3DDevice_SetStateBit31(device, savedBit31);
-    SetBit293C3(device, savedAlphaTest);
-    D3DDevice_SetStateBits5(device, savedBlend);
+    SetColourWriteEnable(device, saved2E5C);
+    SetCullMode(device, saved2948);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, savedBit30);
+    D3DDevice_SetAlphaBlendEnable(device, savedBit31);
+    SetAlphaTestEnabled(device, savedAlphaTest);
+    D3DDevice_SetBlendOp(device, savedBlend);
     SetAlphaRef(device, static_cast<float>(savedRef) * kInv255);
 }
 
@@ -1974,7 +1974,7 @@ QuadParticleInstance::QuadParticleInstance(Effect* effect, GpuParticleAsset* par
         sound.workspace = 0xFFFFFFFF;
         sound.source = -1;
         if (effect->isActive && effect->strength >= kQuiet)
-            Common_util_82261608(&world->audioWorkspace, &sound, &asset->soundCue, nullptr, 4, &effect->placedPosition, &effect->placedAxis,
+            AudioEmitter_PlayCue(&world->audioWorkspace, &sound, &asset->soundCue, nullptr, 4, &effect->placedPosition, &effect->placedAxis,
                                  1.0f);
     }
     else
@@ -1988,7 +1988,7 @@ QuadParticleInstance::~QuadParticleInstance()
 {
     ReleaseScreenColourExport(exportBuffer, exportedColour, exportVertexShader, exportPixelShader);
     if (hasSound)
-        Common_util_8239F790(&sound, true, 0);
+        AudioEmitter_Release(&sound, true, 0);
 }
 
 // 0x822F7660, QuadParticleInstance's deleting destructor: the body above, then Mem_Free.
@@ -2000,18 +2000,18 @@ int32_t QuadParticleInstance::vf1(int32_t param, uintptr_t value)
     {
     case 5:
         ownerEffect->isActive = 1;
-        Common_util_82220E40(this, nullptr, false);
+        EffectInstance_UpdatePlacement(this, nullptr, false);
         lastEmitPosition = ownerEffect->placedPosition;
-        Common_util_8221BA90(this, 5, 0, 0);
+        EffectInstance_RecordParameter(this, 5, 0, 0);
         return 1;
     case 7:
         ownerEffect->isActive = 1;
         emitTimeLeft = std::bit_cast<float>(static_cast<uint32_t>(value));
-        Common_util_8221BA90(this, 7, value, -1);
+        EffectInstance_RecordParameter(this, 7, value, -1);
         return 1;
     case 12:
         wind = *reinterpret_cast<const Vec4*>(value);
-        Common_util_8221BA90(this, 12, value, 16);
+        EffectInstance_RecordParameter(this, 12, value, 16);
         return 1;
     case 22:
         clock = std::bit_cast<float>(static_cast<uint32_t>(value));
@@ -2024,11 +2024,11 @@ int32_t QuadParticleInstance::vf1(int32_t param, uintptr_t value)
 
 // 0x822F7798. Trap: a burst emits spawnRate particles, yet the clock advances by the count due since it, as for a
 // stream.
-void QuadParticleSystem_vf3_helper(QuadParticleInstance* instance, float time)
+void QuadParticleInstance_Update(QuadParticleInstance* instance, float time)
 {
     Effect* effect = instance->ownerEffect;
     if ((!effect->isActive || effect->strength < kQuiet) && instance->hasSound && AudioEmitter_IsPlaying(&instance->sound))
-        Common_util_8239F790(&instance->sound, true, 0);
+        AudioEmitter_Release(&instance->sound, true, 0);
     effect = instance->ownerEffect;
     const QuadParticleDef* asset = instance->particleDef;
     if ((!effect->wasPlaced && !effect->skipsPlacement) || asset->spawnRate == 0.0f || !effect->isActive || effect->strength < kQuiet)
@@ -2145,10 +2145,10 @@ void QuadParticleSystem_vf3_helper(QuadParticleInstance* instance, float time)
     if (instance->hasSound)
     {
         if (!AudioEmitter_IsPlaying(&instance->sound))
-            Common_util_82261608(&instance->ownerWorld->audioWorkspace, &instance->sound, &instance->particleDef->soundCue, nullptr, 4,
+            AudioEmitter_PlayCue(&instance->ownerWorld->audioWorkspace, &instance->sound, &instance->particleDef->soundCue, nullptr, 4,
                                  &instance->ownerEffect->placedPosition, &instance->ownerEffect->placedAxis, 1.0f);
-        Common_util_82204B98(&instance->sound, &instance->ownerEffect->placedPosition);
-        Common_util_8224ADE8(instance->sound.emitter, &instance->ownerEffect->placedAxis.x);
+        AudioEmitter_SetPosition(&instance->sound, &instance->ownerEffect->placedPosition);
+        Audio_SetSoundDirection(instance->sound.emitter, &instance->ownerEffect->placedAxis.x);
     }
     if (instance->emitTimeLeft > 0.0f)
     {
@@ -2179,7 +2179,7 @@ void ScreenColourPass(Instance* instance, uint32_t viewport)
         D3DDevice* device = g_device;
         SetExportStream(device->vertexConstant196, instance->exportedColour, 1);
         device->dirtyVertexConstants |= 0x4000;
-        D3DDevice_SetTexture(g_device, 0, Game_util_821FFF38(static_cast<int32_t>(viewport)), SamplerBit(0));
+        D3DDevice_SetTexture(g_device, 0, PostProcess_GetCurrentViewportCopy(static_cast<int32_t>(viewport)), SamplerBit(0));
         device = g_device;
         device->vertexDeclaration = nullptr;
         device->dirtyStates |= 0x80000;
@@ -2213,7 +2213,7 @@ void ScreenColourPass(Instance* instance, uint32_t viewport)
 
 // 0x822F81D8. The export writes the screen's colour at the effect into the instance's buffer, which the next pass
 // locks to average into the tint.
-void QuadParticleSystem_vf6_helper(QuadParticleInstance* instance, uint32_t viewport)
+void QuadParticleInstance_SampleScreenColour(QuadParticleInstance* instance, uint32_t viewport)
 {
     ScreenColourPass<QuadParticleInstance, &QuadParticleInstance::needsColourExport, &QuadParticleInstance::needsColourReadback>(instance, viewport);
 }
@@ -2320,13 +2320,13 @@ void QuadParticleSystem::vf3(GameWorld*, float time)
         if (effect->heldByModel || effect->heldBySpawner ||
             (!effect->isFinished && (node->emitDuration <= 0.0f || node->creationTime + node->emitDuration >= time)))
         {
-            QuadParticleSystem_vf3_helper(node->instance, time);
+            QuadParticleInstance_Update(node->instance, time);
             node = node->next;
         }
         else
         {
             Node* const next = node->next;
-            Common_util_821ED860(manager, effect);
+            EffectManager_RemoveEffect(manager, effect);
             node = next;
         }
     }
@@ -2342,7 +2342,7 @@ void QuadParticleSystem::vf6(float, uint32_t viewport)
     for (Node* node = firstInstance; node; node = node->next)
     {
         if (node->instance)
-            QuadParticleSystem_vf6_helper(node->instance, viewport);
+            QuadParticleInstance_SampleScreenColour(node->instance, viewport);
     }
 }
 
@@ -2350,7 +2350,7 @@ void QuadParticleSystem::vf6(float, uint32_t viewport)
 void QuadParticleSystem::vf7(float time, uint32_t viewport)
 {
     for (AssetNode* node = firstAsset; node; node = node->next)
-        QuadParticleSystem_vf7_helper(node->particles, time, viewport);
+        GpuParticleAsset_Draw(node->particles, time, viewport);
 }
 
 // 0x822F7050
@@ -2500,10 +2500,10 @@ void SpawnAtParticle(GpuParticleInstance* instance, int32_t index, float time)
     EffectSpawnBlock block;
     EffectParams_Init(&block);
     block.placementFlags[0] = 1;
-    Level_CurrentScript_wrapper_82528E60(0);
+    LevelScript_SetRecordsEffects(0);
     EffectManager_CreateEffect(manager, instance->particleEffectAsset, 1, &block, false, false, 0, time, &extra, nullptr, -1.0f,
                                nullptr, nullptr);
-    Level_CurrentScript_wrapper_82528E60(1);
+    LevelScript_SetRecordsEffects(1);
 }
 
 void ClearLocatorRecords(GpuParticleInstance* instance)
@@ -2701,13 +2701,13 @@ void ParticleSystem::vf3(GameWorld* world, float time)
         if (effect->heldByModel || effect->heldBySpawner ||
             (!effect->isFinished && (node->emitDuration <= 0.0f || node->creationTime + node->emitDuration >= time)))
         {
-            ParticleSystem_vf3_helper(node->instance, world, time);
+            GpuParticleInstance_Update(node->instance, world, time);
             node = node->next;
         }
         else
         {
             InstanceNode* const next = node->next;
-            Common_util_821ED860(manager, effect);
+            EffectManager_RemoveEffect(manager, effect);
             node = next;
         }
     }
@@ -2718,7 +2718,7 @@ void ParticleSystem::vf3(GameWorld* world, float time)
     for (BufferNode* node = firstBuffer; node; node = node->next)
     {
         if (node->buffer)
-            ParticleSystem_vf3_helper_821F88B0(node->buffer);
+            GpuParticleBuffer_GenerateQueued(node->buffer);
     }
     D3DDevice_SetPredication(Device(), 0);
 }
@@ -2731,39 +2731,39 @@ void ParticleSystem::vf6(float time, uint32_t viewport)
     for (InstanceNode* node = firstInstance; node; node = node->next)
     {
         if (node->instance)
-            ParticleSystem_vf6_helper(node->instance, viewport);
+            GpuParticleInstance_SampleScreenColour(node->instance, viewport);
     }
-    D3DDevice_SetTexture(Device(), 1, Common_util_82208B50(), SamplerBit(1));
+    D3DDevice_SetTexture(Device(), 1, PostProcess_GetViewportDepth(), SamplerBit(1));
     for (BufferNode* node = firstBuffer; node; node = node->next)
     {
         if (!node->drawsOverSceneCopy && node->drawsInFirstPass)
-            Common_util_821F9DC8(node->buffer, time, viewport, true);
+            GpuParticleBuffer_Draw(node->buffer, time, viewport, true);
     }
 }
 
 // 0x821F9D10
 void ParticleSystem::vf7(float time, uint32_t viewport)
 {
-    D3DDevice_SetTexture(Device(), 1, Common_util_82208B50(), SamplerBit(1));
-    Game_util_821EFD38(Device(), 0, 44, 0x54);
+    D3DDevice_SetTexture(Device(), 1, PostProcess_GetViewportDepth(), SamplerBit(1));
+    D3DDevice_SetShaderGPRAllocation(Device(), 0, 44, 0x54);
     for (BufferNode* node = firstBuffer; node; node = node->next)
     {
         if (!node->drawsOverSceneCopy && !node->drawsInFirstPass && !node->drawsLate)
-            Common_util_821F9DC8(node->buffer, time, viewport, true);
+            GpuParticleBuffer_Draw(node->buffer, time, viewport, true);
     }
-    Game_util_821EFD38(Device(), 0, 32, 0x60);
+    D3DDevice_SetShaderGPRAllocation(Device(), 0, 32, 0x60);
 }
 
 // 0x821CF788. These buffers draw untiled, each made ready to draw again first.
 void ParticleSystem::vf8(float time, uint32_t viewport)
 {
-    D3DDevice_SetTexture(Device(), 1, Common_util_82208B50(), SamplerBit(1));
+    D3DDevice_SetTexture(Device(), 1, PostProcess_GetViewportDepth(), SamplerBit(1));
     for (BufferNode* node = firstBuffer; node; node = node->next)
     {
         if (!node->drawsOverSceneCopy && !node->drawsInFirstPass && node->drawsLate)
         {
             node->buffer->drawnThisFrame = 0;
-            Common_util_821F9DC8(node->buffer, time, viewport, false);
+            GpuParticleBuffer_Draw(node->buffer, time, viewport, false);
         }
     }
 }
@@ -2957,7 +2957,7 @@ GpuParticleInstance::GpuParticleInstance(Effect* effect, GpuParticleBuffer* buff
         sound.workspace = 0xFFFFFFFF;
         sound.source = -1;
         if (effect->isActive && effect->strength >= kQuiet)
-            Common_util_82261608(&world->audioWorkspace, &sound, &def->soundCue, nullptr, 4, &effect->placedPosition, &effect->placedAxis,
+            AudioEmitter_PlayCue(&world->audioWorkspace, &sound, &def->soundCue, nullptr, 4, &effect->placedPosition, &effect->placedAxis,
                                  1.0f);
     }
     else
@@ -2994,7 +2994,7 @@ GpuParticleInstance::~GpuParticleInstance()
     }
     ReleaseScreenColourExport(exportBuffer, exportedColour, exportVertexShader, exportPixelShader);
     if (hasSound)
-        Common_util_8239F790(&sound, true, 0);
+        AudioEmitter_Release(&sound, true, 0);
 }
 
 // 0x82246738, GpuParticleInstance's deleting destructor: the body above, then Mem_Free.
@@ -3002,8 +3002,8 @@ GpuParticleInstance::~GpuParticleInstance()
 // 0x8231F828
 void GpuParticleInstance::vf0(float time, uint32_t viewport)
 {
-    D3DDevice_SetTexture(Device(), 1, Common_util_82208B50(), SamplerBit(1));
-    Common_util_821F9DC8(particleBuffer, time, viewport, true);
+    D3DDevice_SetTexture(Device(), 1, PostProcess_GetViewportDepth(), SamplerBit(1));
+    GpuParticleBuffer_Draw(particleBuffer, time, viewport, true);
 }
 
 // 0x8224A6B0. 7 to 9, 20 and 22 take a float's bits, 12 and 15 a vector's address; each but 22 is recorded for
@@ -3015,7 +3015,7 @@ int32_t GpuParticleInstance::vf1(int32_t param, uintptr_t value)
         emitTimeLeft = emitterDef->emitDuration;
         pauseTimeLeft = emitterDef->pauseDuration;
         ownerEffect->isActive = 1;
-        Common_util_82220E40(this, nullptr, false);
+        EffectInstance_UpdatePlacement(this, nullptr, false);
         const Vec4& axis = emitterDef->emitsAlongY ? kAxisY : ownerEffect->placedAxis;
         lastEmitPosition = Add(Scale(axis, emitterDef->axisOffset), ownerEffect->placedPosition);
     };
@@ -3023,40 +3023,40 @@ int32_t GpuParticleInstance::vf1(int32_t param, uintptr_t value)
     {
     case 5:
         place();
-        Common_util_8221BA90(this, 5, value, 0);
+        EffectInstance_RecordParameter(this, 5, value, 0);
         return 1;
     case 6:
         if (!ownerEffect->isActive)
             place();
-        Common_util_8221BA90(this, 6, value, 0);
+        EffectInstance_RecordParameter(this, 6, value, 0);
         return 1;
     case 7:
         ownerEffect->isActive = 1;
         emitTimeLeft = bits;
-        Common_util_8221BA90(this, 7, value, -1);
+        EffectInstance_RecordParameter(this, 7, value, -1);
         return 1;
     case 8:
         if (!ownerEffect->isActive)
             activationDelay = bits;
-        Common_util_8221BA90(this, 8, value, -1);
+        EffectInstance_RecordParameter(this, 8, value, -1);
         return 1;
     case 9:
         if (bits != 0.0f)
         {
             overrideSpeed = bits;
             usesOverrideSpeed = 1;
-            Common_util_8221BA90(this, 9, value, -1);
+            EffectInstance_RecordParameter(this, 9, value, -1);
         }
         return 1;
     case 12:
         wind = *reinterpret_cast<const Vec4*>(value);
-        Common_util_8221BA90(this, 12, value, 16);
+        EffectInstance_RecordParameter(this, 12, value, 16);
         return 1;
     case 15:
         if (!value)
         {
             usesOffsetBox = 0;
-            Common_util_8221BA90(this, 15, 0, 0);
+            EffectInstance_RecordParameter(this, 15, 0, 0);
             return 1;
         }
         {
@@ -3069,7 +3069,7 @@ int32_t GpuParticleInstance::vf1(int32_t param, uintptr_t value)
             offsetBoxMin[1] = -offsetBoxMax[1];
             offsetBoxMin[2] = -offsetBoxMax[2];
         }
-        Common_util_8221BA90(this, 15, value, 16);
+        EffectInstance_RecordParameter(this, 15, value, 16);
         return 1;
     case 20:
         if (bits != 0.0f)
@@ -3089,7 +3089,7 @@ int32_t GpuParticleInstance::vf1(int32_t param, uintptr_t value)
                 effect->asset = copy;
                 effect->assetIsHeapBlock = 1;
             }
-            Common_util_8221BA90(this, 20, value, -1);
+            EffectInstance_RecordParameter(this, 20, value, -1);
         }
         return 1;
     case 22:
@@ -3108,7 +3108,7 @@ int32_t GpuParticleInstance::vf1(int32_t param, uintptr_t value)
 
 // 0x821F5D48. Kinds 0 to 2 queue their particles for the GPU unless spawning, boxed or sped (kind 2 also unless
 // tinted by the screen); the rest are written one by one.
-void ParticleSystem_vf3_helper(GpuParticleInstance* instance, GameWorld* world, float time)
+void GpuParticleInstance_Update(GpuParticleInstance* instance, GameWorld* world, float time)
 {
     const float elapsed = time - instance->clock;
     Effect* effect = instance->ownerEffect;
@@ -3120,7 +3120,7 @@ void ParticleSystem_vf3_helper(GpuParticleInstance* instance, GameWorld* world, 
     }
     effect = instance->ownerEffect;
     if ((!effect->isActive || effect->strength < kQuiet) && instance->hasSound && AudioEmitter_IsPlaying(&instance->sound))
-        Common_util_8239F790(&instance->sound, true, 0);
+        AudioEmitter_Release(&instance->sound, true, 0);
     instance->waitedTime += elapsed;
     if (!instance->hasWaited)
     {
@@ -3177,7 +3177,7 @@ void ParticleSystem_vf3_helper(GpuParticleInstance* instance, GameWorld* world, 
             instance->ownerEffect->isFinished = 1;
             return;
         }
-        ParticleSystem_vf3_helper_8231F898(instance, time);
+        GpuParticleInstance_ExportLocators(instance, time);
         return;
     }
     if (def->tintsByScreen && (instance->needsColourExport || instance->needsColourReadback))
@@ -3214,7 +3214,7 @@ void ParticleSystem_vf3_helper(GpuParticleInstance* instance, GameWorld* world, 
     const int32_t count = static_cast<float>(whole) > wanted ? whole - 1 : whole;
     Vec4 motion = {};
     if (instance->locatorBuffer)
-        ParticleSystem_vf3_helper_8231F898(instance, time);
+        GpuParticleInstance_ExportLocators(instance, time);
 
     // A fresh start takes the level's light for the buffer's pixel constants 195 and 196.
     if (instance->needsPlacement && !instance->particleBuffer->ignoresLight)
@@ -3296,7 +3296,7 @@ void ParticleSystem_vf3_helper(GpuParticleInstance* instance, GameWorld* world, 
         if (batched)
         {
             const Vec4 velocity = Add(motion, instance->wind);
-            ParticleSystem_vf3_helper_821F5A68(buffer, def, instance->ownerEffect->strength, instance->clock, step,
+            GpuParticleBuffer_QueueParticles(buffer, def, instance->ownerEffect->strength, instance->clock, step,
                                                static_cast<float>(total), &start, &stride, &instance->emitAxis,
                                                &instance->sideAxis, &instance->upAxis, &velocity);
         }
@@ -3394,10 +3394,10 @@ void ParticleSystem_vf3_helper(GpuParticleInstance* instance, GameWorld* world, 
     if (instance->hasSound)
     {
         if (!AudioEmitter_IsPlaying(&instance->sound))
-            Common_util_82261608(&instance->ownerWorld->audioWorkspace, &instance->sound, &instance->emitterDef->soundCue, nullptr, 4,
+            AudioEmitter_PlayCue(&instance->ownerWorld->audioWorkspace, &instance->sound, &instance->emitterDef->soundCue, nullptr, 4,
                                  &instance->ownerEffect->placedPosition, &instance->ownerEffect->placedAxis, 1.0f);
-        Common_util_82204B98(&instance->sound, &instance->ownerEffect->placedPosition);
-        Common_util_8224ADE8(instance->sound.emitter, &instance->ownerEffect->placedAxis.x);
+        AudioEmitter_SetPosition(&instance->sound, &instance->ownerEffect->placedPosition);
+        Audio_SetSoundDirection(instance->sound.emitter, &instance->ownerEffect->placedAxis.x);
     }
     if (instance->emitTimeLeft > 0.0f)
     {
@@ -3408,7 +3408,7 @@ void ParticleSystem_vf3_helper(GpuParticleInstance* instance, GameWorld* world, 
 }
 
 // 0x821F5A68. The first record carries the emitter's index among the buffer's; the rest copy it, each a step later.
-int32_t ParticleSystem_vf3_helper_821F5A68(GpuParticleBuffer* buffer, const GpuParticleEmitterDef* def, float alpha,
+int32_t GpuParticleBuffer_QueueParticles(GpuParticleBuffer* buffer, const GpuParticleEmitterDef* def, float alpha,
                                            float time, float step, float count, const Vec4* start,
                                            const Vec4* stride, const Vec4* axis, const Vec4* side, const Vec4* up,
                                            const Vec4* velocity)
@@ -3460,7 +3460,7 @@ int32_t ParticleSystem_vf3_helper_821F5A68(GpuParticleBuffer* buffer, const GpuP
 
 // 0x821F88B0. Vertex constants 132 on carry two seeds, the ring's place and each emitter's settings. Trap: the Xbox
 // leaves the gaps between an emitter's settings uninitialised.
-void ParticleSystem_vf3_helper_821F88B0(GpuParticleBuffer* buffer)
+void GpuParticleBuffer_GenerateQueued(GpuParticleBuffer* buffer)
 {
     if (!buffer->queuedCount || buffer->isStopped)
         return;
@@ -3600,7 +3600,7 @@ void ParticleSystem_vf3_helper_821F88B0(GpuParticleBuffer* buffer)
 
 // 0x8231F898. Draws the buffer's vertices once more, exporting each one's position and direction into the locator
 // records. Trap: the Xbox leaves vertex constant 192's x, y and z uninitialised.
-void ParticleSystem_vf3_helper_8231F898(GpuParticleInstance* instance, float time)
+void GpuParticleInstance_ExportLocators(GpuParticleInstance* instance, float time)
 {
     const GpuParticleBuffer* buffer = instance->particleBuffer;
     const float base = buffer->dragBase > kMaxFadeBase ? kMaxFadeBase : buffer->dragBase;
@@ -3652,7 +3652,7 @@ void ParticleSystem_vf3_helper_8231F898(GpuParticleInstance* instance, float tim
 }
 
 // 0x822574F8
-void ParticleSystem_vf6_helper(GpuParticleInstance* instance, uint32_t viewport)
+void GpuParticleInstance_SampleScreenColour(GpuParticleInstance* instance, uint32_t viewport)
 {
     ScreenColourPass<GpuParticleInstance, &GpuParticleInstance::needsColourExport, &GpuParticleInstance::needsColourReadback>(instance, viewport);
 }

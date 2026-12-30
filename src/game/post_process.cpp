@@ -100,7 +100,7 @@ void SetConstant(float* constant, float x, float y, float z, float w)
 }
 
 // depthStencil's bit 1 follows depthEnabled only while depthStencilSurface is set.
-void Set2E6C(D3DDevice* device, uint32_t value)
+void SetDepthTest(D3DDevice* device, uint32_t value)
 {
     device->depthEnabled = value;
     device->depthStencil = (device->depthStencil & ~2u) | (((device->depthStencilSurface ? value : 0) & 1) << 1);
@@ -108,7 +108,7 @@ void Set2E6C(D3DDevice* device, uint32_t value)
 }
 
 // colourWriteMasks's low four bits follow colourWriteMask while renderTarget is set.
-void Set2E5C(D3DDevice* device, uint32_t value)
+void SetColourWriteEnable(D3DDevice* device, uint32_t value)
 {
     device->colourWriteMask = value;
     device->colourWriteMasks = (device->colourWriteMasks & ~0xFu) | ((device->renderTarget ? value : 0) & 0xF);
@@ -116,7 +116,7 @@ void Set2E5C(D3DDevice* device, uint32_t value)
 }
 
 // Sets the 3-bit fields at bits 10 and 13 of the sampler's fetch word 0, dirtying the sampler after each.
-void SetFetchBits10And13(D3DDevice* device, uint32_t sampler, uint32_t first, uint32_t second)
+void SetSamplerAddressModes(D3DDevice* device, uint32_t sampler, uint32_t first, uint32_t second)
 {
     uint32_t& fetch = device->fetchConstants[sampler][0];
     fetch = (fetch & ~0x1C00u) | ((first & 7) << 10);
@@ -153,7 +153,7 @@ D3DTexture* PostProcess_LargeBufferTexture(D3DTexture* header, uint32_t width, u
 
 // 0x82301128. The Xbox takes the base address from g_depthTexture's header, which PostProcess_CreateBuffers set to
 // g_depthBuffer.
-WorldQuadLists* Group82301128()
+WorldQuadLists* WorldQuadLists_Create()
 {
     auto* const object = static_cast<WorldQuadLists*>(Mem_Alloc(sizeof(WorldQuadLists)));
     object->quadLists = nullptr;
@@ -245,7 +245,7 @@ void Render_SaveTargetsAndClear(const D3DRect* rect)
         D3DResource_AddRef(depth);
     g_savedDepthTarget = depth;
     D3DDevice_Clear(g_device, 1, rect, 0x3F, 0, g_usesReversedDepth ? 0.0f : 1.0f, 0, false);
-    D3DDevice_SetStateBit31(g_device, 0);
+    D3DDevice_SetAlphaBlendEnable(g_device, 0);
 
     D3DDevice* device = g_device;
     device->alphaTest |= 8;
@@ -277,7 +277,7 @@ void Render_ResolveAndRestoreTargets(D3DTexture* texture)
 }
 
 // 0x822E8AE8
-D3DTexture* ScreenCorruptionEffect_util(const D3DViewport* viewport)
+D3DTexture* PostProcess_GetViewportCopy(const D3DViewport* viewport)
 {
     if (viewport->width != g_displaySettings.width)
         return &g_halfWidthCopy;
@@ -287,7 +287,7 @@ D3DTexture* ScreenCorruptionEffect_util(const D3DViewport* viewport)
 }
 
 // 0x821FFF38
-D3DTexture* Game_util_821FFF38(int32_t lower)
+D3DTexture* PostProcess_GetCurrentViewportCopy(int32_t lower)
 {
     Viewport_ApplyAspect();
     const uint32_t width = g_currentViewport.width;
@@ -301,7 +301,7 @@ D3DTexture* Game_util_821FFF38(int32_t lower)
 
 // 0x82208B50. Off the main thread it's handed back as it is; otherwise it's resized to the aspect viewport when that
 // changed, ending where g_depthBuffer ends.
-D3DTexture* Common_util_82208B50()
+D3DTexture* PostProcess_GetViewportDepth()
 {
     if (ThreadRegistry_GetSlot(GetCurrentThreadId()) != 0)
         return &g_viewportDepthTexture;
@@ -319,8 +319,8 @@ D3DTexture* Common_util_82208B50()
     return &g_viewportDepthTexture;
 }
 
-// 0x821C2E08. As Common_util_82208B50, for g_viewportDepthAsColour and its size in g_viewportDepthColourSize.
-D3DTexture* Game_RenderFrame_helper_821C2E08()
+// 0x821C2E08. As PostProcess_GetViewportDepth, for g_viewportDepthAsColour and its size in g_viewportDepthColourSize.
+D3DTexture* PostProcess_GetViewportDepthAsColour()
 {
     if (ThreadRegistry_GetSlot(GetCurrentThreadId()) != 0)
         return &g_viewportDepthAsColour;
@@ -426,11 +426,11 @@ void PostProcess_GaussianBlur(D3DDevice* device, int32_t level, int32_t width, i
 }
 
 // 0x822EB6A8. A quad over the whole target through the identity, with culling off for it.
-void DataRef_helper_822EB6A8(D3DDevice* device)
+void PostProcess_DrawFullTargetQuad(D3DDevice* device)
 {
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
-    Set2E6C(device, 0);
+    SetDepthTest(device, 0);
     device->halfPixelOffset |= 1;
     device->dirtyMiscStates |= 1ull << 35;
     device->vertexDeclaration = g_position2TextureX2Decl;
@@ -444,7 +444,7 @@ void DataRef_helper_822EB6A8(D3DDevice* device)
                                 1.0f,  -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 0.0f, 1.0f, 0.0f, 1.0f};
         std::copy(data, data + 24, vertices);
     }
-    Set2E6C(device, 1);
+    SetDepthTest(device, 1);
     device->rasterMode = (device->rasterMode & ~7u) | 2;
     device->dirtyStates |= 0x40;
     device->halfPixelOffset &= ~1u;
@@ -452,7 +452,7 @@ void DataRef_helper_822EB6A8(D3DDevice* device)
 }
 
 // 0x822EAA00. The glow is pulled out at half size, blurred down four levels, then laid over the target from all four.
-void DataRef_helper_822EAA00(const RenderFrameMessage* message, D3DTexture* texture, float extract, float gain,
+void PostProcess_DrawBloom(const RenderFrameMessage* message, D3DTexture* texture, float extract, float gain,
                              float bloom, float sigma, float antiWhiting, float tint)
 {
     D3DDevice* const device = message->drawContext->device;
@@ -475,12 +475,12 @@ void DataRef_helper_822EAA00(const RenderFrameMessage* message, D3DTexture* text
     if (target)
         D3DResource_AddRef(target);
     for (uint32_t sampler = 0; sampler < 5; ++sampler)
-        SetFetchBits10And13(device, sampler, 2, 2);
+        SetSamplerAddressModes(device, sampler, 2, 2);
 
-    D3DDevice_SetStateBit31(device, 0);
+    D3DDevice_SetAlphaBlendEnable(device, 0);
     device->alphaTest &= ~8u;
     device->dirtyStates |= 0x40200;
-    Set2E6C(device, 0);
+    SetDepthTest(device, 0);
     D3DDevice_SetTexture(device, 0, texture, SamplerBit(0));
     D3DDevice_SetSamplerMinFilter(device, 0, 1);
     D3DDevice_SetSamplerMagFilter(device, 0, 1);
@@ -494,7 +494,7 @@ void DataRef_helper_822EAA00(const RenderFrameMessage* message, D3DTexture* text
     const D3DViewport half{0, 0, halfWidth, halfHeight, 0.0f, 1.0f};
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
-    Set2E6C(device, 0);
+    SetDepthTest(device, 0);
     device->halfPixelOffset |= 1;
     device->dirtyMiscStates |= 1ull << 35;
     SetConstant(device->pixelConstant0, extract, extract, extract, 0.0f);
@@ -511,7 +511,7 @@ void DataRef_helper_822EAA00(const RenderFrameMessage* message, D3DTexture* text
         PostProcess_GaussianBlur(device, i, static_cast<int32_t>(width), static_cast<int32_t>(height), &levels[i - 1],
                                  &levels[i], g_downscaledTargets[i], gain, sigma);
 
-    Set2E6C(device, 1);
+    SetDepthTest(device, 1);
     device->rasterMode = (device->rasterMode & ~7u) | 2;
     device->dirtyStates |= 0x40;
     device->halfPixelOffset &= ~1u;
@@ -541,9 +541,9 @@ void DataRef_helper_822EAA00(const RenderFrameMessage* message, D3DTexture* text
     device->dirtyPixelConstants |= kConstants0To3;
     SetConstant(device->pixelConstant2, tint, tint, tint, 1.0f);
     device->dirtyPixelConstants |= kConstants0To3;
-    Set2E5C(device, 7);
-    DataRef_helper_822EB6A8(device);
-    Set2E5C(device, 15);
+    SetColourWriteEnable(device, 7);
+    PostProcess_DrawFullTargetQuad(device);
+    SetColourWriteEnable(device, 15);
     for (uint32_t sampler = 0; sampler < 4; ++sampler)
         D3DDevice_SetTexture(device, sampler, nullptr, SamplerBit(sampler));
 }
@@ -597,7 +597,7 @@ bool ReservedRegion_Free(void* block)
 }
 
 // 0x822E9860
-int32_t Group822E9860(const void* data, uint32_t size, uint32_t width, uint32_t height, D3DTexture** out)
+int32_t D3DTexture_CreateFromImage(const void* data, uint32_t size, uint32_t width, uint32_t height, D3DTexture** out)
 {
     constexpr int32_t kFail = static_cast<int32_t>(0x80004005); // E_FAIL
     constexpr uint32_t kMaxWidth = 1280;
@@ -606,7 +606,7 @@ int32_t Group822E9860(const void* data, uint32_t size, uint32_t width, uint32_t 
     constexpr uint32_t kDefault = 0xFFFFFFFF; // D3DX_DEFAULT
     D3DDevice* const device = g_device;
     D3DXImageInfo info{};
-    if (Class82156DB0_util_826FE628(data, size, &info) < 0 || info.width > kMaxWidth || info.height > kMaxHeight)
+    if (D3DXGetImageInfoFromFileInMemory(data, size, &info) < 0 || info.width > kMaxWidth || info.height > kMaxHeight)
         return kFail;
     D3DDevice_BlockUntilIdle(g_device);
     g_xmemAllocHook = ReservedRegion_AllocLarge;
@@ -615,7 +615,7 @@ int32_t Group822E9860(const void* data, uint32_t size, uint32_t width, uint32_t 
     g_xmemFreeHook = ReservedRegion_Free;
     g_mayLendPhysical = false;
     g_largeBufferCursor = g_largeBuffer;
-    const int32_t result = Class82156DB0_util_82701740(device, data, size, width, height, 1, 0, kFormat28280086, 0,
+    const int32_t result = D3DXCreateTextureFromFileInMemoryEx(device, data, size, width, height, 1, 0, kFormat28280086, 0,
                                                        kFilterLinear, kDefault, 0, nullptr, nullptr, out);
     g_xmemAllocHook = nullptr;
     g_xmemFreeHook = nullptr;
@@ -623,7 +623,7 @@ int32_t Group822E9860(const void* data, uint32_t size, uint32_t width, uint32_t 
 }
 
 // 0x822E9970. Loads the image into a scratch texture of the texture's size and format, then copies it across.
-int32_t Class82156DB0_util(const void* data, uint32_t size, D3DTexture* texture)
+int32_t D3DTexture_LoadImage(const void* data, uint32_t size, D3DTexture* texture)
 {
     constexpr int32_t kFail = static_cast<int32_t>(0x80004005); // E_FAIL
     constexpr uint32_t kMaxWidth = 1280;
@@ -632,7 +632,7 @@ int32_t Class82156DB0_util(const void* data, uint32_t size, D3DTexture* texture)
     constexpr uint32_t kDefault = 0xFFFFFFFF; // D3DX_DEFAULT
     D3DDevice* const device = g_device;
     D3DXImageInfo info{};
-    if (Class82156DB0_util_826FE628(data, size, &info) < 0 || info.width > kMaxWidth || info.height > kMaxHeight)
+    if (D3DXGetImageInfoFromFileInMemory(data, size, &info) < 0 || info.width > kMaxWidth || info.height > kMaxHeight)
         return kFail;
     D3DDevice_BlockUntilIdle(g_device);
     D3DTexture* scratch = nullptr;
@@ -644,7 +644,7 @@ int32_t Class82156DB0_util(const void* data, uint32_t size, D3DTexture* texture)
     g_largeBufferCursor = g_largeBuffer;
     XGTextureDesc desc;
     D3DTexture_WriteLevel(texture, 0, &desc);
-    int32_t result = Class82156DB0_util_82701740(device, data, size, desc.width, desc.height, 1, 0, desc.format, 0,
+    int32_t result = D3DXCreateTextureFromFileInMemoryEx(device, data, size, desc.width, desc.height, 1, 0, desc.format, 0,
                                                  kFilterLinear, kDefault, 0, nullptr, nullptr, &scratch);
     if (result >= 0)
     {
@@ -652,9 +652,9 @@ int32_t Class82156DB0_util(const void* data, uint32_t size, D3DTexture* texture)
         void* dest = nullptr;
         uint32_t sourceLayout[3] = {};
         uint32_t destLayout[3] = {};
-        World_util_8263E420(scratch, 0, 0, 0, &source, &sourceLayout[0], &sourceLayout[1], &sourceLayout[2]);
-        World_util_8263E420(texture, 0, 0, 0, &dest, &destLayout[0], &destLayout[1], &destLayout[2]);
-        result = Class82156DB0_util_827E7260(dest, desc.rowPitch, desc.width, desc.height, desc.format, nullptr, source,
+        D3DTexture_LockLevel(scratch, 0, 0, 0, &source, &sourceLayout[0], &sourceLayout[1], &sourceLayout[2]);
+        D3DTexture_LockLevel(texture, 0, 0, 0, &dest, &destLayout[0], &destLayout[1], &destLayout[2]);
+        result = XGCopySurface(dest, desc.rowPitch, desc.width, desc.height, desc.format, nullptr, source,
                                              desc.rowPitch, desc.format, nullptr, 0, 1.0f);
         D3DResource_Unlock(texture, texture->baseAddressWord & ~0xFFFu, texture->mipAddressWord & ~0xFFFu);
         D3DResource_Unlock(scratch, scratch->baseAddressWord & ~0xFFFu, scratch->mipAddressWord & ~0xFFFu);

@@ -124,7 +124,7 @@ void Engine_Init()
         WSAStartup(0x202, &winsock);
     }
     // Inside 0x82BC4170, which isn't the XOnlineStartup it matches; that also sets up two draw records nothing reads.
-    XOnlineStartup_helper_82BC6548();
+    PlainTextures_Create();
 
     Render_CreateDefaultTexture();
     for (DrawContext*& context : g_drawContexts)

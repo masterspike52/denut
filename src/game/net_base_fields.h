@@ -67,7 +67,7 @@ public:
 };
 // Puts the watcher's entity at its position and rotation, which then go before the fields for two seconds, and tells
 // its world.
-void WarpSignalField_vf3_helper(WarpSignalField* field); // 0x8235F1F0
+void WarpSignalField_OnChanged(WarpSignalField* field); // 0x8235F1F0
 
 // vtable 0x821166B4, 356 bytes in the game: the descriptions of the fields every object's net object has.
 struct ObjNetFieldDescs : LiveNetFieldDescs

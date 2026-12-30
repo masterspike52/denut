@@ -66,16 +66,16 @@ int32_t CurrentSlot()
     return ThreadRegistry_GetSlot(GetCurrentThreadId());
 }
 
-bool IsCompressing(const AsyncLoad* chunk)
+bool IsCompressing(const ReplayChunk* chunk)
 {
     return chunk->state == kAsyncLoadQueued || chunk->state == kAsyncLoadCompressing ||
            chunk->state == kAsyncLoadCompressed;
 }
 
 // Takes the first chunk off the recording's list.
-AsyncLoad* PopFirstChunk(ReplayRecordingBase* recording)
+ReplayChunk* PopFirstChunk(ReplayRecordingBase* recording)
 {
-    AsyncLoad* const first = recording->firstChunk;
+    ReplayChunk* const first = recording->firstChunk;
     if (first == recording->lastChunk)
         recording->lastChunk = nullptr;
     if (first)
@@ -87,7 +87,7 @@ AsyncLoad* PopFirstChunk(ReplayRecordingBase* recording)
 }
 
 // Copies the chunk's compressed data to out when there is an out, and returns its size.
-uint32_t CopyChunk(const AsyncLoad* chunk, uint8_t* out)
+uint32_t CopyChunk(const ReplayChunk* chunk, uint8_t* out)
 {
     std::atomic_thread_fence(std::memory_order_acquire);
     if (out && chunk->compressedSize)
@@ -96,18 +96,18 @@ uint32_t CopyChunk(const AsyncLoad* chunk, uint8_t* out)
 }
 
 // Drops chunks from the front up to the keyframe chunk keep, stopping at one still being compressed.
-int32_t DropChunksBefore(ReplayRecording* recording, const AsyncLoad* keep, int32_t count)
+int32_t DropChunksBefore(ReplayRecording* recording, const ReplayChunk* keep, int32_t count)
 {
     int32_t dropped = 0;
-    AsyncLoad* chunk = recording->firstChunk;
+    ReplayChunk* chunk = recording->firstChunk;
     while (keep != chunk && dropped < count && chunk)
     {
         std::atomic_thread_fence(std::memory_order_acquire);
         if (IsCompressing(chunk))
             break;
-        AsyncLoad* const first = PopFirstChunk(recording);
+        ReplayChunk* const first = PopFirstChunk(recording);
         --recording->chunkCount;
-        WorldHook4_util_8252A8E8(first);
+        ReplayChunk_FreeContents(first);
         Mem_Free(first);
         chunk = recording->firstChunk;
         ++dropped;
@@ -129,10 +129,10 @@ void ReplayRecordingBase::operator delete(void* block)
 // 0x8252A820. Waits for each chunk, then frees it.
 ReplayRecordingBase::~ReplayRecordingBase()
 {
-    for (AsyncLoad* chunk = PopFirstChunk(this); chunk; chunk = PopFirstChunk(this))
+    for (ReplayChunk* chunk = PopFirstChunk(this); chunk; chunk = PopFirstChunk(this))
     {
-        SharedVf3_util_8252A410(chunk);
-        WorldHook4_util_8252A8E8(chunk);
+        ReplayChunk_WaitForCompression(chunk);
+        ReplayChunk_FreeContents(chunk);
         Mem_Free(chunk);
     }
 }
@@ -142,16 +142,16 @@ ReplayRecordingBase::~ReplayRecordingBase()
 // 0x8224B0B8
 bool ReplayRecordingBase::vf1(LevelScript*, int32_t event, const void* arg, float time)
 {
-    AsyncLoad* chunk = lastChunk;
+    ReplayChunk* chunk = lastChunk;
     if (!chunk || (std::atomic_thread_fence(std::memory_order_acquire), chunk->state != kAsyncLoadIdle))
     {
-        SharedVf1_util(this);
+        ReplayRecordingBase_StartChunk(this);
         chunk = lastChunk;
     }
-    if (SharedVf1_helper(chunk, time, event, arg))
+    if (ReplayChunk_AppendRecord(chunk, time, event, arg))
         return true;
-    SharedVf1_util(this);
-    return SharedVf1_helper(lastChunk, time, event, arg);
+    ReplayRecordingBase_StartChunk(this);
+    return ReplayChunk_AppendRecord(lastChunk, time, event, arg);
 }
 
 // 0x8252ABC8
@@ -161,7 +161,7 @@ bool ReplayRecordingBase::vf2(void* buffer, uint32_t* size)
     if (!buffer)
         *size = 0;
     uint32_t total = 0;
-    for (const AsyncLoad* chunk = firstChunk; chunk; chunk = chunk->next)
+    for (const ReplayChunk* chunk = firstChunk; chunk; chunk = chunk->next)
     {
         const uint32_t copied = CopyChunk(chunk, out);
         if (buffer)
@@ -175,8 +175,8 @@ bool ReplayRecordingBase::vf2(void* buffer, uint32_t* size)
 // 0x8252A980
 void ReplayRecordingBase::vf3()
 {
-    for (AsyncLoad* chunk = firstChunk; chunk; chunk = chunk->next)
-        SharedVf3_util_8252A410(chunk);
+    for (ReplayChunk* chunk = firstChunk; chunk; chunk = chunk->next)
+        ReplayChunk_WaitForCompression(chunk);
 }
 
 // 0x8252AC50. Records at the time since the recording started.
@@ -202,8 +202,8 @@ bool ReplayRecording::vf2(void* buffer, uint32_t* size)
     uint32_t total = first + keyframeSize;
     if (lastSavedChunk != firstSavedChunk)
     {
-        const AsyncLoad* chunk = firstSavedChunk->next;
-        const AsyncLoad* current;
+        const ReplayChunk* chunk = firstSavedChunk->next;
+        const ReplayChunk* current;
         do
         {
             current = chunk;
@@ -230,18 +230,18 @@ bool ReplayRecording::vf4(LevelScript* script, int32_t event, const void* arg)
 {
     if (ReplayRecordingBase::vf1(script, event, arg, script->world->clock.replayTime - startTime))
         return true;
-    WorldHook4_util_8252AFD0(this, 1);
+    ReplayRecording_DropOldestChunks(this, 1);
     return ReplayRecordingBase::vf1(script, event, arg, script->world->clock.replayTime - startTime);
 }
 
 // 0x825273F0. The checksum of the record sizes.
-uint32_t Group825273F0()
+uint32_t Replay_CalcSizesChecksum()
 {
     return Caff_Checksum(kReplayRecordDataSizes, sizeof(kReplayRecordDataSizes));
 }
 
 // 0x82527670. Likewise for types 0 to last only, as an older replay version knew them; the table is on the stack.
-uint32_t UsesStr_replay_scene_helper_82527670(int32_t last)
+uint32_t Replay_CalcSizesChecksumUpTo(int32_t last)
 {
     uint32_t sizes[kReplayRecordTypes];
     std::copy_n(kReplayRecordDataSizes, last + 1, sizes);
@@ -249,7 +249,7 @@ uint32_t UsesStr_replay_scene_helper_82527670(int32_t last)
 }
 
 // 0x8224B010. Appends {event, time} and the event's data, if they fit.
-bool SharedVf1_helper(AsyncLoad* chunk, float time, int32_t event, const void* arg)
+bool ReplayChunk_AppendRecord(ReplayChunk* chunk, float time, int32_t event, const void* arg)
 {
     const uint32_t size = kReplayRecordDataSizes[event];
     if (chunk->dataSize + size + kRecordHeaderSize > chunk->dataCapacity)
@@ -268,7 +268,7 @@ bool SharedVf1_helper(AsyncLoad* chunk, float time, int32_t event, const void* a
 }
 
 // 0x8252A330. The I/O thread compresses it in place; the main thread posts it there; other threads leave it queued.
-void SharedVf1_util_8252A330(AsyncLoad* chunk)
+void ReplayChunk_StartCompression(ReplayChunk* chunk)
 {
     std::atomic_thread_fence(std::memory_order_acquire);
     if (chunk->state == kAsyncLoadIdle)
@@ -283,7 +283,7 @@ void SharedVf1_util_8252A330(AsyncLoad* chunk)
         }
         else if (CurrentSlot() == kIoThreadSlot)
         {
-            AsyncLoad_util(chunk);
+            ReplayChunk_Compress(chunk);
             chunk->state = kAsyncLoadDone;
             std::atomic_thread_fence(std::memory_order_release);
         }
@@ -297,7 +297,7 @@ void SharedVf1_util_8252A330(AsyncLoad* chunk)
 }
 
 // 0x8252A410. Waits out the keyframe's chunks, then the chunk's own compression.
-void SharedVf3_util_8252A410(AsyncLoad* chunk)
+void ReplayChunk_WaitForCompression(ReplayChunk* chunk)
 {
     if (chunk->keyframe)
         chunk->keyframe->vf3();
@@ -311,23 +311,23 @@ void SharedVf3_util_8252A410(AsyncLoad* chunk)
 }
 
 // 0x8252A608
-bool WorldHook3_util_helper_8252A608(AsyncLoad* chunk)
+bool ReplayChunk_IsCompressed(ReplayChunk* chunk)
 {
     std::atomic_thread_fence(std::memory_order_acquire);
     if (chunk->state != kAsyncLoadDone)
         return false;
     if (!chunk->keyframe)
         return true;
-    for (AsyncLoad* inner = chunk->keyframe->firstChunk; inner; inner = inner->next)
+    for (ReplayChunk* inner = chunk->keyframe->firstChunk; inner; inner = inner->next)
     {
-        if (!WorldHook3_util_helper_8252A608(inner))
+        if (!ReplayChunk_IsCompressed(inner))
             return false;
     }
     return true;
 }
 
 // 0x8252A8E8
-AsyncLoad* WorldHook4_util_8252A8E8(AsyncLoad* chunk)
+ReplayChunk* ReplayChunk_FreeContents(ReplayChunk* chunk)
 {
     if (chunk->rawData)
     {
@@ -345,12 +345,12 @@ AsyncLoad* WorldHook4_util_8252A8E8(AsyncLoad* chunk)
 
 // 0x8252A9D0. Hands the last chunk off and appends a new one; false when its data can't be had.
 // With a last chunk, the Xbox doesn't free the failed one.
-bool SharedVf1_util(ReplayRecordingBase* recording)
+bool ReplayRecordingBase_StartChunk(ReplayRecordingBase* recording)
 {
-    AsyncLoad* const last = recording->lastChunk;
+    ReplayChunk* const last = recording->lastChunk;
     if (last)
-        SharedVf1_util_8252A330(last);
-    auto* const chunk = static_cast<AsyncLoad*>(Mem_Alloc(sizeof(AsyncLoad)));
+        ReplayChunk_StartCompression(last);
+    auto* const chunk = static_cast<ReplayChunk*>(Mem_Alloc(sizeof(ReplayChunk)));
     const uint32_t size = recording->chunkSize;
     chunk->keyframe = nullptr;
     chunk->dataSize = 0;
@@ -368,8 +368,8 @@ bool SharedVf1_util(ReplayRecordingBase* recording)
     std::atomic_thread_fence(std::memory_order_release);
     if (!chunk->rawData)
     {
-        SharedVf3_util_8252A410(chunk);
-        WorldHook4_util_8252A8E8(chunk);
+        ReplayChunk_WaitForCompression(chunk);
+        ReplayChunk_FreeContents(chunk);
         if (!last)
             Mem_Free(chunk);
         return false;
@@ -387,15 +387,15 @@ bool SharedVf1_util(ReplayRecordingBase* recording)
 // 0x8252ACC8. Whether every chunk from firstSavedChunk to lastSavedChunk is compressed, with its keyframe's chunks.
 bool Replay_AreChunksCompressed(const ReplayRecording* recording)
 {
-    for (const AsyncLoad* chunk = recording->firstSavedChunk; chunk; chunk = chunk->next)
+    for (const ReplayChunk* chunk = recording->firstSavedChunk; chunk; chunk = chunk->next)
     {
         std::atomic_thread_fence(std::memory_order_acquire);
         bool done = chunk->state == kAsyncLoadDone;
         if (done && chunk->keyframe)
         {
-            for (AsyncLoad* inner = chunk->keyframe->firstChunk; inner; inner = inner->next)
+            for (ReplayChunk* inner = chunk->keyframe->firstChunk; inner; inner = inner->next)
             {
-                if (!WorldHook3_util_helper_8252A608(inner))
+                if (!ReplayChunk_IsCompressed(inner))
                 {
                     done = false;
                     break;
@@ -411,12 +411,12 @@ bool Replay_AreChunksCompressed(const ReplayRecording* recording)
 }
 
 // 0x8252AEC0. Drops the chunks before the last keyframe at or before the time, unless a save holds them.
-void WorldHook4_helper_8252AEC0(ReplayRecording* recording, float time)
+void ReplayRecording_DropChunksOlderThan(ReplayRecording* recording, float time)
 {
     if (recording->isSaving)
         return;
-    const AsyncLoad* keep = nullptr;
-    for (const AsyncLoad* chunk = recording->firstChunk; chunk; chunk = chunk->next)
+    const ReplayChunk* keep = nullptr;
+    for (const ReplayChunk* chunk = recording->firstChunk; chunk; chunk = chunk->next)
     {
         if (chunk->keyframe && chunk->keyframeTime <= time)
             keep = chunk;
@@ -426,12 +426,12 @@ void WorldHook4_helper_8252AEC0(ReplayRecording* recording, float time)
 }
 
 // 0x8252AFD0. Drops up to count chunks before the last keyframe, unless a save holds them.
-int32_t WorldHook4_util_8252AFD0(ReplayRecording* recording, int32_t count)
+int32_t ReplayRecording_DropOldestChunks(ReplayRecording* recording, int32_t count)
 {
     if (recording->isSaving)
         return 0;
-    const AsyncLoad* keep = nullptr;
-    for (const AsyncLoad* chunk = recording->firstChunk; chunk; chunk = chunk->next)
+    const ReplayChunk* keep = nullptr;
+    for (const ReplayChunk* chunk = recording->firstChunk; chunk; chunk = chunk->next)
     {
         if (chunk->keyframe)
             keep = chunk;
@@ -440,11 +440,11 @@ int32_t WorldHook4_util_8252AFD0(ReplayRecording* recording, int32_t count)
 }
 
 // 0x8252B0F0. Starts a chunk and records the level's state into a keyframe at its start.
-bool WorldHook4_util_8252B0F0(ReplayRecording* recording, LevelScript* script)
+bool ReplayRecording_RecordKeyframe(ReplayRecording* recording, LevelScript* script)
 {
     const float time = script->world->clock.replayTime - recording->startTime;
-    SharedVf1_util(recording);
-    AsyncLoad* const chunk = recording->lastChunk;
+    ReplayRecordingBase_StartChunk(recording);
+    ReplayChunk* const chunk = recording->lastChunk;
     ReplayRecordingBase* const saved = script->recorder;
     auto* const keyframe = new ReplayKeyframe;
     chunk->keyframe = keyframe;
@@ -453,10 +453,10 @@ bool WorldHook4_util_8252B0F0(ReplayRecording* recording, LevelScript* script)
     chunk->keyframeOffset = chunk->dataSize;
     keyframe->startTime = recording->startTime;
     script->recorder = keyframe;
-    WorldHook4_util_helper_82528188(script);
+    LevelScript_RecordLevelState(script);
     script->recorder = saved;
     if (keyframe->lastChunk)
-        SharedVf1_util_8252A330(keyframe->lastChunk);
+        ReplayChunk_StartCompression(keyframe->lastChunk);
     keyframe->isFilled = 1;
     recording->lastKeyframeTime = time;
     return true;
@@ -501,7 +501,7 @@ void LevelScript_OnLoaded(LevelScript* script)
         script->challengeAsset = gameAsset;
     script->cameraHandle = ScriptHandles_Add(&script->handles, &script->cameraHandle, 0, kScriptHandlePoolCamera);
 
-    auto** const slot = static_cast<ReplaySave**>(Array_Push(&Common_util_8226CBC8()->replaySaves));
+    auto** const slot = static_cast<ReplaySave**>(Array_Push(&CompressionArena_GetInstance()->replaySaves));
     auto* const save = static_cast<ReplaySave*>(Mem_Alloc(sizeof(ReplaySave)));
     if (save)
     {
@@ -514,21 +514,21 @@ void LevelScript_OnLoaded(LevelScript* script)
     script->replaySave = save;
     script->recorder = save->recording;
     save->recording->startTime = script->world->clock.replayTime;
-    WorldHook4_util_8252B0F0(script->replaySave->recording, script);
+    ReplayRecording_RecordKeyframe(script->replaySave->recording, script);
     script->unk8DC = -1.0f;
 }
 
 // 0x82528500. While the script records, sends the handles' transforms and the scores once more, then the end
 // entries, and stops recording.
-void WorldHook4_util_82528500(LevelScript* script)
+void LevelScript_StopRecording(LevelScript* script)
 {
     if (!script)
         script = Level_CurrentScript();
     if (!script || !script->isRecording || script->isReplay)
         return;
-    WorldHook4_util_8252E198(script, 1);
-    WorldHook4_util_8252FE70(script, 1);
-    WorldHook4_util_82530B90(script);
+    LevelScript_RecordTransforms(script, 1);
+    LevelScript_RecordScores(script, 1);
+    LevelScript_RecordGameResults(script);
     script->isRecording = 0;
 }
 
@@ -553,15 +553,15 @@ uint32_t Replay_CalcRecordingSize()
     const LevelScript* const script = Level_CurrentScript();
     if (!script || !script->keepsHandles || !script->hasRecordingArena)
         return 0;
-    const auto size = [](const AsyncLoad* chunk) { return chunk->dataCapacity ? chunk->dataCapacity : chunk->compressedSize; };
+    const auto size = [](const ReplayChunk* chunk) { return chunk->dataCapacity ? chunk->dataCapacity : chunk->compressedSize; };
     bool started = false;
     uint32_t total = 0;
-    for (const AsyncLoad* chunk = script->replaySave->recording->firstChunk; chunk; chunk = chunk->next)
+    for (const ReplayChunk* chunk = script->replaySave->recording->firstChunk; chunk; chunk = chunk->next)
     {
         if (chunk->keyframe && !started)
         {
             started = true;
-            for (const AsyncLoad* keyframe = chunk->keyframe->firstChunk; keyframe; keyframe = keyframe->next)
+            for (const ReplayChunk* keyframe = chunk->keyframe->firstChunk; keyframe; keyframe = keyframe->next)
                 total += size(keyframe);
         }
         if (started)
@@ -572,7 +572,7 @@ uint32_t Replay_CalcRecordingSize()
 
 namespace
 {
-// Makes the screen WorldHook8 grabbed the script's thumbnail.
+// Makes the screen WorldLevel_OnFrameEnd grabbed the script's thumbnail.
 void TakeThumbnail(LevelScript* script)
 {
     if (script->thumbnail)
@@ -580,7 +580,7 @@ void TakeThumbnail(LevelScript* script)
         script->thumbnail->Release();
         script->thumbnail = nullptr;
     }
-    Group822E9860_82515F40(&g_photoTexture, nullptr, &script->thumbnail);
+    Photo_EncodeJpegAndThumbnail(&g_photoTexture, nullptr, &script->thumbnail);
     script->screenWasGrabbed = 0;
 }
 } // namespace
@@ -596,9 +596,9 @@ bool Replay_SaveRecording(const AssetId* id, const char* name, const wchar_t* ta
         return false;
     if (script->isRecording)
     {
-        WorldHook4_util_8252E198(script, 1);
-        WorldHook4_util_8252FE70(script, 1);
-        WorldHook4_util_82530B90(script);
+        LevelScript_RecordTransforms(script, 1);
+        LevelScript_RecordScores(script, 1);
+        LevelScript_RecordGameResults(script);
     }
     if (script->screenWasGrabbed)
         TakeThumbnail(script);
@@ -606,14 +606,14 @@ bool Replay_SaveRecording(const AssetId* id, const char* name, const wchar_t* ta
         gameAsset = &script->challengeAsset;
     wchar_t text[128];
     wcsncpy_s(text, 128, tag, 127);
-    UsesStr_Replay_helper_8252B440(script->replaySave, script, id, name, text, title, isGameReplay, rating, gameAsset, result, callback,
+    ReplaySave_Start(script->replaySave, script, id, name, text, title, isGameReplay, rating, gameAsset, result, callback,
                                    arg);
     return true;
 }
 
-// 0x82528AC0. Once WorldHook8 has grabbed the screen while recording, makes it the replay's thumbnail; null means
+// 0x82528AC0. Once WorldLevel_OnFrameEnd has grabbed the screen while recording, makes it the replay's thumbnail; null means
 // the current script.
-void UsesStr_Input_Replay_Name_helper(LevelScript* script)
+void LevelScript_TakeReplayThumbnail(LevelScript* script)
 {
     if (!script)
         script = Level_CurrentScript();
@@ -624,12 +624,12 @@ void UsesStr_Input_Replay_Name_helper(LevelScript* script)
 
 namespace
 {
-void* g_savedReplay;        // 0x82D8C278, the copy of the replay Class82159308_util_helper_825289C8 saves, and its size
+void* g_savedReplay;        // 0x82D8C278, the copy of the replay Replay_SaveDataAsAsset saves, and its size
 uint32_t g_savedReplaySize; // 0x82D8C27C
 } // namespace
 
 // 0x8252D498. Storage_SaveAssetSync's fetch: hands over a copy of the saved replay and frees the held one.
-bool Class82159308_util_callback_8252D498(uintptr_t, void** data, uint32_t* size)
+bool Replay_TakeSavedReplayCopy(uintptr_t, void** data, uint32_t* size)
 {
     const uint32_t length = g_savedReplaySize;
     *data = Mem_Alloc(length);
@@ -643,7 +643,7 @@ bool Class82159308_util_callback_8252D498(uintptr_t, void** data, uint32_t* size
 
 // 0x825289C8. Saves a copy of the replay data under the id and gives the album the thumbnail, cut to 0x3D00
 // bytes; false while the first player isn't signed in to Live.
-bool Class82159308_util_helper_825289C8(const AssetId* id, const char* name, const char16_t* tag,
+bool Replay_SaveDataAsAsset(const AssetId* id, const char* name, const char16_t* tag,
                                         const void* thumbnail, uint32_t thumbnailSize, const void* data,
                                         uint32_t size)
 {
@@ -661,21 +661,21 @@ bool Class82159308_util_helper_825289C8(const AssetId* id, const char* name, con
     g_savedReplay = Mem_Alloc(size);
     std::memcpy(g_savedReplay, data, size);
     g_savedReplaySize = size;
-    Storage_SaveAssetSync(id, text, 0, Class82159308_util_callback_8252D498, g_session.players[0]);
+    Storage_SaveAssetSync(id, text, 0, Replay_TakeSavedReplayCopy, g_session.players[0]);
     if (thumbnail)
-        ReplayAlbum_util(id, thumbnail, std::min(thumbnailSize, kMaxThumbnailSize), g_session.players[0]);
+        Storage_SetAssetThumbnail(id, thumbnail, std::min(thumbnailSize, kMaxThumbnailSize), g_session.players[0]);
     return true;
 }
 
 // 0x82527D58. Ends what LevelScript_OnLoaded started: the camera handle, the arena, the save and the screen grab, then
 // removes the handles whose kind doesn't keep them.
-void WorldHook4_util_82527D58(LevelScript* script)
+void LevelScript_ReleaseRecording(LevelScript* script)
 {
     if (!script)
         script = Level_CurrentScript();
     if (!script || !script->keepsHandles || script->isReplay)
         return;
-    WorldHook4_util_82528500(script);
+    LevelScript_StopRecording(script);
     if (!script->hasRecording)
         return;
     script->hasRecording = 0;
@@ -684,11 +684,11 @@ void WorldHook4_util_82527D58(LevelScript* script)
     script->cameraHandle = nullptr;
     if (script->hasRecordingArena)
     {
-        Common_util_822732D8(&script->recordingArena);
+        ChunkedArena_Free(&script->recordingArena);
         script->hasRecordingArena = 0;
     }
     if (script->replaySave)
-        WorldHook2_util_82530D80(script);
+        LevelScript_ReleaseReplaySave(script);
     if (script->unk8D8)
     {
         Resource_UnbindAndRelease(&script->unk8D8);
@@ -701,7 +701,7 @@ void WorldHook4_util_82527D58(LevelScript* script)
     for (ScriptHandle* entry = ScriptHandles_MapIterFirst(&script->handles, &handles); entry;
          entry = ScriptHandles_MapIterNext(&script->handles, &handles))
     {
-        if (ScriptHandleKind_vf4(entry->kindId))
+        if (ScriptHandleKind_StaysAfterRecording(entry->kindId))
             continue;
         if (auto** const slot = static_cast<ScriptHandle**>(FixedPool_Alloc(&dropped)))
             *slot = entry;
@@ -711,17 +711,17 @@ void WorldHook4_util_82527D58(LevelScript* script)
     if (dropped.arena.first.start && dropped.arena.first.start < dropped.arena.first.cur)
     {
         cursor.element = dropped.arena.first.start - dropped.elementSize;
-        slot = reinterpret_cast<ScriptHandle* const*>(Common_util_822EDC18(&dropped, &cursor));
+        slot = reinterpret_cast<ScriptHandle* const*>(FixedPool_NextUsedBlock(&dropped, &cursor));
     }
-    for (; slot; slot = reinterpret_cast<ScriptHandle* const*>(Common_util_822EDC18(&dropped, &cursor)))
+    for (; slot; slot = reinterpret_cast<ScriptHandle* const*>(FixedPool_NextUsedBlock(&dropped, &cursor)))
         ScriptHandles_Remove(&script->handles, *slot);
-    Common_util_822732D8(&dropped.arena);
+    ChunkedArena_Free(&dropped.arena);
 }
 
 namespace
 {
 // Event 102's data: per player value its end entry, then two words per side in a team game.
-struct LevelScriptEvent102
+struct LevelScriptEventGameResults
 {
     struct
     {
@@ -736,24 +736,24 @@ struct LevelScriptEvent102
     } entries[8];
     int32_t sideResults[4]; // 0xA0
 };
-static_assert(sizeof(LevelScriptEvent102) == 0xB0);
+static_assert(sizeof(LevelScriptEventGameResults) == 0xB0);
 } // namespace
 
 // 0x82530B90. Records each player value's end entry with event 102 and their word pairs with event 113, while the
 // level's multiplayer game has gameId set.
-void WorldHook4_util_82530B90(LevelScript* script)
+void LevelScript_RecordGameResults(LevelScript* script)
 {
     constexpr int32_t kEventEnd = 102;
     constexpr int32_t kEventPairs = 113;
     WorldLevel* const level = script->world->level;
     if (!level->gameId)
         return;
-    LevelScriptEvent102 end = {};
+    LevelScriptEventGameResults end = {};
     int32_t pairs[8][2] = {};
     for (int32_t i = 0; i < 8; ++i)
     {
         auto& entry = end.entries[i];
-        WorldHook4_util_helper_824FEC30(level, i, &entry.hasResult, &entry.place, &entry.score, pairs[i], &entry.time,
+        WorldLevel_GetPlayerResult(level, i, &entry.hasResult, &entry.place, &entry.score, pairs[i], &entry.time,
                                         &entry.unk10, &entry.unk11);
     }
     for (int32_t side = 0; side < 2; ++side)
@@ -762,7 +762,7 @@ void WorldHook4_util_82530B90(LevelScript* script)
         if (g_isOnline && Multiplayer_IsTeamGame())
         {
             if (level->gameId && level->netGame)
-                WorldHook4_util_823D6B60(level->netGame, side, &words[0], &words[1]);
+                LevelGameObject_ReadTeamResult(level->netGame, side, &words[0], &words[1]);
         }
         else
         {
@@ -776,7 +776,7 @@ void WorldHook4_util_82530B90(LevelScript* script)
 
 // 0x82530D80. Marks the script's replay save done and lets the compression arena free it. Offline, or online in the
 // multiplayer frontend, it first runs the arena until the save is gone, finishing its recording each pass.
-void WorldHook2_util_82530D80(LevelScript* script)
+void LevelScript_ReleaseReplaySave(LevelScript* script)
 {
     if (!script)
         return;
@@ -786,14 +786,14 @@ void WorldHook2_util_82530D80(LevelScript* script)
     // The Xbox compares the world's first word with the asset id.
     if (g_isOnline && !Movie_SameAsset(&g_mpFrontendLevelId, script->world))
     {
-        Common_util_8226CBC8();
+        CompressionArena_GetInstance();
         save->isReleased = 1;
     }
     else
     {
-        Common_util_8226CBC8();
+        CompressionArena_GetInstance();
         save->isReleased = 1;
-        CompressionArena* const arena = Common_util_8226CBC8();
+        CompressionArena* const arena = CompressionArena_GetInstance();
         for (;;)
         {
             const Array* const saves = arena->replaySaves;
@@ -802,15 +802,15 @@ void WorldHook2_util_82530D80(LevelScript* script)
             if (std::find(begin, end, save) == end)
                 break;
             save->recording->vf3();
-            WorldHook3_util(arena);
+            CompressionArena_UpdateReplaySaves(arena);
         }
     }
-    WorldHook3_util(Common_util_8226CBC8());
+    CompressionArena_UpdateReplaySaves(CompressionArena_GetInstance());
     script->replaySave = nullptr;
 }
 
 // 0x8252B440. Fills in the save, copies the script's thumbnail and holds the recording from its first keyframe on.
-bool UsesStr_Replay_helper_8252B440(ReplaySave* save, LevelScript* script, const AssetId* id, const char* name,
+bool ReplaySave_Start(ReplaySave* save, LevelScript* script, const AssetId* id, const char* name,
                                     const wchar_t* tag, const wchar_t* title, uint8_t isGameReplay, uint32_t rating,
                                     const uint32_t* gameAsset, float result, void (*callback)(bool succeeded, void* arg),
                                     void* arg)
@@ -863,7 +863,7 @@ bool UsesStr_Replay_helper_8252B440(ReplaySave* save, LevelScript* script, const
 
     ReplayRecording* const recording = save->recording;
     recording->firstSavedChunk = nullptr;
-    for (AsyncLoad* chunk = recording->firstChunk; chunk; chunk = chunk->next)
+    for (ReplayChunk* chunk = recording->firstChunk; chunk; chunk = chunk->next)
     {
         if (chunk->keyframe)
         {
@@ -874,14 +874,14 @@ bool UsesStr_Replay_helper_8252B440(ReplaySave* save, LevelScript* script, const
     recording->unk2E = 0;
     recording->isSaving = 1;
     recording->lastSavedChunk = recording->lastChunk;
-    SharedVf1_util(recording);
+    ReplayRecordingBase_StartChunk(recording);
     save->state = 1;
     return true;
 }
 
 // 0x8252B628. Builds a ReplaySaveHeader and the recording from its first keyframe on into a new buffer, waiting
 // for the chunks' compression; false, with size 0, when the recording can't be had.
-bool UsesStr_Head_Of_Server_8252B628(ReplaySave* save, const GameWorld* world,
+bool ReplaySave_BuildUploadBuffer(ReplaySave* save, const GameWorld* world,
                                      const char16_t* title, int32_t place, const AssetId* game, float value,
                                      void** buffer, uint32_t* size)
 {
@@ -891,7 +891,7 @@ bool UsesStr_Head_Of_Server_8252B628(ReplaySave* save, const GameWorld* world,
     header.version = kReplaySaveVersion;
     strncpy_s(header.signature, sizeof(header.signature), "Head.Of.Server", 63);
     header.signature[63] = 0;
-    header.sizesChecksum = Group825273F0();
+    header.sizesChecksum = Replay_CalcSizesChecksum();
     if (!game)
         game = &kNoGame;
     header.gameAsset = *game;
@@ -910,7 +910,7 @@ bool UsesStr_Head_Of_Server_8252B628(ReplaySave* save, const GameWorld* world,
     *size = 0;
     ReplayRecording* const recording = save->recording;
     recording->firstSavedChunk = nullptr;
-    for (AsyncLoad* chunk = recording->firstChunk; chunk; chunk = chunk->next)
+    for (ReplayChunk* chunk = recording->firstChunk; chunk; chunk = chunk->next)
     {
         if (chunk->keyframe)
         {
@@ -921,7 +921,7 @@ bool UsesStr_Head_Of_Server_8252B628(ReplaySave* save, const GameWorld* world,
     recording->isSaving = 1;
     recording->unk2E = 0;
     recording->lastSavedChunk = recording->lastChunk;
-    SharedVf1_util(recording);
+    ReplayRecordingBase_StartChunk(recording);
     while (!Replay_AreChunksCompressed(recording))
         JobWorker_Loop();
 
@@ -954,7 +954,7 @@ bool UsesStr_Head_Of_Server_8252B628(ReplaySave* save, const GameWorld* world,
 }
 
 // 0x8252B1E0. Storage_SaveAssetAsync's fetch: a ReplaySaveHeader, then the recording when it can be had.
-bool UsesStr_Head_Of_Server(uintptr_t context, void** data, uint32_t* size)
+bool ReplaySave_BuildSaveBuffer(uintptr_t context, void** data, uint32_t* size)
 {
     auto* const save = reinterpret_cast<ReplaySave*>(context);
     std::atomic_thread_fence(std::memory_order_acquire);
@@ -963,7 +963,7 @@ bool UsesStr_Head_Of_Server(uintptr_t context, void** data, uint32_t* size)
     header.version = kReplaySaveVersion;
     strncpy_s(header.signature, sizeof(header.signature), "Head.Of.Server", 63);
     header.signature[63] = 0;
-    header.sizesChecksum = Group825273F0();
+    header.sizesChecksum = Replay_CalcSizesChecksum();
     header.gameAsset = save->gameAsset;
     header.isGameReplay = save->isGameReplay;
     header.result = save->result;
@@ -996,7 +996,7 @@ bool UsesStr_Head_Of_Server(uintptr_t context, void** data, uint32_t* size)
 }
 
 // 0x8252B388. Notes the result, and gives the replay album the thumbnail when it's small enough.
-void WorldHook3_util_callback(IoResult* result, void* userData)
+void ReplaySave_OnWritten(IoResult* result, void* userData)
 {
     auto* const save = static_cast<ReplaySave*>(userData);
     std::atomic_thread_fence(std::memory_order_acquire);
@@ -1006,14 +1006,14 @@ void WorldHook3_util_callback(IoResult* result, void* userData)
         D3DXBuffer* const thumbnail = save->thumbnail;
         Profile* const profile = g_session.players[0];
         const uint32_t thumbnailSize = thumbnail->GetBufferSize();
-        ReplayAlbum_util(&save->assetId, thumbnail->GetBufferPointer(), thumbnailSize, profile);
+        Storage_SetAssetThumbnail(&save->assetId, thumbnail->GetBufferPointer(), thumbnailSize, profile);
     }
     save->state = 3;
     std::atomic_thread_fence(std::memory_order_release);
 }
 
 // 0x821B2A48. Starts the write once the recording's chunks are compressed, and ends the save once it's written.
-void WorldHook3_util_helper(ReplaySave* save)
+void ReplaySave_Update(ReplaySave* save)
 {
     ReplayRecording* const recording = save->recording;
     if (!recording->isSaving)
@@ -1028,8 +1028,8 @@ void WorldHook3_util_helper(ReplaySave* save)
         AssetNames_Register(save->assetName);
         std::atomic_thread_fence(std::memory_order_release);
         const bool started =
-            Storage_SaveAssetAsync(&save->assetId, save->storageTag, reinterpret_cast<uintptr_t>(save), UsesStr_Head_Of_Server,
-                                   WorldHook3_util_callback, save, g_session.players[0], false);
+            Storage_SaveAssetAsync(&save->assetId, save->storageTag, reinterpret_cast<uintptr_t>(save), ReplaySave_BuildSaveBuffer,
+                                   ReplaySave_OnWritten, save, g_session.players[0], false);
         save->state = 2;
         std::atomic_thread_fence(std::memory_order_release);
         if (started)
@@ -1052,13 +1052,13 @@ void WorldHook3_util_helper(ReplaySave* save)
 }
 
 // 0x822692B8. Steps each save, freeing the finished ones that no save holds.
-void WorldHook3_util(CompressionArena* arena)
+void CompressionArena_UpdateReplaySaves(CompressionArena* arena)
 {
     auto** entry = reinterpret_cast<ReplaySave**>(arena->replaySaves->begin);
     auto** end = reinterpret_cast<ReplaySave**>(arena->replaySaves->end);
     for (; entry < end; ++entry)
     {
-        WorldHook3_util_helper(*entry);
+        ReplaySave_Update(*entry);
         ReplaySave* const save = *entry;
         if (!save->isReleased || save->recording->isSaving)
             continue;
@@ -1076,15 +1076,15 @@ void WorldHook3_util(CompressionArena* arena)
     }
 }
 
-// What WorldHook4_helper_82238138 records with event 46: a sound handle's id and volume.
-struct LevelScriptEvent46
+// What LevelScript_UpdateRecording records with event 46: a sound handle's id and volume.
+struct LevelScriptEventCueVolume
 {
     uint32_t id;
     float volume;
 };
 
-// What WorldHook4_helper_821B4DD8 records with event 85: a pool 21 handle's id and its target's floats.
-struct LevelScriptEvent85
+// What LevelScript_RecordScreenBlurs records with event 85: a pool 21 handle's id and its target's floats.
+struct LevelScriptEventScreenBlur
 {
     uint32_t id;
     float unk50;
@@ -1092,15 +1092,15 @@ struct LevelScriptEvent85
     float unk60;
 };
 
-// What WorldHook4_util_82530908 records with event 52: the ride's handle id, or -1, and whether there is one.
-struct LevelScriptEvent52
+// What LevelScript_RecordPlayerRide records with event 52: the ride's handle id, or -1, and whether there is one.
+struct LevelScriptEventPlayerRide
 {
     int32_t id;
     bool riding;
 };
 
 // 0x821B4DD8. Records the pool 21 handles whose target's secondFade changed, at most once per sendInterval seconds.
-void WorldHook4_helper_821B4DD8(LevelScript* script)
+void LevelScript_RecordScreenBlurs(LevelScript* script)
 {
     constexpr int32_t kPool = 21;
     constexpr int32_t kEvent = 85;
@@ -1114,21 +1114,21 @@ void WorldHook4_helper_821B4DD8(LevelScript* script)
             continue;
         entry->kind21.sentValue = target->secondFade;
         entry->kind21.sentTime = now;
-        const LevelScriptEvent85 event = {entry->id, target->fade, target->scale, target->secondFade};
+        const LevelScriptEventScreenBlur event = {entry->id, target->fade, target->scale, target->secondFade};
         script->recorder->vf4(script, kEvent, &event);
     }
 }
 
 // 0x82530A30. Records whether the world's challenges take in the first player (event 53) or not (54) when that
 // changes, or always when force is set. The Xbox hands an unset buffer with them.
-void WorldHook4_util_82530A30(LevelScript* script, int32_t force)
+void LevelScript_RecordIsInChallenges(LevelScript* script, int32_t force)
 {
     constexpr int32_t kEventIn = 53;
     constexpr int32_t kEventOut = 54;
     if (!g_session.hasFirstPlayer)
         return;
-    Challenges* const challenges = script->world->level->challenges;
-    const bool in = challenges && Challenges_Includes(challenges, g_session.players[0]);
+    PitStopGarage* const challenges = script->world->level->challenges;
+    const bool in = challenges && Garage_IncludesPlayer(challenges, g_session.players[0]);
     if (!force && in == (script->wasInChallenges != 0))
         return;
     uint8_t unused[8] = {};
@@ -1138,7 +1138,7 @@ void WorldHook4_util_82530A30(LevelScript* script, int32_t force)
 
 // 0x82530908. Records what the first player rides, by its handle id, when that changes, or always when force is set.
 // The Xbox reads the handle without checking that it was found.
-void WorldHook4_util_82530908(LevelScript* script, int32_t force)
+void LevelScript_RecordPlayerRide(LevelScript* script, int32_t force)
 {
     constexpr int32_t kEvent = 52;
     constexpr uint32_t kPads = 4;
@@ -1158,7 +1158,7 @@ void WorldHook4_util_82530908(LevelScript* script, int32_t force)
     if (!force && riding == (script->wasRiding != 0) && (!riding || ride == script->lastRide))
         return;
     ScriptHandle* const handle = ScriptHandles_Find(&script->handles, ride, 0);
-    const LevelScriptEvent52 event = {riding ? static_cast<int32_t>(handle->id) : -1, riding};
+    const LevelScriptEventPlayerRide event = {riding ? static_cast<int32_t>(handle->id) : -1, riding};
     script->recorder->vf4(script, kEvent, &event);
     script->wasRiding = riding;
     script->lastRide = riding ? ride : nullptr;
@@ -1166,7 +1166,7 @@ void WorldHook4_util_82530908(LevelScript* script, int32_t force)
 
 // 0x82530AF8. Records whether the world's cutscene player has a cutscene (event 55) or not (56) when that changes, or
 // always when force is set. The Xbox hands an unset buffer with them.
-void WorldHook4_util_82530AF8(LevelScript* script, int32_t force)
+void LevelScript_RecordIsInCutscene(LevelScript* script, int32_t force)
 {
     constexpr int32_t kEventPlaying = 55;
     constexpr int32_t kEventStopped = 56;
@@ -1179,7 +1179,7 @@ void WorldHook4_util_82530AF8(LevelScript* script, int32_t force)
 }
 
 // 0x8252D500. Whether the handle moved or turned enough since its last send, once minInterval has passed.
-bool WorldHook4_util_helper_8252D500(const Vec4& position, const Vec4& rotation, const Vec4& lastPosition,
+bool Replay_IsTransformDue(const Vec4& position, const Vec4& rotation, const Vec4& lastPosition,
                                      const Vec4& lastRotation, float distanceSq, float now, float lastTime,
                                      float minInterval, float minAngle)
 {
@@ -1216,7 +1216,7 @@ bool WorldHook4_util_helper_8252D500(const Vec4& position, const Vec4& rotation,
 
 // 0x8252E198. Sends the transform of each handle that moved or turned enough (all of them when forced), then of
 // the parents of those sent, then of the handles waiting on a parent that was sent.
-void WorldHook4_util_8252E198(LevelScript* script, int32_t force)
+void LevelScript_RecordTransforms(LevelScript* script, int32_t force)
 {
     // Set by the static initialiser 0x82CF15D8 and never changed.
     constexpr float kMinInterval = 0.2f;  // flt_82E28D24
@@ -1229,8 +1229,8 @@ void WorldHook4_util_8252E198(LevelScript* script, int32_t force)
         Vec4 rotation;
         if (ScriptHandleKind_GetTransform(entry->kindId, script, entry, &position, &rotation))
         {
-            DataRef_82004B6C(script, entry, &position, &rotation);
-            DataRef_82004B68(entry, &position, &rotation, now);
+            ScriptHandleKind_SendTransform(script, entry, &position, &rotation);
+            ScriptHandleKind_NoteSentTransform(entry, &position, &rotation, now);
         }
         entry->wasSent = 1;
     };
@@ -1259,7 +1259,7 @@ void WorldHook4_util_8252E198(LevelScript* script, int32_t force)
         if (!ScriptHandleKind_GetTransform(kind, script, entry, &position, &rotation))
             continue;
         if (!entry->forcesSend && !force && entry->sentTime != 0.0f &&
-            !WorldHook4_util_helper_8252D500(position, rotation, entry->sentPosition, entry->sentRotation,
+            !Replay_IsTransformDue(position, rotation, entry->sentPosition, entry->sentRotation,
                                              kMinDistance * kMinDistance, now, entry->sentTime, kMinInterval,
                                              kMinAngle))
         {
@@ -1269,8 +1269,8 @@ void WorldHook4_util_8252E198(LevelScript* script, int32_t force)
         }
         if (parent)
             sentParents.insert(parent);
-        DataRef_82004B6C(script, entry, &position, &rotation);
-        DataRef_82004B68(entry, &position, &rotation, now);
+        ScriptHandleKind_SendTransform(script, entry, &position, &rotation);
+        ScriptHandleKind_NoteSentTransform(entry, &position, &rotation, now);
         entry->wasSent = 1;
     }
 
@@ -1288,7 +1288,7 @@ void WorldHook4_util_8252E198(LevelScript* script, int32_t force)
 }
 
 // 0x8252FE70. A changed score is sent twice: first with the value last recorded, then with the new one.
-void WorldHook4_util_8252FE70(LevelScript* script, int32_t force)
+void LevelScript_RecordScores(LevelScript* script, int32_t force)
 {
     constexpr int32_t kEventFirstValue = 97;
     constexpr int32_t kEventSideScore = 98;
@@ -1337,7 +1337,7 @@ void WorldHook4_util_8252FE70(LevelScript* script, int32_t force)
             int32_t sideScore;
             int32_t unk;
             uint32_t colour;
-            WorldHook4_shared_824FEB30(level, i, &sideScore, &unk, &colour, name, kNameSize);
+            LevelGame_GetSideInfo(level, i, &sideScore, &unk, &colour, name, kNameSize);
             rank = static_cast<uint32_t>(unk);
             const float f = static_cast<float>(sideScore);
             const bool changed = f != entry.sentScore && std::fabs(now - entry.scoreSentTime) >= entry.sendInterval;
@@ -1377,7 +1377,7 @@ void WorldHook4_util_8252FE70(LevelScript* script, int32_t force)
         int32_t side;
         int32_t unk4;
         uint64_t xuid;
-        WorldHook4_shared_824FE7C8(level, i, &valid, &local, nullptr, &playerScore, &unk, &rank, &side, &unk4, name,
+        LevelGame_GetPlayerInfo(level, i, &valid, &local, nullptr, &playerScore, &unk, &rank, &side, &unk4, name,
                                    kNameSize, &xuid);
         if (!valid)
             continue;
@@ -1412,7 +1412,7 @@ void WorldHook4_util_8252FE70(LevelScript* script, int32_t force)
 
 // 0x82238138. While recording: drops what's over 600 s old, keyframes every 30 s and trims past 6 MB, records the
 // state, then the sound handles' volume changes at most every half second, and releases the sounds that stopped.
-void WorldHook4_helper_82238138(LevelScript* script)
+void LevelScript_UpdateRecording(LevelScript* script)
 {
     constexpr float kKeep = 600.0f;         // flt_82102300
     constexpr float kKeyframeEvery = 30.0f; // flt_821024E0
@@ -1430,13 +1430,13 @@ void WorldHook4_helper_82238138(LevelScript* script)
     ReplayRecording* const recording = script->replaySave->recording;
     const GameWorld* const world = script->world;
     const float elapsed = world->clock.replayTime - recording->startTime;
-    WorldHook4_helper_8252AEC0(recording, elapsed - kKeep);
+    ReplayRecording_DropChunksOlderThan(recording, elapsed - kKeep);
     if (elapsed - recording->lastKeyframeTime >= kKeyframeEvery)
-        WorldHook4_util_8252B0F0(recording, script);
+        ReplayRecording_RecordKeyframe(recording, script);
     if (recording->byteCount > kMaxBytes)
-        WorldHook4_util_8252AFD0(recording, 10);
-    WorldHook4_util_8252E198(script, 0);
-    WorldHook4_helper_821B4DD8(script);
+        ReplayRecording_DropOldestChunks(recording, 10);
+    LevelScript_RecordTransforms(script, 0);
+    LevelScript_RecordScreenBlurs(script);
 
     // The handles to release, kept until the walk is over.
     FixedPool stopped;
@@ -1460,7 +1460,7 @@ void WorldHook4_helper_82238138(LevelScript* script)
             continue;
         entry->volumeSentTime = now;
         entry->volumeChanged = 0;
-        const LevelScriptEvent46 event = {entry->id, entry->volume};
+        const LevelScriptEventCueVolume event = {entry->id, entry->volume};
         script->recorder->vf4(script, kEventVolume, &event);
     }
 
@@ -1469,11 +1469,11 @@ void WorldHook4_helper_82238138(LevelScript* script)
     if (stopped.arena.first.start && stopped.arena.first.start < stopped.arena.first.cur)
     {
         cursor.element = stopped.arena.first.start - stopped.elementSize;
-        slot = reinterpret_cast<ScriptHandle* const*>(Common_util_822EDC18(&stopped, &cursor));
+        slot = reinterpret_cast<ScriptHandle* const*>(FixedPool_NextUsedBlock(&stopped, &cursor));
     }
-    for (; slot; slot = reinterpret_cast<ScriptHandle* const*>(Common_util_822EDC18(&stopped, &cursor)))
+    for (; slot; slot = reinterpret_cast<ScriptHandle* const*>(FixedPool_NextUsedBlock(&stopped, &cursor)))
         ScriptHandles_Remove(&script->handles, *slot);
-    Common_util_822732D8(&stopped.arena);
+    ChunkedArena_Free(&stopped.arena);
 
     for (int i = 0; i < 2; ++i)
     {
@@ -1481,10 +1481,10 @@ void WorldHook4_helper_82238138(LevelScript* script)
         if (level && level->keepsHandles && !level->isReplay)
             level->recordsEffectsAndDecals[i] = 1;
     }
-    WorldHook4_util_82530A30(script, 0);
-    WorldHook4_util_8252FE70(script, 0);
-    WorldHook4_util_82530908(script, 0);
-    WorldHook4_util_82530AF8(script, 0);
+    LevelScript_RecordIsInChallenges(script, 0);
+    LevelScript_RecordScores(script, 0);
+    LevelScript_RecordPlayerRide(script, 0);
+    LevelScript_RecordIsInCutscene(script, 0);
 }
 
 namespace
@@ -1498,7 +1498,7 @@ void ForEachAssetId(const Array* ids, F&& f)
 }
 
 // The level's handle for an effect: the effect's id and where it hangs in the model; events 63 and 64.
-struct LevelScriptEvent63
+struct LevelScriptEventModelEffect
 {
     uint32_t id;
     int32_t path[3];
@@ -1507,7 +1507,7 @@ struct LevelScriptEvent63
 };
 
 // What a record of a sound's slider holds; event 44.
-struct LevelScriptEvent44
+struct LevelScriptEventSliderName
 {
     uint32_t id;
     char name[0x40];
@@ -1515,7 +1515,7 @@ struct LevelScriptEvent44
 };
 
 // Event 81, for pools 13, 19 and 21: the handle's id, its target's effect type and the values it was made with.
-struct LevelScriptEvent81
+struct LevelScriptEventEffectCreated
 {
     uint32_t id;
     uint32_t type;
@@ -1524,7 +1524,7 @@ struct LevelScriptEvent81
 };
 
 // Event 112: the multiplayer game's players and sides.
-struct LevelScriptEvent112
+struct LevelScriptEventGamePlayers
 {
     uint8_t game;   // set while the level has a multiplayer game
     uint8_t online; // g_isOnline
@@ -1547,11 +1547,11 @@ struct LevelScriptEvent112
         char16_t name[128];
     } sides[2]; // 0x1C8
 };
-static_assert(sizeof(LevelScriptEvent112) == 976);
+static_assert(sizeof(LevelScriptEventGamePlayers) == 976);
 } // namespace
 
 // 0x825FFD50. The animation's time, or without one animStateTimeLeft taken from 2..0 to 0..1 in states 1 and 3 to 9.
-float vehicleBlockWing_util(const VehicleBlock* block)
+float vehicleBlock_GetAnimTime(const VehicleBlock* block)
 {
     if (block->animation)
         return AnimPlayhead_GetTime_thisadj(&block->animation->clip);
@@ -1562,7 +1562,7 @@ float vehicleBlockWing_util(const VehicleBlock* block)
 }
 
 // 0x82527348. Fills path with the attachment indices from the instance down to the attachment, depth at most.
-bool SlaveNetParty_util_82527348(ModelInstance* instance, const ModelInstanceAttachment* attachment, int32_t* path,
+bool ModelInstance_FindAttachmentPath(ModelInstance* instance, const ModelInstanceAttachment* attachment, int32_t* path,
                                  int32_t depth)
 {
     if (depth <= 0 || !instance || !attachment)
@@ -1570,7 +1570,7 @@ bool SlaveNetParty_util_82527348(ModelInstance* instance, const ModelInstanceAtt
     for (int32_t i = 0; i < instance->attachmentCount; ++i)
     {
         ModelInstanceAttachment* const entry = &instance->attachments[i];
-        if (attachment == entry || SlaveNetParty_util_82527348(entry->instance, attachment, path + 1, depth - 1))
+        if (attachment == entry || ModelInstance_FindAttachmentPath(entry->instance, attachment, path + 1, depth - 1))
         {
             *path = i;
             return true;
@@ -1581,7 +1581,7 @@ bool SlaveNetParty_util_82527348(ModelInstance* instance, const ModelInstanceAtt
 
 // 0x8252F538. Records the effects of the instance and its attachments' instances, adding handles for new ones;
 // event 63 with isEntity set, else 64, then 66 or 67 by the effect's isActive.
-void SlaveNetParty_util_8252F538(LevelScript* script, ModelInstance* root, uint32_t id, bool isEntity,
+void LevelScript_RecordModelEffects(LevelScript* script, ModelInstance* root, uint32_t id, bool isEntity,
                                  ModelInstance* instance, ModelInstanceAttachment* attachment)
 {
     constexpr int32_t kEffectPool = 10;
@@ -1598,7 +1598,7 @@ void SlaveNetParty_util_8252F538(LevelScript* script, ModelInstance* root, uint3
         if (!entry)
         {
             int32_t path[kPathDepth] = {-1, -1, -1};
-            const bool found = SlaveNetParty_util_82527348(root, attachment, path, kPathDepth);
+            const bool found = ModelInstance_FindAttachmentPath(root, attachment, path, kPathDepth);
             if (attachment && !found)
                 continue;
             entry = ScriptHandles_Add(&script->handles, effect, 0, kEffectPool);
@@ -1608,7 +1608,7 @@ void SlaveNetParty_util_8252F538(LevelScript* script, ModelInstance* root, uint3
             entry->kind10.spacedParamCount = 0;
             std::memcpy(entry->kind10.attachmentPath, path, sizeof(path));
         }
-        LevelScriptEvent63 event{};
+        LevelScriptEventModelEffect event{};
         event.id = id;
         std::memcpy(event.path, entry->kind10.attachmentPath, sizeof(event.path));
         event.index = i;
@@ -1620,7 +1620,7 @@ void SlaveNetParty_util_8252F538(LevelScript* script, ModelInstance* root, uint3
     for (int32_t i = 0; i < instance->attachmentCount; ++i)
     {
         ModelInstanceAttachment* const child = &instance->attachments[i];
-        SlaveNetParty_util_8252F538(script, root, id, isEntity, child->instance, child);
+        LevelScript_RecordModelEffects(script, root, id, isEntity, child->instance, child);
     }
 }
 
@@ -1658,7 +1658,7 @@ void LevelScript_AddEffect(Effect* effect, const AssetId* id, const void* params
 
 // 0x8252F100. Records a vehicle block's state: events 30, 28 and 36, its effects, its bones' handles (73) and the
 // model values its model asset marks (34).
-void vehicleBlock_util_8252F100(LevelScript* script, ScriptHandle* entry)
+void LevelScript_RecordVehicleBlock(LevelScript* script, ScriptHandle* entry)
 {
     constexpr int kModelValueBitsSlot = 11; // chunk 27: a count, then a bit per value from byte 4
     constexpr int32_t kModelValues = 64;
@@ -1670,10 +1670,10 @@ void vehicleBlock_util_8252F100(LevelScript* script, ScriptHandle* entry)
     recording->vf4(script, 30, event30);
     ModelInstance* const instance = block->model;
     if (instance)
-        SlaveNetParty_util_8252F538(script, instance, id, false, instance, nullptr);
+        LevelScript_RecordModelEffects(script, instance, id, false, instance, nullptr);
     if (block->model)
     {
-        const int32_t bones = Common_util_82210708(reinterpret_cast<void**>(block->model));
+        const int32_t bones = ModelInstance_GetBoneCount(reinterpret_cast<void**>(block->model));
         for (int32_t i = 0; i < bones; ++i)
         {
             void* const key = reinterpret_cast<void*>(static_cast<uintptr_t>((id << 8) + i));
@@ -1703,8 +1703,8 @@ void vehicleBlock_util_8252F100(LevelScript* script, ScriptHandle* entry)
         float one;
         uint32_t stopped;
         uint32_t one2;
-    } event36{id, block->animState, vehicleBlockWing_util(block), 1.0f,
-              block->animation && XuiAssetProtocol_GetTotalSize_thunk(&block->animation->clip) == 0 ? 1u : 0u, 1};
+    } event36{id, block->animState, vehicleBlock_GetAnimTime(block), 1.0f,
+              block->animation && AnimClip_GetWrapMode(&block->animation->clip) == 0 ? 1u : 0u, 1};
     recording->vf4(script, 36, &event36);
 
     for (int32_t j = 0; j < kModelValues; ++j)
@@ -1731,7 +1731,7 @@ void vehicleBlock_util_8252F100(LevelScript* script, ScriptHandle* entry)
 
 // 0x8252E0F8. Records the entity handle's recordedColour with event 17 while the script records. The Xbox reads
 // recorder through the script given, even when it's null.
-void vehicleBlockStickyBall_util_8252E0F8(LevelScript* script, ScriptHandle* entry)
+void LevelScript_RecordObjectTint(LevelScript* script, ScriptHandle* entry)
 {
     const LevelScript* const current = script ? script : Level_CurrentScript();
     if (!current || !current->isRecording)
@@ -1744,7 +1744,7 @@ void vehicleBlockStickyBall_util_8252E0F8(LevelScript* script, ScriptHandle* ent
 }
 
 // 0x8252EE30. Keeps the non-zero ids of the ten in backgroundModelIds, then records all with event 110 once none is 0.
-void ScriptCommand_util_helper_8252EE30(LevelScript* script, const uint32_t* ids)
+void LevelScript_NoteDigitModels(LevelScript* script, const uint32_t* ids)
 {
     constexpr int32_t kEvent = 110;
     constexpr int kCount = 10;
@@ -1782,7 +1782,7 @@ void NoteAssetId(LevelScript* script, Array** ids, const AssetId* id, int32_t ev
 } // namespace
 
 // 0x8252EBE0
-void ScriptCommand_World_helper_8252EBE0(LevelScript* script, const AssetId* id)
+void LevelScript_NoteBundle(LevelScript* script, const AssetId* id)
 {
     if (!script)
         script = Level_CurrentScript();
@@ -1792,7 +1792,7 @@ void ScriptCommand_World_helper_8252EBE0(LevelScript* script, const AssetId* id)
 }
 
 // 0x8252ED08
-void ScriptCommand_World_helper_8252ED08(LevelScript* script, const AssetId* id)
+void LevelScript_NoteStreamBundle(LevelScript* script, const AssetId* id)
 {
     if (!script)
         script = Level_CurrentScript();
@@ -1803,7 +1803,7 @@ void ScriptCommand_World_helper_8252ED08(LevelScript* script, const AssetId* id)
 
 // 0x8252F050. For the first player, records event 111 when the score scene's shown state changes and keeps it in
 // scoreSceneIsShown.
-void WorldHook4_util_helper_8252F050(Profile* player, bool show)
+void LevelScript_RecordScoreSceneShown(Profile* player, bool show)
 {
     constexpr int32_t kEvent = 111;
     LevelScript* const script = Level_CurrentScript();
@@ -1824,7 +1824,7 @@ void WorldHook4_util_helper_8252F050(Profile* player, bool show)
 }
 
 // 0x8252DFE8. Records the state of the world's 0x7FC objects that have handles.
-void WorldHook4_util_helper_8252DFE8(LevelScript* script)
+void LevelScript_RecordEntities(LevelScript* script)
 {
     GameWorld* const world = script->world;
     for (WorldObjectEntry* it = InlineArray_Begin<WorldObjectEntry>(world->objects);
@@ -1833,8 +1833,8 @@ void WorldHook4_util_helper_8252DFE8(LevelScript* script)
         if (ScriptHandle* const entry = ScriptHandles_Find(&script->handles, it->object, 0))
         {
             ScriptHandleKind_RecordKeyframe(entry->kindId, script, entry, 1);
-            SlaveNetParty_util(script, entry, true);
-            SlaveNetParty_util_82530308(script, entry, true);
+            LevelScript_SendScale(script, entry, true);
+            LevelScript_SendColour(script, entry, true);
         }
         ScriptHandle* const entry = ScriptHandles_Find(&script->handles, it->object, 0);
         if (!entry)
@@ -1846,13 +1846,13 @@ void WorldHook4_util_helper_8252DFE8(LevelScript* script)
             script->recorder->vf4(script, kLevelScriptEvent87, event);
         }
         if (entry->entityRecord.hasRecordedColour)
-            vehicleBlockStickyBall_util_8252E0F8(script, entry);
+            LevelScript_RecordObjectTint(script, entry);
     }
 }
 
 // 0x8252EF98. Records a water layer change with event 48; a null script means Level_CurrentScript's. The Xbox
 // leaves the entry bytes as the stack held them.
-void Common_util_helper_8252EF98(LevelScript* script, int32_t index, int32_t layer, float value, float value2,
+void LevelScript_RecordWaterLayer(LevelScript* script, int32_t index, int32_t layer, float value, float value2,
                                  int32_t mode)
 {
     constexpr int32_t kEvent = 48;
@@ -1878,7 +1878,7 @@ void Common_util_helper_8252EF98(LevelScript* script, int32_t index, int32_t lay
 }
 
 // 0x8252DD70. Records the water's sheets entries (event 47) and each entry's body's two layers (event 48).
-void WorldHook4_util_helper_8252DD70(LevelScript* script)
+void LevelScript_RecordWater(LevelScript* script)
 {
     constexpr size_t kEntrySize = 0x11C;
     constexpr size_t kEntryOffset = 0x150;
@@ -1901,7 +1901,7 @@ void WorldHook4_util_helper_8252DD70(LevelScript* script)
         script->recorder->vf4(script, 47, &event);
         for (int32_t layer = 0; layer < 2; ++layer)
         {
-            const int32_t slot = FnTable821007C8_util_823853C0(water, i);
+            const int32_t slot = LevelWater_FindBodyForSheet(water, i);
             if (slot < 0)
                 continue;
             const LevelWaterBody* const body = water->bodies[slot];
@@ -1981,46 +1981,46 @@ bool PlaybackOwnsEffect(Effect* effect)
     LevelScript* const script = Level_CurrentScript();
     if (!script || !script->isReplay || script->isChangingEffect)
         return false;
-    const ReplayObject* const object = FnTable821007C8_util_82519A50(script, effect);
+    const ReplayObject* const object = ReplayObjects_FindByKey(script, effect);
     return object && kScriptHandleKinds[object->kind].countsAs[kEffectPool] && !object->isShown;
 }
 } // namespace
 
 // 0x821DDA98. Records event 66 for the effect when its isActive is clear.
-void Common_shared(Effect* effect)
+void Effect_RecordActivate(Effect* effect)
 {
     RecordEffectFlag(effect, 66, false);
 }
 
 // 0x821DDB40. Sets the effect's isActive, recording event 66 first.
-void Common_util_821DDB40(Effect* effect)
+void Effect_Activate(Effect* effect)
 {
     if (PlaybackOwnsEffect(effect))
         return;
-    Common_shared(effect);
+    Effect_RecordActivate(effect);
     if (effect)
         effect->isActive = 1;
 }
 
 // 0x821DA818. Records event 67 for the effect when its isActive is set.
-void vehicleBlockEnergyShield_util_821DA818(Effect* effect)
+void Effect_RecordDeactivate(Effect* effect)
 {
     RecordEffectFlag(effect, 67, true);
 }
 
 // 0x821DA768. Clears the effect's isActive, recording event 67 first.
-void Common_util_821DA768(Effect* effect)
+void Effect_Deactivate(Effect* effect)
 {
     if (PlaybackOwnsEffect(effect))
         return;
-    vehicleBlockEnergyShield_util_821DA818(effect);
+    Effect_RecordDeactivate(effect);
     if (effect)
         effect->isActive = 0;
 }
 
 // 0x8221BA90. Records the parameter's change with event 68 to 71; parameters 2, 3 and 9 to 11 at most every half
 // time unit, with the first three seen tracked.
-void Common_util_8221BA90(EffectInstance* target, int32_t param, uintptr_t value, int32_t size)
+void EffectInstance_RecordParameter(EffectInstance* target, int32_t param, uintptr_t value, int32_t size)
 {
     constexpr int32_t kMaxSpaced = 3;
     constexpr float kSpacing = 0.5f; // flt_82000B88
@@ -2088,7 +2088,7 @@ void Common_util_8221BA90(EffectInstance* target, int32_t param, uintptr_t value
 }
 
 // 0x82530CE0. Records a type 10 pool 13 target's points, position and floats with event 84.
-void WorldHook4_util_82530CE0(LevelScript* script, ScriptHandle* entry)
+void LevelScript_RecordRegionWalls(LevelScript* script, ScriptHandle* entry)
 {
     const auto* const target = static_cast<const RegionWalls*>(entry->key);
     // The Xbox leaves the gap and the points past the count unset, and copies count points unchecked.
@@ -2113,20 +2113,20 @@ void WorldHook4_util_82530CE0(LevelScript* script, ScriptHandle* entry)
 }
 
 // 0x8252CEB0. Records pool 13's handles (event 81, then 84 or 114 by their target's type) and pool 19's (81).
-void WorldHook4_util_helper_8252CEB0(LevelScript* script)
+void LevelScript_RecordWorldEffects(LevelScript* script)
 {
     ScriptHandleCursor cursor;
     for (ScriptHandle* entry = ScriptHandles_IterFirstOfType(&script->handles, &cursor, 13); entry;
          entry = ScriptHandles_IterNextOfType(&script->handles, &cursor))
     {
-        LevelScriptEvent81 event{};
+        LevelScriptEventEffectCreated event{};
         event.id = entry->id;
         event.type = entry->named.effectType;
         std::memcpy(event.values, entry->named.packedValues, sizeof(event.values));
         script->recorder->vf4(script, 81, &event);
         const auto* const target = static_cast<const WorldObject*>(entry->key);
         if (target->bucket == 10)
-            WorldHook4_util_82530CE0(script, entry);
+            LevelScript_RecordRegionWalls(script, entry);
         if (target->bucket == 24)
         {
             const struct
@@ -2141,7 +2141,7 @@ void WorldHook4_util_helper_8252CEB0(LevelScript* script)
     for (ScriptHandle* entry = ScriptHandles_IterFirstOfType(&script->handles, &cursor, 19); entry;
          entry = ScriptHandles_IterNextOfType(&script->handles, &cursor))
     {
-        LevelScriptEvent81 event{};
+        LevelScriptEventEffectCreated event{};
         event.id = entry->id;
         event.type = entry->kind19.effectType;
         std::memcpy(event.values, entry->kind19.packedValues, sizeof(event.values));
@@ -2150,7 +2150,7 @@ void WorldHook4_util_helper_8252CEB0(LevelScript* script)
 }
 
 // 0x8252FAA0
-void entityAvatarProjectileWeldarsBreath_util_8252FAA0(LevelScript* script, uint8_t* record,
+void LevelScript_PackEffectValues(LevelScript* script, uint8_t* record,
                                                        const FxRecordValues& values)
 {
     constexpr Vec4 kUnset{-1.0f, -1.0f, -1.0f, -1.0f}; // unk_821007B0
@@ -2183,7 +2183,7 @@ void entityAvatarProjectileWeldarsBreath_util_8252FAA0(LevelScript* script, uint
 
 // 0x82529270. Effect type 16 gets a pool 19 handle, 30 a pool 21 one that sends its values at most every target's
 // secondFade seconds, the rest pool 13.
-void entityStateDisableGadgets_util_82529270(LevelScript* script, WorldObject* effect, const FxRecordValues& values)
+void LevelScript_AddWorldEffect(LevelScript* script, WorldObject* effect, const FxRecordValues& values)
 {
     constexpr int32_t kKeyedType = 16;
     constexpr int32_t kValuesType = 30;
@@ -2198,14 +2198,14 @@ void entityStateDisableGadgets_util_82529270(LevelScript* script, WorldObject* e
     if (type == kKeyedType)
     {
         entry = ScriptHandles_Add(&script->handles, effect, 0, 19);
-        entityAvatarProjectileWeldarsBreath_util_8252FAA0(script, entry->kind19.packedValues, values);
+        LevelScript_PackEffectValues(script, entry->kind19.packedValues, values);
         entry->kind19.effectType = type;
         packed = entry->kind19.packedValues;
     }
     else
     {
         entry = ScriptHandles_Add(&script->handles, effect, 0, type == kValuesType ? 21 : 13);
-        entityAvatarProjectileWeldarsBreath_util_8252FAA0(script, entry->named.packedValues, values);
+        LevelScript_PackEffectValues(script, entry->named.packedValues, values);
         entry->named.effectType = type;
         packed = entry->named.packedValues;
         if (type == kValuesType)
@@ -2217,7 +2217,7 @@ void entityStateDisableGadgets_util_82529270(LevelScript* script, WorldObject* e
     }
     if (!script->isRecording)
         return;
-    LevelScriptEvent81 event{};
+    LevelScriptEventEffectCreated event{};
     event.id = entry->id;
     event.type = static_cast<uint32_t>(type);
     std::memcpy(event.values, packed, sizeof(event.values));
@@ -2225,7 +2225,7 @@ void entityStateDisableGadgets_util_82529270(LevelScript* script, WorldObject* e
 }
 
 // 0x8252D010. Records each playing sound handle's cue, sliders and volume, and releases those that stopped.
-void WorldHook4_util_helper_8252D010(LevelScript* script)
+void LevelScript_RecordSounds(LevelScript* script)
 {
     constexpr int32_t kSoundPool = 12;
     constexpr float kNoVectorBound = 0.1f; // flt_820FF3BC
@@ -2247,13 +2247,13 @@ void WorldHook4_util_helper_8252D010(LevelScript* script)
                 *slot = entry;
             continue;
         }
-        WorldHook4_util_8252D370(script, &entry->cue, given(entry->cuePosition) ? &entry->cuePosition : nullptr,
+        LevelScript_SendCueStarted(script, &entry->cue, given(entry->cuePosition) ? &entry->cuePosition : nullptr,
                                  given(entry->cueDirection) ? &entry->cueDirection : nullptr, entry->workspace,
                                  static_cast<int32_t>(entry->id), static_cast<int32_t>(entry->parentHandleId),
                                  entry->startVolume, entry->parent);
         for (int32_t i = 0; i < entry->sliderCount; ++i)
         {
-            LevelScriptEvent44 name{};
+            LevelScriptEventSliderName name{};
             name.id = entry->id;
             name.index = i;
             strncpy_s(name.name, sizeof(name.name), entry->sliderNames[i], sizeof(name.name) - 1);
@@ -2269,7 +2269,7 @@ void WorldHook4_util_helper_8252D010(LevelScript* script)
         }
         if (entry->volumeWasSet)
         {
-            const LevelScriptEvent46 event = {entry->id, entry->volume};
+            const LevelScriptEventCueVolume event = {entry->id, entry->volume};
             script->recorder->vf4(script, 46, &event);
         }
     }
@@ -2279,15 +2279,15 @@ void WorldHook4_util_helper_8252D010(LevelScript* script)
     if (stopped.arena.first.start && stopped.arena.first.start < stopped.arena.first.cur)
     {
         cursor.element = stopped.arena.first.start - stopped.elementSize;
-        slot = reinterpret_cast<ScriptHandle* const*>(Common_util_822EDC18(&stopped, &cursor));
+        slot = reinterpret_cast<ScriptHandle* const*>(FixedPool_NextUsedBlock(&stopped, &cursor));
     }
-    for (; slot; slot = reinterpret_cast<ScriptHandle* const*>(Common_util_822EDC18(&stopped, &cursor)))
+    for (; slot; slot = reinterpret_cast<ScriptHandle* const*>(FixedPool_NextUsedBlock(&stopped, &cursor)))
         ScriptHandles_Remove(&script->handles, *slot);
-    Common_util_822732D8(&stopped.arena);
+    ChunkedArena_Free(&stopped.arena);
 }
 
 // 0x8252F8A8. Records a pool 15 handle with event 105.
-void WorldHook4_util_8252F8A8(LevelScript* script, ScriptHandle* entry)
+void LevelScript_RecordSpawnObject(LevelScript* script, ScriptHandle* entry)
 {
     // The Xbox leaves the gaps unset.
     struct
@@ -2312,12 +2312,12 @@ void WorldHook4_util_8252F8A8(LevelScript* script, ScriptHandle* entry)
 }
 
 // 0x82274C60. Records the multiplayer game's players and sides with event 112, then the scores.
-void WorldHook4_util_helper_82274C60(LevelScript* script)
+void LevelScript_RecordGamePlayers(LevelScript* script)
 {
     constexpr uint32_t kPlayers = 8;
     constexpr uint32_t kSides = 2;
     const WorldLevel* const level = script->world->level;
-    LevelScriptEvent112 event{};
+    LevelScriptEventGamePlayers event{};
     event.online = g_isOnline;
     event.teamGame = Multiplayer_IsTeamGame();
     event.game = level->gameId != 0;
@@ -2330,7 +2330,7 @@ void WorldHook4_util_helper_82274C60(LevelScript* script)
         int32_t score = 0;
         int32_t unk = 0;
         uint32_t rank = 0;
-        WorldHook4_shared_824FE7C8(level, static_cast<int32_t>(i), &player.valid, &local, &key, &score, &unk, &rank,
+        LevelGame_GetPlayerInfo(level, static_cast<int32_t>(i), &player.valid, &local, &key, &score, &unk, &rank,
                                    &player.side, &player.unk0C, player.name, 16, &player.xuid);
         player.id = -1;
         if (player.valid && key)
@@ -2347,15 +2347,15 @@ void WorldHook4_util_helper_82274C60(LevelScript* script)
     {
         int32_t score = 0;
         int32_t unk = 0;
-        WorldHook4_shared_824FEB30(level, static_cast<int32_t>(i), &score, &unk, &event.sides[i].colour,
+        LevelGame_GetSideInfo(level, static_cast<int32_t>(i), &score, &unk, &event.sides[i].colour,
                                    event.sides[i].name, 128);
     }
     script->recorder->vf4(script, 112, &event);
-    WorldHook4_util_8252FE70(script, 1);
+    LevelScript_RecordScores(script, 1);
 }
 
 // 0x8252D7D0. Records the script's scoreTimeAward with event 93. The Xbox leaves the second word unset.
-void WorldHook4_util_8252D7D0(LevelScript* script)
+void LevelScript_RecordScoreTimeAward(LevelScript* script)
 {
     const auto& block = script->scoreTimeAward;
     const struct
@@ -2383,7 +2383,7 @@ void WorldHook4_util_8252D7D0(LevelScript* script)
 
 // 0x8252FC80. Records the asset ids the script noted: the multiplayer frontend bundles online, then notedBundles's
 // (event 77), notedStreamBundles's (78) and notedAssets's (76).
-void UsesStr_aid_bundle_banjox_ui_frontend_multiplaye(LevelScript* script)
+void LevelScript_RecordNotedAssets(LevelScript* script)
 {
     ReplayRecordingBase* const recording = script->recorder;
     if (g_isOnline)
@@ -2399,14 +2399,14 @@ void UsesStr_aid_bundle_banjox_ui_frontend_multiplaye(LevelScript* script)
 }
 
 // 0x82528188. Records the whole state of the level into the recording recorder points at.
-void WorldHook4_util_helper_82528188(LevelScript* script)
+void LevelScript_RecordLevelState(LevelScript* script)
 {
     constexpr int32_t kBlockPool = 1;
     constexpr int32_t kEffectPool = 10;
     constexpr int32_t kPool15 = 15;
     GameWorld* const world = script->world;
     script->replaySave->level = world->assetId;
-    UsesStr_aid_bundle_banjox_ui_frontend_multiplaye(script);
+    LevelScript_RecordNotedAssets(script);
 
     bool all = true;
     for (const uint32_t value : script->backgroundModelIds)
@@ -2453,18 +2453,18 @@ void WorldHook4_util_helper_82528188(LevelScript* script)
     ScriptHandleCursor cursor;
     for (ScriptHandle* entry = ScriptHandles_IterFirstOfType(&script->handles, &cursor, kBlockPool); entry;
          entry = ScriptHandles_IterNextOfType(&script->handles, &cursor))
-        vehicleBlock_util_8252F100(script, entry);
-    WorldHook4_util_helper_8252DFE8(script);
-    WorldHook4_util_helper_8252DD70(script);
-    WorldHook4_util_8252E198(script, 1);
+        LevelScript_RecordVehicleBlock(script, entry);
+    LevelScript_RecordEntities(script);
+    LevelScript_RecordWater(script);
+    LevelScript_RecordTransforms(script, 1);
     for (ScriptHandle* entry = ScriptHandles_IterFirstOfType(&script->handles, &cursor, kEffectPool); entry;
          entry = ScriptHandles_IterNextOfType(&script->handles, &cursor))
         LevelScript_OnHandleAdded(script, entry);
-    WorldHook4_util_helper_8252CEB0(script);
-    WorldHook4_util_helper_8252D010(script);
+    LevelScript_RecordWorldEffects(script);
+    LevelScript_RecordSounds(script);
     for (ScriptHandle* entry = ScriptHandles_IterFirstOfType(&script->handles, &cursor, kPool15); entry;
          entry = ScriptHandles_IterNextOfType(&script->handles, &cursor))
-        WorldHook4_util_8252F8A8(script, entry);
+        LevelScript_RecordSpawnObject(script, entry);
 
     const WorldEnvironment* const environment = script->world->environment;
     for (int32_t i = 0; i < environment->lightCount; ++i)
@@ -2472,14 +2472,14 @@ void WorldHook4_util_helper_82528188(LevelScript* script)
         const int32_t event[2] = {environment->lights[i].lightId, environment->lights[i].isOn};
         script->recorder->vf4(script, 49, event);
     }
-    WorldHook4_util_helper_82274C60(script);
+    LevelScript_RecordGamePlayers(script);
     if (script->scoreTimeAward.isShown)
-        WorldHook4_util_8252D7D0(script);
-    WorldHook4_util_82530908(script, 1);
+        LevelScript_RecordScoreTimeAward(script);
+    LevelScript_RecordPlayerRide(script, 1);
     const uint32_t camera = script->cameraHandle->id;
     script->recorder->vf4(script, 57, &camera);
-    WorldHook4_util_82530A30(script, 1);
-    WorldHook4_util_82530AF8(script, 1);
+    LevelScript_RecordIsInChallenges(script, 1);
+    LevelScript_RecordIsInCutscene(script, 1);
     uint8_t unused[8] = {}; // the Xbox hands an unset buffer
     script->recorder->vf4(script, 107, unused);
 }
@@ -2505,7 +2505,7 @@ void RecordStateWithExtra(LevelScript* script, ScriptHandle* entry, int32_t even
         uint8_t extra[Extra];
     } record;
     static_assert(sizeof(record) == sizeof(LevelScriptEntityState) + Extra);
-    SlaveNetParty_util_8252F7C8(static_cast<Entity*>(entry->key), &record.state, &entry->entityRecord);
+    LevelScriptEntityState_Fill(static_cast<Entity*>(entry->key), &record.state, &entry->entityRecord);
     record.state.id = entry->id;
     std::memcpy(record.extra, entry->spawnExtra, Extra);
     script->recorder->vf4(script, event, &record);
@@ -2522,7 +2522,7 @@ void CopyName(char (&out)[0x100], const char* name)
 } // namespace
 
 // 0x82349A98
-Matrix44* avatar_util_82349A98(Matrix44* out, const Entity_758* entry)
+Matrix44* MovingPart_GetFrameWithoutOffset(Matrix44* out, const MovingPart* entry)
 {
     *out = Matrix44_Multiply(entry->boneFrame, Matrix_Inverse(entry->offsetMatrix));
     return out;
@@ -2530,11 +2530,11 @@ Matrix44* avatar_util_82349A98(Matrix44* out, const Entity_758* entry)
 
 // 0x8252F7C8. The handle's 0x1C0 bytes from 0x70, with the entity's position, angles, scaleX, modelScale and model id
 // written over parts of them.
-void SlaveNetParty_util_8252F7C8(Entity* entity, LevelScriptEntityState* out, const void* state)
+void LevelScriptEntityState_Fill(Entity* entity, LevelScriptEntityState* out, const void* state)
 {
     std::memcpy(reinterpret_cast<uint8_t*>(out) + offsetof(LevelScriptEntityState, unk04), state, 0x1C0);
     float angles[3];
-    Common_util_82217FD0(entity, angles);
+    Entity_GetWorldAngles(entity, angles);
     Vector3_Store(out->position, entity->position);
     std::memcpy(out->angles, angles, sizeof(angles));
     const auto* const instance = reinterpret_cast<const ModelInstance*>(entity->model);
@@ -2545,53 +2545,53 @@ void SlaveNetParty_util_8252F7C8(Entity* entity, LevelScriptEntityState* out, co
 
 // 0x8252C118. Words 2 and 14: the state, with event 21.
 // 0x8252A328, DataRef_8214ABC0: word 14's vf26, a branch to it
-void Group8252C118(const void*, LevelScript* script, ScriptHandle* entry)
+void ScriptHandleKind_RecordEntityState(const void*, LevelScript* script, ScriptHandle* entry)
 {
     LevelScriptEntityState state;
-    SlaveNetParty_util_8252F7C8(static_cast<Entity*>(entry->key), &state, &entry->entityRecord);
+    LevelScriptEntityState_Fill(static_cast<Entity*>(entry->key), &state, &entry->entityRecord);
     state.id = entry->id;
     script->recorder->vf4(script, 21, &state);
 }
 
 // 0x8252CD20. Word 3's: the state, with event 24.
-void SlaveNetParty_vf54(const void*, LevelScript* script, ScriptHandle* entry)
+void ScriptHandleKind_RecordVehicleState(const void*, LevelScript* script, ScriptHandle* entry)
 {
     LevelScriptEntityState state;
-    SlaveNetParty_util_8252F7C8(static_cast<Entity*>(entry->key), &state, &entry->entityRecord);
+    LevelScriptEntityState_Fill(static_cast<Entity*>(entry->key), &state, &entry->entityRecord);
     state.id = entry->id;
     script->recorder->vf4(script, 24, &state);
 }
 
 // 0x8252A2A0. Word 7's: the state and its 0x1D8 bytes, with event 59.
-void DataRef_82004BF8(const void*, LevelScript* script, ScriptHandle* entry)
+void ScriptHandleKind_RecordBackgroundState(const void*, LevelScript* script, ScriptHandle* entry)
 {
     RecordStateWithExtra<0x1D8>(script, entry, 59);
 }
 
 // 0x82529FD8. Word 10's: the state and its 0x1E8 bytes, with event 89.
-void DataRef_8214AC30(const void*, LevelScript* script, ScriptHandle* entry)
+void ScriptHandleKind_RecordAirGateState(const void*, LevelScript* script, ScriptHandle* entry)
 {
     RecordStateWithExtra<0x1E8>(script, entry, 89);
 }
 
 // 0x8252CE30. Word 18's: the state and its 0x1C4 bytes, with event 58.
-void DataRef_8214AB50(const void*, LevelScript* script, ScriptHandle* entry)
+void ScriptHandleKind_RecordScoreboardState(const void*, LevelScript* script, ScriptHandle* entry)
 {
     RecordStateWithExtra<0x1C4>(script, entry, 58);
 }
 
 // 0x8252A190. Word 22's: the state and its 0x214 bytes, with event 91.
-void DataRef_8214AE28(const void*, LevelScript* script, ScriptHandle* entry)
+void ScriptHandleKind_RecordMrPatchState(const void*, LevelScript* script, ScriptHandle* entry)
 {
     RecordStateWithExtra<0x214>(script, entry, 91);
 }
 
 // 0x8252CB80. Word 17's: the state with its capsule's height and radius (event 23), else as word 2's; then event 50
 // for a local entity whose player isn't skipped and is in slot 0.
-void DataRef_82004B88(const void* kind, LevelScript* script, ScriptHandle* entry)
+void ScriptHandleKind_RecordActorState(const void* kind, LevelScript* script, ScriptHandle* entry)
 {
     auto* const entity = static_cast<Entity*>(entry->key);
-    const EntityAC8_6F8* const body = entity->body ? entity->body->capsule : nullptr;
+    const ActorCapsule* const body = entity->body ? entity->body->capsule : nullptr;
     if (body)
     {
         struct
@@ -2601,7 +2601,7 @@ void DataRef_82004B88(const void* kind, LevelScript* script, ScriptHandle* entry
             float radius; // 0x5C
         } event;
         static_assert(sizeof(event) == 0x1CC);
-        SlaveNetParty_util_8252F7C8(entity, &event.state, &entry->entityRecord);
+        LevelScriptEntityState_Fill(entity, &event.state, &entry->entityRecord);
         event.state.id = entry->id;
         event.height = body->height;
         event.radius = body->radius;
@@ -2609,19 +2609,19 @@ void DataRef_82004B88(const void* kind, LevelScript* script, ScriptHandle* entry
     }
     else
     {
-        Group8252C118(kind, script, entry);
+        ScriptHandleKind_RecordEntityState(kind, script, entry);
     }
     const bool local = entity->netObject ? NetObj_IsLocal(entity->netObject) : entity->isLocal != 0;
     if (!local)
         return;
     Profile* const player = entity->player;
     if (player && !player->isAI && Player_SlotFromController(player) == 0)
-        DataRef_helper_8252DF40(script, entity);
+        LevelScript_RecordFollowedEntity(script, entity);
 }
 
 // 0x8252DF40. Records the entity's handle id, or -1, with event 50; without an entity, the first of the world's
-// actors entries World_util_8239DBB8 passes with flag 0x2000.
-void DataRef_helper_8252DF40(LevelScript* script, Entity* entity)
+// actors entries Entity_PassesQueryFlags passes with flag 0x2000.
+void LevelScript_RecordFollowedEntity(LevelScript* script, Entity* entity)
 {
     if (!entity)
     {
@@ -2629,7 +2629,7 @@ void DataRef_helper_8252DF40(LevelScript* script, Entity* entity)
         for (WorldActorEntry* it = world->actors; it < world->actorsEnd; ++it)
         {
             auto* const candidate = reinterpret_cast<Entity*>(it->actor);
-            if (World_util_8239DBB8(nullptr, candidate, 0x2000))
+            if (Entity_PassesQueryFlags(nullptr, candidate, 0x2000))
             {
                 entity = candidate;
                 break;
@@ -2643,7 +2643,7 @@ void DataRef_helper_8252DF40(LevelScript* script, Entity* entity)
 
 // 0x8252F390. Records where a vehicle's block sits (event 31) when its vehicle's handle changed or when forced:
 // relative to another block with a handle when asked and the vehicle has more than one, else as stored.
-void SlaveNetParty_util_8252F390(LevelScript* script, VehicleBlock* block, bool relative, bool force)
+void LevelScript_RecordBlockPlacement(LevelScript* script, VehicleBlock* block, bool relative, bool force)
 {
     const ScriptHandle* const vehicleHandle = ScriptHandles_Find(&script->handles, block->vehicle, 0);
     ScriptHandle* const handle = ScriptHandles_Find(&script->handles, block, 0);
@@ -2669,7 +2669,7 @@ void SlaveNetParty_util_8252F390(LevelScript* script, VehicleBlock* block, bool 
             // Reads a null block and handle when no other block has a handle.
             const VehicleBlock* other = nullptr;
             const ScriptHandle* otherHandle = nullptr;
-            for (Entity_1498* it = vehicle->blocks; it < vehicle->blocksEnd; ++it)
+            for (VehicleBlockEntry* it = vehicle->blocks; it < vehicle->blocksEnd; ++it)
             {
                 if (it->block == block)
                     continue;
@@ -2689,7 +2689,7 @@ void SlaveNetParty_util_8252F390(LevelScript* script, VehicleBlock* block, bool 
 
 // 0x8252D890. Adds a pool 7 handle for the entry posed by its matrices, then records it (events 2 and 120) once the
 // path to its attachment is found. The Xbox moves the unset v76 for the position and reads a null body's name.
-void SlaveNetParty_util_helper_8252D890(LevelScript* script, Entity_758* entry, bool isAvatar)
+void LevelScript_RecordMovingPart(LevelScript* script, MovingPart* entry, bool isAvatar)
 {
     constexpr int32_t kPool = 7;
     constexpr int32_t kPathDepth = 3;
@@ -2706,7 +2706,7 @@ void SlaveNetParty_util_helper_8252D890(LevelScript* script, Entity_758* entry, 
         handle->kind5.isAdded = 1;
         handle->kind5.attachmentPath[0] = handle->kind5.attachmentPath[1] = handle->kind5.attachmentPath[2] = -1;
         Matrix44 m;
-        avatar_util_82349A98(&m, entry);
+        MovingPart_GetFrameWithoutOffset(&m, entry);
         handle->kind5.position = m.r[3];
         handle->kind5.rotation = Quat_Normalize(Quat_FromMatrix(m));
         if (entry->body)
@@ -2715,7 +2715,7 @@ void SlaveNetParty_util_helper_8252D890(LevelScript* script, Entity_758* entry, 
     if (!handle->kind5.pathWasLookedFor)
     {
         handle->kind5.pathWasLookedFor = 1;
-        handle->kind5.pathWasFound = SlaveNetParty_util_82527348(reinterpret_cast<ModelInstance*>(entry->entity->model),
+        handle->kind5.pathWasFound = ModelInstance_FindAttachmentPath(reinterpret_cast<ModelInstance*>(entry->entity->model),
                                                           attachment, handle->kind5.attachmentPath, kPathDepth);
     }
     if (attachment && !handle->kind5.pathWasFound)
@@ -2746,7 +2746,7 @@ void SlaveNetParty_util_helper_8252D890(LevelScript* script, Entity_758* entry, 
 }
 
 // 0x8252DC48. As 8252D890 for a pool 16 handle of type 4, recorded with event 3.
-void SlaveNetParty_util_helper_8252DC48(LevelScript* script, Entity_758* entry)
+void LevelScript_RecordMovingPartBone(LevelScript* script, MovingPart* entry)
 {
     constexpr int32_t kPool = 16;
     constexpr int32_t kType = 4;
@@ -2766,7 +2766,7 @@ void SlaveNetParty_util_helper_8252DC48(LevelScript* script, Entity_758* entry)
     if (!handle->kind16.pathWasLookedFor)
     {
         handle->kind16.pathWasLookedFor = 1;
-        handle->kind16.pathWasFound = SlaveNetParty_util_82527348(reinterpret_cast<ModelInstance*>(entry->entity->model),
+        handle->kind16.pathWasFound = ModelInstance_FindAttachmentPath(reinterpret_cast<ModelInstance*>(entry->entity->model),
                                                            attachment, handle->kind16.attachmentPath, kPathDepth);
     }
     if (attachment && !handle->kind16.pathWasFound)
@@ -2787,7 +2787,7 @@ void SlaveNetParty_util_helper_8252DC48(LevelScript* script, Entity_758* entry)
 
 // 0x8252C188. The entity kinds' keyframe: the kind's vf26, the entity's movingParts entries, its effects, its
 // bones' handles (event 72), its model values (86) and its playing animations (4).
-void SlaveNetParty_util_8252C188(const void* kind, LevelScript* script, ScriptHandle* entry)
+void ScriptHandleKind_RecordEntityKeyframe(const void* kind, LevelScript* script, ScriptHandle* entry)
 {
     constexpr int32_t kAvatarType = 122;
     constexpr int kModelValueBitsSlot = 11; // chunk 27: a count, then a bit per value from byte 4
@@ -2796,18 +2796,18 @@ void SlaveNetParty_util_8252C188(const void* kind, LevelScript* script, ScriptHa
     const uint32_t id = entry->id;
     ScriptHandleKind_RecordState(kind, script, entry);
     const bool avatar = entity->type == kAvatarType;
-    for (Entity_758* it = entity->movingParts; it < entity->movingPartsEnd; ++it)
+    for (MovingPart* it = entity->movingParts; it < entity->movingPartsEnd; ++it)
     {
-        SlaveNetParty_util_helper_8252D890(script, it, avatar);
+        LevelScript_RecordMovingPart(script, it, avatar);
         if (avatar)
-            SlaveNetParty_util_helper_8252DC48(script, it);
+            LevelScript_RecordMovingPartBone(script, it);
     }
 
     auto* const instance = reinterpret_cast<ModelInstance*>(entity->model);
-    SlaveNetParty_util_8252F538(script, instance, id, true, instance, nullptr);
+    LevelScript_RecordModelEffects(script, instance, id, true, instance, nullptr);
     if (instance)
     {
-        const int32_t bones = Common_util_82210708(entity->model);
+        const int32_t bones = ModelInstance_GetBoneCount(entity->model);
         for (int32_t i = 0; i < bones; ++i)
         {
             void* const key = reinterpret_cast<void*>(static_cast<uintptr_t>((id << 8) + i));
@@ -2829,7 +2829,7 @@ void SlaveNetParty_util_8252C188(const void* kind, LevelScript* script, ScriptHa
         if (!bits || j >= bits[0] || !((bits[4 + (j >> 3)] >> (j & 7)) & 1))
             continue;
         const uint8_t index = static_cast<uint8_t>(j);
-        const LevelScriptEvent86 event{id, index, Common_util_822B0D58(entity, index), 0};
+        const LevelScriptEventSetModelValue event{id, index, Entity_GetModelValue(entity, index), 0};
         script->recorder->vf4(script, kLevelScriptEvent86, &event);
     }
 
@@ -2842,15 +2842,15 @@ void SlaveNetParty_util_8252C188(const void* kind, LevelScript* script, ScriptHa
         if (!anim || !anim->assetId)
             continue;
         AnimMixParams params;
-        params.speed = entityStateDizzy_util(&anim->clip);
+        params.speed = AnimClip_GetLength(&anim->clip);
         params.blendType = 34;
         params.layerFade = 0.5f;
         params.startTime = AnimPlayhead_GetTime_thisadj(&anim->clip);
-        const int32_t state = XuiAssetProtocol_GetTotalSize_thunk(&anim->clip);
+        const int32_t state = AnimClip_GetWrapMode(&anim->clip);
         params.wrapMode = static_cast<uint32_t>(state) <= 2 ? state : 0;
         params.endMode = 65;
         params.playFade = 0.5f;
-        LevelScriptEvent4 event;
+        LevelScriptEventAnimPlayed event;
         event.id = id;
         event.slot = static_cast<int32_t>(i);
         event.anim = anim->assetId;
@@ -2861,40 +2861,40 @@ void SlaveNetParty_util_8252C188(const void* kind, LevelScript* script, ScriptHa
 
 // 0x8252CC80. Word 3's: the keyframe, the entity's damageStage (event 26), then where each of its blocks sits, the
 // first as stored and the rest relative to another.
-void SlaveNetParty_vf53(const void* kind, LevelScript* script, ScriptHandle* entry, int32_t force)
+void ScriptHandleKind_RecordVehicleKeyframe(const void* kind, LevelScript* script, ScriptHandle* entry, int32_t force)
 {
-    SlaveNetParty_util_8252C188(kind, script, entry);
+    ScriptHandleKind_RecordEntityKeyframe(kind, script, entry);
     auto* const entity = static_cast<Entity*>(entry->key);
     const uint32_t event[2] = {entry->id, entity->damageStage};
     script->recorder->vf4(script, 26, event);
     bool first = true;
-    for (Entity_1498* it = entity->blocks; it < entity->blocksEnd; ++it)
+    for (VehicleBlockEntry* it = entity->blocks; it < entity->blocksEnd; ++it)
     {
-        SlaveNetParty_util_8252F390(script, it->block, !first, static_cast<uint8_t>(force) != 0);
+        LevelScript_RecordBlockPlacement(script, it->block, !first, static_cast<uint8_t>(force) != 0);
         first = false;
     }
 }
 
-// 0x82529F18. Word 10's: the keyframe, its 0x468 (event 90), then Common_util_82529A80.
-void DataRef_8214AC2C(const void* kind, LevelScript* script, ScriptHandle* entry)
+// 0x82529F18. Word 10's: the keyframe, its 0x468 (event 90), then LevelScript_RecordVisibility.
+void ScriptHandleKind_RecordAirGateKeyframe(const void* kind, LevelScript* script, ScriptHandle* entry)
 {
-    SlaveNetParty_util_8252C188(kind, script, entry);
+    ScriptHandleKind_RecordEntityKeyframe(kind, script, entry);
     const uint32_t event[2] = {entry->id, entry->word10.gateState};
     script->recorder->vf4(script, 90, event);
-    Common_util_82529A80(static_cast<Entity*>(entry->key));
+    LevelScript_RecordVisibility(static_cast<Entity*>(entry->key));
 }
 
 // 0x8252A060. Word 22's: the keyframe, then a pool 23 handle per entry of its entity's ragdoll, with event 92.
-void DataRef_8214AE24(const void* kind, LevelScript* script, ScriptHandle* entry)
+void ScriptHandleKind_RecordMrPatchKeyframe(const void* kind, LevelScript* script, ScriptHandle* entry)
 {
     constexpr int32_t kPool = 23;
-    SlaveNetParty_util_8252C188(kind, script, entry);
-    const Entity_7B0* const list = static_cast<Entity*>(entry->key)->ragdoll;
+    ScriptHandleKind_RecordEntityKeyframe(kind, script, entry);
+    const EntityRagdoll* const list = static_cast<Entity*>(entry->key)->ragdoll;
     if (!list)
         return;
     for (uint32_t i = 0; i < list->ragdoll->entryCount; ++i)
     {
-        Entity_7B0_04_Entry* const key = &list->bodies[i];
+        RagdollBody* const key = &list->bodies[i];
         ScriptHandle* handle = ScriptHandles_Find(&script->handles, key, 0);
         if (!handle)
         {

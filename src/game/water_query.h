@@ -43,9 +43,9 @@ static_assert(sizeof(ProbeShape) == 0x2B0);
 // Filled by static initializers 0x82CEDC68 to 0x82CEEFC8, one per shape.
 extern const ProbeShape kProbeShapes[11];
 
-const ProbeShape* Common_util_8234E620(uint32_t kind); // 0x8234E620, kinds 1 to 10, else shape 0
-int32_t avatar_util_8234E6D0(uint32_t kind);           // 0x8234E6D0, the shape's face count
-float avatar_Init_helper_8234E788(uint32_t kind);      // 0x8234E788, the shape's volume
+const ProbeShape* ProbeShape_Get(uint32_t kind); // 0x8234E620, kinds 1 to 10, else shape 0
+int32_t ProbeShape_GetFaceCount(uint32_t kind);           // 0x8234E6D0, the shape's face count
+float ProbeShape_GetVolume(uint32_t kind);      // 0x8234E788, the shape's volume
 
 // What VehicleBodyProbe_vf3 reads per face of the shape, 48 bytes.
 struct ProbeFaceParams
@@ -216,7 +216,7 @@ public:
     static void operator delete(void* block);
 
     uint8_t unk04[0xC];
-    GameWorld* ownerWorld; // 0x10, the world the callbacks get; RigidBodyPhysics_822AD790 sets it
+    GameWorld* ownerWorld; // 0x10, the world the callbacks get; Entity_StartProbe sets it
     Vec4 gridMin;                // 0x20, the entries' low corner, less half a unit
     Vec4 gridMax;                // 0x30, their high corner, plus half a unit
     int32_t waterFlags;          // 0x40, the entries' together
@@ -224,14 +224,14 @@ public:
     int32_t isEnabled;           // 0x48
     int32_t unk4C;               // 0x4C
     int32_t ignoresWaterPush;    // 0x50
-    ProbeAirCallback airCallback;     // 0x54, avatar_callback until set
+    ProbeAirCallback airCallback;     // 0x54, RigidBodyProbe_DefaultGetAir until set
     ProbeWaterCallback waterCallback; // 0x58, RigidBodyProbe_DefaultGetWaterHeight until set
     float airDensity;   // 0x5C
     float waterDensity; // 0x60
     Vec4 unk70;         // 0x70
     InlineArray shapeEntries; // 0x80, RigidBodyProbeEntry entries in VehicleBodyProbe
     int32_t listenerCount;    // 0x94, the listeners count
-    RigidBodyProbeListener* listeners[16]; // 0x98, Common_util_825F75C0 adds at most 16
+    RigidBodyProbeListener* listeners[16]; // 0x98, Vehicle_AddProbeListener adds at most 16
     uint8_t unkD8[8];
     Vec4 spinScale;                 // 0xE0
     int32_t dampsSpin;              // 0xF0
@@ -270,7 +270,7 @@ public:
     int32_t nextEntryFlags;       // 0x2A4, its low byte goes into each entry's flags; bit 2 flips with each add
 };
 
-// vtable 0x82115E80, 688 bytes on the Xbox: one box entry, lifted by five spheres; avatar_util_822AD410 makes it.
+// vtable 0x82115E80, 688 bytes on the Xbox: one box entry, lifted by five spheres; Entity_MakeProbe makes it.
 class BoxBodyProbe : public RigidBodyProbe
 {
 public:
@@ -294,7 +294,7 @@ public:
     float underwaterSpinScale;    // 0x2A8, spinScale's scale when fully under water
 };
 
-// vtable 0x82115EC0, 672 bytes on the Xbox: one sphere entry; avatar_util_822AD410 makes it.
+// vtable 0x82115EC0, 672 bytes on the Xbox: one sphere entry; Entity_MakeProbe makes it.
 class SphereBodyProbe : public RigidBodyProbe
 {
 public:
@@ -318,31 +318,31 @@ public:
 };
 
 // These add an angular impulse entry to list 3, or a linear one to list which; 0 when there's no room.
-int32_t VehicleFlightListener_util_8234C4F8(RigidBodyProbe* probe, int32_t id, const Vec4* impulse);            // 0x8234C4F8
-int32_t VehicleFlightListener_util(RigidBodyProbe* probe, uint32_t which, int32_t id, const Vec4* impulse);   // 0x8234C430
+int32_t RigidBodyProbe_AddAngularImpulse(RigidBodyProbe* probe, int32_t id, const Vec4* impulse);            // 0x8234C4F8
+int32_t RigidBodyProbe_AddLinearImpulse(RigidBodyProbe* probe, uint32_t which, int32_t id, const Vec4* impulse);   // 0x8234C430
 // Adds an impulse entry at point to list; 0 when there's no room.
-int32_t SphereBodyProbe_util(InlineArray* list, int32_t id, const Vec4* point, const Vec4* impulse,
+int32_t ProbeImpulse_AddToList(InlineArray* list, int32_t id, const Vec4* point, const Vec4* impulse,
                            uint32_t flags); // 0x8234BE68
 
 // The vf1 steps over a probe's RigidBodyProbeEntry list: where its points sit in the water, the lift on them, the
 // faces the water drags on and the drag.
-void SphereBodyProbe_util_8234C258(RigidBodyProbe* probe, RigidBodyProbeEntry* entry, const Matrix44* transform,
+void RigidBodyProbe_QueryEntryWater(RigidBodyProbe* probe, RigidBodyProbeEntry* entry, const Matrix44* transform,
                                  void* body); // 0x8234C258
-void BoxBodyProbe_util_8234B730(RigidBodyProbe* probe, const Matrix44* transform, InlineArray* entries, void* body,
+void RigidBodyProbe_MeasureUnderwater(RigidBodyProbe* probe, const Matrix44* transform, InlineArray* entries, void* body,
                                  int32_t useEntryCentre); // 0x8234B730
-void Common_util_8234BA90(InlineArray* entries, InlineArray* out, const Vec4* gravity); // 0x8234BA90
-void BoxBodyProbe_util_helper(RigidBodyProbe* probe, void* body, const Matrix44* transform,
+void RigidBodyProbe_AddBuoyancyImpulses(InlineArray* entries, InlineArray* out, const Vec4* gravity); // 0x8234BA90
+void RigidBodyProbe_PlaceDraggedEntries(RigidBodyProbe* probe, void* body, const Matrix44* transform,
                                InlineArray* entries); // 0x8234B000
-void BoxBodyProbe_util(RigidBodyProbe* probe, void* body, const Matrix44* transform, InlineArray* entries,
+void RigidBodyProbe_CollectDragContacts(RigidBodyProbe* probe, void* body, const Matrix44* transform, InlineArray* entries,
                         InlineArray* out); // 0x8234B198
-void BoxBodyProbe_util_8234BB28(RigidBodyProbe* probe, InlineArray* in, InlineArray* out,
+void RigidBodyProbe_AddDragAndLiftImpulses(RigidBodyProbe* probe, InlineArray* in, InlineArray* out,
                                  InlineArray* out2); // 0x8234BB28
 // The sum of list 0's linear impulses into out; returns its length.
-float BoxBodyProbe_util_8234C5C0(RigidBodyProbe* probe, Vec4* out); // 0x8234C5C0
+float RigidBodyProbe_GetBuoyancy(RigidBodyProbe* probe, Vec4* out); // 0x8234C5C0
 // Scales a list's impulses.
-void Group8234C6A0(InlineArray* list, float scale); // 0x8234C6A0
+void ProbeImpulse_ScaleList(InlineArray* list, float scale); // 0x8234C6A0
 
-void avatar_callback(GameWorld* world, void* body, const Vec4* point, float unk2, float* value,
+void RigidBodyProbe_DefaultGetAir(GameWorld* world, void* body, const Vec4* point, float unk2, float* value,
                      Vec4* out); // 0x8234C800
 void RigidBodyProbe_DefaultGetWaterHeight(GameWorld* world, void* body, const Vec4* point, float* height,
                                          float* density, Vec4* plane, Vec4* push); // 0x8234C890

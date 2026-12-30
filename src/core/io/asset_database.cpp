@@ -48,7 +48,7 @@ bool IsCurrentVersion(AssetId id, float version)
 void FreeResult(IoResult* result)
 {
     if (result)
-        IoResult_Free_82294618(result);
+        IoResult_Delete(result);
 }
 } // namespace
 
@@ -56,7 +56,7 @@ uint32_t AssetDatabase_FileStatus(const char* path)
 {
     const uint32_t attributes = GetFileAttributesA(path);
     if (attributes == 0xFFFFFFFF)
-        return j_GetLastError();
+        return XGetLastError();
     return attributes & kFileAttributeDirectory ? kErrorDirectory : 0;
 }
 

@@ -115,24 +115,24 @@ struct XuiClassList
     void* object;            // 0x04, its XUI object
     Array* listItems;        // 0x08, its items
     int32_t blocksInput;     // 0x0C, set to take messages 2008 and 2011 and drop presses
-    int32_t isInserting;     // 0x10, set while Common_util_823B2130 inserts its items
+    int32_t isInserting;     // 0x10, set while XuiClassList_InsertItemsAtTop inserts its items
     int32_t passesTriggers;  // 0x14, 1; while clear it takes keys 0x5806 and 0x5807
-    int32_t isMovingCurrent; // 0x18, set while Common_util_823B2178 moves the current item
+    int32_t isMovingCurrent; // 0x18, set while XuiClassList_MoveToEnabledItem moves the current item
 };
 
-int32_t XuiClassList_vf1_helper(XuiClassList* list, const int32_t* data, int32_t* handled); // 0x821EED78
+int32_t XuiClassList_OnSelectionChanged(XuiClassList* list, const int32_t* data, int32_t* handled); // 0x821EED78
 int32_t XuiClassList_UpdateItemImages(XuiClassList* list, XuiMessage* message); // 0x823B1EC8
 int32_t XuiClassList_InsertItems(XuiClassList* list, const int32_t* data);      // 0x823B2390
 int32_t XuiClassList_DeleteItems(XuiClassList* list, const int32_t* data);      // 0x823B2450
-int32_t XuiClassList_vf1_helper_823B2580(XuiClassList* list, const int32_t* data,
+int32_t XuiClassList_OnSetCurrentItem(XuiClassList* list, const int32_t* data,
                                           int32_t* handled);                                // 0x823B2580
 // The current item, while its control is valid and shown; else nullptr.
-GameListItem* Class82156DB0_util_823B2038(XuiClassList* list); // 0x823B2038
+GameListItem* XuiClassList_GetShownCurrentItem(XuiClassList* list); // 0x823B2038
 // Makes the nearest enabled item current from data[0] toward data[1]; whether there was one.
-int32_t Common_util_823B2178(XuiClassList* list, const int32_t* data); // 0x823B2178
+int32_t XuiClassList_MoveToEnabledItem(XuiClassList* list, const int32_t* data); // 0x823B2178
 
 // Gives every item its index and clears the rest of it.
-void GaragePartsDisplay_util_helper_823B20A8(XuiClassList* list); // 0x823B20A8
+void XuiClassList_ResetItems(XuiClassList* list); // 0x823B20A8
 
 // Copies the text into the item's column, as wcscpy_s does, and notes its length.
 void ListItem_SetText(GameListItem* item, int32_t column, const char16_t* text); // 0x823B2798
@@ -145,30 +145,30 @@ void ListItem_ClearImage(void* list, GameListItem* item, int32_t column); // 0x8
 void ListItemImage_LoadFromCallback(ListItemImage* image); // 0x823B2A28
 void ListItemImage_Release(ListItemImage* image);          // 0x823B2AD8
 // Sets the item's enabled state, and its control's while it's in view.
-void Common_util_823B2730(GameListItem* item, int32_t enabled); // 0x823B2730
+void ListItem_SetEnabled(GameListItem* item, int32_t enabled); // 0x823B2730
 // Shows or hides the item control's visual's "tickIcon" or "dlcIcon".
 void ListItem_ShowTickIcon(void* const* control, bool show); // 0x8256F908
 void ListItem_ShowDlcIcon(void* const* control, bool show);  // 0x8256F968
 // Tints the item control's "new_bg" and "new_bg_hl" with the RGBA colour; alpha scales their opacity.
-void UsesStr_new_bg(void* const* control, uint32_t colour, float alpha); // 0x8256F9C8
+void ListItem_SetBackgroundColour(void* const* control, uint32_t colour, float alpha); // 0x8256F9C8
 
 // The XUI list messages the game sends; each returns XuiSendMessage's result unless said otherwise.
-void Common_util_helper_823B1538(XuiMessage* message, int32_t* data, int32_t index); // 0x823B1538, XM 2008
-int32_t Common_util_82570CA0(void* list, int32_t index);                // 0x82570CA0, makes the item current
-int32_t Common_util_82570DF8(void* list, int32_t index);                // 0x82570DF8, and scrolls to it
-int32_t Common_util_823B1758(void* list, int32_t index, int32_t count); // 0x823B1758, deletes items
-uint32_t Common_util_823B1660(void* list);                              // 0x823B1660, the item count, 0 on failure
-int32_t Common_util_823B2130(XuiClassList* list, int32_t count);        // 0x823B2130, inserts items at the top
+void XuiMessage_InitSetCurrentItem(XuiMessage* message, int32_t* data, int32_t index); // 0x823B1538, XM 2008
+int32_t XuiList_SetCurrentItem(void* list, int32_t index);                // 0x82570CA0, makes the item current
+int32_t XuiList_SetCurrentItemInView(void* list, int32_t index);                // 0x82570DF8, and scrolls to it
+int32_t XuiList_DeleteItems(void* list, int32_t index, int32_t count); // 0x823B1758, deletes items
+uint32_t XuiList_GetItemCount(void* list);                              // 0x823B1660, the item count, 0 on failure
+int32_t XuiClassList_InsertItemsAtTop(XuiClassList* list, int32_t count);        // 0x823B2130, inserts items at the top
 // The current item, and its control through control; XM 2007.
-int32_t Common_util_823B1600(void* list, void** control);         // 0x823B1600
-int32_t MatchSearch_util_82570D48(void* list);                    // 0x82570D48, the top item or -1
-void MatchSearch_util_helper(XuiMessage* message, int32_t* data); // 0x823B1588, XM 2010
+int32_t XuiList_GetCurrentItemAndControl(void* list, void** control);         // 0x823B1600
+int32_t XuiList_GetTopItem(void* list);                    // 0x82570D48, the top item or -1
+void XuiMessage_InitGetTopItem(XuiMessage* message, int32_t* data); // 0x823B1588, XM 2010
 // XM 2025: the item, then whether it's enabled.
-void Class8214D590_util_helper(XuiMessage* message, int32_t* data, int32_t index, int32_t enabled); // 0x823B15C0
-int32_t Class8214D590_util(void* list, int32_t index, int32_t enabled);  // 0x823B17A0
+void XuiMessage_InitSetItemEnabled(XuiMessage* message, int32_t* data, int32_t index, int32_t enabled); // 0x823B15C0
+int32_t XuiList_SetItemEnabled(void* list, int32_t index, int32_t enabled);  // 0x823B17A0
 
 // Slot 1 of the lists that count their own items: message 2012's count of all items, else HandleMessage.
-int32_t XuiClassList_vf1_wrapper(XuiClassList* list, XuiMessage* message); // 0x825CD220
+int32_t XuiClassList_HandleMessageAndCount(XuiClassList* list, XuiMessage* message); // 0x825CD220
 
 extern void* g_xuiClassListClass;     // the XuiClassList_c class
 extern void* g_xuiClassListBaseClass; // the XuiList class, with it

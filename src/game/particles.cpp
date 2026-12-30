@@ -322,12 +322,12 @@ ParticleEmitter* EmitterAt(const ParticleManager* emitters, int32_t index)
 void StartChild(GameWorld* world, ParticleEmitter* child)
 {
     child->spawnInterval = kSpawnBurst;
-    World_util_82326AD8(child, kChildEmitterTime);
+    ParticleEmitter_FollowAttachment(child, kChildEmitterTime);
     child->hasPendingBurst = 1;
     child->updateCount = 1;
     child->awaitsDraw = 0;
     child->lastPosition = child->currentPosition;
-    World_util_82327330(world, child, kChildEmitterTime);
+    ParticleEmitter_Update(world, child, kChildEmitterTime);
 }
 
 // Fills the static spawn parameters with a position and angles.
@@ -354,7 +354,7 @@ void FreeUsedParticles(ParticleEmitter* emitter)
 } // namespace
 
 // 0x821BB5F0. Updates each emitter's model, then runs and drops the emitters whose model is made.
-void World_Update_helper(ParticleManager* emitters)
+void ParticleManager_UpdateModelEmitters(ParticleManager* emitters)
 {
     for (ParticleEmitterTable* const table : emitters->tables)
     {
@@ -364,15 +364,15 @@ void World_Update_helper(ParticleManager* emitters)
             ParticleEmitter* const emitter = table->entries[i];
             if (!emitter)
                 continue;
-            World_Update_helper_82327948(world, emitter);
-            if (emitter->state == kEmitterModelMade && !World_util_82327330(world, emitter, EmitterFrameTime(world)))
+            ParticleEmitter_UpdateModel(world, emitter);
+            if (emitter->state == kEmitterModelMade && !ParticleEmitter_Update(world, emitter, EmitterFrameTime(world)))
                 ParticleEmitterTable_DestroyAt(table, i);
         }
     }
 }
 
 // 0x8226D238. Runs and drops the emitters whose model isn't made.
-void World_Update_helper_8226D238(ParticleManager* emitters)
+void ParticleManager_UpdateModellessEmitters(ParticleManager* emitters)
 {
     for (ParticleEmitterTable* const table : emitters->tables)
     {
@@ -381,7 +381,7 @@ void World_Update_helper_8226D238(ParticleManager* emitters)
         {
             ParticleEmitter* const emitter = table->entries[i];
             if (emitter && emitter->state != kEmitterModelMade &&
-                !World_util_82327330(world, emitter, EmitterFrameTime(world)))
+                !ParticleEmitter_Update(world, emitter, EmitterFrameTime(world)))
                 ParticleEmitterTable_DestroyAt(table, i);
         }
     }
@@ -408,7 +408,7 @@ void ParticleEmitter_Destroy(ParticleEmitter* emitter, bool force)
 
     GameWorld* const world = emitter->manager->world;
     FreeUsedParticles(emitter);
-    Common_util_8239F790(&emitter->sound, true, 0);
+    AudioEmitter_Release(&emitter->sound, true, 0);
     if (emitter->model)
         DelayedRelease_Free(emitter->model);
     if (emitter->debrisAsset)
@@ -479,19 +479,19 @@ void ParticleEmitter_ReleaseAssets(ParticleEmitter* emitter)
 }
 
 // 0x82327948. Makes the model the emitter asks for in pendingModelId, then updates its particles once it has one.
-void World_Update_helper_82327948(GameWorld* world, ParticleEmitter* emitter)
+void ParticleEmitter_UpdateModel(GameWorld* world, ParticleEmitter* emitter)
 {
     if (emitter->pendingModelId)
     {
         ParticleEmitter_ReleaseAssets(emitter);
         FreeUsedParticles(emitter);
         emitter->model = ModelInstance_Create(&emitter->pendingModelId, 0, nullptr, 0);
-        World_util_822E8338(&emitter->model->objectState, 0);
+        ModelObjectState_UpdateShownObjects(&emitter->model->objectState, 0);
         AssetId id = 0;
         if (emitter->pendingModelId)
         {
             id = emitter->pendingModelId;
-            Common_util_82BF3C38(&id, kModelAssetType);
+            AssetId_SetType(&id, kModelAssetType);
         }
         emitter->debrisAsset = Asset_Get(&id, 0);
         emitter->state = kEmitterModelMade;
@@ -534,7 +534,7 @@ void ParticleEmitter_UpdateParticles(GameWorld* world, ParticleEmitter* emitter,
             max[axis] = Fsel(max[axis] - high, max[axis], high);
         }
         if (hit && hits == 1)
-            World_util_helper_823265B0(world, emitter, particle, RandomUnit() < 0.5f);
+            ParticleEmitter_PlayHitEffects(world, emitter, particle, RandomUnit() < 0.5f);
     }
 }
 
@@ -555,7 +555,7 @@ bool ParticleEmitter_UpdateParticle(GameWorld* world, Particle* particle, float 
         AnimatedRange_Update(&particle->frameRange, time);
 
     int32_t events = 0;
-    if (World_shared_helper(world, particle, &events, time))
+    if (Particle_Move(world, particle, &events, time))
     {
         *hit = 1;
         return events == 0;
@@ -631,10 +631,10 @@ void ParticleColorFade_Update(ParticleColorFade* fade, float time)
 }
 
 // 0x8234ABB0. Where the rigid body is at its world's current time.
-Vec4 Common_util_8234ABB0(void* body)
+Vec4 HavokRigidBody_GetCurrentPosition(void* body)
 {
     Matrix44 transform;
-    Common_util_82967110(HavokEntity_Motion(body), Common_util_8295F158(HavokEntity_World(body)), &transform);
+    hkpMotion_approxTransformAt(HavokEntity_Motion(body), hkpWorld_GetCurrentTime(HavokEntity_World(body)), &transform);
     return transform.r[3];
 }
 
@@ -664,10 +664,10 @@ HavokReferencedObject* RigidBody_CreateFixed(const HavokReferencedObject* shape,
 }
 
 // 0x8221CFC8
-void Common_util_8221CFC8(void* body, Vec4* position, Vec4* rotation)
+void HavokRigidBody_GetCurrentPositionAndRotation(void* body, Vec4* position, Vec4* rotation)
 {
     Matrix44 transform;
-    Common_util_82967110(HavokEntity_Motion(body), Common_util_8295F158(HavokEntity_World(body)), &transform);
+    hkpMotion_approxTransformAt(HavokEntity_Motion(body), hkpWorld_GetCurrentTime(HavokEntity_World(body)), &transform);
     hkQuaternion_setFromRotation(rotation, &transform);
     *position = transform.r[3];
 }
@@ -705,12 +705,12 @@ HavokReferencedObject* RigidBody_CreateDynamic(const HavokReferencedObject* shap
 
 // 0x82324168. Sweeps from to to through the world (a sphere when radius isn't 0), to stopping at a hit whose surface
 // then goes to g_lastParticleHit.
-bool World_shared_helper_82324168(GameWorld* world, const Vec4* from, Vec4* to, float radius)
+bool World_SweepParticle(GameWorld* world, const Vec4* from, Vec4* to, float radius)
 {
     constexpr uint32_t kParticleQueryMask = 0x1000C;
-    WorldQuery* entry = Common_util_8223A330(world->queries);
-    const int32_t hit = radius == 0.0f ? Common_util_82241C30(entry, from, to, kParticleQueryMask, 0, 0)
-                                       : Common_util_82394E98(entry, from, to, radius, kParticleQueryMask, 0, 0, 0);
+    WorldQuery* entry = WorldQueries_ClaimQuery(world->queries);
+    const int32_t hit = radius == 0.0f ? WorldQuery_CastRay(entry, from, to, kParticleQueryMask, 0, 0)
+                                       : WorldQuery_SphereCast(entry, from, to, radius, kParticleQueryMask, 0, 0, 0);
     if (hit)
     {
         const auto* record = reinterpret_cast<const CastHit*>(entry->results[0].hits->begin);
@@ -727,15 +727,15 @@ bool World_shared_helper_82324168(GameWorld* world, const Vec4* from, Vec4* to, 
 // 0x823243B0. Moves the particle for the time. With a rigid body it just follows the body; otherwise it moves by its
 // velocity, checked every few updates against the near plane or the world, then turns, falls and slows. True when
 // that check hit; events then gets what the hit records raised.
-bool World_shared_helper(GameWorld* world, Particle* particle, int32_t* events, float time)
+bool Particle_Move(GameWorld* world, Particle* particle, int32_t* events, float time)
 {
     if (particle->isResting)
         return false;
     if (void* const body = particle->body)
     {
-        particle->position = Common_util_8234ABB0(body);
+        particle->position = HavokRigidBody_GetCurrentPosition(body);
         Matrix44 transform;
-        Common_util_82967110(HavokEntity_Motion(body), Common_util_8295F158(HavokEntity_World(body)), &transform);
+        hkpMotion_approxTransformAt(HavokEntity_Motion(body), hkpWorld_GetCurrentTime(HavokEntity_World(body)), &transform);
         Vec4 rotation;
         hkQuaternion_setFromRotation(&rotation, &transform);
         QuaternionToAngles(rotation, particle->angles);
@@ -751,7 +751,7 @@ bool World_shared_helper(GameWorld* world, Particle* particle, int32_t* events, 
     {
         bool hitSomething = false;
         if ((particle->flags & kParticleCollideNearPlane) &&
-            World_shared_helper_823A8200(&particle->lastCheckPosition, &next, &g_lastParticleHit.normal))
+            Particle_ClipMoveToNearPlane(&particle->lastCheckPosition, &next, &g_lastParticleHit.normal))
         {
             particle->checksSinceHit = 0;
             g_lastParticleHit.hitKind = 2;
@@ -759,7 +759,7 @@ bool World_shared_helper(GameWorld* world, Particle* particle, int32_t* events, 
             hitSomething = true;
         }
         else if ((particle->flags & kParticleCollideWorld) &&
-                 World_shared_helper_82324168(world, &particle->lastCheckPosition, &next, particle->radius * particle->collisionRadiusScale))
+                 World_SweepParticle(world, &particle->lastCheckPosition, &next, particle->radius * particle->collisionRadiusScale))
         {
             if (!particle->checksSinceHit)
                 particle->isResting = 1;
@@ -777,7 +777,7 @@ bool World_shared_helper(GameWorld* world, Particle* particle, int32_t* events, 
         {
             particle->position = next;
             ++particle->hitCount;
-            *events = World_shared_8232A7E8(world, particle); // 0x8232B130
+            *events = Particle_RunHitScript(world, particle); // 0x8232B130
         }
         particle->lastCheckPosition = next;
     }
@@ -807,7 +807,7 @@ bool World_shared_helper(GameWorld* world, Particle* particle, int32_t* events, 
 
 // 0x823A8200. Cuts the segment at the plane z = -5 in g_viewMatrix's space: true when it crosses, with to moved
 // back to there. normal, when given, gets the plane's normal through the same matrix.
-bool World_shared_helper_823A8200(const Vec4* from, Vec4* to, Vec4* normal)
+bool Particle_ClipMoveToNearPlane(const Vec4* from, Vec4* to, Vec4* normal)
 {
     static const Vec4 kPlane{0.0f, 0.0f, -1.0f, 0.0f}; // unk_82DA29A0
     constexpr float kPlaneOffset = 5.0f;               // flt_82104B08
@@ -824,7 +824,7 @@ bool World_shared_helper_823A8200(const Vec4* from, Vec4* to, Vec4* normal)
 
 // 0x82324240. Bounces the particle off the last hit's surface: slowed by bounceScale on a surface with flag 8, its spin
 // picked at random or scaled by spinBounceScale, then its velocity mirrored in the normal.
-void World_util_82324240(Particle* particle)
+void Particle_Bounce(Particle* particle)
 {
     if (g_lastParticleHit.surfaceFlags & 8)
         particle->velocity = VecScale(particle->velocity, particle->bounceScale);
@@ -849,7 +849,7 @@ void World_util_82324240(Particle* particle)
 
 // 0x8232A738. Where to put what the particle's hit makes: 0.05 out along the surface normal, with the normal's
 // angles, the yaw turned by pi.
-void World_util_8232A738(const Particle* particle, Vec4* position, float* angles)
+void Particle_GetHitPlacement(const Particle* particle, Vec4* position, float* angles)
 {
     constexpr float kOut = 0.05f; // 0x82108A2C
     *position = particle->position;
@@ -864,7 +864,7 @@ float g_particleFastFallSpeed = -20.0f; // 0x82DA32C8
 
 // 0x82329930. A 7006 record's condition: 0 rising, 1 not falling faster than g_particleFastFallSpeed, 2 the colour
 // still fading, 3 under three hits, 4 no hits, 5 scriptWait positive.
-bool World_shared_helper_82329930(const Particle* particle, const void* record)
+bool Particle_IsScriptConditionMet(const Particle* particle, const void* record)
 {
     switch (static_cast<const ParticleScriptWords*>(record)->values[0])
     {
@@ -915,7 +915,7 @@ void ParticleColorFade_SetTargetRgb(ParticleColorFade* fade, uint8_t r, uint8_t 
 }
 
 // 0x82324838. Sets the particle's spin; a rigid body gets it as its angular velocity instead of flag 0x40.
-void World_shared_helper_82324838(Particle* particle, const float* angles)
+void Particle_SetSpin(Particle* particle, const float* angles)
 {
     particle->angularVelocity[0] = angles[0];
     particle->angularVelocity[1] = angles[1];
@@ -934,7 +934,7 @@ void World_shared_helper_82324838(Particle* particle, const float* angles)
 
 // 0x8232B370. Starts the particle's sine waves between low and high, at speeds in degrees a second from phases in
 // degrees (or random ones); they stay off when low and high are within 0.05 or, without random, the speeds within 10.
-void World_shared_helper_8232B370(Particle* particle, const Vec4* phases, int32_t random, const Vec4* speeds,
+void Particle_StartOscillation(Particle* particle, const Vec4* phases, int32_t random, const Vec4* speeds,
                                   const Vec4* low, const Vec4* high)
 {
     constexpr float kSameBound = 0.05f;  // 0x82108A2C
@@ -985,7 +985,7 @@ void World_shared_helper_8232B370(Particle* particle, const Vec4* phases, int32_
 
 // 0x8232B570. Runs the particle's angleRangeX to angleRangeZ between low and high at speeds, from start or at random;
 // they stay off when low and high are within 0.1 of each other as angles or, without random, the speeds within 5.
-void World_shared_helper_8232B570(Particle* particle, const float* start, int32_t random, const float* speeds,
+void Particle_StartAngleRanges(Particle* particle, const float* start, int32_t random, const float* speeds,
                                   const float* low, const float* high)
 {
     constexpr float kSameAngle = 0.1f; // flt_820FF3BC
@@ -1145,7 +1145,7 @@ bool Particle_RunScript(Particle* particle, const void** script)
             break;
         case 7006:
             advance(0xC);
-            if (World_shared_helper_82329930(particle, record))
+            if (Particle_IsScriptConditionMet(particle, record))
             {
                 *script = record;
                 return true;
@@ -1251,7 +1251,7 @@ bool Particle_RunScript(Particle* particle, const void** script)
             const Vec4 high = LoadFloat3(ranges->valuesMax);
             const Vec4 start = LoadFloat3(ranges->start);
             const Vec4 speeds = LoadFloat3(ranges->speeds);
-            World_shared_helper_8232B370(particle, &start, static_cast<int32_t>(ranges->startsAtRandom), &speeds, &low, &high);
+            Particle_StartOscillation(particle, &start, static_cast<int32_t>(ranges->startsAtRandom), &speeds, &low, &high);
             break;
         }
         case 7021:
@@ -1281,7 +1281,7 @@ bool Particle_RunScript(Particle* particle, const void** script)
                 angles[i] = RandomSignedBetween(ranges->valuesMin[i], ranges->valuesMax[i]);
             for (float& angle : angles)
                 angle *= kDegreesToRadians;
-            World_shared_helper_82324838(particle, angles);
+            Particle_SetSpin(particle, angles);
             break;
         }
         case 7024:
@@ -1303,7 +1303,7 @@ bool Particle_RunScript(Particle* particle, const void** script)
             break;
         case 7027:
             advance(0x3C);
-            World_shared_helper_8232B570(particle, ranges->start, static_cast<int32_t>(ranges->startsAtRandom), ranges->speeds,
+            Particle_StartAngleRanges(particle, ranges->start, static_cast<int32_t>(ranges->startsAtRandom), ranges->speeds,
                                          ranges->valuesMin, ranges->valuesMax);
             break;
         // The hit records only mark how the particle collides here.
@@ -1512,7 +1512,7 @@ const void* ParticleDef_FindChunk(const void* record, int32_t type)
 
 // 0x823589D8. Whether a multiplayer game holds too many objects for another emitter: maps 10 and 11 of its
 // objectsByClass together over 50 with more than one local player, else over 100.
-bool World_util_823589D8()
+bool Multiplayer_HasTooManyObjects()
 {
     uint32_t count = 0;
     if (g_slaveParty->state == 5)
@@ -1533,7 +1533,7 @@ const float* OptionalVector3_GetOrZero(const ParticleSpawnParams* params)
 
 // 0x82324A38. Gives the emitter its particles' script: the one given, else the asset id loads (which it then owns).
 // The script's 7036 record names a child emitter script, whose 8017 and 8015 records name the rest of definitionAssets.
-void World_shared_82324A38(ParticleEmitter* emitter, void* script, const AssetId* id)
+void ParticleEmitter_SetScript(ParticleEmitter* emitter, void* script, const AssetId* id)
 {
     // Released without clearing, so a script with no 7036 record leaves definitionAssets pointing at freed assets.
     if (emitter->script)
@@ -1605,7 +1605,7 @@ ParticleEmitter* ParticleEmitter_Create(ParticleManager* emitters, void* script,
     emitter->rotationChanged = 1;
     emitter->velocityMode = 0;
     emitter->state = kEmitterStarting;
-    World_shared_82324A38(emitter, script, id);
+    ParticleEmitter_SetScript(emitter, script, id);
     emitter->sound.emitter = nullptr;
     emitter->sound.source = -1;
     emitter->sound.workspace = 0xFFFFFFFF;
@@ -1623,7 +1623,7 @@ ParticleEmitter* ParticleEmitter_CreateInFreeSlot(ParticleManager* emitters, con
     const uint16_t count = create->particleCount;
     int32_t table = create->tableIndex;
     int32_t index = -1;
-    if (!World_util_823589D8())
+    if (!Multiplayer_HasTooManyObjects())
     {
         if (not25D)
             table += 3;
@@ -1649,7 +1649,7 @@ ParticleEmitter* ParticleEmitter_CreateInFreeSlot(ParticleManager* emitters, con
 
 // 0x82325558. Gives the emitter its textures and how its particles' frameRange runs through their frames; returns
 // the top frame. The speed varies by the fraction either way.
-uint32_t World_util_helper_82325558(ParticleEmitter* emitter, TextureAsset* texture, void* texture2, float speed,
+uint32_t ParticleEmitter_SetTextures(ParticleEmitter* emitter, TextureAsset* texture, void* texture2, float speed,
                                     float variance, uint32_t depthMode, int32_t mode, int32_t randomStart,
                                     int32_t facesCamera, int32_t flag100, int32_t flag200, int32_t flag400,
                                     uint32_t normalMappedColour, float unk178, int32_t usesSpatialTexture, float spatialSize, float unk180,
@@ -1658,8 +1658,8 @@ uint32_t World_util_helper_82325558(ParticleEmitter* emitter, TextureAsset* text
     ParticleEmitter_ReleaseAssets(emitter);
     emitter->texture = texture;
     emitter->secondTexture = texture2;
-    const uint8_t frames = static_cast<uint8_t>(Common_util_821C3A78(texture));
-    emitter->lastFrame = frames ? static_cast<uint8_t>(Common_util_821C3A78(texture)) - 1u : 0u;
+    const uint8_t frames = static_cast<uint8_t>(TextureAsset_GetFrameCount(texture));
+    emitter->lastFrame = frames ? static_cast<uint8_t>(TextureAsset_GetFrameCount(texture)) - 1u : 0u;
     emitter->unk178 = unk178;
     emitter->unk17C = spatialSize;
     emitter->unk180 = unk180;
@@ -1689,7 +1689,7 @@ uint32_t World_util_helper_82325558(ParticleEmitter* emitter, TextureAsset* text
 }
 
 // 0x82325758. Gives the emitter its textures and a draw object of its own.
-void World_util_helper_82325758(ParticleEmitter* emitter, GameWorld* world, void* texture, void* texture2,
+void ParticleEmitter_CreateDrawObject(ParticleEmitter* emitter, GameWorld* world, void* texture, void* texture2,
                                 float unk16C, uint32_t secondColour, int32_t flag1000)
 {
     ParticleEmitter_ReleaseAssets(emitter);
@@ -1715,7 +1715,7 @@ ParticleEmitterObject::~ParticleEmitterObject()
         ParticleEmitter_Destroy(emitter, true);
 }
 
-// 0x8230E408. Get32_54, shared with other classes.
+// 0x8230E408. GetEngineStatus, shared with other classes.
 int32_t ParticleEmitterObject::vf1(float, int32_t)
 {
     return isReleased;
@@ -1731,16 +1731,16 @@ void ParticleEmitterObject::vf3(const RenderFrameMessage* message)
 // never reads.
 void ParticleEmitterObject::vf4(const RenderFrameMessage* message, int32_t)
 {
-    if (ParticleEmitterObject_util_82A03D50(&g_cameraFrustum, &emitter->boundsLow, &emitter->boundsHigh) != 0)
+    if (Frustum_TestBox(&g_cameraFrustum, &emitter->boundsLow, &emitter->boundsHigh) != 0)
     {
         emitter->awaitsDraw = 0;
-        ParticleEmitterObject_vf4_helper(emitter, message->drawContext->device, message->viewport);
+        ParticleEmitter_DrawPerturb(emitter, message->drawContext->device, message->viewport);
     }
 }
 
 // 0x82325940. Reads emitter records from *script: 8017 makes the emitter (unless one is given), the rest set it up.
 // It stops at the first other record, true unless that is 8000 or 8028. Records before 8017 need a given emitter.
-bool World_util_82325940(ParticleManager* emitters, ParticleEmitter* emitter, const void** script,
+bool ParticleManager_RunEmitterScript(ParticleManager* emitters, ParticleEmitter* emitter, const void** script,
                          void* scriptAsset, void* texture, void* texture2, const ParticleSpawnParams* params)
 {
     for (;;)
@@ -1884,10 +1884,10 @@ bool World_util_82325940(ParticleManager* emitters, ParticleEmitter* emitter, co
                 }
             }
             if (draw->usesDrawObject)
-                World_util_helper_82325758(emitter, emitter->manager->world, first, second, draw->unk40, draw->secondColour,
+                ParticleEmitter_CreateDrawObject(emitter, emitter->manager->world, first, second, draw->unk40, draw->secondColour,
                                            draw->facesCamera);
             else
-                World_util_helper_82325558(emitter, static_cast<TextureAsset*>(first), second, draw->frameSpeed,
+                ParticleEmitter_SetTextures(emitter, static_cast<TextureAsset*>(first), second, draw->frameSpeed,
                                            draw->frameSpeedVariation * kPercent, draw->depthMode, draw->frameMode, draw->startsAtRandomFrame,
                                            draw->facesCamera, draw->litByVelocity, draw->additive, draw->sortsParticles, draw->normalMappedColour,
                                            draw->unk3C, draw->usesSpatialTexture, draw->spatialSize, draw->unk50, draw->isUnlit);
@@ -1927,8 +1927,8 @@ bool World_util_82325940(ParticleManager* emitters, ParticleEmitter* emitter, co
             {
                 GameWorld* const world = emitter->manager->world;
                 if (AudioEmitter_IsPlaying(&emitter->sound))
-                    Common_util_8239F790(&emitter->sound, true, 0);
-                Common_util_82261608(&world->audioWorkspace, &emitter->sound, &create->soundCue, nullptr, 0, &emitter->position,
+                    AudioEmitter_Release(&emitter->sound, true, 0);
+                AudioEmitter_PlayCue(&world->audioWorkspace, &emitter->sound, &create->soundCue, nullptr, 0, &emitter->position,
                                      nullptr, 1.0f);
             }
             if (!params)
@@ -1964,7 +1964,7 @@ bool World_util_82325940(ParticleManager* emitters, ParticleEmitter* emitter, co
             else if (attach->mode == 2)
             {
                 const int32_t bone = attach->attachPoint.bone;
-                emitter->bone = bone == -1 ? -1 : Common_util_82219C48(attach->entity, static_cast<int16_t>(bone));
+                emitter->bone = bone == -1 ? -1 : Entity_GetSkeletonBoneIndex(attach->entity, static_cast<int16_t>(bone));
                 emitter->attachMode = 2;
             }
             break;
@@ -1988,7 +1988,7 @@ bool World_util_82325940(ParticleManager* emitters, ParticleEmitter* emitter, co
             break;
         case 8020: // SetParticle
             advance(0xC);
-            World_shared_82324A38(emitter, nullptr, reinterpret_cast<const AssetId*>(&words->values[0]));
+            ParticleEmitter_SetScript(emitter, nullptr, reinterpret_cast<const AssetId*>(&words->values[0]));
             break;
         case 8021: // SetHitSfx
             advance(0x10);
@@ -2091,7 +2091,7 @@ int32_t ParticleManager_SpawnFromAsset(ParticleManager* emitters, const AssetId*
     if (!data)
         return -1;
     const void* script = data;
-    World_util_82325940(emitters, nullptr, &script, nullptr, nullptr, nullptr, params);
+    ParticleManager_RunEmitterScript(emitters, nullptr, &script, nullptr, nullptr, nullptr, params);
     Asset_Release(data);
     return emitters->lastEmitterIndex;
 }
@@ -2100,21 +2100,21 @@ uint32_t g_lastHitSoundFrame; // 0x82E198A0, the frame a particle hit sound last
 
 // 0x823265B0. Plays the emitter's hit sound (secondHitSfx when useSecondCue, else hitSfx) at most every 6 frames,
 // then spawns its hit effect at the particle.
-void World_util_helper_823265B0(GameWorld* world, ParticleEmitter* emitter, Particle* particle, bool useSecondCue)
+void ParticleEmitter_PlayHitEffects(GameWorld* world, ParticleEmitter* emitter, Particle* particle, bool useSecondCue)
 {
     const uint32_t* const cue = useSecondCue ? &emitter->secondHitSfx : &emitter->hitSfx;
     if (*cue && g_frameCount - g_lastHitSoundFrame > 5)
     {
         Audio_PlayCueHash(cue, world->audioWorkspace, 1.0f);
-        Common_util_822617F0(nullptr, cue, nullptr, &particle->position, world->audioWorkspace, false, nullptr, 1.0f);
+        LevelScript_RecordCue(nullptr, cue, nullptr, &particle->position, world->audioWorkspace, false, nullptr, 1.0f);
         g_lastHitSoundFrame = g_frameCount;
     }
     if (emitter->hitFx)
-        World_util_helper_823A9218(emitter->manager->world, &emitter->hitFx, &particle->position);
+        World_SpawnParticleEffect(emitter->manager->world, &emitter->hitFx, &particle->position);
 }
 
 // 0x823A9218. Spawns the effect at the position, flagging the new emitter to end once it's done.
-void World_util_helper_823A9218(GameWorld* world, const AssetId* effect, const Vec4* position)
+void World_SpawnParticleEffect(GameWorld* world, const AssetId* effect, const Vec4* position)
 {
     static ParticleSpawnParams params; // 0x82E2B760
     ParticleManager* const emitters = &world->particles;
@@ -2209,7 +2209,7 @@ int32_t EffectGroupInstance::vf1(int32_t param, uintptr_t value)
     {
         if (SpawnGroupEmitter(this))
             ownerEffect->isActive = 1;
-        Common_util_8221BA90(this, 5, 0, 0);
+        EffectInstance_RecordParameter(this, 5, 0, 0);
     }
     return 1;
 }
@@ -2273,7 +2273,7 @@ void EffectGroupSystem::vf3(GameWorld*, float)
 
 // 0x823A93D8. Flags the emitter made last to end once it's done, with the time left when one is given; false when
 // there's none.
-bool avatar_util_823A93D8(GameWorld* world, float time)
+bool World_EndLastEmitterWhenDone(GameWorld* world, float time)
 {
     ParticleManager* const emitters = &world->particles;
     const int32_t index = emitters->lastEmitterIndex;
@@ -2289,7 +2289,7 @@ bool avatar_util_823A93D8(GameWorld* world, float time)
 
 // 0x8232A7E8. Runs the particle's emitter's hit records (its script) for the particle's latest hit; returns the events
 // they raised.
-int32_t World_shared_8232A7E8(GameWorld* world, Particle* particle)
+int32_t Particle_RunHitScript(GameWorld* world, Particle* particle)
 {
     static ParticleSpawnParams params{}; // 0x82E2B760, a function-local static
     ParticleEmitter* const emitter = particle->emitter;
@@ -2313,7 +2313,7 @@ int32_t World_shared_8232A7E8(GameWorld* world, Particle* particle)
                 params.flags = 0;
                 Vec4 position;
                 float angles[3];
-                World_util_8232A738(particle, &position, angles);
+                Particle_GetHitPlacement(particle, &position, angles);
                 if (r->facesVelocity && !Vector3_ToYaw(&angles[1], particle->velocity))
                     angles[1] = RandomUnit() * kTwoPi;
                 SetSpawnPlace(&params, position, angles);
@@ -2342,7 +2342,7 @@ int32_t World_shared_8232A7E8(GameWorld* world, Particle* particle)
                 particle->flags |= kParticleRandomSpinOnBounce;
             particle->bounceScale = r->velocityScale;
             particle->spinBounceScale = r->spinScale;
-            World_util_82324240(particle);
+            Particle_Bounce(particle);
             for (AnimatedRange* range : {&particle->angleRangeX, &particle->angleRangeY, &particle->angleRangeZ})
             {
                 range->lowerBound *= r->rockScale;
@@ -2398,7 +2398,7 @@ int32_t World_shared_8232A7E8(GameWorld* world, Particle* particle)
             {
                 Vec4 position;
                 float angles[3];
-                World_util_8232A738(particle, &position, angles);
+                Particle_GetHitPlacement(particle, &position, angles);
                 if (!emitter->definitionAssets[0])
                 {
                     params.flags = 0;
@@ -2418,7 +2418,7 @@ int32_t World_shared_8232A7E8(GameWorld* world, Particle* particle)
                             Vector3_ToYaw(&angles[1], particle->velocity);
                         SetSpawnPlace(&params, position, angles);
                         const void* script = emitter->definitionAssets[0];
-                        World_util_82325940(emitter->manager, nullptr, &script, emitter->definitionAssets[1], emitter->definitionAssets[2],
+                        ParticleManager_RunEmitterScript(emitter->manager, nullptr, &script, emitter->definitionAssets[1], emitter->definitionAssets[2],
                                             emitter->definitionAssets[2], &params);
                         const int32_t index = emitter->manager->lastEmitterIndex;
                         emitter->manager->lastEmitterIndex = -1;
@@ -2458,7 +2458,7 @@ int32_t World_shared_8232A7E8(GameWorld* world, Particle* particle)
             {
                 // The game passes a stack slot nothing in this function writes.
                 const Vec4 position{};
-                avatar_util_821CB3B0(&r->rumbleId, &position, 1.0f, 0xFFFFFFFF);
+                RumbleEffects_Play(&r->rumbleId, &position, 1.0f, 0xFFFFFFFF);
             }
             events |= r->events;
             break;
@@ -2472,7 +2472,7 @@ int32_t World_shared_8232A7E8(GameWorld* world, Particle* particle)
 }
 
 // 0x8239F790. With stop set, lets the script know the sound is gone and stops it; then clears the handle.
-void Common_util_8239F790(AudioEmitterHandle* sound, bool stop, int32_t unk)
+void AudioEmitter_Release(AudioEmitterHandle* sound, bool stop, int32_t unk)
 {
     if (stop)
     {
@@ -2480,7 +2480,7 @@ void Common_util_8239F790(AudioEmitterHandle* sound, bool stop, int32_t unk)
         if (sound->emitter)
         {
             if (sound->workspace == 0xFFFFFFFF)
-                sound->workspace = Class82150178_util_82B488E8(sound->emitter);
+                sound->workspace = Audio_GetSoundWorkspace(sound->emitter);
             if (sound->source == -1)
                 sound->source = AudioEmitter_GetSourceId(sound->emitter);
         }
@@ -2490,7 +2490,7 @@ void Common_util_8239F790(AudioEmitterHandle* sound, bool stop, int32_t unk)
             sound->source = -1;
         }
         if (sound->workspace != 0xFFFFFFFF && sound->source != -1)
-            j_R1_Audio_AudioSoundSourceManager_c_GetManager(sound->workspace)->vf32(sound->source, sound->emitter, unk != 0);
+            Audio_GetSoundSourceManager(sound->workspace)->vf32(sound->source, sound->emitter, unk != 0);
     }
     sound->source = -1;
     sound->workspace = 0xFFFFFFFF;
@@ -2503,7 +2503,7 @@ bool AudioEmitter_IsPlaying(AudioEmitterHandle* sound)
     if (sound->emitter)
     {
         if (sound->workspace == 0xFFFFFFFF)
-            sound->workspace = Class82150178_util_82B488E8(sound->emitter);
+            sound->workspace = Audio_GetSoundWorkspace(sound->emitter);
         if (sound->source == -1)
             sound->source = AudioEmitter_GetSourceId(sound->emitter);
     }
@@ -2514,17 +2514,17 @@ bool AudioEmitter_IsPlaying(AudioEmitterHandle* sound)
     }
     if (sound->workspace == 0xFFFFFFFF || sound->source == -1)
         return false;
-    return j_R1_Audio_AudioSoundSourceManager_c_GetManager(sound->workspace)->vf51(sound->source, sound->emitter) != 0;
+    return Audio_GetSoundSourceManager(sound->workspace)->vf51(sound->source, sound->emitter) != 0;
 }
 
 // 0x82261608. Stops the sound and plays the cue in its place: on the entity's sound point, at the position, or
 // unplaced; the volume is held to 0..1. Mode 3 stops only a looping one, though it asks with the old handle.
-void* Common_util_82261608(const uint32_t* workspace, AudioEmitterHandle* sound, const uint32_t* cue,
+void* AudioEmitter_PlayCue(const uint32_t* workspace, AudioEmitterHandle* sound, const uint32_t* cue,
                            Entity* entity, int32_t index, const Vec4* position, const Vec4* direction, float volume)
 {
     const bool stop = index != 3 ||
-                      FnTable821007C8_util(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(sound->emitter)));
-    Common_util_8239F790(sound, stop, 0);
+                      Audio_IsCueLooping(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(sound->emitter)));
+    AudioEmitter_Release(sound, stop, 0);
     const float floor = Fsel(volume, volume, 0.0f);
     volume = Fsel(floor - 1.0f, 1.0f, floor);
     void* handle;
@@ -2535,43 +2535,43 @@ void* Common_util_82261608(const uint32_t* workspace, AudioEmitterHandle* sound,
     else
         handle = Audio_PlayCueHash(cue, *workspace, volume);
     sound->emitter = handle;
-    Common_util_822617F0(handle, cue, position, direction, *workspace, true, entity, volume);
+    LevelScript_RecordCue(handle, cue, position, direction, *workspace, true, entity, volume);
     return sound->emitter;
 }
 
 // 0x82204B98. Moves the sound's source, and the position the level script keeps for the cue.
-void Common_util_82204B98(AudioEmitterHandle* sound, const Vec4* position)
+void AudioEmitter_SetPosition(AudioEmitterHandle* sound, const Vec4* position)
 {
-    entityAvatarBuggy_util_82205A78(sound->emitter, &position->x);
+    Audio_SetSoundPosition(sound->emitter, &position->x);
     LevelScript* const script = Level_CurrentScript();
     if (!script || !script->keepsHandles || script->isReplay)
         return;
     if (ScriptHandle* const entry = ScriptHandles_Find(&script->handles, sound->emitter, kScriptHandleCue))
     {
         entry->cuePosition = *position;
-        Object_SetByte65(entry->kindId, entry); // the kind's vf16
+        ScriptHandle_SetSendsOnce(entry->kindId, entry); // the kind's vf16
     }
 }
 
 // 0x82326AD8. Moves the emitter with what it's attached to, or to its position plus its turned offset, and sets
 // its velocity from the move.
-void World_util_82326AD8(ParticleEmitter* emitter, float time)
+void ParticleEmitter_FollowAttachment(ParticleEmitter* emitter, float time)
 {
     const Vec4 before = emitter->currentPosition;
     Entity* const entity = emitter->entity;
     if (!entity)
     {
-        emitter->currentPosition = VecAdd(emitter->position, Common_util_82234CA8(emitter->offsetAngles, emitter->offset));
+        emitter->currentPosition = VecAdd(emitter->position, Vector3_RotateByEulerXYZ(emitter->offsetAngles, emitter->offset));
     }
     else if (emitter->attachMode < kAttachFixed)
     {
         emitter->position = entity->position;
-        Common_util_82217FD0(entity, emitter->angles);
+        Entity_GetWorldAngles(entity, emitter->angles);
         if (emitter->attachMode == kAttachNode)
         {
             if (emitter->spawnShape == 0 || emitter->spawnShape == 5)
             {
-                WispTrailEffect_util(entity, &emitter->shapeSize.x, &emitter->currentPosition, emitter->nodeKinds, &emitter->kindNode);
+                Entity_GetNextModelSphere(entity, &emitter->shapeSize.x, &emitter->currentPosition, emitter->nodeKinds, &emitter->kindNode);
                 if (emitter->spawnShape == 5)
                 {
                     emitter->shapeSize.y = emitter->shapeSize.x;
@@ -2581,13 +2581,13 @@ void World_util_82326AD8(ParticleEmitter* emitter, float time)
         }
         else if (emitter->attachMode == kAttachModelNode)
         {
-            World_util_helper_82324058(entity, &emitter->currentPosition, emitter->angles, emitter->nodeId, &emitter->attachedNode);
+            Entity_GetNextModelNode(entity, &emitter->currentPosition, emitter->angles, emitter->nodeId, &emitter->attachedNode);
         }
         else if (emitter->bone != -1)
         {
             const uint16_t bone = static_cast<uint16_t>(emitter->bone);
-            Common_util_82220750(entity, bone, &emitter->currentPosition);
-            Common_util_822366E8(entity, bone, emitter->angles);
+            Entity_GetBonePosition(entity, bone, &emitter->currentPosition);
+            Entity_GetBoneAngles(entity, bone, emitter->angles);
         }
         else
         {
@@ -2615,9 +2615,9 @@ void ParticleEmitter_SpawnParticle(GameWorld* world, ParticleEmitter* emitter, f
     ++emitter->usedCount;
     Particle_Init(particle);
     if (static_cast<uint32_t>(emitter->state) < 4)
-        World_util_helper_82327C18(emitter, particle);
+        ParticleEmitter_StartParticleFrames(emitter, particle);
 
-    World_util_helper_82326FC8(emitter, particle, world);
+    ParticleEmitter_PlaceParticle(emitter, particle, world);
     int32_t hit = 0;
     int32_t hits = 0;
     if (time > 0.0f && !ParticleEmitter_UpdateParticle(world, particle, time, &hit, &hits))
@@ -2625,7 +2625,7 @@ void ParticleEmitter_SpawnParticle(GameWorld* world, ParticleEmitter* emitter, f
 }
 
 // 0x823269C8. Moves the point by a random amount up to spawnJitter each way.
-void World_util_823269C8(const ParticleEmitter* emitter, Vec4* point)
+void ParticleEmitter_JitterPoint(const ParticleEmitter* emitter, Vec4* point)
 {
     const float z = RandomBetween(-emitter->spawnJitter[2], emitter->spawnJitter[2]);
     const float y = RandomBetween(-emitter->spawnJitter[1], emitter->spawnJitter[1]);
@@ -2635,7 +2635,7 @@ void World_util_823269C8(const ParticleEmitter* emitter, Vec4* point)
 
 // 0x82326CD8. A spawn point: a random point in the emitter's shape, maybe jittered, turned by its rotation (and its
 // angles under flag 2) and moved to its position.
-void World_util_helper_82326CD8(const ParticleEmitter* emitter, Vec4* out)
+void ParticleEmitter_PickSpawnPoint(const ParticleEmitter* emitter, Vec4* out)
 {
     const float scale = emitter->scale;
     const int32_t edge = static_cast<int32_t>(emitter->flags & kEmitterFlagShapeEdge);
@@ -2652,7 +2652,7 @@ void World_util_helper_82326CD8(const ParticleEmitter* emitter, Vec4* out)
     case 2:
     {
         const float size[2] = {emitter->shapeSize.x * scale, emitter->shapeSize.z * scale};
-        World_util_82368780(out, edge, size);
+        Random_PointInEllipseXZ(out, edge, size);
         break;
     }
     case 3:
@@ -2674,13 +2674,13 @@ void World_util_helper_82326CD8(const ParticleEmitter* emitter, Vec4* out)
         const float b = Random_AngleInRange(emitter->shapeLowAngles[1], emitter->shapeHighAngles[1]);
         const float distance = edge ? 1.0f : RandomUnit();
         // The base is v77, the zero vector.
-        *out = VecMul(cameraModeGame_util_8221EEB8(Vec4{0.0f, 0.0f, 0.0f, 0.0f}, a, b, distance), size);
+        *out = VecMul(Vector3_MoveAlongAngles(Vec4{0.0f, 0.0f, 0.0f, 0.0f}, a, b, distance), size);
         break;
     }
     case 6:
     {
         const Vec4 size = VecScale(emitter->shapeSize, scale);
-        World_util_82368970(out, edge, &size, emitter->shapeLowAngles[0], emitter->shapeHighAngles[0]);
+        Random_PointInCylinderAlongX(out, edge, &size, emitter->shapeLowAngles[0], emitter->shapeHighAngles[0]);
         break;
     }
     default:
@@ -2689,16 +2689,16 @@ void World_util_helper_82326CD8(const ParticleEmitter* emitter, Vec4* out)
     }
 
     if (emitter->flags & kEmitterFlagJitter)
-        World_util_823269C8(emitter, out);
+        ParticleEmitter_JitterPoint(emitter, out);
     *out = RotateByEmitter(emitter, *out);
     if (emitter->flags & kEmitterFlagTurnByAngles)
-        *out = Common_util_82234CA8(emitter->angles, *out);
+        *out = Vector3_RotateByEulerXYZ(emitter->angles, *out);
     *out = VecAdd(emitter->position, *out);
 }
 
 // 0x82326680. A spawn velocity: a random speed along a direction velocityMode picks, plus addedVelocity, all scaled by
 // scale. Kinds past 5 leave out as it was before that.
-void World_util_helper_82326680(const ParticleEmitter* emitter, const Vec4* position, Vec4* out)
+void ParticleEmitter_PickSpawnVelocity(const ParticleEmitter* emitter, const Vec4* position, Vec4* out)
 {
     float speed = RandomBetween(emitter->lowSpeed, emitter->highSpeed);
     switch (emitter->velocityMode)
@@ -2715,7 +2715,7 @@ void World_util_helper_82326680(const ParticleEmitter* emitter, const Vec4* posi
         Vector3_ToPitchYaw(&angles[0], &angles[1], VecSub(*position, from));
         angles[2] = 0.0f;
         speed = RandomBetween(emitter->lowSpeed, emitter->highSpeed);
-        *out = Common_util_82234CA8(angles, Vec4{0.0f, 0.0f, speed, 0.0f});
+        *out = Vector3_RotateByEulerXYZ(angles, Vec4{0.0f, 0.0f, speed, 0.0f});
         break;
     }
     case 5:
@@ -2747,7 +2747,7 @@ void Particle_CreateDebrisRigidBody(Particle* particle, void* asset)
     constexpr int32_t kBodyMemoryClass = 45;
     auto* const havokAsset = static_cast<HavokAsset*>(asset);
     HavokMassProperties mass{};
-    Common_util_822D6C98(Common_util_82257208(havokAsset), &mass, kDebrisMass);
+    HavokShapesChunk_GetMassProperties(HavokAsset_FindShapesChunk(havokAsset), &mass, kDebrisMass);
 
     HavokRigidBodyCinfo info;
     hkpRigidBodyCinfo_ctor(&info);
@@ -2772,14 +2772,14 @@ void Particle_CreateDebrisRigidBody(Particle* particle, void* asset)
 
 // 0x82326FC8. Places the new particle at a spawn point with its spawn velocity, plus the emitter's, and the
 // emitter's angles; with the emitter's model made it also gets a debris body in the world.
-void World_util_helper_82326FC8(ParticleEmitter* emitter, Particle* particle, GameWorld* world)
+void ParticleEmitter_PlaceParticle(ParticleEmitter* emitter, Particle* particle, GameWorld* world)
 {
     Vec4 position;
-    World_util_helper_82326CD8(emitter, &position);
+    ParticleEmitter_PickSpawnPoint(emitter, &position);
     particle->position = position;
     particle->lastCheckPosition = position;
     Vec4 velocity{};
-    World_util_helper_82326680(emitter, &position, &velocity);
+    ParticleEmitter_PickSpawnVelocity(emitter, &position, &velocity);
     particle->velocity = VecAdd(velocity, emitter->velocity);
     particle->angles[0] = emitter->angles[0];
     particle->angles[1] = emitter->angles[1];
@@ -2787,7 +2787,7 @@ void World_util_helper_82326FC8(ParticleEmitter* emitter, Particle* particle, Ga
     if (emitter->state == kEmitterModelMade)
     {
         Particle_CreateDebrisRigidBody(particle, emitter->debrisAsset);
-        Common_util_8238E8E8(&world->physics, particle->body, 0);
+        WorldPhysics_AddBody(&world->physics, particle->body, 0);
     }
 }
 
@@ -2830,7 +2830,7 @@ void Particle_Init(Particle* particle)
 
 // 0x82327C18. Sets up the particle's frameRange from the emitter: its bounds, maybe a random start, and a random
 // speed and direction.
-void World_util_helper_82327C18(ParticleEmitter* emitter, Particle* particle)
+void ParticleEmitter_StartParticleFrames(ParticleEmitter* emitter, Particle* particle)
 {
     const bool hasSpeed = emitter->lowFrameSpeed != 0.0f || emitter->highFrameSpeed != 0.0f;
     if (emitter->lastFrame <= 1)
@@ -2859,7 +2859,7 @@ void World_util_helper_82327C18(ParticleEmitter* emitter, Particle* particle)
 
 // 0x82327330. Follows what the emitter is attached to, spawns the particles due over the time, spread along the
 // move, and runs the rest; false once it's done.
-bool World_util_82327330(GameWorld* world, ParticleEmitter* emitter, float time)
+bool ParticleEmitter_Update(GameWorld* world, ParticleEmitter* emitter, float time)
 {
     if (emitter->awaitsDraw && ++emitter->skippedUpdates < 3)
         return true;
@@ -2889,7 +2889,7 @@ bool World_util_82327330(GameWorld* world, ParticleEmitter* emitter, float time)
         BuildRotation(emitter);
         emitter->rotationChanged = 0;
     }
-    Common_util_82204B98(&emitter->sound, &emitter->position);
+    AudioEmitter_SetPosition(&emitter->sound, &emitter->position);
 
     if (emitter->updateCount)
     {
@@ -2924,7 +2924,7 @@ bool World_util_82327330(GameWorld* world, ParticleEmitter* emitter, float time)
         bool movePerSpawn = true;
         if (!emitter->entity || emitter->attachMode != kAttachNode)
         {
-            World_util_82326AD8(emitter, time);
+            ParticleEmitter_FollowAttachment(emitter, time);
             movePerSpawn = false;
         }
 
@@ -2937,7 +2937,7 @@ bool World_util_82327330(GameWorld* world, ParticleEmitter* emitter, float time)
             {
                 const float along = Math_Remap(k, 0.0f, spawns, 0.0f, 1.0f);
                 if (movePerSpawn)
-                    World_util_82326AD8(emitter, time);
+                    ParticleEmitter_FollowAttachment(emitter, time);
                 emitter->position = VecAdd(VecScale(VecSub(emitter->currentPosition, emitter->lastPosition), along), emitter->lastPosition);
                 AdvanceEmitterAngles(emitter, step);
                 ParticleEmitter_SpawnParticle(world, emitter, k * step);
@@ -2952,7 +2952,7 @@ bool World_util_82327330(GameWorld* world, ParticleEmitter* emitter, float time)
     else
     {
         emitter->updateCount = 1;
-        World_util_82326AD8(emitter, time);
+        ParticleEmitter_FollowAttachment(emitter, time);
     }
 
     if (emitter->state != kEmitterModelMade)

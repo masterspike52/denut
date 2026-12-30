@@ -14,7 +14,7 @@
 #include "game/replay_download.h"
 
 // Takes a system link host's answer into the search: updates the host's match, or adds one with the contexts.
-void SysLinkFindResponseMsg_c_vf27_helper_826A7008(MatchSearch* search, const XnKid* id, const XnKey* key,
+void MatchSearch_TakeSyslinkAnswer(MatchSearch* search, const XnKid* id, const XnKey* key,
                                                    const XnAddr* host, const char* name,
                                                    const std::map<uint32_t, uint32_t>* contexts,
                                                    const MatchSlots* slots); // 0x826A7008
@@ -106,9 +106,9 @@ struct SessionLookup // 0x82E2939C
 extern std::map<std::array<uint8_t, 8>, SessionLookup> g_sessionLookups;
 
 // Starts the look-up, or answers it at once from g_sessionLookups.
-void LiveSearch_vf9_helper(LiveSearchCall* results, int32_t user, const XnKid* id); // 0x826C6EC0
+void LiveSearchCall_StartLookup(LiveSearchCall* results, int32_t user, const XnKid* id); // 0x826C6EC0
 // Starts the query, through XSessionSearchEx for up to 4 users.
-void LiveSearch_vf9_helper_826C7158(LiveSearchCall* results, uint32_t procedure, int32_t user, uint32_t maxResults,
+void LiveSearchCall_StartQuery(LiveSearchCall* results, uint32_t procedure, int32_t user, uint32_t maxResults,
                                       uint32_t users); // 0x826C7158
 
 // A Live search, vtable 0x821656F4: a matchmaking query (kind 1) or a look-up of one session (kind 2).
@@ -116,7 +116,7 @@ class LiveSearch : public MatchSearch
 {
 public:
     LiveSearch(MultiplayerSession* party, int32_t user, const XnKid* id); // 0x826A6D58, a look-up
-    // A query, as UsesStr_Ranked_helper makes it.
+    // A query, as MatchSearchRef_InitLiveSearch makes it.
     LiveSearch(MultiplayerSession* party, int32_t user, uint32_t procedure, uint32_t users);
     ~LiveSearch() override; // 0x826A6D00, the deleting destructor; the body is 0x826A8048
     bool vf1() override { return true; }  // 0x826B9BD0
@@ -137,9 +137,9 @@ public:
 };
 
 // Points out at a new query for the party, or at none outside Live.
-MatchSearchRef* UsesStr_Ranked_helper(MatchSearchRef* out, MultiplayerSession* party, int32_t user, uint32_t procedure,
+MatchSearchRef* MatchSearchRef_InitLiveSearch(MatchSearchRef* out, MultiplayerSession* party, int32_t user, uint32_t procedure,
                                         uint32_t users); // 0x826A6808
-std::shared_ptr<FoundMatch> UsesStr_playertwoareyousureguest_helper_826A7F70(const MatchSearch* session); // 0x826A7F70
+std::shared_ptr<FoundMatch> MatchSearch_GetFirstMatch(const MatchSearch* session); // 0x826A7F70
 std::string Bytes8_ToHexString(const void* bytes); // 0x826C4838, "0x" and the 8 bytes in hex
 std::string Bytes16_ToHexString(const void* bytes); // 0x826C4920, likewise for 16
 
@@ -179,11 +179,11 @@ void LiveQosProbe_StartQosLookup(LiveQosProbe* probe);  // 0x826AC580
 void LiveQosProbe_UpdateQosResult(LiveQosProbe* probe); // 0x826AC658
 float LiveQosProbe_CalcPingQuality(const LiveQosProbe* probe); // 0x826AC848, from the median round trip
 // Takes the match's probe result in once the probe is complete or failed.
-void SharedVf0_util_helper_826AACE8(FoundMatch* match); // 0x826AACE8
+void FoundMatch_TakeProbeResult(FoundMatch* match); // 0x826AACE8
 // Updates the session and drops its timed-out matches; true once nothing refers to it.
-bool SharedVf0_util_helper_826A72D8(MatchSearch* session, uint64_t now); // 0x826A72D8
+bool MatchSearch_Update(MatchSearch* session, uint64_t now); // 0x826A72D8
 // Updates each of the party's sessions, deleting those nothing refers to any more.
-void SharedVf0_util_helper_8224C098(MultiplayerSession* party); // 0x8224C098
+void MultiplayerSession_UpdateSearches(MultiplayerSession* party); // 0x8224C098
 
 // A QoS listen for a hosted session, 40 bytes on the Xbox: its data is what other consoles' probes read back.
 struct QosListen // 0x826ACEF0
@@ -196,9 +196,9 @@ struct QosListen // 0x826ACEF0
     MatchSlots slots;                    // 0x10, and the slots
 };
 // Listens for the party's session, setting the data again when the session's bytes or slots changed; returns false.
-bool SharedVf0_util_helper_826ACEF0(QosListen* listen); // 0x826ACEF0
+bool QosListen_Update(QosListen* listen); // 0x826ACEF0
 
-// The QoS probes, vtable 0x821657F8; SharedVf0_util_82252B38 makes the one there is on first use.
+// The QoS probes, vtable 0x821657F8; QosProbeManager_GetInstance makes the one there is on first use.
 class QosProbeManager
 {
 public:
@@ -208,11 +208,11 @@ public:
     std::vector<QosListen*> listens; // 0x04, the listens; freed with no element destructors
     std::vector<std::shared_ptr<LiveQosProbe>> probes; // 0x1C, the probes
 };
-QosProbeManager* SharedVf0_util_82252B38(); // 0x82252B38
+QosProbeManager* QosProbeManager_GetInstance(); // 0x82252B38
 // Keeps a listen for the party while it's connected, hosts a system link or Live session and wants flag 0x20.
-void SharedVf0_util_helper_82258F80(QosProbeManager* probes, MultiplayerSession* party); // 0x82258F80
+void QosProbeManager_UpdateListen(QosProbeManager* probes, MultiplayerSession* party); // 0x82258F80
 // Drops the probes only it still holds, unless the service's under 10 minutes old, and steps the rest.
-void MultiplayerPrompts_util_helper(QosProbeManager* probes); // 0x821BEC30
+void QosProbeManager_UpdateProbes(QosProbeManager* probes); // 0x821BEC30
 // The probe of the host's session, made when there's none: eight probes, or one.
 std::shared_ptr<LiveQosProbe> QosProbeManager_FindOrCreatePeerProbe(QosProbeManager* probes, bool eight,
                                                                    const XnAddr* host, const XnKid* id,
@@ -240,5 +240,5 @@ public:
     uint8_t isRunning = 0;     // 0x54, set while the call runs
 };
 // Sends the user's invite to the XUID unless it was just sent; at most five go at once.
-void UsesStr_invitesend_helper(MultiplayerSession* party, int32_t user, const uint64_t* xuid,
+void MultiplayerSession_SendInvite(MultiplayerSession* party, int32_t user, const uint64_t* xuid,
                                const std::u16string& text); // 0x826AB720

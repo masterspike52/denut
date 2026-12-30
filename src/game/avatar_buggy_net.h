@@ -30,7 +30,7 @@ public:
     MultiplayerObject* watcher = nullptr; // 0x38, the watcher
     uint32_t lastCount = 0;               // 0x3C, the count last seen
 };
-void BuggyActivationField_vf3_helper(BuggyActivationField* field); // 0x824BFF20
+void BuggyActivationField_FireNewShots(BuggyActivationField* field); // 0x824BFF20
 
 // vtable 0x82142E00, 1104 bytes on the Xbox: a buggy's fields.
 class BuggyNetFields : public AvatarNetFields
@@ -52,7 +52,7 @@ public:
     ~EntityAvatarBuggyNetObj();
 
     void vf0(int32_t flags) override;     // 0x823FDB70
-    MultiplayerObject_vf8 vf8() override; // 0x823FDC28, {0, 24}: it never changes owner
+    NetObjOwnershipPermission vf8() override; // 0x823FDC28, {0, 24}: it never changes owner
     uint16_t vf14() override;             // 0x823FDB68, 14
     bool vf17() override;                 // 0x823FDBD8
     bool vf19() override;                 // 0x823FDBE0, watches its "Activation"

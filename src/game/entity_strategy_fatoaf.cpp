@@ -18,7 +18,7 @@ constexpr uint32_t kShapeAttack = 0x1000;
 constexpr int32_t kBlockKind16 = 16;
 constexpr int32_t kBlockKind21 = 21;
 constexpr float kListTime = 0.5f; // how often it lists its targets again
-float flt_82E295D4 = 0.0f;        // nothing sets it
+float s_scaredSpeedShare = 0.0f;        // 0x82E295D4, nothing sets it
 
 enum FatOafPhase : uint32_t
 {
@@ -115,7 +115,7 @@ void EndEffect(FatOafStrategy* self)
     }
 }
 
-void StepSuck(FatOafStrategy* self, Entity_AC4* mind, Entity* vehicle, GameWorld* world)
+void StepSuck(FatOafStrategy* self, ActorMind* mind, Entity* vehicle, GameWorld* world)
 {
     const float step = vehicle->frameTime;
     switch (self->phase)
@@ -133,12 +133,12 @@ void StepSuck(FatOafStrategy* self, Entity_AC4* mind, Entity* vehicle, GameWorld
         self->phaseTimeLeft = RandomBetween(self->minSuckTime, self->maxSuckTime);
         if (!vehicle->hornCount)
             break;
-        entityStrategyFatOaf_util(vehicle, kBlockKind21, 1);
+        Vehicle_SwitchPairedBlocks(vehicle, kBlockKind21, 1);
         self->pull->nextIsActive = 1;
         if (self->suckCue)
         {
             void* const handle = Audio_PlayCueHash(&self->suckCue, world->audioWorkspace, 1.0f);
-            Common_util_822617F0(handle, &self->suckCue, nullptr, nullptr, world->audioWorkspace, false, nullptr, 1.0f);
+            LevelScript_RecordCue(handle, &self->suckCue, nullptr, nullptr, world->audioWorkspace, false, nullptr, 1.0f);
         }
         break;
     case kPhaseSuck:
@@ -152,7 +152,7 @@ void StepSuck(FatOafStrategy* self, Entity_AC4* mind, Entity* vehicle, GameWorld
         {
             self->phase = kPhaseEnd;
             self->phaseTimeLeft = RandomBetween(self->minEndTime, self->maxEndTime);
-            entityStrategyFatOaf_util(vehicle, kBlockKind21, 0);
+            Vehicle_SwitchPairedBlocks(vehicle, kBlockKind21, 0);
             self->pull->nextIsActive = 0;
             EndEffect(self);
         }
@@ -162,8 +162,8 @@ void StepSuck(FatOafStrategy* self, Entity_AC4* mind, Entity* vehicle, GameWorld
             break;
         if (self->unk158 != 0.0f)
             vehicle->chameleonSpeedShare = std::clamp(self->unk158, 0.0f, 1.0f);
-        entityStrategyFatOaf_util(vehicle, kBlockKind16, 1);
-        Common_util_8227E078(mind, nullptr);
+        Vehicle_SwitchPairedBlocks(vehicle, kBlockKind16, 1);
+        actorMind_ClearGoals(mind, nullptr);
         actorStrategy_SetState(self, kActorStrategyFar);
         break;
     default:
@@ -198,7 +198,7 @@ static int32_t entityStrategyFatOaf_Init(Object* object, const ObjCreateParams* 
     self->pullStrength = params->pullStrength;
     self->pullLength = params->pullLength;
     self->suckCue = params->suckCue;
-    Common_util_8253BCE8(&self->weapon, params->weaponTimes);
+    StrategyWeapon_Init(&self->weapon, params->weaponTimes);
     self->takesControls = params->takesControls;
     self->listDelay = kListTime;
     return 1;
@@ -208,19 +208,19 @@ static int32_t entityStrategyFatOaf_Init(Object* object, const ObjCreateParams* 
 static void entityStrategyFatOaf_Destroy(Object* object)
 {
     FatOafStrategy* const self = Self(object);
-    Common_util_8227E2C0(Mind(self), nullptr);
+    actorMind_SetPath(Mind(self), nullptr);
     if (self->targets)
         Mem_Free(self->targets);
     EndEffect(self);
 }
 
 // 0x8247DFC8
-static void entityStrategyFatOaf_Slot5(Object* object, Entity_AC4* mind, EntityAC8* body, Entity* entity,
+static void entityStrategyFatOaf_Step(Object* object, ActorMind* mind, ActorBody* body, Entity* entity,
                                        GameWorld* world)
 {
     FatOafStrategy* const self = Self(object);
     Entity* const vehicle = entity->ride;
-    banjoactorStrategy_Slot5(object, mind, body, entity, world);
+    banjoactorStrategy_Step(object, mind, body, entity, world);
     switch (self->currentStrategy)
     {
     case kActorStrategyExploreDrive:
@@ -240,7 +240,7 @@ static void entityStrategyFatOaf_Slot5(Object* object, Entity_AC4* mind, EntityA
         if (!vehicle)
             break;
         if (CountDown(&self->blockStartDelay, vehicle->frameTime))
-            entityStrategyFatOaf_util(vehicle, kBlockKind16, 1);
+            Vehicle_SwitchPairedBlocks(vehicle, kBlockKind16, 1);
         if (self->currentShape)
         {
             if (!LevelShape_ContainsPoint(&entity->position, self->currentShape))
@@ -251,7 +251,7 @@ static void entityStrategyFatOaf_Slot5(Object* object, Entity_AC4* mind, EntityA
             break;
         }
         const LevelShape* const shape =
-            Common_util_82206B70(&entity->world->levelShapes, &entity->position, kShapeQueryFlags, 0);
+            LevelShapes_FindByFlagsContainingPoint(&entity->world->levelShapes, &entity->position, kShapeQueryFlags, 0);
         if (!shape || shape == self->previousShape)
             break;
         self->currentShape = shape;
@@ -283,10 +283,10 @@ static void entityStrategyFatOaf_Slot5(Object* object, Entity_AC4* mind, EntityA
 }
 
 // 0x82492188
-void entityStrategyFatOaf_Slot6(Object*, Entity_AC4*, EntityAC8*, Entity* entity, GameWorld*)
+void entityStrategyFatOaf_LateStep(Object*, ActorMind*, ActorBody*, Entity* entity, GameWorld*)
 {
     if (entity->ride)
-        entityStrategyNineBall_util_8253BB78(entity->ride);
+        Vehicle_UpdateStrategyGrip(entity->ride);
 }
 
 // 0x8247EB90
@@ -299,15 +299,15 @@ static void entityStrategyFatOaf_HandleMessage(Object* object, void* message)
     switch (static_cast<const WorldMessage*>(message)->type)
     {
     case kObjMsgSceneBegin:
-        entityStrategyBroomstick_util(self);
+        actorStrategy_JoinElementPath(self);
         EnsureTargetBox(entity);
         if (self->pullStrength != 0.0f)
-            self->pull = Common_util_82536018(entity->world->level, 0, self->pullStrength, self->pullLength, 5.0f, 30.0f,
-                                                Common_util_822179F0(entity), nullptr, Vec4{},
+            self->pull = LevelPusher_Create(entity->world->level, 0, self->pullStrength, self->pullLength, 5.0f, 30.0f,
+                                                Entity_GetParent(entity), nullptr, Vec4{},
                                                 Vec4{0.0f, 0.0f, 0.0f, 1.0f}, 0, 0, 0);
         if (!vehicle)
             break;
-        Common_util_8253BC60(vehicle, 1);
+        Vehicle_SetUpForStrategy(vehicle, 1);
         vehicle->keepsChameleonCharge = 1;
         if (self->unk158 != 0.0f)
             vehicle->chameleonSpeedShare = std::clamp(self->unk158, 0.0f, 1.0f);
@@ -341,11 +341,11 @@ static void entityStrategyFatOaf_HandleMessage(Object* object, void* message)
         }
         break;
     case kMsgBanjoChallengeFullyInitialised:
-        entityStrategyBroomstick_util(self);
+        actorStrategy_JoinElementPath(self);
         break;
     case kObjMsgBanjoSceneVehicleBreakUp:
         if (vehicle == static_cast<const WorldMessageObject*>(message)->object)
-            Common_util_8253BC60(vehicle, 1);
+            Vehicle_SetUpForStrategy(vehicle, 1);
         break;
     default:
         break;
@@ -353,18 +353,18 @@ static void entityStrategyFatOaf_HandleMessage(Object* object, void* message)
 }
 
 // 0x8247EE10
-static void entityStrategyFatOaf_Slot7(Object* object, int32_t state, int32_t old)
+static void entityStrategyFatOaf_OnEnter(Object* object, int32_t state, int32_t old)
 {
     FatOafStrategy* const self = Self(object);
     const Entity* const entity = self->entity;
-    Entity_AC4* const mind = entity->mind;
+    ActorMind* const mind = entity->mind;
     Entity* const vehicle = entity->ride;
     switch (state)
     {
     case kActorStrategyAttack:
     case kActorStrategyScared:
     {
-        ActorGoal* const goal = entityStrategyFatOaf_Slot7_helper(mind, kActorGoalHoverAtDestination);
+        ActorGoal* const goal = actorMind_PrependGoal(mind, kActorGoalHoverAtDestination);
         ActorGoal_Param<float>(goal, 0x18) = 0.0f;
         Vec4 point; // stays unset for a shape of any other type
         if (self->currentShape->type <= kLevelShapePolygon)
@@ -376,9 +376,9 @@ static void entityStrategyFatOaf_Slot7(Object* object, int32_t state, int32_t ol
         if (!vehicle)
             break;
         if (state == kActorStrategyAttack)
-            entityStrategyFatOaf_util(vehicle, kBlockKind16, 0);
+            Vehicle_SwitchPairedBlocks(vehicle, kBlockKind16, 0);
         else
-            vehicle->chameleonSpeedShare = std::clamp(flt_82E295D4, 0.0f, 1.0f);
+            vehicle->chameleonSpeedShare = std::clamp(s_scaredSpeedShare, 0.0f, 1.0f);
         break;
     }
     case kActorStrategyExitExclusionRegion:
@@ -386,38 +386,38 @@ static void entityStrategyFatOaf_Slot7(Object* object, int32_t state, int32_t ol
         break;
     case kActorStrategyExploreDrive:
     {
-        ActorGoal* goal = Common_util_8225B318(mind, kActorGoalPickDestinationFromMarkers);
+        ActorGoal* goal = actorMind_AppendGoal(mind, kActorGoalPickDestinationFromMarkers);
         ActorGoal_Param<float>(goal, 0x18) = 50.0f;
         ActorGoal_Param<float>(goal, 0x1C) = 5000.0f;
         ActorGoal_Param<float>(goal, 0x20) = 0.0f;
         ActorGoal_Param<int32_t>(goal, 0x24) = 1;
-        goal = Common_util_8225B318(mind, kActorGoalClearGoalsIfExitStatus);
+        goal = actorMind_AppendGoal(mind, kActorGoalClearGoalsIfExitStatus);
         ActorGoal_Param<int32_t>(goal, 0x18) = kActorGoalFailed;
-        goal = Common_util_8225B318(mind, kActorGoalDriveToDestination);
+        goal = actorMind_AppendGoal(mind, kActorGoalDriveToDestination);
         ActorGoal_Param<float>(goal, 0x18) = 5.0f;
         ActorGoal_Param<float>(goal, 0x20) = self->driveSpeed;
         if (vehicle)
-            entityStrategyFatOaf_util(vehicle, kBlockKind16, 1);
+            Vehicle_SwitchPairedBlocks(vehicle, kBlockKind16, 1);
         break;
     }
     case kActorStrategyNavigateCourse:
     {
-        ActorGoal* const goal = Common_util_8225B318(mind, kActorGoalNavigateCourse);
+        ActorGoal* const goal = actorMind_AppendGoal(mind, kActorGoalNavigateCourse);
         ActorGoal_Param<float>(goal, 0x1C) = self->driveSpeed;
         ActorGoal_Param<float>(goal, 0x20) = 0.0f;
         break;
     }
     case kActorStrategyWait:
     {
-        ActorGoal* const goal = Common_util_8225B318(mind, kActorGoalWait);
+        ActorGoal* const goal = actorMind_AppendGoal(mind, kActorGoalWait);
         ActorGoal_Param<float>(goal, 0x18) = self->minWaitTime;
         ActorGoal_Param<float>(goal, 0x1C) = self->maxWaitTime;
         if (vehicle)
-            entityStrategyFatOaf_util(vehicle, kBlockKind16, 0);
+            Vehicle_SwitchPairedBlocks(vehicle, kBlockKind16, 0);
         break;
     }
     default:
-        actorStrategy_Slot7(object, state, old);
+        actorStrategy_OnEnter(object, state, old);
         break;
     }
 }
@@ -428,9 +428,9 @@ const ObjectClass* EntityStrategyFatOaf_GetClass()
     static const ActorStrategyClass objectClass = {
         {entityStrategyFatOaf_GetSize, entityStrategyFatOaf_Init, entityStrategyFatOaf_Destroy,
          entityStrategyFatOaf_HandleMessage, nullptr},
-        entityStrategyFatOaf_Slot5,
-        entityStrategyFatOaf_Slot6,
-        entityStrategyFatOaf_Slot7,
-        entityStrategyBroomstick_Slot8};
+        entityStrategyFatOaf_Step,
+        entityStrategyFatOaf_LateStep,
+        entityStrategyFatOaf_OnEnter,
+        entityStrategyBroomstick_OnLeave};
     return &objectClass;
 }

@@ -133,20 +133,20 @@ struct CollisionRollEffect
     float timeLeft;  // 0x28, the time left
 };
 
-struct WorldPartFE8_Entry;
+struct VolumetricDecalSet;
 
 // The splash state at a collision effects' 0x20; 24 bytes on the Xbox.
-struct CollisionEffects20
+struct CollisionSplashState
 {
     int32_t wasInWater;               // 0x00, whether it was in water last step
     int32_t wasUnder;                 // 0x04, likewise, but not while less than 0.5 under
     int32_t hasSplashed;              // 0x08, set once it has splashed
     float nextSplashTime;             // 0x0C, the time from which it may again
-    WorldPartFE8_Entry* rippleDecals; // 0x10, the world's type 1 decal entry, looked up once
+    VolumetricDecalSet* rippleDecals; // 0x10, the world's type 1 decal entry, looked up once
     float splashDelay;                // 0x14, nothing splashes until this runs out
 };
 
-// A point entityAvatarBuggy_util_822A4320 tests against a box's edges; 32 bytes on the Xbox.
+// A point CollisionSplashState_SplashAlongBoxEdges tests against a box's edges; 32 bytes on the Xbox.
 struct CollisionSplashPoint
 {
     uint16_t unk00;
@@ -165,9 +165,9 @@ struct CollisionEffects
     int32_t impactSlotCount; // 0x0C, the impact slots in use, 1 to 10 by the body's size
     int32_t scrapeSlotCount; // 0x10, the scrape slots in use, 2 to 5
     int32_t holdCount;       // 0x14, a count replay event 59 raises
-    float settleTime;        // 0x18, entityAvatarBuggy_util_822A2A98 holds the entity still while it's above 0
-    int32_t mayPlay;         // 0x1C, WorldHook4_helper_825376C8 only pushes the entity while set
-    CollisionEffects20 splashes; // 0x20
+    float settleTime;        // 0x18, Entity_AreCollisionEffectsHeld holds the entity still while it's above 0
+    int32_t mayPlay;         // 0x1C, LevelPusher_SplashWater only pushes the entity while set
+    CollisionSplashState splashes; // 0x20
 };
 
 // A collision info's contact; 208 bytes on the Xbox.
@@ -178,7 +178,7 @@ struct CollisionContact
     Vec4 velocity;      // 0x20, the entity's velocity then
     Vec4 otherVelocity; // 0x30, the impulse
     Vec4 triangle[3]; // 0x40, with flag 0x20 the corners of the other body's mesh triangle it's on
-    Vec4 otherLocalPoint; // 0x70, the point in the other body's space, as Rope_shared_82545610 takes it
+    Vec4 otherLocalPoint; // 0x70, the point in the other body's space, as RopeEndStickyBall_TakeHold takes it
     Vec4 localPoint;      // 0x80, and in the entity's own
     void* body;   // 0x90, the body whose listener made it
     void* otherEntity;    // 0x94, the other entity
@@ -208,7 +208,7 @@ struct CollisionContactRecord
 };
 
 // A collision listener's record of a new contact, 96 bytes on the Xbox.
-struct ListenerRecord96
+struct ListenerImpactRecord
 {
     Vec4 point;             // 0x00, the point
     Vec4 normal;            // 0x10, the normal, toward the listener's body
@@ -222,7 +222,7 @@ struct ListenerRecord96
     uint8_t unk54[0xC];
 };
 // And of one that goes on, 80 bytes.
-struct ListenerRecord80
+struct ListenerContactRecord
 {
     Vec4 point;             // 0x00
     Vec4 normal;            // 0x10
@@ -261,9 +261,9 @@ public:
     InlineArray mainImpacts;    // 0x18, likewise
     InlineArray workerContacts; // 0x2C, ListenerRecord80s
     InlineArray mainContacts;   // 0x40, likewise
-    ListenerRecord96 workerPending;   // 0x60, a point just added; moving slowly sets isWorkerPendingConfirmed
+    ListenerImpactRecord workerPending;   // 0x60, a point just added; moving slowly sets isWorkerPendingConfirmed
     uint8_t isWorkerPendingConfirmed; // 0xC0
-    ListenerRecord96 mainPending;     // 0xD0, likewise, with isMainPendingConfirmed
+    ListenerImpactRecord mainPending;     // 0xD0, likewise, with isMainPendingConfirmed
     uint8_t isMainPendingConfirmed;   // 0x130
     void* rejected;                   // 0x134, a body or entity whose contact points it rejects
     std::vector<void*> moreRejected; // 0x138, more of them
@@ -308,38 +308,38 @@ void CollisionInfo_Free(CollisionInfo* info);       // 0x822A0D78
 void CollisionInfo_DetachFromBody(CollisionInfo* info, void* body, GameWorld* world); // 0x822A1008
 // Drops the contacts with the other body, all of them when it's null or the entity's own.
 void CollisionInfo_RemoveContactsWith(CollisionInfo* info, void* other, void* body);            // 0x822A1108
-void CollisionInfoListener_RemoveRecordsForEntity(CollisionInfoListener* listener, void* body); // 0x822A2038
-void Common_util_82211560(CollisionSounds* sounds);                              // 0x82211560
-void avatar_util_822A26A0(CollisionEffects* effects, GameWorld* world); // 0x822A26A0
+void CollisionInfoListener_RemoveRecordsForBody(CollisionInfoListener* listener, void* body); // 0x822A2038
+void CollisionSounds_Reset(CollisionSounds* sounds);                              // 0x82211560
+void CollisionEffects_RemoveAll(CollisionEffects* effects, GameWorld* world); // 0x822A26A0
 int32_t vehicleBlock_FindIndexByName(const char* name);                        // 0x82350998
-int32_t UsesStr_findbymsg_helper(int32_t index);                               // 0x82350A20
+int32_t PhysicsSound_FindBoxSound(int32_t index);                               // 0x82350A20
 // The name's index in the world's 0xEA0 table of 64-byte names, or -1.
-int32_t Common_util_82384E78(const void* const* table, const char* name); // 0x82384E78
-float Vehicle_util_82385140(const void* const* table, int32_t row, int32_t column, float speed,
+int32_t CollisionDamageTable_FindRow(const void* const* table, const char* name); // 0x82384E78
+float CollisionDamageTable_GetDamage(const void* const* table, int32_t row, int32_t column, float speed,
                             float scale); // 0x82385140
 
 // Splashes and ripples where the points meet the box's bottom edges; the Xbox's r6 and r8 to r10 are unused.
-void entityAvatarBuggy_util_822A4320(CollisionEffects20* target, const CollisionSplashPoint* points, int32_t count,
+void CollisionSplashState_SplashAlongBoxEdges(CollisionSplashState* target, const CollisionSplashPoint* points, int32_t count,
                                      GameWorld* world, float scale, const Vec4& origin, const Vec4& rotation,
                                      const Vec4& force, const Vec4& low, const Vec4& high); // 0x822A4320
 // Two splash effects near the point along the edge; the Xbox's r3 and r4 are unused.
-void entityAvatarBuggy_util_helper_822A4FD8(GameWorld* world, float radius, float strength,
+void World_SpawnEdgeSplash(GameWorld* world, float radius, float strength,
                                             const Vec4& point, const Vec4& edge, const Vec4& force,
                                             const Vec4& direction); // 0x822A4FD8
 // A ripple decal near the point; the Xbox's r4 and r5 are unused.
-void entityAvatarBuggy_util_helper_822A5238(CollisionEffects20* target, GameWorld* world, float radius,
+void CollisionSplashState_AddRipple(CollisionSplashState* target, GameWorld* world, float radius,
                                             float strength, const Vec4& point); // 0x822A5238
 // Splashes about the point by the force; the Xbox takes the entity's 0x430 before the scale.
-void entityAvatarBuggy_util(Entity* entity, float scale, const Vec4& point, const Vec4& force); // 0x821EC8D0
-CollisionInfo* avatar_util_82226410(Entity* entity, void* body); // 0x82226410
+void Entity_SplashAtPoint(Entity* entity, float scale, const Vec4& point, const Vec4& force); // 0x821EC8D0
+CollisionInfo* Entity_GetBodyCollisionInfo(Entity* entity, void* body); // 0x82226410
 // The entry in the world's 0xEA0 table of the collision info, or of the body's when it's null.
-int32_t Common_util_822A0A30(Entity* entity, void* body, void* part, const CollisionInfo* info); // 0x822A0A30
-CollisionContact* actor_util_helper(Entity* entity, void* body, CollisionContactRecord** record); // 0x822A0910
+int32_t Entity_GetDamageRow(Entity* entity, void* body, void* part, const CollisionInfo* info); // 0x822A0A30
+CollisionContact* Entity_AddContact(Entity* entity, void* body, CollisionContactRecord** record); // 0x822A0910
 // Tells the entity the other touched its body, or records the contact; the part is what broke off at the key.
-CollisionContact* actor_util_823A8A30(Entity* entity, void* body, uint32_t shapeEntry, Entity* other,
+CollisionContact* Entity_RecordContact(Entity* entity, void* body, uint32_t shapeEntry, Entity* other,
                                       void* otherBody, const Vec4* point, const Vec4* normal, int32_t key,
                                       const Vec4* impulse, int32_t contactId, uint32_t flags, void** part,
                                       float damageScale); // 0x823A8A30
-bool Common_util_823A89A0(Entity* entity, void* body, Entity* other, void* otherBody, const Vec4* point,
+bool Entity_RecordContactAtShapeKey(Entity* entity, void* body, Entity* other, void* otherBody, const Vec4* point,
                           const Vec4* normal, const Vec4* impulse, int32_t key, int32_t contactId, uint32_t flags,
                           void** part); // 0x823A89A0

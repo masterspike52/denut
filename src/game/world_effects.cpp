@@ -90,7 +90,7 @@ int32_t ScorePopupEffect::vf1(float frameTime, int32_t index)
     float c = 0.0f;
     Math_SinCos((yaw + kPi) * 0.5f, &s, &c);
     Vec4 position = center;
-    position.y += std::fabs(Math_Sin_8221C130(timeLeft * 10.0f) * 0.8f);
+    position.y += std::fabs(Math_PolynomialSin(timeLeft * 10.0f) * 0.8f);
     const Matrix44 rotation = Matrix44_RotationQuaternion(Vec4{0.0f, s, 0.0f, c});
     ModelDrawEntry& entry = slotEntries[index];
     entry.transform = Matrix44_Multiply(Matrix44_Scaling(digitScale, digitScale, digitScale), rotation);
@@ -106,27 +106,27 @@ int32_t ScorePopupEffect::vf1(float frameTime, int32_t index)
 // 0x82314A88
 void ScorePopupEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 {
-    Common_util_824A0910(&slotEntries[slot], 1, message, message->drawContext->view, 0, nullptr, 0, 0);
+    ModelDrawEntries_Draw(&slotEntries[slot], 1, message, message->drawContext->view, 0, nullptr, 0, 0);
 }
 
 // 0x824A0910
-void Common_util_824A0910(ModelDrawEntry* entries, int32_t count, const RenderFrameMessage* message,
+void ModelDrawEntries_Draw(ModelDrawEntry* entries, int32_t count, const RenderFrameMessage* message,
                           const Matrix44& view, uint32_t flags, D3DVertexBuffer* buffer, uint32_t size, int32_t unk)
 {
     for (int32_t i = 0; i < count; ++i)
     {
         ModelDrawEntry& entry = entries[i];
         if (entry.bone == -1 || !buffer)
-            Common_shared_824A14C8(entry.model, message, view, entry.transform, flags, entry.unk48, unk, entry.valueIndex,
+            ModelInstance_DrawInTwoModes(entry.model, message, view, entry.transform, flags, entry.unk48, unk, entry.valueIndex,
                                    entry.indexValue);
         else
-            Common_util_helper_824A16F0(&entry, message, buffer, size, view, flags, unk);
+            ModelDrawEntry_DrawSingleBone(&entry, message, buffer, size, view, flags, unk);
     }
 }
 
 // 0x824A14C8. Sets the model's value index for the draw, picks its levels from 6 (flags 8) or 0 at a scale of 10,
 // then draws it in the flags' two modes; the value goes back after.
-void Common_shared_824A14C8(ModelInstance* model, const RenderFrameMessage* message, const Matrix44& view,
+void ModelInstance_DrawInTwoModes(ModelInstance* model, const RenderFrameMessage* message, const Matrix44& view,
                             const Matrix44& world, uint32_t flags, float value, int32_t unk, int32_t index,
                             int32_t indexValue)
 {
@@ -137,10 +137,10 @@ void Common_shared_824A14C8(ModelInstance* model, const RenderFrameMessage* mess
     {
         const auto nibble = static_cast<uint8_t>(index);
         old = (model->objectValues.firstSlotValues[nibble / 2] >> ((nibble & 1) * 4)) & 0xF;
-        Common_util_822E8258(&model->objectValues, nibble, static_cast<uint8_t>(indexValue));
+        ModelObjectValues_Set(&model->objectValues, nibble, static_cast<uint8_t>(indexValue));
     }
-    World_util_822E8338(&model->objectState, slot);
-    Class82159308_util(&model->objectState, slot, &view, &world, kLevelScale, (flags & 8) ? 6 : 0, 0xFFFFFFFF);
+    ModelObjectState_UpdateShownObjects(&model->objectState, slot);
+    ModelObjectState_SelectLods(&model->objectState, slot, &view, &world, kLevelScale, (flags & 8) ? 6 : 0, 0xFFFFFFFF);
 
     const int32_t drawFlags = (unk ? 3 : 0) | 4;
     // v75 is (1, 1, 1, 1) (kVecOne).
@@ -157,23 +157,23 @@ void Common_shared_824A14C8(ModelInstance* model, const RenderFrameMessage* mess
     second.drawMode = (flags & 1) ? 128 : 8;
     if (flags & 1)
     {
-        Common_util_82373EB8(nullptr, message->drawContext, 128);
-        Common_util_822E4EE0(model, &first, &world, 1, 0, -1);
+        DrawContext_PrepareForMode(nullptr, message->drawContext, 128);
+        ModelInstance_Draw(model, &first, &world, 1, 0, -1);
     }
     else
     {
-        Common_util_82373EB8(nullptr, message->drawContext, 4);
-        Common_util_822E4EE0(model, &first, &world, 1, 0, -1);
-        Common_util_82373EB8(nullptr, message->drawContext, 8);
+        DrawContext_PrepareForMode(nullptr, message->drawContext, 4);
+        ModelInstance_Draw(model, &first, &world, 1, 0, -1);
+        DrawContext_PrepareForMode(nullptr, message->drawContext, 8);
     }
-    Common_util_822E4EE0(model, &second, &world, 1, 0, -1);
+    ModelInstance_Draw(model, &second, &world, 1, 0, -1);
     if (index != -1)
-        Common_util_822E8258(&model->objectValues, static_cast<uint8_t>(index), old);
+        ModelObjectValues_Set(&model->objectValues, static_cast<uint8_t>(index), old);
 }
 
 // 0x824A16F0. Writes only the entry's bone matrix into the buffer, stands the buffer in for the slot's bones with
 // value 30 set, and draws; then restores the bones and value and frees the slot.
-void Common_util_helper_824A16F0(const ModelDrawEntry* entry, const RenderFrameMessage* message,
+void ModelDrawEntry_DrawSingleBone(const ModelDrawEntry* entry, const RenderFrameMessage* message,
                                  D3DVertexBuffer* buffer, uint32_t size, const Matrix44& view, uint32_t flags,
                                  int32_t unk)
 {
@@ -187,28 +187,28 @@ void Common_util_helper_824A16F0(const ModelDrawEntry* entry, const RenderFrameM
         D3DResource_Lock(buffer, 10, 0, base, 0, base, D3DVertexBuffer_Size(buffer), 0, kLockFlags));
     std::memset(data, 0, size);
     Matrix44 bone;
-    Class82004438_util_82211A40(&bone, bones, entry->bone);
+    EntityBones_GetMatrix(&bone, bones, entry->bone);
     const Matrix44 transposed = Matrix44_Transpose(bone);
     std::memcpy(data + static_cast<size_t>(entry->bone) * sizeof(Matrix44), &transposed, sizeof(transposed));
     D3DResource_Unlock(buffer, D3DVertexBuffer_Address(buffer), 0);
 
-    Common_util_822E8258(&model->objectValues, kBoneValue, 1);
+    ModelObjectValues_Set(&model->objectValues, kBoneValue, 1);
     bones->vertexBuffer = Caff_Address(buffer);
-    Common_shared_824A14C8(model, message, view, entry->transform, flags, entry->unk48, unk, entry->valueIndex, entry->indexValue);
+    ModelInstance_DrawInTwoModes(model, message, view, entry->transform, flags, entry->unk48, unk, entry->valueIndex, entry->indexValue);
     bones->vertexBuffer = saved;
-    Common_util_822E8258(&model->objectValues, kBoneValue, 0);
-    World_util_822E8338(&model->objectState, 0);
+    ModelObjectValues_Set(&model->objectValues, kBoneValue, 0);
+    ModelObjectState_UpdateShownObjects(&model->objectState, 0);
 }
 
 // 0x823A8E90
-void Common_util_823A8E90(GameWorld* world, ModelInstance* model, const char* name)
+void ModelEffects_StopByName(GameWorld* world, ModelInstance* model, const char* name)
 {
     if (!world->effectManager)
         return;
-    for (EffectInstance* target = Common_util_82235610(&model->effects, name); target;)
+    for (EffectInstance* target = LocatorList_FindInstanceByName(&model->effects, name); target;)
     {
         target->vf1(5, 0);
-        Common_util_821DA768(target->ownerEffect);
+        Effect_Deactivate(target->ownerEffect);
         Effect* const next = LocatorList_FindNextByName(&model->effects, name, target->ownerEffect);
         target = next ? next->instance : nullptr;
     }
@@ -219,7 +219,7 @@ void GravityGunBeam_Stop(void* effect)
 {
     auto* const self = static_cast<GravityGunBeam*>(effect);
     if (self->fromEntity && self->fromEntity->model)
-        Common_util_823A8E90(self->world, reinterpret_cast<ModelInstance*>(self->fromEntity->model), "wrenchidle1");
+        ModelEffects_StopByName(self->world, reinterpret_cast<ModelInstance*>(self->fromEntity->model), "wrenchidle1");
     self->isStopped = 1;
 }
 
@@ -235,7 +235,7 @@ ScreenBlurEffect::ScreenBlurEffect(GameWorld* world, float length, float scale, 
     values.floats[1] = scale;
     values.wordCount = 1;
     values.words[0] = rising;
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x82311910
@@ -289,10 +289,10 @@ void CalloutSpriteEffect_ResolveAndSetRenderState(D3DDevice* device, int32_t ski
     constexpr uint64_t kSampler1 = 1ull << 30;
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
-    D3DDevice_SetStateBit31(device, 1);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = kAlphaRef;
@@ -314,10 +314,10 @@ void CalloutSpriteEffect_ResolveAndSetRenderState(D3DDevice* device, int32_t ski
         device->dirtyStates |= 0x800;
         // Both the tiled and the untiled branch make the same call.
         Display_GetTileCount();
-        D3DDevice_Resolve(device, 0, nullptr, viewport ? ScreenCorruptionEffect_util(viewport) : &g_fullScreenCopy, nullptr, 0,
+        D3DDevice_Resolve(device, 0, nullptr, viewport ? PostProcess_GetViewportCopy(viewport) : &g_fullScreenCopy, nullptr, 0,
                           0, nullptr, 1.0f, 0, nullptr);
     }
-    D3DDevice_SetTexture(device, 1, viewport ? ScreenCorruptionEffect_util(viewport) : &g_fullScreenCopy, kSampler1);
+    D3DDevice_SetTexture(device, 1, viewport ? PostProcess_GetViewportCopy(viewport) : &g_fullScreenCopy, kSampler1);
     SetSamplerClamp1(device, 0, kSampler0);
     D3DDevice_SetSamplerMagFilter(device, 0, 1);
     D3DDevice_SetSamplerMinFilter(device, 0, 1);
@@ -438,7 +438,7 @@ void WriteCornerQuad(const GameWorld* world, QuadList* list, const Vec4* corners
 } // namespace
 
 // 0x822FFE58
-int32_t FnTable821007C8_util_822FFE58(GameWorld* world, QuadList* list, const Vec4* corners,
+int32_t DecalBatch_AddCornerQuad(GameWorld* world, QuadList* list, const Vec4* corners,
                                       const Vec4* values, const float* uvs, float duration)
 {
     if (list->isSuspended)
@@ -448,7 +448,7 @@ int32_t FnTable821007C8_util_822FFE58(GameWorld* world, QuadList* list, const Ve
 }
 
 // 0x82300900. v's whole part is dropped and the value goes in its byte.
-int32_t vehicleBlockWheel_InitClass_callback_helper_82300900(GameWorld* world, QuadList* list,
+int32_t DecalBatch_AddSizedCornerQuad(GameWorld* world, QuadList* list,
                                                              const Vec4* corners, const float* uvs,
                                                              const float* values, float a, float b, float value,
                                                              uint32_t* index)
@@ -469,7 +469,7 @@ int32_t vehicleBlockWheel_InitClass_callback_helper_82300900(GameWorld* world, Q
 
 // 0x82300560. Scales both axes by the reciprocal square root estimate, unrefined; v's whole part is
 // dropped and the value goes in its byte.
-int32_t Class82003088_vf4_helper_82300560(GameWorld* world, QuadList* list, const Vec4* normal,
+int32_t DecalBatch_AddFacingQuadWithUvs(GameWorld* world, QuadList* list, const Vec4* normal,
                                           const Vec4* direction, const Vec4* point, const float* uvs, float a,
                                           float b, float value, float duration)
 {
@@ -530,7 +530,7 @@ int32_t Class82003088_vf4_helper_82300560(GameWorld* world, QuadList* list, cons
 }
 
 // 0x82300200. As 0x82300560 with the whole texture and a 16th of the first half size for the value.
-int32_t avatar_util_82300200(GameWorld* world, QuadList* list, bool write, const Vec4* normal,
+int32_t DecalBatch_AddFacingQuad(GameWorld* world, QuadList* list, bool write, const Vec4* normal,
                              const Vec4* direction, const Vec4* point, float a, float b, float duration)
 {
     constexpr float kValueScale = 16.0f; // flt_82109990
@@ -765,8 +765,8 @@ void ScreenBlurEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     const D3DViewport screen{TruncateToWord(device->viewport[0]), TruncateToWord(device->viewport[1]),
                              TruncateToWord(device->viewport[2]), TruncateToWord(device->viewport[3]),
                              device->viewport[4], device->viewport[5]};
-    D3DDevice_Resolve(device, 0, nullptr, ScreenCorruptionEffect_util(&screen), nullptr, 0, 0, nullptr, 1.0f, 0, nullptr);
-    D3DDevice_SetStateBit31(device, 0);
+    D3DDevice_Resolve(device, 0, nullptr, PostProcess_GetViewportCopy(&screen), nullptr, 0, 0, nullptr, 1.0f, 0, nullptr);
+    D3DDevice_SetAlphaBlendEnable(device, 0);
     D3DViewport target{0, 0, 0, 0, 0.0f, 1.0f};
     device->alphaTest &= ~8u;
     device->dirtyStates |= 0x40200;
@@ -775,7 +775,7 @@ void ScreenBlurEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     device->dirtyStates |= 0x20800;
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
-    D3DDevice_SetTexture(device, 0, ScreenCorruptionEffect_util(&screen), kSampler0);
+    D3DDevice_SetTexture(device, 0, PostProcess_GetViewportCopy(&screen), kSampler0);
     D3DDevice_SetSamplerMinFilter(device, 0, 1);
     D3DDevice_SetSamplerMagFilter(device, 0, 1);
     SetSamplerClamp1(device, 0, kSampler0);
@@ -934,14 +934,14 @@ ScreenCorruptionEffect::ScreenCorruptionEffect(GameWorld* world, bool endsWhenTo
     values.words[0] = endsWhenTold ? 1u : 0u;
     values.words[1] = kind;
     values.words[2] = static_cast<uint32_t>(slot);
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x823122D0
 ScreenCorruptionEffect::~ScreenCorruptionEffect()
 {
     if (staticTexture)
-        Common_util_8238B0E8(world->objectHolder, staticTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, staticTexture);
 }
 
 // 0x82312328. Places the block at random, an opaque or clear random colour; a first placement waits less.
@@ -1004,7 +1004,7 @@ int32_t ScreenCorruptionEffect::vf1(float frameTime, int32_t index)
         if (running)
         {
             const float strength = 2.0f - timeLeft >= 0.0f ? timeLeft : 2.0f;
-            lineState.shakeY = Math_Sin_8221C130(elapsedTime * 1.5f) * strength * 0.03f;
+            lineState.shakeY = Math_PolynomialSin(elapsedTime * 1.5f) * strength * 0.03f;
             const float roll = RandomUnit() * 2.0f - 1.0f;
             if (roll < -0.9f)
                 lineState.shakeX = (roll + 0.9f) * strength * 0.1f;
@@ -1100,11 +1100,11 @@ void ScreenCorruptionEffect::vf4(const RenderFrameMessage* message, int32_t slot
     const D3DViewport screen{TruncateToWord(device->viewport[0]), TruncateToWord(device->viewport[1]),
                              TruncateToWord(device->viewport[2]), TruncateToWord(device->viewport[3]),
                              device->viewport[4], device->viewport[5]};
-    D3DTexture* const copy = ScreenCorruptionEffect_util(&screen);
+    D3DTexture* const copy = PostProcess_GetViewportCopy(&screen);
     D3DRect rect;
     Viewport_GetSplitScreenPixelRect(message->viewport, &rect, copy);
     D3DDevice_Resolve(device, 0, &rect, copy, nullptr, 0, 0, nullptr, 1.0f, 0, nullptr);
-    D3DDevice_SetStateBit31(device, 0);
+    D3DDevice_SetAlphaBlendEnable(device, 0);
     D3DViewport viewport;
     D3DDevice_GetViewport(device, &viewport);
     const Values& values = slotValues[slot];
@@ -1115,7 +1115,7 @@ void ScreenCorruptionEffect::vf4(const RenderFrameMessage* message, int32_t slot
         D3DDevice_SetVertexShader(device, g_vertexShaders[0]);
         device->vertexDeclaration = g_position2ColourTextureDecl;
         device->dirtyStates |= 0x80000;
-        D3DDevice_SetTexture(device, 0, ScreenCorruptionEffect_util(&viewport), kSampler0);
+        D3DDevice_SetTexture(device, 0, PostProcess_GetViewportCopy(&viewport), kSampler0);
         const Vec4& tint = values.blockValues.tint;
         device->pixelConstant0[0] = tint.x;
         device->pixelConstant0[1] = tint.y;
@@ -1160,8 +1160,8 @@ void ScreenCorruptionEffect::vf4(const RenderFrameMessage* message, int32_t slot
         device->dirtyStates |= 0x40;
         device->halfPixelOffset |= 1;
         device->dirtyMiscStates |= kPrimitiveDirty;
-        D3DDevice_SetTexture(device, 0, ScreenCorruptionEffect_util(&viewport), kSampler0);
-        D3DDevice_SetTexture(device, 1, ScreenCorruptionEffect_util(&viewport), kSampler1);
+        D3DDevice_SetTexture(device, 0, PostProcess_GetViewportCopy(&viewport), kSampler0);
+        D3DDevice_SetTexture(device, 1, PostProcess_GetViewportCopy(&viewport), kSampler1);
         D3DDevice_SetPixelShader(device, g_blendConst2UvsPixelShader);
         D3DDevice_SetVertexShader(device, g_textureX2VertexShader);
         device->vertexDeclaration = g_position2TextureX2Decl;
@@ -1190,9 +1190,9 @@ void ScreenCorruptionEffect::vf4(const RenderFrameMessage* message, int32_t slot
         D3DDevice_SetVertexShader(device, g_vertexShaders[0]);
         device->vertexDeclaration = g_position2ColourTextureDecl;
         device->dirtyStates |= 0x80000;
-        D3DDevice_SetStateBit31(device, 1);
-        D3DDevice_SetStateBits0(device, 6);
-        D3DDevice_SetStateBits8(device, 7);
+        D3DDevice_SetAlphaBlendEnable(device, 1);
+        D3DDevice_SetSrcBlend(device, 6);
+        D3DDevice_SetDestBlend(device, 7);
 
         // The fade and the vertex count come from the object, the lines from the slot.
         int32_t alpha = static_cast<int32_t>(timeLeft * kFadeRate);
@@ -1287,14 +1287,14 @@ CirclingSpritesEffect::CirclingSpritesEffect(GameWorld* world, Entity* target, c
     values.assets[0] = texture;
     values.wordCount = 1;
     values.words[0] = static_cast<uint32_t>(unk);
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x823038F8
 CirclingSpritesEffect::~CirclingSpritesEffect()
 {
     if (spriteTexture)
-        Common_util_8238B0E8(world->objectHolder, spriteTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, spriteTexture);
 }
 
 // 0x82303950. Follows the entity's point, raised by entityHeight, and turns the circle; done once faded out.
@@ -1343,7 +1343,7 @@ void CirclingSpritesEffect::vf3(const RenderFrameMessage* message)
     device->dirtyStates |= 0x20800;
     device->depthStencil |= 4;
     device->dirtyStates |= 0x800;
-    D3DDevice_SetStateBit31(device, 0);
+    D3DDevice_SetAlphaBlendEnable(device, 0);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = 1.0f / 255.0f; // flt_82109874
@@ -1359,7 +1359,7 @@ void CirclingSpritesEffect::vf3(const RenderFrameMessage* message)
     D3DDevice_SetVertexShader(device, g_textureVertexShader);
     device->vertexDeclaration = g_positionTextureDecl;
     device->dirtyStates |= 0x80000;
-    Common_util_82374570(context, nullptr);
+    DrawContext_SetWorldViewProjection(context, nullptr);
 }
 
 // 0x82303BC8. Six camera-facing quads round the slot's point; a texture of several frames gives each the next one
@@ -1380,7 +1380,7 @@ void CirclingSpritesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     const float radius = circleScale * 0.3f;                  // flt_821003F8
     const Vec4 rightStep = Scale(right, size);
     const Vec4 upStep = Scale(up, size);
-    const uint8_t frames = static_cast<uint8_t>(Common_util_821C3A78(spriteTexture));
+    const uint8_t frames = static_cast<uint8_t>(TextureAsset_GetFrameCount(spriteTexture));
     if (frames == 1)
     {
         D3DDevice_SetPixelShader(device, g_alphaConstColourPixelShader);
@@ -1484,7 +1484,7 @@ WispTrailEffect::WispTrailEffect(GameWorld* world, Entity* target, const AssetId
 {
     float reach = 0.0f;
     Vec4 point{};
-    WispTrailEffect_util(target, &reach, &point, 0xFFFFFFFFu, &lastNode);
+    Entity_GetNextModelSphere(target, &reach, &point, 0xFFFFFFFFu, &lastNode);
     center = target->position;
     lastPosition = center;
     wispTexture = static_cast<TextureAsset*>(Asset_Get(texture, 0));
@@ -1495,14 +1495,14 @@ WispTrailEffect::WispTrailEffect(GameWorld* world, Entity* target, const AssetId
     values.objects[0] = target;
     values.assetCount = 1;
     values.assets[0] = texture;
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x82304750
 WispTrailEffect::~WispTrailEffect()
 {
     if (wispTexture)
-        Common_util_8238B0E8(world->objectHolder, wispTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, wispTexture);
 }
 
 // 0x823047A8. While time runs it follows the entity and drops a wisp from its next node every 40th of a second; then
@@ -1530,7 +1530,7 @@ int32_t WispTrailEffect::vf1(float frameTime, int32_t index)
                 wisp.sourceNode = lastNode;
                 float reach = 0.0f;
                 Vec4 point{};
-                WispTrailEffect_util(followedEntity, &reach, &point, 0xFFFFFFFFu, &lastNode);
+                Entity_GetNextModelSphere(followedEntity, &reach, &point, 0xFFFFFFFFu, &lastNode);
                 wisp.reach = reach;
                 wisp.isNew = 1;
                 wisp.position = point;
@@ -1586,7 +1586,7 @@ int32_t WispTrailEffect::vf1(float frameTime, int32_t index)
                 wisp.pitches[k] = (spread - -spread) * RandomUnit() + wisp.pitches[k] + -spread;
                 wisp.yaws[k] = (spread - -spread) * RandomUnit() + wisp.yaws[k] + -spread;
                 const float reach = k == 0 || k == 3 ? wisp.reach * 0.8f : wisp.reach;
-                const Vec4 lean = cameraModeGame_util_8221EEB8(kZero, wisp.pitches[k], wisp.yaws[k], reach);
+                const Vec4 lean = Vector3_MoveAlongAngles(kZero, wisp.pitches[k], wisp.yaws[k], reach);
                 values.points[k] = Add(lean, wisp.position);
             }
             values.alpha =
@@ -1618,18 +1618,18 @@ void WispTrailEffect::vf3(const RenderFrameMessage* message)
     device->dirtyStates |= 0x20800;
     device->depthStencil &= ~4u;
     device->dirtyStates |= 0x800;
-    D3DDevice_SetStateBit31(device, 1);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = 5.0f / 255.0f; // flt_8210A24C
     device->dirtyStates |= 0x8000000;
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
-    D3DDevice_SetStateBit30(device, 1);
-    D3DDevice_SetStateBits21(device, 0);
-    D3DDevice_SetStateBits16(device, 12);
-    D3DDevice_SetStateBits24(device, 7);
-    Common_util_8223D118(device, kBlendFactor);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+    D3DDevice_SetBlendOpAlpha(device, 0);
+    D3DDevice_SetSrcBlendAlpha(device, 12);
+    D3DDevice_SetDestBlendAlpha(device, 7);
+    D3DDevice_SetBlendFactor(device, kBlendFactor);
     uint32_t& fetch = device->fetchConstants[0][0];
     fetch &= ~0x1C00u;
     device->dirtyFetchConstants |= kSampler0;
@@ -1638,7 +1638,7 @@ void WispTrailEffect::vf3(const RenderFrameMessage* message)
     D3DDevice_SetSamplerMinFilter(device, 0, 1);
     D3DDevice_SetSamplerMagFilter(device, 0, 1);
     TextureResource_BindToSampler(wispTexture, 0, device);
-    Common_util_82374570(context, nullptr);
+    DrawContext_SetWorldViewProjection(context, nullptr);
 }
 
 // 0x82304E48. One strip through the slot's wisps, ten vertices each: the points pushed out both ways across the view,
@@ -1760,14 +1760,14 @@ FlameParticlesEffect::FlameParticlesEffect(GameWorld* world)
                   : nullptr;
     flags |= 2;
     radius = 10.0f;
-    entityStateDisableGadgets_util_82529270(nullptr, this, FxRecordValues{});
+    LevelScript_AddWorldEffect(nullptr, this, FxRecordValues{});
 }
 
 // 0x82305278
 FlameParticlesEffect::~FlameParticlesEffect()
 {
     if (flameTexture)
-        Common_util_8238B0E8(world->objectHolder, flameTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, flameTexture);
     if (lightHandle != -1)
         FxGravityGun_RemoveEntry(world->environment, lightHandle);
 }
@@ -1895,26 +1895,26 @@ void FlameParticlesEffect::vf3(const RenderFrameMessage* message)
     D3DDevice* const device = context->device;
     device->depthStencil &= ~4u;
     device->dirtyStates |= 0x800;
-    D3DDevice_SetStateBit31(device, 1);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = 5.0f / 255.0f; // flt_8210A24C
     device->dirtyStates |= 0x8000000;
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
-    D3DDevice_SetStateBits21(device, 0);
-    D3DDevice_SetStateBits16(device, 6);
-    D3DDevice_SetStateBits24(device, 1);
+    D3DDevice_SetBlendOpAlpha(device, 0);
+    D3DDevice_SetSrcBlendAlpha(device, 6);
+    D3DDevice_SetDestBlendAlpha(device, 1);
     SetSamplerClamp1(device, 0, kSampler0);
     D3DDevice_SetVertexShader(device, g_vertexShaders[0]);
     device->vertexDeclaration = g_positionTextureColourDecl;
     device->dirtyStates |= 0x80000;
     D3DDevice_SetPixelShader(device, g_textureDiffuseConstPixelShader);
     TextureResource_BindToSampler(flameTexture, 0, device);
-    Common_util_82374570(context, nullptr);
+    DrawContext_SetWorldViewProjection(context, nullptr);
 }
 
 // 0x82305B48. A camera-facing quad per particle for the slot, turned by its turn, growing as it ages, and fading
@@ -1930,7 +1930,7 @@ void FlameParticlesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     DrawContext* const context = message->drawContext;
     D3DDevice* const device = context->device;
     const SlotValues& values = slotValues[slot];
-    D3DDevice_SetStateBit30(device, 1);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
     device->pixelConstant0[0] = 3.0f;
     device->pixelConstant0[1] = 2.0f;
     device->pixelConstant0[2] = 1.0f;
@@ -1977,7 +1977,7 @@ void FlameParticlesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
             device->commandPosition = device->verticesEnd;
         }
     }
-    D3DDevice_SetStateBit30(device, 0);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 0);
 }
 
 // 0x82306190. Once asked, measures how far particles go: from center along 30 of traceDirection to a hit, else 100.
@@ -1987,10 +1987,10 @@ void FlameParticlesEffect::vf5()
     constexpr uint32_t kTraceLayers = 2;
     if (!wantsTrace)
         return;
-    WorldQuery* const entry = Common_util_8223A330(world->queries);
+    WorldQuery* const entry = WorldQueries_ClaimQuery(world->queries);
     entry->collisionLayers = kTraceLayers;
     Vec4 to = Add(Scale(traceDirection, 30.0f), center); // flt_821024E0
-    maxDistance = Common_util_82241C30(entry, &center, &to, kTraceMask, 0, 0) ? Length3(Sub(center, to)) : 100.0f;
+    maxDistance = WorldQuery_CastRay(entry, &center, &to, kTraceMask, 0, 0) ? Length3(Sub(center, to)) : 100.0f;
     entry->ignored.end = entry->ignored.data;
     entry->ignored.count = 0;
     entry->world->objectGrid.slotsInUse[entry->slot] = 0;
@@ -2040,7 +2040,7 @@ void FlameParticlesEffect::SetEmission(const Vec4& point, const Vec4& velocity, 
     values.floats[1] = endSize;
     values.floats[2] = life;
     values.floats[3] = time;
-    entityAvatarProjectileWeldarsBreath_util_8252FAA0(script, event.values, values);
+    LevelScript_PackEffectValues(script, event.values, values);
     script->recorder->vf4(script, kEmissionEvent, &event);
 }
 
@@ -2093,7 +2093,7 @@ ChargeUpEffect::ChargeUpEffect(GameWorld* world, Entity* target, float scale)
     values.objects[0] = target;
     values.floatCount = 1;
     values.floats[0] = scale;
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x82301790
@@ -2101,9 +2101,9 @@ ChargeUpEffect::~ChargeUpEffect()
 {
     WorldObjectHolder* const objects = world->objectHolder;
     if (ringTexture)
-        Common_util_8238B0E8(objects, ringTexture);
+        WorldObjectHolder_HoldAsset(objects, ringTexture);
     if (sparkTexture)
-        Common_util_8238B0E8(objects, sparkTexture);
+        WorldObjectHolder_HoldAsset(objects, sparkTexture);
 }
 
 // 0x82301808. Follows the entity and turns both phases; done once faded out after the entity goes.
@@ -2142,18 +2142,18 @@ void ChargeUpEffect::vf3(const RenderFrameMessage* message)
     device->dirtyStates |= 0x20800;
     device->depthStencil &= ~4u;
     device->dirtyStates |= 0x800;
-    D3DDevice_SetStateBit31(device, 1);
-    D3DDevice_SetStateBit30(device, 1);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = 1.0f / 255.0f; // flt_82109874
     device->dirtyStates |= 0x8000000;
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
-    D3DDevice_SetStateBits21(device, 0);
-    D3DDevice_SetStateBits16(device, 12);
-    D3DDevice_SetStateBits24(device, 7);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
+    D3DDevice_SetBlendOpAlpha(device, 0);
+    D3DDevice_SetSrcBlendAlpha(device, 12);
+    D3DDevice_SetDestBlendAlpha(device, 7);
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
     SetSamplerClamp1(device, 0, kSampler0);
@@ -2180,12 +2180,12 @@ void ChargeUpEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     constexpr Vec4 kUp{kVecUnitY.x, kVecUnitY.y, kVecUnitY.z, kVecUnitY.w}; // v72
     DrawContext* const context = message->drawContext;
     D3DDevice* const device = context->device;
-    Common_util_82374570(context, nullptr);
+    DrawContext_SetWorldViewProjection(context, nullptr);
     const Values& values = slotValues[slot];
     const Vec4 right = Normalise3(Cross(kUp, context->viewDirection));
     const Vec4 forward = Cross(right, context->viewDirection);
     const float ringAlpha = static_cast<float>(TruncateToWord(values.fadeLevel * 90.0f) & 0xFF); // flt_821080C0
-    Common_util_8223D118(device, kRingBlend);
+    D3DDevice_SetBlendFactor(device, kRingBlend);
     TextureResource_BindToSampler(ringTexture, 0, device);
     if (auto* vertex = static_cast<ColourVertex*>(
             D3DDevice_BeginVertices(device, kQuadList, kChargeUpRings * kQuadVertices, sizeof(ColourVertex))))
@@ -2200,7 +2200,7 @@ void ChargeUpEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         }
         device->commandPosition = device->verticesEnd;
     }
-    Common_util_8223D118(device, kSparkBlend);
+    D3DDevice_SetBlendFactor(device, kSparkBlend);
     TextureResource_BindToSampler(sparkTexture, 0, device);
     auto* vertex = static_cast<ColourVertex*>(
         D3DDevice_BeginVertices(device, kQuadList, kSparks * kQuadVertices, sizeof(ColourVertex)));
@@ -2221,7 +2221,7 @@ void ChargeUpEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         const uint32_t alpha = TruncateToWord(fade * 220.0f) & 0xFF; // flt_8210A2C8
         position.x = reach * s + position.x;
         position.z = reach * c + position.z;
-        position.y = Math_Sin_8221C130(spark.lift) * effectScale * 0.3f + position.y;
+        position.y = Math_PolynomialSin(spark.lift) * effectScale * 0.3f + position.y;
         vertex = PutQuad(vertex, position, across, up, alpha << 24 | 0x00FFFF60);
     }
     device->commandPosition = device->verticesEnd;
@@ -2293,14 +2293,14 @@ WindFunnelEffect::WindFunnelEffect(GameWorld* world, const Vec4* centre, const V
     values.floats[0] = length;
     values.floats[1] = startRadius;
     values.floats[2] = endRadius;
-    entityStateDisableGadgets_util_82529270(owner ? &owner->level->script : nullptr, this, values);
+    LevelScript_AddWorldEffect(owner ? &owner->level->script : nullptr, this, values);
 }
 
 // 0x823152F8
 WindFunnelEffect::~WindFunnelEffect()
 {
     if (streakTexture)
-        Common_util_8238B0E8(world->objectHolder, streakTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, streakTexture);
 }
 
 // 0x82315350. Keeps the streaks' phases for the slot, then runs them on and the fade; done once ended or faded out.
@@ -2365,14 +2365,14 @@ void WindFunnelEffect::vf3(const RenderFrameMessage* message)
     device->dirtyStates |= 0x20800;
     device->depthStencil &= ~4u;
     device->dirtyStates |= 0x800;
-    D3DDevice_SetStateBit31(device, 1);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = 1.0f / 255.0f; // flt_82109874
     device->dirtyStates |= 0x8000000;
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
     SetSamplerClamp1(device, 0, kSampler0);
@@ -2411,7 +2411,7 @@ void WindFunnelEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         const float radius = funnel.radiusScale * nearRadius;
         Matrix44 transform = Matrix44_Multiply(Matrix44_Scaling(radius, radius, funnelLength), rotation);
         transform.r[3] = Vec4{center.x, center.y, center.z, 1.0f};
-        Common_util_82374570(context, &transform);
+        DrawContext_SetWorldViewProjection(context, &transform);
         auto* vertex = static_cast<ColourVertex*>(
             D3DDevice_BeginVertices(device, kQuadList, kStreaks * kQuadVertices, sizeof(ColourVertex)));
         if (!vertex)
@@ -2465,7 +2465,7 @@ ZapperEffect::ZapperEffect(GameWorld* world, Entity* from, Entity* to)
     boltTexture = NamedAssets_Find("electricbolt", &texture) ? static_cast<TextureAsset*>(Asset_Get(&texture, 0))
                                                         : nullptr;
     const auto* const model = reinterpret_cast<const ModelInstance*>(from->model);
-    const ModelChunk32Entry* point = nullptr;
+    const ModelEffectDesc* point = nullptr;
     for (int i = 0; i < kBolts; ++i)
     {
         point = ModelInstance_FindNamedPoint(model, world, "zapper", &from->transform, &bolts[i].points[0], nullptr, point);
@@ -2481,14 +2481,14 @@ ZapperEffect::ZapperEffect(GameWorld* world, Entity* from, Entity* to)
     values.objectCount = 2;
     values.objects[0] = from;
     values.objects[1] = to;
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x82316E40
 ZapperEffect::~ZapperEffect()
 {
     if (boltTexture)
-        Common_util_8238B0E8(world->objectHolder, boltTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, boltTexture);
 }
 
 // 0x82316E98. Aims at the middle of the target's box and, on a moving frame, steps each bolt to it with jitter that
@@ -2547,19 +2547,19 @@ void ZapperEffect::vf3(const RenderFrameMessage* message)
     D3DDevice* const device = context->device;
     device->depthStencil &= ~4u;
     device->dirtyStates |= 0x800;
-    D3DDevice_SetStateBit31(device, 1);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = 5.0f / 255.0f; // flt_8210A24C
     device->dirtyStates |= 0x8000000;
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
-    D3DDevice_SetStateBits21(device, 0);
-    D3DDevice_SetStateBits16(device, 12);
-    D3DDevice_SetStateBits24(device, 7);
+    D3DDevice_SetBlendOpAlpha(device, 0);
+    D3DDevice_SetSrcBlendAlpha(device, 12);
+    D3DDevice_SetDestBlendAlpha(device, 7);
     uint32_t& fetch = device->fetchConstants[0][0];
     fetch &= ~0x1C00u;
     device->dirtyFetchConstants |= kSampler0;
@@ -2570,7 +2570,7 @@ void ZapperEffect::vf3(const RenderFrameMessage* message)
     device->dirtyStates |= 0x80000;
     D3DDevice_SetPixelShader(device, g_textureDiffusePixelShader);
     TextureResource_BindToSampler(boltTexture, 0, device);
-    Common_util_82374570(context, nullptr);
+    DrawContext_SetWorldViewProjection(context, nullptr);
 }
 
 // 0x823172C0. A strip per bolt, each point pushed both ways across the view by 0.15 of the fade, with the texture
@@ -2586,8 +2586,8 @@ void ZapperEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         return;
     DrawContext* const context = message->drawContext;
     D3DDevice* const device = context->device;
-    D3DDevice_SetStateBit30(device, 1);
-    Common_util_8223D118(device, kBlendFactor);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+    D3DDevice_SetBlendFactor(device, kBlendFactor);
     const Vec4 view = context->viewDirection;
     const Values& values = slotValues[slot];
     for (int32_t i = 0; i < boltCount; ++i)
@@ -2608,7 +2608,7 @@ void ZapperEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         }
         device->commandPosition = device->verticesEnd;
     }
-    D3DDevice_SetStateBit30(device, 0);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 0);
 }
 
 // 0x82317530. Lets go of either entity once it's removed, and fades once its source is told to stop.
@@ -2663,7 +2663,7 @@ PollenEffect::PollenEffect(GameWorld* world, const AssetId* texture, int32_t cou
 PollenEffect::~PollenEffect()
 {
     if (pollenTexture)
-        Common_util_8238B0E8(world->objectHolder, pollenTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, pollenTexture);
     if (particles)
         Mem_Free(particles);
 }
@@ -2699,7 +2699,7 @@ void PollenEffect::vf2(const RenderFrameMessage*, int32_t slot)
     }
 }
 
-// 0x8230E9C8. Alpha tested over 1/255 through "pointspritepollen", with Common_util_82208B50's texture on sampler 1.
+// 0x8230E9C8. Alpha tested over 1/255 through "pointspritepollen", with PostProcess_GetViewportDepth's texture on sampler 1.
 void PollenEffect::vf3(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
@@ -2711,14 +2711,14 @@ void PollenEffect::vf3(const RenderFrameMessage* message)
     device->dirtyStates |= 0x20800;
     device->depthStencil &= ~4u;
     device->dirtyStates |= 0x800;
-    D3DDevice_SetStateBit31(device, 1);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = 1.0f / 255.0f; // flt_82109874
     device->dirtyStates |= 0x8000000;
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
     SetSamplerClamp1(device, 0, kSampler0);
@@ -2738,8 +2738,8 @@ void PollenEffect::vf3(const RenderFrameMessage* message)
     device->vertexDeclaration = g_positionDecl;
     device->dirtyStates |= 0x80000;
     D3DDevice_SetPixelShader(device, g_pollenPixelShader);
-    D3DDevice_SetTexture(device, 1, Common_util_82208B50(), kSampler1);
-    Common_util_82374570(context, nullptr);
+    D3DDevice_SetTexture(device, 1, PostProcess_GetViewportDepth(), kSampler1);
+    DrawContext_SetWorldViewProjection(context, nullptr);
 }
 
 // 0x8230EBA8. Unless held off, the view's z column and the box round the camera go in constants; then for each screen
@@ -2804,23 +2804,23 @@ void PollenEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     device->pixelConstant1[3] = projection.r[3].w;
     device->dirtyPixelConstants |= kPixelConstants0To3;
 
-    D3DDevice_SetStateBit30(device, 1);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
     if (blendMode == 0)
     {
-        D3DDevice_SetStateBits21(device, 4);
-        D3DDevice_SetStateBits16(device, 1);
+        D3DDevice_SetBlendOpAlpha(device, 4);
+        D3DDevice_SetSrcBlendAlpha(device, 1);
     }
     else if (blendMode == 1)
     {
-        D3DDevice_SetStateBits21(device, 0);
-        D3DDevice_SetStateBits16(device, 6);
+        D3DDevice_SetBlendOpAlpha(device, 0);
+        D3DDevice_SetSrcBlendAlpha(device, 6);
     }
     else
     {
-        D3DDevice_SetStateBits21(device, 0);
-        D3DDevice_SetStateBits16(device, 1);
+        D3DDevice_SetBlendOpAlpha(device, 0);
+        D3DDevice_SetSrcBlendAlpha(device, 1);
     }
-    D3DDevice_SetStateBits24(device, 1);
+    D3DDevice_SetDestBlendAlpha(device, 1);
     TextureResource_BindToSampler(pollenTexture, 0, device);
     D3DViewport viewport;
     D3DDevice_GetViewport(device, &viewport);
@@ -2828,7 +2828,7 @@ void PollenEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     {
         const float left = static_cast<float>(-static_cast<int32_t>(viewport.x));
         const float top = static_cast<float>(static_cast<int32_t>(g_screenTiles[tile].y1 - viewport.y));
-        ParticleEmitterObject_util(device, 3u << (tile * 2), 0);
+        D3DDevice_SetCommandBufferPredication(device, 3u << (tile * 2), 0);
         device->pixelConstant2[0] = left;
         device->pixelConstant2[1] = top;
         device->pixelConstant2[2] = 0.0f;
@@ -2848,7 +2848,7 @@ void PollenEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         }
         device->commandPosition = device->verticesEnd;
     }
-    ParticleEmitterObject_util(device, 0, 0);
+    D3DDevice_SetCommandBufferPredication(device, 0, 0);
     D3DDevice_SetStreamSource(device, 0, nullptr, 0, 0, 1);
 }
 
@@ -2895,13 +2895,13 @@ ButterfliesEffect::ButterfliesEffect(GameWorld* world, const AssetId* texture, i
 ButterfliesEffect::~ButterfliesEffect()
 {
     if (wingTexture)
-        Common_util_8238B0E8(world->objectHolder, wingTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, wingTexture);
     if (butterflies)
         Mem_Free(butterflies);
 }
 
 // 0x822049A0. Beats the wings, flies a second's three units along its heading, and turns toward the heading it wants.
-void ButterfliesEffect_vf1_helper(ButterfliesEffect::Particle* particle, float frameTime)
+void ButterfliesEffect_StepButterfly(ButterfliesEffect::Particle* particle, float frameTime)
 {
     constexpr float kBeatRate = 6.0f; // flt_82108A18
     constexpr float kSpeed = 3.0f;    // flt_8210219C
@@ -2909,14 +2909,14 @@ void ButterfliesEffect_vf1_helper(ButterfliesEffect::Particle* particle, float f
     if (particle->wingPhase > 1.0f)
         particle->wingPhase -= 1.0f;
     const Vec4 heading =
-        cameraModeGame_util_8221EEB8(Vec4{0.0f, 0.0f, 0.0f, 0.0f}, particle->pitch, particle->yaw, 1.0f);
+        Vector3_MoveAlongAngles(Vec4{0.0f, 0.0f, 0.0f, 0.0f}, particle->pitch, particle->yaw, 1.0f);
     particle->position = Add(Scale(heading, frameTime * kSpeed), particle->position);
-    particle->pitch = Common_util_82210520(particle->pitch, particle->targetPitch, 0.0f, 5.0f, 4.0f, frameTime);
-    particle->yaw = Common_util_82210520(particle->yaw, particle->targetYaw, 0.0f, 5.0f, 2.0f, frameTime);
+    particle->pitch = Angle_EaseToward(particle->pitch, particle->targetPitch, 0.0f, 5.0f, 4.0f, frameTime);
+    particle->yaw = Angle_EaseToward(particle->yaw, particle->targetYaw, 0.0f, 5.0f, 2.0f, frameTime);
 }
 
 // 0x8249A428. Puts every butterfly within two units of start, half that up and down, heading for destination.
-void ButterfliesEffect_vf1_helper_8249A428(ButterfliesEffect* effect, const Vec4& start)
+void ButterfliesEffect_PlaceButterflies(ButterfliesEffect* effect, const Vec4& start)
 {
     float pitch;
     float yaw;
@@ -2940,7 +2940,7 @@ void ButterfliesEffect_vf1_helper_8249A428(ButterfliesEffect* effect, const Vec4
 }
 
 // 0x8249A648. Fifteen units ahead of the camera, moved up to five either way across.
-void ButterfliesEffect_vf1_helper_8249A648(Vec4* point)
+void ButterfliesEffect_PickPointAhead(Vec4* point)
 {
     constexpr float kAhead = 15.0f;  // flt_82103878
     constexpr float kSpread = 10.0f; // flt_821089C0
@@ -2951,7 +2951,7 @@ void ButterfliesEffect_vf1_helper_8249A648(Vec4* point)
 }
 
 // 0x8225A048. Drops the point from ten above it to the box's floor onto what it hits; without the box it's zeroed.
-bool ButterfliesEffect_vf5_helper(const WorldBounds* box, Vec4* point)
+bool WorldBounds_DropPointToGround(const WorldBounds* box, Vec4* point)
 {
     constexpr uint32_t kTraceMask = 12;
     constexpr uint32_t kTraceLayers = 2;
@@ -2962,10 +2962,10 @@ bool ButterfliesEffect_vf5_helper(const WorldBounds* box, Vec4* point)
     }
     const Vec4 from{point->x, point->y + 10.0f, point->z, 0.0f};
     Vec4 to{point->x, box->lowCorner.y, point->z, 0.0f};
-    WorldQuery* const entry = Common_util_8223A330(box->world->queries);
+    WorldQuery* const entry = WorldQueries_ClaimQuery(box->world->queries);
     entry->collisionLayers = kTraceLayers;
     bool hit = false;
-    if (Common_util_82241C30(entry, &from, &to, kTraceMask, 0, 0))
+    if (WorldQuery_CastRay(entry, &from, &to, kTraceMask, 0, 0))
     {
         hit = true;
         *point = to;
@@ -2994,7 +2994,7 @@ int32_t ButterfliesEffect::vf1(float frameTime, int32_t index)
         waitTimeLeft -= frameTime;
         if (!(waitTimeLeft >= 0.0f))
         {
-            ButterfliesEffect_vf1_helper_8249A648(&destination);
+            ButterfliesEffect_PickPointAhead(&destination);
             state = kButterfliesComing;
         }
         butterflies[0].position.y = kHidden;
@@ -3009,7 +3009,7 @@ int32_t ButterfliesEffect::vf1(float frameTime, int32_t index)
         start.z = second * 10.0f + start.z - 5.0f;
         start.y = start.y + 5.0f;
         start.x = first * 10.0f + start.x - 5.0f;
-        ButterfliesEffect_vf1_helper_8249A428(this, start);
+        ButterfliesEffect_PlaceButterflies(this, start);
         destinationTimeLeft = kButterflyLeaveTime;
         state = kButterfliesFlying;
         destinationsLeft = static_cast<int32_t>(RandomUnit() * 3.0f + 4.0f);
@@ -3019,7 +3019,7 @@ int32_t ButterfliesEffect::vf1(float frameTime, int32_t index)
         for (int32_t i = 0; i < butterflyCount; ++i)
         {
             Particle& particle = butterflies[i];
-            ButterfliesEffect_vf1_helper(&particle, frameTime);
+            ButterfliesEffect_StepButterfly(&particle, frameTime);
             particle.headingTimeLeft -= frameTime;
             if (!(particle.headingTimeLeft > 0.0f))
             {
@@ -3040,7 +3040,7 @@ int32_t ButterfliesEffect::vf1(float frameTime, int32_t index)
         {
             if (--destinationsLeft != 0)
             {
-                ButterfliesEffect_vf1_helper_8249A648(&destination);
+                ButterfliesEffect_PickPointAhead(&destination);
                 destinationTimeLeft = RandomUnit() * 5.0f + 5.0f;
             }
             else
@@ -3052,7 +3052,7 @@ int32_t ButterfliesEffect::vf1(float frameTime, int32_t index)
     case kButterfliesGone:
         for (int32_t i = 0; i < butterflyCount; ++i)
         {
-            ButterfliesEffect_vf1_helper(&butterflies[i], frameTime);
+            ButterfliesEffect_StepButterfly(&butterflies[i], frameTime);
             widen(butterflies[i].position);
         }
         // The game only starts waiting again when isShown's address is null, so it never does.
@@ -3073,16 +3073,16 @@ void ButterfliesEffect::vf3(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     D3DDevice* const device = message->drawContext->device;
-    D3DDevice_SetStateBit31(device, 1);
-    D3DDevice_SetStateBit30(device, 1);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = 0.50196081f; // flt_820FE47C
     device->dirtyStates |= 0x8000000;
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits16(device, 1);
-    D3DDevice_SetStateBits24(device, 1);
-    D3DDevice_SetStateBits21(device, 4);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlendAlpha(device, 1);
+    D3DDevice_SetDestBlendAlpha(device, 1);
+    D3DDevice_SetBlendOpAlpha(device, 4);
     SetSamplerClamp1(device, 0, kSampler0);
     D3DDevice_SetSamplerMinFilter(device, 0, 1);
     D3DDevice_SetSamplerMagFilter(device, 0, 1);
@@ -3113,8 +3113,8 @@ void ButterfliesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         return;
     DrawContext* const context = message->drawContext;
     D3DDevice* const device = context->device;
-    D3DDevice_SetStateBits0(device, 1);
-    D3DDevice_SetStateBits8(device, 0);
+    D3DDevice_SetSrcBlend(device, 1);
+    D3DDevice_SetDestBlend(device, 0);
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
     const Particle* const particles = slotButterflies[slot];
@@ -3132,7 +3132,7 @@ void ButterfliesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         m.r[3].y = (0.5f - beat) * kBob + m.r[3].y;
         float fold[4] = {0.0f, 0.0f, 1.0f, 1.0f}; // unk_82168960
         Math_SinCos(beat * kFold, &fold[0], &fold[1]);
-        Common_util_82374570(context, &m);
+        DrawContext_SetWorldViewProjection(context, &m);
         device->vertexConstant4[0] = fold[0];
         device->vertexConstant4[1] = fold[1];
         device->vertexConstant4[2] = fold[2];
@@ -3140,8 +3140,8 @@ void ButterfliesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         device->dirtyVertexConstants |= kVertexConstants4To7;
         D3DDevice_DrawVerticesUP(device, kTriangleStrip, 6, kWings, sizeof(kWings[0]));
     }
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
     device->rasterMode = (device->rasterMode & ~7u) | 2u;
     device->dirtyStates |= 0x40;
 }
@@ -3153,7 +3153,7 @@ void ButterfliesEffect::vf5()
     constexpr float kRewait = 10.0f; // flt_821089C0
     if (state == kButterfliesComing)
     {
-        if (!ButterfliesEffect_vf5_helper(&world->bounds, &destination))
+        if (!WorldBounds_DropPointToGround(&world->bounds, &destination))
         {
             state = kButterfliesWaiting;
             waitTimeLeft = kRewait;
@@ -3161,10 +3161,10 @@ void ButterfliesEffect::vf5()
     }
     else if (state == kButterfliesFlying)
     {
-        if (ButterfliesEffect_vf5_helper(&world->bounds, &destination))
+        if (WorldBounds_DropPointToGround(&world->bounds, &destination))
         {
             float height;
-            if (world->water && Common_util_8221D328(world->water, &destination.x, &height, nullptr, 0))
+            if (world->water && LevelWater_GetHeight(world->water, &destination.x, &height, nullptr, 0))
                 destination.y = destination.y - height >= 0.0f ? destination.y : height;
             destination.y += 2.0f;
         }
@@ -3245,7 +3245,7 @@ TightropeEffect::TightropeEffect(GameWorld* world, const AssetId* texture, const
 TightropeEffect::~TightropeEffect()
 {
     if (ropeTexture)
-        Common_util_8238B0E8(world->objectHolder, ropeTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, ropeTexture);
 }
 
 // 0x821EF5A0. Eases swayLevel and the middle joints, then keeps the joints for the slot; done once isStopped is set.
@@ -3261,7 +3261,7 @@ int32_t TightropeEffect::vf1(float frameTime, int32_t index)
             level = swayLevel + frameTime * (isSwayRising ? 0.9f : -0.1f);
         const float floor = level >= 0.0f ? level : 0.0f;
         swayLevel = floor - 1.0f >= 0.0f ? 1.0f : floor;
-        sway = Math_Sin_8221C130(world->clock.time * 5.0f) * swayLevel;
+        sway = Math_PolynomialSin(world->clock.time * 5.0f) * swayLevel;
         if (wantsKick)
         {
             for (int k = 1; k < kTubeJoints - 1; ++k)
@@ -3304,7 +3304,7 @@ void TightropeEffect::vf3(const RenderFrameMessage* message)
     device->dirtyStates |= 0x20800;
     device->depthStencil |= 4;
     device->dirtyStates |= 0x800;
-    D3DDevice_SetStateBit31(device, 0);
+    D3DDevice_SetAlphaBlendEnable(device, 0);
     device->alphaTest &= ~8u;
     device->dirtyStates |= 0x40200;
     uint32_t& fetch = device->fetchConstants[0][0];
@@ -3350,7 +3350,7 @@ void TightropeEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     constexpr float kClosingU = 2.0f; // flt_820FF0B0
     DrawContext* const context = message->drawContext;
     D3DDevice* const device = context->device;
-    Common_util_82374570(context, nullptr);
+    DrawContext_SetWorldViewProjection(context, nullptr);
     TextureResource_BindToSampler(ropeTexture, 0, device);
     const Vec4 span = Sub(ropeEnd, ropeStart);
     const Joint* const joints = slotJoints[slot];
@@ -3446,16 +3446,16 @@ RegionWalls::RegionWalls(GameWorld* world, const AssetId* texture, float depth, 
     values.floats[0] = depth;
     values.wordCount = 1;
     values.words[0] = static_cast<uint32_t>(kind);
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x8230B0F0
 RegionWalls::~RegionWalls()
 {
     if (wallTexture)
-        Common_util_8238B0E8(world->objectHolder, wallTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, wallTexture);
     if (rimTexture)
-        Common_util_8238B0E8(world->objectHolder, rimTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, rimTexture);
 }
 
 // 0x821B6460. On a moving frame scrolls the textures and flickers the alpha; done once isStopped is set.
@@ -3509,7 +3509,7 @@ void RegionWalls::vf4(const RenderFrameMessage* message, int32_t slot)
     {
         Matrix44 world = Matrix44_RotationQuaternion(values.rotation);
         world.r[3] = Vec4{values.position.x, values.position.y, values.position.z, 1.0f};
-        Common_util_82374570(context, &world);
+        DrawContext_SetWorldViewProjection(context, &world);
     }
     else if (shapeKind == 1)
     {
@@ -3520,20 +3520,20 @@ void RegionWalls::vf4(const RenderFrameMessage* message, int32_t slot)
         Matrix44 world = Matrix44_Multiply(Matrix44_Scaling(values.boxSize.x, values.boxSize.y, values.boxSize.z),
                                            Matrix44_RotationQuaternion(Vec4{0.0f, s, 0.0f, c}));
         world.r[3] = Vec4{values.position.x, values.position.y, values.position.z, 1.0f};
-        Common_util_82374570(context, &world);
+        DrawContext_SetWorldViewProjection(context, &world);
     }
     else if (shapeKind == 2)
     {
-        Common_util_82374570(context, nullptr);
+        DrawContext_SetWorldViewProjection(context, nullptr);
     }
-    D3DDevice_SetStateBit31(device, 1);
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
-    D3DDevice_SetStateBit30(device, 1);
-    D3DDevice_SetStateBits21(device, 0);
-    D3DDevice_SetStateBits16(device, 12);
-    D3DDevice_SetStateBits24(device, 7);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+    D3DDevice_SetBlendOpAlpha(device, 0);
+    D3DDevice_SetSrcBlendAlpha(device, 12);
+    D3DDevice_SetDestBlendAlpha(device, 7);
     device->alphaTest &= ~8u;
     device->dirtyStates |= 0x40200;
     device->depthEnabled = 1;
@@ -3555,18 +3555,18 @@ void RegionWalls::vf4(const RenderFrameMessage* message, int32_t slot)
     uint32_t& fetch1 = device->fetchConstants[1][0];
     fetch1 = (fetch1 & ~0x70000u) | (1u << 17);
     device->dirtyFetchConstants |= kSampler1;
-    D3DDevice_SetTexture(device, 1, Common_util_82208B50(), kSampler1);
+    D3DDevice_SetTexture(device, 1, PostProcess_GetViewportDepth(), kSampler1);
     device->rasterMode = (device->rasterMode & ~7u) | 6;
     device->dirtyStates |= 0x40;
-    RegionWalls_vf4_helper(this, context, slot);
+    RegionWalls_DrawWallsAndRim(this, context, slot);
     device->rasterMode = (device->rasterMode & ~7u) | 2;
     device->dirtyStates |= 0x40;
-    RegionWalls_vf4_helper(this, context, slot);
+    RegionWalls_DrawWallsAndRim(this, context, slot);
 }
 
 // 0x8230B6F0. The walls in "lightringtexture" with the walls' colour, then the rim per screen tile in
 // "regionborder" from below the base to 0.12 under the top, then the last 0.12 in "lightringtop".
-void RegionWalls_vf4_helper(const RegionWalls* effect, DrawContext* context, int32_t slot)
+void RegionWalls_DrawWallsAndRim(const RegionWalls* effect, DrawContext* context, int32_t slot)
 {
     constexpr uint64_t kPixelConstants0To3 = 1ull << 63;
     constexpr float kRimHeight = 0.12f;      // flt_82108AB8
@@ -3575,7 +3575,7 @@ void RegionWalls_vf4_helper(const RegionWalls* effect, DrawContext* context, int
     constexpr float kRimFade = 140.0f;       // flt_8210A2CC
     D3DDevice* const device = context->device;
     const RegionWalls::Values& values = effect->slotValues[slot];
-    Common_util_8223D118(device, 0x0AFFFFFF);
+    D3DDevice_SetBlendFactor(device, 0x0AFFFFFF);
     device->vertexDeclaration = g_positionTextureX2Decl;
     device->dirtyStates |= 0x80000;
     D3DDevice_SetVertexShader(device, g_textureX2VertexShader);
@@ -3586,9 +3586,9 @@ void RegionWalls_vf4_helper(const RegionWalls* effect, DrawContext* context, int
     device->pixelConstant0[2] = effect->wallColour.z;
     device->pixelConstant0[3] = values.flickeredAlpha;
     device->dirtyPixelConstants |= kPixelConstants0To3;
-    RegionWalls_vf4_helper_8230BA60(effect, device, slot);
+    RegionWalls_DrawWalls(effect, device, slot);
 
-    Common_util_8223D118(device, 0xFFFFFFFF);
+    D3DDevice_SetBlendFactor(device, 0xFFFFFFFF);
     device->vertexDeclaration = g_positionTextureDecl;
     device->dirtyStates |= 0x80000;
     D3DDevice_SetVertexShader(device, g_textureAndDepthVertexShader);
@@ -3620,23 +3620,23 @@ void RegionWalls_vf4_helper(const RegionWalls* effect, DrawContext* context, int
     for (int32_t i = 0; i < static_cast<int32_t>(Display_GetTileCount()); ++i)
     {
         const float top = static_cast<float>(g_screenTiles[i].y1 - static_cast<int32_t>(viewport.y));
-        ParticleEmitterObject_util(device, 3u << (2 * i), 0);
+        D3DDevice_SetCommandBufferPredication(device, 3u << (2 * i), 0);
         device->pixelConstant3[0] = left;
         device->pixelConstant3[1] = top;
         device->pixelConstant3[2] = 0.0f;
         device->pixelConstant3[3] = 0.0f;
         device->dirtyPixelConstants |= kPixelConstants0To3;
-        RegionWalls_vf4_helper_8230BE50(effect, device, slot, -effect->depthBelowBase, rimBottom);
+        RegionWalls_DrawRimBand(effect, device, slot, -effect->depthBelowBase, rimBottom);
     }
-    ParticleEmitterObject_util(device, 0, 0);
+    D3DDevice_SetCommandBufferPredication(device, 0, 0);
     D3DDevice_SetVertexShader(device, g_textureVertexShader);
     D3DDevice_SetPixelShader(device, g_lightRingTopPixelShader);
-    RegionWalls_vf4_helper_8230BE50(effect, device, slot, rimBottom, values.wallHeight);
+    RegionWalls_DrawRimBand(effect, device, slot, rimBottom, values.wallHeight);
 }
 
 // 0x8230BA60. The walls as one strip: the first texture scrolls by textureScrolls[0] and the second by [1], their v
 // reaching a fifth of the walls' height. A box's are in unit space for its matrix.
-void RegionWalls_vf4_helper_8230BA60(const RegionWalls* effect, D3DDevice* device, int32_t slot)
+void RegionWalls_DrawWalls(const RegionWalls* effect, D3DDevice* device, int32_t slot)
 {
     const RegionWalls::Values& values = effect->slotValues[slot];
     RegionWallVertex* vertex = nullptr;
@@ -3702,7 +3702,7 @@ void RegionWalls_vf4_helper_8230BA60(const RegionWalls* effect, D3DDevice* devic
 
 // 0x8230BE50. A band of the rim from bottom to top as one strip, scrolled by textureScrolls[2] and [3]. A box's band
 // heights are divided by its height, for its matrix.
-void RegionWalls_vf4_helper_8230BE50(const RegionWalls* effect, D3DDevice* device, int32_t slot, float bottom,
+void RegionWalls_DrawRimBand(const RegionWalls* effect, D3DDevice* device, int32_t slot, float bottom,
                                        float top)
 {
     const RegionWalls::Values& values = effect->slotValues[slot];
@@ -3785,7 +3785,7 @@ void ShowRegionTexture(RegionWalls* effect)
 } // namespace
 
 // 0x8230C1D8
-void UsesStr_regiontexture_helper_8230C1D8(RegionWalls* effect, const Vec4& centre, const Vec4& halfSize, float yaw)
+void RegionWalls_SetBox(RegionWalls* effect, const Vec4& centre, const Vec4& halfSize, float yaw)
 {
     const float height = halfSize.y * 2.0f;
     effect->wallHeight = height;
@@ -3797,7 +3797,7 @@ void UsesStr_regiontexture_helper_8230C1D8(RegionWalls* effect, const Vec4& cent
 }
 
 // 0x823AC840. A cylinder's height is its 0x34, else its 0x30, else its radius.
-RegionWalls* UsesStr_regiontexture_helper(GameWorld* world, const LevelShape* region, const AssetId* asset,
+RegionWalls* RegionWalls_CreateCylinder(GameWorld* world, const LevelShape* region, const AssetId* asset,
                                             const Vec4& wallColour, const Vec4& rimColour)
 {
     RegionWalls* const effect = CreateRegionTexture(world, asset, 0, wallColour, rimColour);
@@ -3820,20 +3820,20 @@ RegionWalls* UsesStr_regiontexture_helper(GameWorld* world, const LevelShape* re
 }
 
 // 0x823AC938
-RegionWalls* UsesStr_regiontexture_helper_823AC938(GameWorld* world, const LevelShape* region,
+RegionWalls* RegionWalls_CreateBox(GameWorld* world, const LevelShape* region,
                                                      const AssetId* asset, const Vec4& wallColour, const Vec4& rimColour)
 {
     RegionWalls* const effect = CreateRegionTexture(world, asset, 1, wallColour, rimColour);
     if (!effect)
         return nullptr;
     const Vec4 halfSize{region->extents[0], region->extents[1], region->extents[2], 0.0f};
-    UsesStr_regiontexture_helper_8230C1D8(effect, region->center, halfSize, region->extents[3]);
+    RegionWalls_SetBox(effect, region->center, halfSize, region->extents[3]);
     ShowRegionTexture(effect);
     return effect;
 }
 
 // 0x823ACA20. Takes up to 64 corners, then hands the effect to the running script's handle for it.
-RegionWalls* UsesStr_regiontexture_helper_823ACA20(GameWorld* world, const LevelShape* region,
+RegionWalls* RegionWalls_CreatePolygon(GameWorld* world, const LevelShape* region,
                                                      const AssetId* asset, const Vec4& wallColour, const Vec4& rimColour)
 {
     RegionWalls* const effect = CreateRegionTexture(world, asset, 2, wallColour, rimColour);
@@ -3857,13 +3857,13 @@ RegionWalls* UsesStr_regiontexture_helper_823ACA20(GameWorld* world, const Level
     if (script && script->isRecording && !script->isReplay)
     {
         if (ScriptHandle* const handle = ScriptHandles_Find(&script->handles, effect, 0))
-            WorldHook4_util_82530CE0(script, handle);
+            LevelScript_RecordRegionWalls(script, handle);
     }
     return effect;
 }
 
 // 0x82543450. Light blue at 0.3 with full white for the second colour.
-RegionWalls* UsesStr_regiontexture_82543450(GameWorld* world, LevelShape* region)
+RegionWalls* RegionWalls_CreateForShape(GameWorld* world, LevelShape* region)
 {
     AssetId asset = 0;
     NamedAssets_Find("regiontexture", &asset);
@@ -3872,10 +3872,10 @@ RegionWalls* UsesStr_regiontexture_82543450(GameWorld* world, LevelShape* region
     const Vec4 colour{0.3f, 0.3f, 1.0f, 1.0f};
     const Vec4 colour2{1.0f, 1.0f, 1.0f, 1.0f};
     if (region->type == kLevelShapeCylinder)
-        return UsesStr_regiontexture_helper(world, region, &asset, colour, colour2);
+        return RegionWalls_CreateCylinder(world, region, &asset, colour, colour2);
     if (region->type == kLevelShapeBox)
-        return UsesStr_regiontexture_helper_823AC938(world, region, &asset, colour, colour2);
-    return UsesStr_regiontexture_helper_823ACA20(world, region, &asset, colour, colour2);
+        return RegionWalls_CreateBox(world, region, &asset, colour, colour2);
+    return RegionWalls_CreatePolygon(world, region, &asset, colour, colour2);
 }
 
 ParticleVertex g_unitQuadVertices[4] = { // 0x82D9AF00
@@ -3908,7 +3908,7 @@ void PredicateTiles(D3DDevice* device, uint32_t mask)
     if (device == g_device)
         D3DDevice_SetPredication(device, mask);
     else
-        ParticleEmitterObject_util(device, mask, 0);
+        D3DDevice_SetCommandBufferPredication(device, mask, 0);
 }
 
 float DisplayHeight()
@@ -3930,7 +3930,7 @@ uint32_t Color_PackFloat4ToU32(const float* color)
 }
 
 // 0x822DFE68. The world matrix (if any) through the slot's view and projection, transposed into vertex constants 0-3.
-void Common_util_822DFE68(D3DDevice* device, const Matrix44* world, uint32_t slot)
+void ViewportView_SetTransformConstants(D3DDevice* device, const Matrix44* world, uint32_t slot)
 {
     const ViewportView& viewport = g_viewportViews[slot];
     const Matrix44& view = viewport.isActive ? viewport.view : g_viewMatrix;
@@ -3957,17 +3957,17 @@ void CalloutSpriteEffect_DrawQuadUP(D3DDevice* device, const ParticleVertex* ver
         for (uint32_t tile = 0; tile < Display_GetTileCount(); ++tile)
         {
             SetPixelConstant5(device, static_cast<float>(g_screenTiles[tile].y1) / DisplayHeight(), step, 0.0f, 0.0f);
-            ParticleEmitterObject_util(device, 3u << (tile * 2), 0);
+            D3DDevice_SetCommandBufferPredication(device, 3u << (tile * 2), 0);
             D3DDevice_DrawVerticesUP(device, kQuadList, 4, vertices, sizeof(ParticleVertex));
         }
-        ParticleEmitterObject_util(device, 0, 0);
+        D3DDevice_SetCommandBufferPredication(device, 0, 0);
     }
     SetColourWriteMask(device, 15);
 }
 
 // 0x8230D380. Sets the tile's pixel constant 5 and predication, then begins its quads; false (predication off) when
 // that fails.
-bool ParticleEmitterObject_vf4_helper_8230D380(D3DDevice* device, uint32_t vertexCount, uint32_t tile,
+bool ParticleEmitter_BeginTileQuads(D3DDevice* device, uint32_t vertexCount, uint32_t tile,
                                        ParticleVertex** cursor)
 {
     if (Display_GetTileCount() == 1)
@@ -3993,7 +3993,7 @@ bool ParticleEmitterObject_vf4_helper_8230D380(D3DDevice* device, uint32_t verte
 }
 
 // 0x8230D530. A streak along the velocity, size by aspect long, turned across the line to the eye and size wide.
-void CalloutSpriteEffect_util_8230D530(ParticleVertex** cursor, uint32_t color, uint32_t color2, float size, float aspect,
+void ParticleVertex_PutStreakQuad(ParticleVertex** cursor, uint32_t color, uint32_t color2, float size, float aspect,
                                  const Vec4& position, const Vec4& velocity, const Vec4& eye)
 {
     const float half = size * aspect;
@@ -4012,7 +4012,7 @@ void CalloutSpriteEffect_util_8230D530(ParticleVertex** cursor, uint32_t color, 
 }
 
 // 0x8230D770. A quad facing the eye, upright about y: size wide and size by aspect tall.
-void CalloutSpriteEffect_util_8230D770(ParticleVertex** cursor, uint32_t color, uint32_t color2, float size, float aspect,
+void ParticleVertex_PutFacingQuad(ParticleVertex** cursor, uint32_t color, uint32_t color2, float size, float aspect,
                                  const Vec4& position, const Vec4& eye)
 {
     constexpr Vec4 kUp{0.0f, 1.0f, 0.0f, 0.0f};
@@ -4032,13 +4032,13 @@ void CalloutSpriteEffect_util_8230D770(ParticleVertex** cursor, uint32_t color, 
 }
 
 // 0x8230DA20. The unit quad scaled by size, turned by the angles and placed at the position, in the slot's view.
-void ParticleEmitterObject_vf4_helper_8230DA20(D3DDevice* device, const Vec4& position, const float* angles, uint32_t color,
+void ParticleEmitter_DrawTurnedQuad(D3DDevice* device, const Vec4& position, const float* angles, uint32_t color,
                                        uint32_t color2, uint32_t slot, float size)
 {
     const Matrix44 rotation = Matrix44_RotationQuaternion(Quat_Normalize(Quat_FromEuler(angles)));
     Matrix44 world = Matrix44_Multiply(Matrix44_Scaling(size, size, size), rotation);
     world.r[3] = Vec4{position.x, position.y, position.z, 1.0f};
-    Common_util_822DFE68(device, &world, slot);
+    ViewportView_SetTransformConstants(device, &world, slot);
     for (ParticleVertex& vertex : g_unitQuadVertices)
     {
         vertex.color = color;
@@ -4049,7 +4049,7 @@ void ParticleEmitterObject_vf4_helper_8230DA20(D3DDevice* device, const Vec4& po
 
 // 0x82328768. "perturb" with texture on sampler 0 and secondTexture on 2, rebinding only what changed. Flags 0x1000
 // (eye-facing) and 0x2000 (streaks) batch the particles per tile; otherwise each is its own turned quad.
-void ParticleEmitterObject_vf4_helper(ParticleEmitter* emitter, D3DDevice* device, uint32_t slot)
+void ParticleEmitter_DrawPerturb(ParticleEmitter* emitter, D3DDevice* device, uint32_t slot)
 {
     constexpr uint32_t kFacesEye = 0x1000;
     constexpr uint32_t kStreaks = 0x2000;
@@ -4087,7 +4087,7 @@ void ParticleEmitterObject_vf4_helper(ParticleEmitter* emitter, D3DDevice* devic
             Particle& particle = particles[i];
             if (particle.nextFree != kParticleInUse)
                 continue;
-            ParticleEmitterObject_vf4_helper_8230DA20(device, particle.position, particle.angles,
+            ParticleEmitter_DrawTurnedQuad(device, particle.position, particle.angles,
                                               std::rotr(Color_PackFloat4ToU32(particle.colorFade.currentValues), 8), color2, slot,
                                               particle.radius * emitter->scale);
         }
@@ -4111,7 +4111,7 @@ void ParticleEmitterObject_vf4_helper(ParticleEmitter* emitter, D3DDevice* devic
             for (uint32_t tile = 0; tile < Display_GetTileCount(); ++tile)
             {
                 ParticleVertex* cursor = nullptr;
-                if (!ParticleEmitterObject_vf4_helper_8230D380(device, used * 4, tile, &cursor))
+                if (!ParticleEmitter_BeginTileQuads(device, used * 4, tile, &cursor))
                     continue;
                 for (int32_t i = 0; i < emitter->capacity; ++i)
                 {
@@ -4121,10 +4121,10 @@ void ParticleEmitterObject_vf4_helper(ParticleEmitter* emitter, D3DDevice* devic
                     const uint32_t color = std::rotr(Color_PackFloat4ToU32(particle.colorFade.currentValues), 8);
                     const float size = particle.radius * emitter->scale;
                     if (emitter->flags & kFacesEye)
-                        CalloutSpriteEffect_util_8230D770(&cursor, color, color2, size, emitter->aspectRatio, particle.position,
+                        ParticleVertex_PutFacingQuad(&cursor, color, color2, size, emitter->aspectRatio, particle.position,
                                                     eye);
                     else
-                        CalloutSpriteEffect_util_8230D530(&cursor, color, color2, size, emitter->aspectRatio, particle.position,
+                        ParticleVertex_PutStreakQuad(&cursor, color, color2, size, emitter->aspectRatio, particle.position,
                                                     particle.velocity, eye);
                 }
                 device->commandPosition = device->verticesEnd;
@@ -4165,22 +4165,22 @@ void CalloutSpriteEffect_SetTexturesAndShaders(D3DDevice* device, const TextureA
 }
 
 // 0x8230D728. One streak quad along the velocity, drawn straight from a local buffer.
-void CalloutSpriteEffect_vf4_helper(D3DDevice* device, uint32_t color, uint32_t color2, float size, float aspect,
+void CalloutSpriteEffect_DrawStreakQuad(D3DDevice* device, uint32_t color, uint32_t color2, float size, float aspect,
                               const Vec4& position, const Vec4& velocity, const Vec4& eye)
 {
     ParticleVertex vertices[4];
     ParticleVertex* cursor = vertices;
-    CalloutSpriteEffect_util_8230D530(&cursor, color, color2, size, aspect, position, velocity, eye);
+    ParticleVertex_PutStreakQuad(&cursor, color, color2, size, aspect, position, velocity, eye);
     CalloutSpriteEffect_DrawQuadUP(device, vertices);
 }
 
 // 0x8230D9D8. Likewise one quad facing the eye.
-void CalloutSpriteEffect_vf4_helper_8230D9D8(D3DDevice* device, uint32_t color, uint32_t color2, float size, float aspect,
+void CalloutSpriteEffect_DrawFacingQuad(D3DDevice* device, uint32_t color, uint32_t color2, float size, float aspect,
                                        const Vec4& position, const Vec4& eye)
 {
     ParticleVertex vertices[4];
     ParticleVertex* cursor = vertices;
-    CalloutSpriteEffect_util_8230D770(&cursor, color, color2, size, aspect, position, eye);
+    ParticleVertex_PutFacingQuad(&cursor, color, color2, size, aspect, position, eye);
     CalloutSpriteEffect_DrawQuadUP(device, vertices);
 }
 
@@ -4221,9 +4221,9 @@ CalloutSpriteEffect::~CalloutSpriteEffect()
 {
     WorldObjectHolder* const objects = world->objectHolder;
     if (spriteTexture)
-        Common_util_8238B0E8(objects, const_cast<TextureAsset*>(spriteTexture));
+        WorldObjectHolder_HoldAsset(objects, const_cast<TextureAsset*>(spriteTexture));
     if (secondTexture)
-        Common_util_8238B0E8(objects, const_cast<TextureAsset*>(secondTexture));
+        WorldObjectHolder_HoldAsset(objects, const_cast<TextureAsset*>(secondTexture));
 }
 
 // 0x8230C468 (CalloutSpriteEffect_Update). Ages, grows and moves it, then fades the alpha over the end of its life;
@@ -4331,7 +4331,7 @@ void CalloutSpriteEffect::vf4(const RenderFrameMessage* message, int32_t slot)
             }
         }
         if (!fitted)
-            scaleY = size * Game_util_82208C50();
+            scaleY = size * Viewport_GetCameraAspect();
         Matrix44 transform = Matrix44_Scaling(scaleX, scaleY, 1.0f);
         transform.r[3] = Vec4{at.x, at.y, at.z, 1.0f};
         const Matrix44 constants = Matrix44_Transpose(transform);
@@ -4346,21 +4346,21 @@ void CalloutSpriteEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     }
     if (spriteFlags & 8)
     {
-        Common_util_82374570(context, nullptr);
-        CalloutSpriteEffect_vf4_helper(device, values.colour, color2, values.size, aspectRatio, values.position, values.velocity,
+        DrawContext_SetWorldViewProjection(context, nullptr);
+        CalloutSpriteEffect_DrawStreakQuad(device, values.colour, color2, values.size, aspectRatio, values.position, values.velocity,
                                  context->eye);
         return;
     }
     if (spriteFlags & 4)
     {
-        Common_util_82374570(context, nullptr);
-        CalloutSpriteEffect_vf4_helper_8230D9D8(device, values.colour, color2, values.size, aspectRatio, values.position,
+        DrawContext_SetWorldViewProjection(context, nullptr);
+        CalloutSpriteEffect_DrawFacingQuad(device, values.colour, color2, values.size, aspectRatio, values.position,
                                           context->eye);
         return;
     }
     Matrix44 world = Matrix44_Scaling(values.size, 1.0f, values.size);
     world.r[3] = Vec4{values.position.x, values.position.y, values.position.z, 1.0f};
-    Common_util_82374570(context, &world);
+    DrawContext_SetWorldViewProjection(context, &world);
     for (ParticleVertex& vertex : g_groundQuadVertices)
     {
         vertex.color = values.colour;
@@ -4410,7 +4410,7 @@ Matrix44 HologramProjection(float cotangent, float q, float qNear)
 
 Vec4 HologramBonePosition(Entity* entity, int32_t bone)
 {
-    const SkeletonBone* const node = Common_util_82212020(entity->model, static_cast<uint16_t>(bone));
+    const SkeletonBone* const node = ModelInstance_GetSkeletonBone(entity->model, static_cast<uint16_t>(bone));
     return Vec4{node->position[0], node->position[1], node->position[2], 0.0f};
 }
 
@@ -4471,7 +4471,7 @@ HologramEffect::HologramEffect(GameWorld* world, Entity* object, const AssetId* 
     }
     else
     {
-        Dialog_100_00* actor = nullptr;
+        LoadedDialogActor* actor = nullptr;
         if (shownEntity)
         {
             const LevelScript* const script = Level_CurrentScript();
@@ -4479,10 +4479,10 @@ HologramEffect::HologramEffect(GameWorld* world, Entity* object, const AssetId* 
             if (script && script->isReplay)
             {
                 LevelScript* const current = Level_CurrentScript();
-                const ReplayObject* const handle = current ? FnTable821007C8_util_82519A50(current, shownEntity) : nullptr;
+                const ReplayObject* const handle = current ? ReplayObjects_FindByKey(current, shownEntity) : nullptr;
                 type = handle ? handle->objectType : 3;
             }
-            actor = EntityAvatarShowDownTownLOGsPalace_util(type);
+            actor = LoadedDialogActor_CreateForObjectType(type);
         }
 
         float sine = 0.0f;
@@ -4494,8 +4494,8 @@ HologramEffect::HologramEffect(GameWorld* world, Entity* object, const AssetId* 
             if (shownEntity->tag == kRaisedEyeType)
                 eye.y += 0.25f;
             eye.z *= -1.2f;
-            modelView = Common_util_821DF0D0(eye, Sub(eye, Vec4{0.0f, eye.y, 0.0f, 0.0f}), up);
-            Common_util_82209700(&sine, &cosine, asset->verticalFov * 0.5f);
+            modelView = Matrix44_LookTo(eye, Sub(eye, Vec4{0.0f, eye.y, 0.0f, 0.0f}), up);
+            Math_SinCosWrapped(&sine, &cosine, asset->verticalFov * 0.5f);
             const float q = asset->farPlane / (asset->nearPlane - asset->farPlane);
             modelProjection = HologramProjection(cosine / sine, q, q * asset->nearPlane);
             if (--actor->referenceCount == 0)
@@ -4513,15 +4513,15 @@ HologramEffect::HologramEffect(GameWorld* world, Entity* object, const AssetId* 
                 centre = Scale(shownEntity->sphereCentre, shownEntity->modelScale * shownEntity->scaleZ);
                 eye.z = shownEntity->modelScale * shownEntity->sphereRadius * shownEntity->scaleZ * -9.0f;
             }
-            modelView = Common_util_821DF0D0(eye, Sub(eye, centre), up);
-            Common_util_82209700(&sine, &cosine, 0.2f);
+            modelView = Matrix44_LookTo(eye, Sub(eye, centre), up);
+            Math_SinCosWrapped(&sine, &cosine, 0.2f);
             modelProjection = HologramProjection(cosine / sine, -1.001001f, -0.1001001f);
         }
 
         if (shownEntity && shownEntity->world && shownEntity->model &&
             reinterpret_cast<const ModelInstance*>(shownEntity->model)->boneSlots[shownEntity->world->frameIndex])
         {
-            const int32_t bone = Common_util_82219C48(shownEntity, kHologramBone);
+            const int32_t bone = Entity_GetSkeletonBoneIndex(shownEntity, kHologramBone);
             if (bone != -1)
             {
                 startBonePosition = HologramBonePosition(shownEntity, bone);
@@ -4553,7 +4553,7 @@ HologramEffect::HologramEffect(GameWorld* world, Entity* object, const AssetId* 
     values.wordCount = 2;
     values.words[0] = static_cast<uint32_t>(endsWithEntity);
     values.words[1] = static_cast<uint32_t>(number);
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x823098A0
@@ -4571,13 +4571,13 @@ HologramEffect::~HologramEffect()
     }
     WorldObjectHolder* const objects = world->objectHolder;
     if (shownTexture)
-        Common_util_8238B0E8(objects, shownTexture);
+        WorldObjectHolder_HoldAsset(objects, shownTexture);
     if (linesTexture)
-        Common_util_8238B0E8(objects, linesTexture);
+        WorldObjectHolder_HoldAsset(objects, linesTexture);
     if (raysTexture)
-        Common_util_8238B0E8(objects, raysTexture);
+        WorldObjectHolder_HoldAsset(objects, raysTexture);
     if (maskTexture)
-        Common_util_8238B0E8(objects, maskTexture);
+        WorldObjectHolder_HoldAsset(objects, maskTexture);
 }
 
 // 0x82223248. On a moving frame it flickers and follows the entity; the slot keeps the entity's model at the
@@ -4608,7 +4608,7 @@ int32_t HologramEffect::vf1(float frameTime, int32_t index)
         }
         else
         {
-            values.modelCount = shownEntity->world ? Common_util_82244D38(&values.modelEntry, shownEntity, 0.0f) : 0;
+            values.modelCount = shownEntity->world ? ModelDrawEntry_FillFromEntity(&values.modelEntry, shownEntity, 0.0f) : 0;
             values.modelEntry.transform = g_identityMatrix;
             shownEntity->drawFlags |= 0x40000;
         }
@@ -4620,7 +4620,7 @@ int32_t HologramEffect::vf1(float frameTime, int32_t index)
     if (shownEntity && hasBonePosition)
     {
         // Doesn't check the bone for -1.
-        const Vec4 moved = Sub(startBonePosition, HologramBonePosition(shownEntity, Common_util_82219C48(shownEntity, kHologramBone)));
+        const Vec4 moved = Sub(startBonePosition, HologramBonePosition(shownEntity, Entity_GetSkeletonBoneIndex(shownEntity, kHologramBone)));
         values.modelView.r[3].x += moved.x;
         values.modelView.r[3].y += moved.y;
         values.modelView.r[3].z += moved.z;
@@ -4629,7 +4629,7 @@ int32_t HologramEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x82244D38
-bool Common_util_82244D38(ModelDrawEntry* entry, Entity* entity, float value)
+bool ModelDrawEntry_FillFromEntity(ModelDrawEntry* entry, Entity* entity, float value)
 {
     if (!entity->model)
         return false;
@@ -4655,7 +4655,7 @@ void HologramEffect::vf6(void* message)
 }
 
 // 0x8230AC58
-void HologramEffect_vf4_helper(ModelInstance* model, const RenderFrameMessage* message, float x, float y, float scale)
+void HologramEffect_DrawModelWithShadow(ModelInstance* model, const RenderFrameMessage* message, float x, float y, float scale)
 {
     constexpr float kShadowOffset = 0.02f; // flt_82100640
     constexpr float kShadowDepth = -0.001f; // flt_820F837C
@@ -4668,15 +4668,15 @@ void HologramEffect_vf4_helper(ModelInstance* model, const RenderFrameMessage* m
     draw.skipsAttachments = 0;
     draw.unk24 = 0.0f;
     draw.drawFlags = kDrawFlags;
-    Class82159308_util_824A0F50(message->drawContext, nullptr);
+    DrawContext_SetFixedLights(message->drawContext, nullptr);
 
     Matrix44 world = Matrix44_Scaling(scale, scale, scale);
     world.r[3] = Vec4{scale * kShadowOffset + x, y - scale * kShadowOffset, scale * kShadowDepth, 1.0f};
     draw.color = Vec4{0.0f, 0.0f, 0.0f, 0.0f};
-    Common_util_822E4EE0(model, &draw, &world, 1, 0, -1);
+    ModelInstance_Draw(model, &draw, &world, 1, 0, -1);
     world.r[3] = Vec4{x, y, 0.0f, 1.0f};
     draw.color = Vec4{kVecOne.x, kVecOne.y, kVecOne.z, kVecOne.w};
-    Common_util_822E4EE0(model, &draw, &world, 1, 0, -1);
+    ModelInstance_Draw(model, &draw, &world, 1, 0, -1);
     message->drawContext->usesOwnLights = 0;
 }
 
@@ -4729,9 +4729,9 @@ void HologramEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         picture = *PostProcess_LargeBufferTexture(&header, kHologramSize, kHologramSize, kHologramColourFormat, 0,
                                                   nullptr);
         const Matrix44 savedView = context->view;
-        Common_util_82200498(context, &values.modelView);
+        DrawContext_SetView(context, &values.modelView);
         const Matrix44 savedProjection = context->projection;
-        Common_util_82239C18(context, &modelProjection);
+        DrawContext_SetProjection(context, &modelProjection);
         const D3DViewport saved{TruncateToWord(device->viewport[0]), TruncateToWord(device->viewport[1]),
                                 TruncateToWord(device->viewport[2]), TruncateToWord(device->viewport[3]),
                                 device->viewport[4], device->viewport[5]};
@@ -4756,14 +4756,14 @@ void HologramEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         device->colourWriteMask = 15;
         device->colourWriteMasks = (device->colourWriteMasks & ~0xFu) | (device->renderTarget ? 15u : 0u);
         device->dirtyStates |= kColourWriteDirty;
-        Common_util_824A0910(&values.modelEntry, values.modelCount, message, values.modelView, 0, nullptr, 0, 1);
+        ModelDrawEntries_Draw(&values.modelEntry, values.modelCount, message, values.modelView, 0, nullptr, 0, 1);
         D3DDevice_Resolve(device, 0, nullptr, &picture, nullptr, 0, 0, nullptr, 1.0f, 0, nullptr);
         D3DDevice_SetRenderTarget(device, 0, target);
         D3DResource_Release(target);
         D3DDevice_SetDepthStencilSurface(device, depth);
         D3DResource_Release(depth);
-        Common_util_82200498(context, &savedView);
-        Common_util_82239C18(context, &savedProjection);
+        DrawContext_SetView(context, &savedView);
+        DrawContext_SetProjection(context, &savedProjection);
         D3DDevice_SetViewport(device, &saved);
     }
     else
@@ -4779,8 +4779,8 @@ void HologramEffect::vf4(const RenderFrameMessage* message, int32_t slot)
             D3DResource_AddRef(depth);
         D3DDevice_SetDepthStencilSurface(device, depthTarget);
         const auto* const record = reinterpret_cast<const TextureRecord*>(shownTexture);
-        const uint32_t width = shownTexture ? GetU16_24(record) : kHologramSize;
-        const uint32_t height = shownTexture ? GetU16_26(record) : kHologramSize;
+        const uint32_t width = shownTexture ? TextureRecord_GetWidth(record) : kHologramSize;
+        const uint32_t height = shownTexture ? TextureRecord_GetHeight(record) : kHologramSize;
         D3DTexture header;
         picture = *PostProcess_LargeBufferTexture(&header, width, height, kHologramColourFormat, 0, nullptr);
         const D3DViewport viewport{0, 0, width, height, 1.0f, 0.0f};
@@ -4793,7 +4793,7 @@ void HologramEffect::vf4(const RenderFrameMessage* message, int32_t slot)
             D3DDevice_SetPixelShader(device, g_texturePixelShader);
             TextureResource_BindToSampler(shownTexture, 0, device);
             D3DDevice_Clear(device, 0, nullptr, 0x10, 0, 0.0f, 0, false);
-            D3DDevice_SetStateBit31(device, 0);
+            D3DDevice_SetAlphaBlendEnable(device, 0);
             device->alphaTest &= ~8u;
             device->dirtyStates |= 0x40200;
             device->depthEnabled = 1;
@@ -4813,20 +4813,20 @@ void HologramEffect::vf4(const RenderFrameMessage* message, int32_t slot)
             const Matrix44 savedView = context->view;
             const Matrix44 savedProjection = context->projection;
             const Vec4 eye{0.0f, 0.0f, 5.0f, 0.0f};
-            const Matrix44 view = Common_util_821DF0D0(eye, eye, Vec4{kVecUnitY.x, kVecUnitY.y, kVecUnitY.z, 0.0f});
+            const Matrix44 view = Matrix44_LookTo(eye, eye, Vec4{kVecUnitY.x, kVecUnitY.y, kVecUnitY.z, 0.0f});
             const Matrix44 projection{{{1.6666666f, 0.0f, 0.0f, 0.0f},
                                        {0.0f, 1.6666666f, 0.0f, 0.0f},
                                        {0.0f, 0.0f, -0.010010032f, 0.0f},
                                        {0.0f, 0.0f, -0.001001001f, 1.0f}}};
-            Common_util_82200498(context, &view);
-            Common_util_82239C18(context, &projection);
-            Common_util_82373EB8(&viewport, context, 4);
+            DrawContext_SetView(context, &view);
+            DrawContext_SetProjection(context, &projection);
+            DrawContext_PrepareForMode(&viewport, context, 4);
             if (shownTexture)
             {
                 if (secondModel)
-                    HologramEffect_vf4_helper(secondModel, message, -0.3f, kTint, 1.0f);
+                    HologramEffect_DrawModelWithShadow(secondModel, message, -0.3f, kTint, 1.0f);
                 if (thirdModel)
-                    HologramEffect_vf4_helper(thirdModel, message, -0.05f, kTint, 1.0f);
+                    HologramEffect_DrawModelWithShadow(thirdModel, message, -0.05f, kTint, 1.0f);
             }
             else
             {
@@ -4836,12 +4836,12 @@ void HologramEffect::vf4(const RenderFrameMessage* message, int32_t slot)
                 {
                     if (!digit)
                         continue;
-                    HologramEffect_vf4_helper(digit, message, x, 0.0f, 1.5f);
+                    HologramEffect_DrawModelWithShadow(digit, message, x, 0.0f, 1.5f);
                     x += kDigitStep;
                 }
             }
-            Common_util_82200498(context, &savedView);
-            Common_util_82239C18(context, &savedProjection);
+            DrawContext_SetView(context, &savedView);
+            DrawContext_SetProjection(context, &savedProjection);
         }
         D3DDevice_Resolve(device, 0, nullptr, &picture, nullptr, 0, 0, nullptr, 1.0f, 0, nullptr);
         D3DDevice_SetRenderTarget(device, 0, target);
@@ -4856,15 +4856,15 @@ void HologramEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     device->dirtyStates |= 0x40200;
     device->alphaReference = kAlphaRef;
     device->dirtyStates |= 0x8000000;
-    D3DDevice_SetStateBit31(device, 1);
-    D3DDevice_SetStateBit30(device, 1);
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
-    D3DDevice_SetStateBits21(device, 0);
-    D3DDevice_SetStateBits16(device, 12);
-    D3DDevice_SetStateBits24(device, 7);
-    Common_util_8223D118(device, 0x38FFFFFF);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
+    D3DDevice_SetBlendOpAlpha(device, 0);
+    D3DDevice_SetSrcBlendAlpha(device, 12);
+    D3DDevice_SetDestBlendAlpha(device, 7);
+    D3DDevice_SetBlendFactor(device, 0x38FFFFFF);
     device->depthEnabled = 1;
     device->depthStencil = (device->depthStencil & ~2u) | (device->depthStencilSurface ? 2u : 0u);
     device->dirtyStates |= 0x20800;
@@ -4882,7 +4882,7 @@ void HologramEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     const Vec4 across = Normalise3(Cross(context->viewDirection, up));
     const Vec4 right = Scale(across, size);
     const Vec4 upward = Scale(Cross(context->viewDirection, across), size);
-    Common_util_82374570(context, nullptr);
+    DrawContext_SetWorldViewProjection(context, nullptr);
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
     const Vec4& flicker = values.flicker;
@@ -4991,7 +4991,7 @@ FxEffectFrozen::FxEffectFrozen(GameWorld* world, Entity* vehicle, float duration
     Vec4 min;
     Vec4 max;
     const float reach =
-        Vehicle_util_82235310(vehicle, &min, &max, false) ? std::sqrt(max.z * max.z + max.x * max.x) : 1.0f;
+        Vehicle_GetBodyBox(vehicle, &min, &max, false) ? std::sqrt(max.z * max.z + max.x * max.x) : 1.0f;
     particleShape = Vec4{reach * 0.5f, max.y, reach * 0.5f, 0.0f};
     FxEffectFrozen_SpawnParticles(this);
     radius = kFrozenRadius;
@@ -4999,7 +4999,7 @@ FxEffectFrozen::FxEffectFrozen(GameWorld* world, Entity* vehicle, float duration
     AssetId id = 0;
     NamedAssets_Find("fxEffectFrozenCrystalModel", &id);
     crystalModel = ModelInstance_Create(&id, 0, nullptr, nullptr);
-    UsesStr_fxEffectFrozenShatter(this, at, duration);
+    FxEffectFrozen_PlaceCrystals(this, at, duration);
 
     FxRecordValues values{};
     values.objectCount = 1;
@@ -5010,7 +5010,7 @@ FxEffectFrozen::FxEffectFrozen(GameWorld* world, Entity* vehicle, float duration
     values.floats[0] = duration;
     values.wordCount = 1;
     values.words[0] = 1;
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x8249A940. particleShape is left as Mem_Alloc gave it (zeroed here), though the particles are handed it.
@@ -5026,7 +5026,7 @@ FxEffectFrozen::FxEffectFrozen(GameWorld* world, Entity* entity, float duration)
     AssetId id = 0;
     NamedAssets_Find("fxEffectFrozenCrystalModel", &id);
     crystalModel = ModelInstance_Create(&id, 0, nullptr, nullptr);
-    UsesStr_fxEffectFrozenShatter(this, center, duration);
+    FxEffectFrozen_PlaceCrystals(this, center, duration);
 
     FxRecordValues values{};
     values.objectCount = 1;
@@ -5035,7 +5035,7 @@ FxEffectFrozen::FxEffectFrozen(GameWorld* world, Entity* entity, float duration)
     values.floats[0] = duration;
     values.wordCount = 1;
     values.words[0] = 0;
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x8249AA70
@@ -5047,7 +5047,7 @@ FxEffectFrozen::~FxEffectFrozen()
     {
         if (effect)
         {
-            Common_util_821ED860(world->effectManager, effect);
+            EffectManager_RemoveEffect(world->effectManager, effect);
             effect = nullptr;
         }
     }
@@ -5072,7 +5072,7 @@ void FxEffectFrozen_SpawnParticles(FxEffectFrozen* effect)
 
 // 0x8249B410. A vehicle with 25 blocks' worth or fewer tries every block, else each at 25 in that many. The entity's
 // path also keeps its radius in a static the game never reads.
-void UsesStr_fxEffectFrozenShatter(FxEffectFrozen* effect, const Vec4& at, float duration)
+void FxEffectFrozen_PlaceCrystals(FxEffectFrozen* effect, const Vec4& at, float duration)
 {
     constexpr float kJitter = 0.6f;     // flt_8210050C
     constexpr float kHalfJitter = 0.3f; // flt_821003F8
@@ -5142,7 +5142,7 @@ void UsesStr_fxEffectFrozenShatter(FxEffectFrozen* effect, const Vec4& at, float
         const float height = bounds[8];
         const float radius = bounds[9];
         Vec4 up{};
-        Common_util_82257258(entity, &up);
+        Entity_GetUpAxis(entity, &up);
         const Vec4 dir = Vec3_Normalize(up);
         // v45 | v77 is taken as zero.
         Vec4 base{0.0f, 0.0f, 0.0f, 0.0f};
@@ -5192,7 +5192,7 @@ int32_t FxEffectFrozen::vf1(float frameTime, int32_t index)
         {
             if (particles)
             {
-                Common_util_821ED860(world->effectManager, particles);
+                EffectManager_RemoveEffect(world->effectManager, particles);
                 particles = nullptr;
             }
         }
@@ -5238,7 +5238,7 @@ int32_t FxEffectFrozen::vf1(float frameTime, int32_t index)
             }
             else
             {
-                crystal.currentSize = (0.5f - Math_Cos_8221C298(grown * kPi) * 0.5f) * crystal.fullSize;
+                crystal.currentSize = (0.5f - Math_PolynomialCos(grown * kPi) * 0.5f) * crystal.fullSize;
             }
         }
         slotCrystals[index][k] = Shown{crystal.isWhole, crystal.currentSize};
@@ -5282,7 +5282,7 @@ void FxEffectFrozen::vf4(const RenderFrameMessage* message, int32_t slot)
     RenderFrameMessage second = first;
     second.drawMode = 8;
 
-    D3DDevice_SetStateBit31(device, 1);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
     device->colourWriteMask = 7;
     device->colourWriteMasks = (device->colourWriteMasks & ~0xFu) | (device->renderTarget ? 7u : 0u);
     device->dirtyStates |= kColourWriteDirty;
@@ -5296,13 +5296,13 @@ void FxEffectFrozen::vf4(const RenderFrameMessage* message, int32_t slot)
                                            Matrix44_Scaling(shown.size, shown.size, shown.size));
         local.r[3] = Vec4{crystal.position.x, crystal.position.y, crystal.position.z, 1.0f};
         crystalTransforms[k] = Matrix44_Multiply(local, followedTransform);
-        Common_util_822E4EE0(crystalModel, &first, &crystalTransforms[k], 1, 0, -1);
+        ModelInstance_Draw(crystalModel, &first, &crystalTransforms[k], 1, 0, -1);
     }
     for (int32_t k = 0; k < crystalCount; ++k)
     {
         const Shown& shown = slotCrystals[slot][k];
         if (shown.isWhole && shown.size > 0.0f)
-            Common_util_822E4EE0(crystalModel, &second, &crystalTransforms[k], 1, 0, -1);
+            ModelInstance_Draw(crystalModel, &second, &crystalTransforms[k], 1, 0, -1);
     }
     device->colourWriteMask = 15;
     device->colourWriteMasks = (device->colourWriteMasks & ~0xFu) | (device->renderTarget ? 15u : 0u);
@@ -5381,12 +5381,12 @@ GravityGunBeam::GravityGunBeam(GameWorld* world, Entity* from, Entity* to, int32
     if (!hasNoEntities)
     {
         GravityGunBeam_UpdateLocators(this, false);
-        vehicleBlockTowbar_util(this);
+        GravityGunBeam_SnapBoltsToTargets(this);
     }
     static const Vec4 kZero = {0.0f, 0.0f, 0.0f, 0.0f}; // v77
     lightHandle = light ? FxGravityGun_AddEntry(world->environment, &kZero, &kZero, 0.1f, 0.1f, 0) : -1;
     if (fromEntity && fromEntity->model)
-        Common_util_823A8DB8(this->world, reinterpret_cast<ModelInstance*>(fromEntity->model), "wrenchidle1", 0.0f);
+        ModelEffects_StartByName(this->world, reinterpret_cast<ModelInstance*>(fromEntity->model), "wrenchidle1", 0.0f);
     drawDistance = 100.0f;
     FxRecordValues values{};
     values.objectCount = 2;
@@ -5399,18 +5399,18 @@ GravityGunBeam::GravityGunBeam(GameWorld* world, Entity* from, Entity* to, int32
     values.words[1] = static_cast<uint32_t>(bolts);
     values.words[2] = static_cast<uint32_t>(follow);
     values.words[3] = offset;
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
     if (to)
-        entityStateDriveVehicle_util_8252FDE0(to, false);
+        LevelScript_RecordTransform(to, false);
 }
 
 // 0x82307600
 GravityGunBeam::~GravityGunBeam()
 {
     if (beamTexture)
-        Common_util_8238B0E8(world->objectHolder, beamTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, beamTexture);
     if (boltTexture)
-        Common_util_8238B0E8(world->objectHolder, boltTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, boltTexture);
     if (lightHandle != -1)
     {
         FxGravityGun_RemoveEntry(world->environment, lightHandle);
@@ -5441,12 +5441,12 @@ int32_t GravityGunBeam::vf1(float frameTime, int32_t index)
     const float wobble = std::min(Length3(Sub(start, end)) * 0.3f, 0.2f);
     for (int32_t k = 0; k < boltCount; ++k)
     {
-        GravityGunBeam_util(this, k, nullptr);
-        GravityGunBeam_shared(this, &boltStrands[k], &values.bolts[k], frameTime, wobble);
+        GravityGunBeam_SetStrandTargets(this, k, nullptr);
+        GravityGunBeam_StepStrand(this, &boltStrands[k], &values.bolts[k], frameTime, wobble);
     }
     const Values& other = slotValues[1 - index];
-    GravityGunBeam_vf1_helper(this, &beams[0], &values.firstBeam, &other.firstBeam, frameTime);
-    GravityGunBeam_vf1_helper(this, &beams[1], &values.secondBeam, &other.secondBeam, frameTime);
+    GravityGunBeam_StepBeam(this, &beams[0], &values.firstBeam, &other.firstBeam, frameTime);
+    GravityGunBeam_StepBeam(this, &beams[1], &values.secondBeam, &other.secondBeam, frameTime);
     values.drawsFirstBeam = beams[0].isShown && beams[0].isLaid;
     values.drawsSecondBeam = beams[1].isShown && beams[1].isLaid;
     if (frameTime > 0.0f)
@@ -5512,19 +5512,19 @@ void GravityGunBeam::vf3(const RenderFrameMessage* message)
     D3DDevice* const device = context->device;
     device->depthStencil &= ~4u;
     device->dirtyStates |= 0x800;
-    D3DDevice_SetStateBit31(device, 1);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = 5.0f / 255.0f; // flt_8210A24C
     device->dirtyStates |= 0x8000000;
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
-    D3DDevice_SetStateBits21(device, 0);
-    D3DDevice_SetStateBits16(device, 12);
-    D3DDevice_SetStateBits24(device, 7);
+    D3DDevice_SetBlendOpAlpha(device, 0);
+    D3DDevice_SetSrcBlendAlpha(device, 12);
+    D3DDevice_SetDestBlendAlpha(device, 7);
     uint32_t& fetch = device->fetchConstants[0][0];
     fetch &= ~0x1C00u;
     device->dirtyFetchConstants |= kSampler0;
@@ -5533,7 +5533,7 @@ void GravityGunBeam::vf3(const RenderFrameMessage* message)
     D3DDevice_SetVertexShader(device, g_vertexShaders[0]);
     device->vertexDeclaration = g_positionTextureColourDecl;
     device->dirtyStates |= 0x80000;
-    Common_util_82374570(context, nullptr);
+    DrawContext_SetWorldViewProjection(context, nullptr);
 }
 
 // 0x82307E88. The bolts' and shown beams' ribbons through "modulatedxt1asalpha", then their side strands through
@@ -5550,17 +5550,17 @@ void GravityGunBeam::vf4(const RenderFrameMessage* message, int32_t slot)
         return;
     DrawContext* const context = message->drawContext;
     D3DDevice* const device = context->device;
-    D3DDevice_SetStateBit30(device, 1);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
     TextureResource_BindToSampler(beamTexture, 0, device);
     D3DDevice_SetPixelShader(device, g_dxt1AsAlphaPixelShader);
-    Common_util_8223D118(device, 0x64000000);
+    D3DDevice_SetBlendFactor(device, 0x64000000);
     const Vec4 eye = context->viewDirection;
     const auto ribbon = [&](const Vec4* points, int32_t colour, uint8_t alpha, float width) {
         void* vertices = D3DDevice_BeginVertices(device, kTriangleStrip, kRibbonVertices, sizeof(ColourVertex));
         if (!vertices)
             return;
-        GravityGunBeam_vf4_helper(this, &vertices, points, false, slot, colour, alpha, width, eye);
-        GravityGunBeam_vf4_helper(this, &vertices, points, true, slot, colour, alpha, width, eye);
+        GravityGunBeam_PutRibbonHalf(this, &vertices, points, false, slot, colour, alpha, width, eye);
+        GravityGunBeam_PutRibbonHalf(this, &vertices, points, true, slot, colour, alpha, width, eye);
         device->commandPosition = device->verticesEnd;
     };
     const float boltWidth = followMode ? 0.3f : 0.15f;
@@ -5582,16 +5582,16 @@ void GravityGunBeam::vf4(const RenderFrameMessage* message, int32_t slot)
     device->dirtyStates |= 0x10000000;
     TextureResource_BindToSampler(boltTexture, 0, device);
     D3DDevice_SetPixelShader(device, g_textureDiffusePixelShader);
-    Common_util_8223D118(device, 0xB4000000);
+    D3DDevice_SetBlendFactor(device, 0xB4000000);
     const float strandWidth = followMode ? 0.1f : 0.05f;
     for (int32_t k = 0; k < values.boltCount; ++k)
-        GravityGunBeam_vf4_helper_82308B38(this, device, values.bolts[k].sidePoints, slot, colourKind, kStrandAlpha,
+        GravityGunBeam_DrawSideStrands(this, device, values.bolts[k].sidePoints, slot, colourKind, kStrandAlpha,
                                           strandWidth, eye);
     if (values.drawsFirstBeam)
-        GravityGunBeam_vf4_helper_82308B38(this, device, values.firstBeam.sidePoints, slot, 1, kBeamAlpha, 0.07f, eye);
+        GravityGunBeam_DrawSideStrands(this, device, values.firstBeam.sidePoints, slot, 1, kBeamAlpha, 0.07f, eye);
     if (values.drawsSecondBeam)
-        GravityGunBeam_vf4_helper_82308B38(this, device, values.secondBeam.sidePoints, slot, 2, kBeamAlpha, 0.07f, eye);
-    D3DDevice_SetStateBit30(device, 0);
+        GravityGunBeam_DrawSideStrands(this, device, values.secondBeam.sidePoints, slot, 2, kBeamAlpha, 0.07f, eye);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 0);
     device->stencilEnabled = 0;
     device->depthStencil &= ~1u;
     device->dirtyStates |= 0x20800;
@@ -5669,7 +5669,7 @@ void GravityGunBeam_UpdateLocators(GravityGunBeam* effect, bool fixedEnds)
 
 // 0x82308640. Each target is a point of a quadratic curve: the line from the start bent towards the control
 // direction, which the strand leaves the start along.
-void GravityGunBeam_util(GravityGunBeam* effect, int32_t bolt, GravityGunBeam::Beam* beam)
+void GravityGunBeam_SetStrandTargets(GravityGunBeam* effect, int32_t bolt, GravityGunBeam::Beam* beam)
 {
     constexpr float kBend = 0.3f; // unk_821003C8
     Vec4 origin;
@@ -5712,11 +5712,11 @@ void GravityGunBeam_util(GravityGunBeam* effect, int32_t bolt, GravityGunBeam::B
 }
 
 // 0x82308D78
-void vehicleBlockTowbar_util(GravityGunBeam* effect)
+void GravityGunBeam_SnapBoltsToTargets(GravityGunBeam* effect)
 {
     for (int32_t k = 0; k < effect->boltCount; ++k)
     {
-        GravityGunBeam_util(effect, k, nullptr);
+        GravityGunBeam_SetStrandTargets(effect, k, nullptr);
         GravityGunBeam::Strand& strand = effect->boltStrands[k];
         for (GravityGunBeam::Point& point : strand.points)
         {
@@ -5730,7 +5730,7 @@ void vehicleBlockTowbar_util(GravityGunBeam* effect)
 
 // 0x82308E10. The inner points spring to their targets, capped at 200 a second on each axis; the first five ease
 // from their targets. Every third drawn point carries both side strands, which drift to a random offset across it.
-void GravityGunBeam_shared(GravityGunBeam* effect, GravityGunBeam::Strand* strand, GravityGunBeam::Drawn* drawn,
+void GravityGunBeam_StepStrand(GravityGunBeam* effect, GravityGunBeam::Strand* strand, GravityGunBeam::Drawn* drawn,
                           float frameTime, float wobble)
 {
     constexpr float kEase = 0.6f;       // unk_82102F40
@@ -5794,7 +5794,7 @@ void GravityGunBeam_shared(GravityGunBeam* effect, GravityGunBeam::Strand* stran
 }
 
 // 0x82307C78. A shown beam starts laid from its start, then leaves along the other slot's last drawn segment.
-void GravityGunBeam_vf1_helper(GravityGunBeam* effect, GravityGunBeam::Beam* beam, GravityGunBeam::Drawn* drawn,
+void GravityGunBeam_StepBeam(GravityGunBeam* effect, GravityGunBeam::Beam* beam, GravityGunBeam::Drawn* drawn,
                               const GravityGunBeam::Drawn* other, float frameTime)
 {
     if (!beam->isShown)
@@ -5812,7 +5812,7 @@ void GravityGunBeam_vf1_helper(GravityGunBeam* effect, GravityGunBeam::Beam* bea
         beam->leaveFrom = other->points[kStrandPoints - 2];
         beam->leaveTo = other->points[kStrandPoints - 1];
     }
-    GravityGunBeam_util(effect, 0, beam);
+    GravityGunBeam_SetStrandTargets(effect, 0, beam);
     if (!beam->isLaid)
     {
         for (GravityGunBeam::Point& point : beam->strand.points)
@@ -5822,12 +5822,12 @@ void GravityGunBeam_vf1_helper(GravityGunBeam* effect, GravityGunBeam::Beam* bea
         }
         beam->isLaid = 1;
     }
-    GravityGunBeam_shared(effect, &beam->strand, drawn, frameTime, 0.3f);
+    GravityGunBeam_StepStrand(effect, &beam->strand, drawn, frameTime, 0.3f);
 }
 
 // 0x82308878. Pairs of an edge vertex pushed across the view and a middle vertex on the strand, fading in over the
 // first points; side 1 runs back down the other edge.
-void GravityGunBeam_vf4_helper(GravityGunBeam* effect, void** vertices, const Vec4* points, bool side, int32_t slot,
+void GravityGunBeam_PutRibbonHalf(GravityGunBeam* effect, void** vertices, const Vec4* points, bool side, int32_t slot,
                               int32_t colour, uint8_t alpha, float width, const Vec4& eye)
 {
     constexpr float kColourStep = 0.03125f;
@@ -5880,7 +5880,7 @@ void GravityGunBeam_vf4_helper(GravityGunBeam* effect, void** vertices, const Ve
 }
 
 // 0x82308B38. A strip per side strand, pushed both ways across the view, clear at its start.
-void GravityGunBeam_vf4_helper_82308B38(GravityGunBeam* effect, D3DDevice* device, const Vec4* points, int32_t slot,
+void GravityGunBeam_DrawSideStrands(GravityGunBeam* effect, D3DDevice* device, const Vec4* points, int32_t slot,
                                        int32_t colour, uint8_t alpha, float width, const Vec4& eye)
 {
     constexpr uint32_t kTriangleStrip = 6;
@@ -5976,7 +5976,7 @@ const Matrix44* FirstBoneMatrix(const Entity* entity)
 {
     if (!entity->animPlayer)
         return nullptr;
-    const int32_t bone = Common_util_82219C48(entity, 0);
+    const int32_t bone = Entity_GetSkeletonBoneIndex(entity, 0);
     return bone == -1 ? nullptr : &entity->animPlayer->boneMatrices[bone];
 }
 
@@ -6016,7 +6016,7 @@ EntityGenerateEffect::EntityGenerateEffect(GameWorld* world, Entity* target, Ent
     values.floatCount = 2;
     values.floats[0] = spread;
     values.floats[1] = window;
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x823064C8. Tells the entity it's done when it was in the scene.
@@ -6082,16 +6082,16 @@ int32_t EntityGenerateEffect::vf1(float frameTime, int32_t index)
     values.goingCount = goingCount;
     if (madeEntity)
     {
-        values.drawnModelCount = madeEntity->world ? Common_util_82244D38(values.drawnModels, madeEntity, 0.0f) : 0;
+        values.drawnModelCount = madeEntity->world ? ModelDrawEntry_FillFromEntity(values.drawnModels, madeEntity, 0.0f) : 0;
         if (centresOnBone)
-            EntityGenerateEffect_util_8229E238(madeEntity, &values.entityCentre, &values.entityRadius);
+            Entity_GetBoneCentredSphere(madeEntity, &values.entityCentre, &values.entityRadius);
         else
-            EntityGenerateEffect_util(madeEntity, &values.entityCentre, &values.entityRadius);
+            Entity_GetDrawSphere(madeEntity, &values.entityCentre, &values.entityRadius);
     }
     else if (madeVehicle)
     {
-        values.drawnModelCount = Common_util_824A0A38(values.drawnModels, madeVehicle, 150, 0.0f, nullptr);
-        EntityGenerateEffect_util(madeVehicle, &values.entityCentre, &values.entityRadius);
+        values.drawnModelCount = ModelDrawEntries_FillFromVehicle(values.drawnModels, madeVehicle, 150, 0.0f, nullptr);
+        Entity_GetDrawSphere(madeVehicle, &values.entityCentre, &values.entityRadius);
     }
     else
     {
@@ -6106,8 +6106,8 @@ void EntityGenerateEffect::vf2(const RenderFrameMessage* message, int32_t slot)
 {
     Values& values = slotValues[slot];
     if (values.drawnModelCount > 0)
-        SelectEffect_util_824A1230(values.entityRadius, 0.0f, message->drawContext, &values.frameCentre, values.entityCentre);
-    isTextureDrawn = SelectEffect_util(values.drawnModels, values.drawnModelCount, &values.frameCentre, message, entityTexture, 0, 0, nullptr, 0);
+        DrawContext_GetSphereFrame(values.entityRadius, 0.0f, message->drawContext, &values.frameCentre, values.entityCentre);
+    isTextureDrawn = ModelDrawEntries_DrawToTexture(values.drawnModels, values.drawnModelCount, &values.frameCentre, message, entityTexture, 0, 0, nullptr, 0);
 }
 
 // 0x82306848. "texturewithoffset" and "modulatetextureconstantdiffuse", alpha blended without depth writes.
@@ -6121,14 +6121,14 @@ void EntityGenerateEffect::vf3(const RenderFrameMessage* message)
     D3DDevice_SetPixelShader(device, g_textureConstantPixelShader);
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
-    D3DDevice_SetStateBit31(device, 1);
-    D3DDevice_SetStateBit30(device, 1);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
-    D3DDevice_SetStateBits16(device, 12);
-    D3DDevice_SetStateBits24(device, 0);
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits21(device, 0);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
+    D3DDevice_SetSrcBlendAlpha(device, 12);
+    D3DDevice_SetDestBlendAlpha(device, 0);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetBlendOpAlpha(device, 0);
     device->depthEnabled = 1;
     device->depthStencil = (device->depthStencil & ~2u) | (device->depthStencilSurface ? 2u : 0u);
     device->dirtyStates |= 0x20800;
@@ -6142,7 +6142,7 @@ void EntityGenerateEffect::vf3(const RenderFrameMessage* message)
     device->dirtyStates |= 0x8000000;
     D3DDevice_SetSamplerMinFilter(device, 0, 1);
     D3DDevice_SetSamplerMagFilter(device, 0, 1);
-    Common_util_82374570(context, nullptr);
+    DrawContext_SetWorldViewProjection(context, nullptr);
 }
 
 // 0x823069A8. The going squares as quads of the texture, each risen by its time gone; brighter and more solid early.
@@ -6156,7 +6156,7 @@ void EntityGenerateEffect::vf4(const RenderFrameMessage* message, int32_t slot)
         return;
     D3DDevice* const device = message->drawContext->device;
     D3DDevice_SetTexture(device, 0, entityTexture, 1ull << 31);
-    Common_util_8223D118(device, (TruncateToWord(values.partLeft * 50.0f) & 0xFFu) << 24 | 0xFFFFFFu);
+    D3DDevice_SetBlendFactor(device, (TruncateToWord(values.partLeft * 50.0f) & 0xFFu) << 24 | 0xFFFFFFu);
     const Vec4 dim{1.0f, 1.0f, 1.0f, 1.0f};    // unk_82000FC0
     const Vec4 bright{4.0f, 4.0f, 4.0f, 1.0f}; // unk_82168940
     PutPixelConstant(device->pixelConstant0, Add(Scale(Sub(bright, dim), values.partLeft), dim));
@@ -6251,9 +6251,9 @@ void EntityGenerateEffect_InitParticleDelays(EntityGenerateEffect* effect, Entit
         return;
     Vec4 middle;
     if (effect->centresOnBone)
-        EntityGenerateEffect_util_8229E238(entity, &middle, &effect->radius);
+        Entity_GetBoneCentredSphere(entity, &middle, &effect->radius);
     else
-        EntityGenerateEffect_util(entity, &middle, &effect->radius);
+        Entity_GetDrawSphere(entity, &middle, &effect->radius);
     effect->radius *= 3.0f;
     float* delay = effect->squareTimes;
     for (int32_t row = kGridSide - 1; row > -1; --row)
@@ -6270,11 +6270,11 @@ void EntityGenerateEffect_InitParticleDelays(EntityGenerateEffect* effect, Entit
 }
 
 // 0x82219D80
-void EntityGenerateEffect_util(Entity* entity, Vec4* middle, float* radius)
+void Entity_GetDrawSphere(Entity* entity, Vec4* middle, float* radius)
 {
     if (entity->drawFlags & 0x200000)
     {
-        EntityGenerateEffect_util_helper(entity, middle, radius);
+        Entity_GetBoneTurnedSphere(entity, middle, radius);
     }
     else if (const Matrix44* const bone = FirstBoneMatrix(entity))
     {
@@ -6291,7 +6291,7 @@ void EntityGenerateEffect_util(Entity* entity, Vec4* middle, float* radius)
 }
 
 // 0x8229E238
-void EntityGenerateEffect_util_8229E238(Entity* entity, Vec4* middle, float* radius)
+void Entity_GetBoneCentredSphere(Entity* entity, Vec4* middle, float* radius)
 {
     if (const Matrix44* const bone = FirstBoneMatrix(entity))
     {
@@ -6307,7 +6307,7 @@ void EntityGenerateEffect_util_8229E238(Entity* entity, Vec4* middle, float* rad
 }
 
 // 0x8229E380
-void EntityGenerateEffect_util_helper(Entity* entity, Vec4* middle, float* radius)
+void Entity_GetBoneTurnedSphere(Entity* entity, Vec4* middle, float* radius)
 {
     const Matrix44* const bone = FirstBoneMatrix(entity);
     if (!bone)
@@ -6328,13 +6328,13 @@ void EntityGenerateEffect_util_helper(Entity* entity, Vec4* middle, float* radiu
 }
 
 // 0x824A0A38
-int32_t Common_util_824A0A38(ModelDrawEntry* entries, Entity* vehicle, int32_t max, float value,
+int32_t ModelDrawEntries_FillFromVehicle(ModelDrawEntry* entries, Entity* vehicle, int32_t max, float value,
                              const Matrix44* transform)
 {
     int32_t count = 0;
     if (!vehicle->world)
         return 0;
-    for (Entity_1498* it = vehicle->blocks; it != vehicle->blocksEnd && count < max; ++it)
+    for (VehicleBlockEntry* it = vehicle->blocks; it != vehicle->blocksEnd && count < max; ++it)
     {
         const VehicleBlock* const block = it->block;
         ModelInstance* const model = block->model;
@@ -6352,7 +6352,7 @@ int32_t Common_util_824A0A38(ModelDrawEntry* entries, Entity* vehicle, int32_t m
 }
 
 // 0x824A1230. The sphere's edges on screen in view space, kept inside the view, give the frame at its nearest depth.
-void SelectEffect_util_824A1230(float radius, float minRadius, DrawContext* context, Vec4* frame, const Vec4& middle)
+void DrawContext_GetSphereFrame(float radius, float minRadius, DrawContext* context, Vec4* frame, const Vec4& middle)
 {
     constexpr float kHalfDegree = 0.0087266462f; // pi over 360
     const Vec4 p = TransformPoint(context->view, middle);
@@ -6363,11 +6363,11 @@ void SelectEffect_util_824A1230(float radius, float minRadius, DrawContext* cont
     const float angleY = Math_AtanFast(1.0f / depth * p.y);
     const float spanX = Math_Asin(r / std::sqrt(p.x * p.x + depth * depth));
     const float spanY = Math_Asin(r / std::sqrt(p.y * p.y + depth * depth));
-    const float xMax = Common_util_821D66C8(spanX + angleX) * depth;
-    const float yMax = Common_util_821D66C8(spanY + angleY) * depth;
-    const float xMin = Common_util_821D66C8(angleX - spanX) * depth;
-    const float yMin = Common_util_821D66C8(angleY - spanY) * depth;
-    const float halfHeight = Common_util_821D66C8(context->fieldOfView * kHalfDegree) * depth;
+    const float xMax = Math_Tan(spanX + angleX) * depth;
+    const float yMax = Math_Tan(spanY + angleY) * depth;
+    const float xMin = Math_Tan(angleX - spanX) * depth;
+    const float yMin = Math_Tan(angleY - spanY) * depth;
+    const float halfHeight = Math_Tan(context->fieldOfView * kHalfDegree) * depth;
     const float halfWidth = halfHeight * context->aspect;
     // The depth is negative, so halfHeight and halfWidth are too.
     const float top = yMax - halfHeight >= 0.0f ? yMax : halfHeight;
@@ -6382,7 +6382,7 @@ void SelectEffect_util_824A1230(float radius, float minRadius, DrawContext* cont
 }
 
 // 0x824A0228. Flags: 1 draws only depth with no colour target, 4 or 1 resolve depth; keepTargets leaves the targets.
-int32_t SelectEffect_util(ModelDrawEntry* entries, int32_t count, const Vec4* frame,
+int32_t ModelDrawEntries_DrawToTexture(ModelDrawEntry* entries, int32_t count, const Vec4* frame,
                            const RenderFrameMessage* message, D3DTexture* texture, uint32_t flags,
                            int32_t keepTargets, D3DVertexBuffer* buffer, uint32_t size)
 {
@@ -6412,7 +6412,7 @@ int32_t SelectEffect_util(ModelDrawEntry* entries, int32_t count, const Vec4* fr
     projection.r[1] = Vec4{0.0f, inverseHeight * (n * 2.0f), 0.0f, 0.0f};
     projection.r[2] = Vec4{(lowX + highX) * inverseWidth, (highY + lowY) * inverseHeight, depthScale, -1.0f};
     projection.r[3] = Vec4{0.0f, 0.0f, depthScale * n, 0.0f};
-    Common_util_82239C18(context, &projection);
+    DrawContext_SetProjection(context, &projection);
     const D3DViewport saved{TruncateToWord(device->viewport[0]), TruncateToWord(device->viewport[1]),
                             TruncateToWord(device->viewport[2]), TruncateToWord(device->viewport[3]),
                             device->viewport[4], device->viewport[5]};
@@ -6450,8 +6450,8 @@ int32_t SelectEffect_util(ModelDrawEntry* entries, int32_t count, const Vec4* fr
     device->colourWriteMask = 15;
     device->colourWriteMasks = (device->colourWriteMasks & ~0xFu) | (device->renderTarget ? 15u : 0u);
     device->dirtyStates |= kColourWriteDirty;
-    Common_util_824A0910(entries, count, message, savedView, flags, buffer, size, 1);
-    Common_util_82239C18(context, &savedProjection);
+    ModelDrawEntries_Draw(entries, count, message, savedView, flags, buffer, size, 1);
+    DrawContext_SetProjection(context, &savedProjection);
     D3DDevice_SetViewport(device, &saved);
     const D3DRect rect{0, 0, static_cast<int32_t>(desc.width), static_cast<int32_t>(desc.height)};
     D3DDevice_Resolve(device, ((flags & 4) || (flags & 1)) ? 4u : 0x300u, &rect, texture, nullptr, 0, 0, nullptr, 0.0f,
@@ -6480,18 +6480,18 @@ EntityBreakUpEffect::EntityBreakUpEffect(GameWorld* world, Entity* entity, int32
       isTextureDrawn(0), areSquaresMade(0), hidesEntity(leavesEntityShown == 0), aliveCount(0), doneCallback(callback), doneCallbackArg(callbackArg)
 {
     entityTexture = D3DDevice_CreateTexture(128, 128, 1, 1, 0, kGenerateFormat, 0, 3);
-    EntityGenerateEffect_util(entity ? entity : vehicle, &entityCentre, &radius);
+    Entity_GetDrawSphere(entity ? entity : vehicle, &entityCentre, &radius);
     radius *= 3.0f;
     if (entity)
     {
-        drawnModelCount = entity->world ? Common_util_82244D38(drawnModels, entity, 0.0f) : 0;
-        EntityGenerateEffect_util(entity, &entityCentre, &entityRadius);
+        drawnModelCount = entity->world ? ModelDrawEntry_FillFromEntity(drawnModels, entity, 0.0f) : 0;
+        Entity_GetDrawSphere(entity, &entityCentre, &entityRadius);
         center = entity->position;
     }
     else if (vehicle)
     {
-        drawnModelCount = Common_util_824A0A38(drawnModels, vehicle, 64, 0.0f, nullptr);
-        EntityGenerateEffect_util(vehicle, &entityCentre, &entityRadius);
+        drawnModelCount = ModelDrawEntries_FillFromVehicle(drawnModels, vehicle, 64, 0.0f, nullptr);
+        Entity_GetDrawSphere(vehicle, &entityCentre, &entityRadius);
         center = vehicle->position;
         WorldMessageFuelVisible message;
         WorldMessage_Init(&message, kObjMsgBanjoVehicleSetFuelVisible);
@@ -6527,7 +6527,7 @@ EntityBreakUpEffect::EntityBreakUpEffect(GameWorld* world, Entity* entity, int32
     FxRecordValues values{};
     values.objectCount = 1;
     values.objects[0] = entity;
-    entityStateDisableGadgets_util_82529270(nullptr, this, values);
+    LevelScript_AddWorldEffect(nullptr, this, values);
 }
 
 // 0x823027F8
@@ -6537,7 +6537,7 @@ EntityBreakUpEffect::~EntityBreakUpEffect()
         Resource_UnbindAndRelease(&entityTexture);
     if (brokenEntity && removesEntity)
     {
-        Common_util_82384340(brokenEntity, 0);
+        Entity_RemoveWithChildren(brokenEntity, 0);
         brokenEntity = nullptr;
     }
 }
@@ -6565,14 +6565,14 @@ int32_t EntityBreakUpEffect::vf1(float frameTime, int32_t index)
         if (removesEntity)
         {
             if (brokenVehicle)
-                EntityBreakUpEffect_util(brokenVehicle);
-            Common_util_82384340(brokenEntity ? brokenEntity : brokenVehicle, 0);
+                Vehicle_StandUpRiders(brokenVehicle);
+            Entity_RemoveWithChildren(brokenEntity ? brokenEntity : brokenVehicle, 0);
         }
         else if (hidesEntity)
         {
             Entity* const entity = brokenEntity ? brokenEntity : brokenVehicle;
             ++entity->hiddenCount;
-            Common_util_82529A80(entity);
+            LevelScript_RecordVisibility(entity);
             hidesEntity = 0;
         }
     }
@@ -6602,10 +6602,10 @@ int32_t EntityBreakUpEffect::vf1(float frameTime, int32_t index)
                 const Vec4 offset = Sub(particle.position, middle);
                 Vec4 to;
                 if (isPulled)
-                    to = Quat_Rotate(targetRotation, cameraModeGame_util_8221EEB8(zero, particle.pitch, particle.yaw,
+                    to = Quat_Rotate(targetRotation, Vector3_MoveAlongAngles(zero, particle.pitch, particle.yaw,
                                                                            fade * particle.circleRadius));
                 else
-                    to = cameraModeGame_util_8221EEB8(zero, particle.pitch, particle.yaw, particle.circleRadius);
+                    to = Vector3_MoveAlongAngles(zero, particle.pitch, particle.yaw, particle.circleRadius);
                 particle.position = Add(Add(Scale(Sub(to, offset), settle), offset), center);
                 if (!isPulled && particle.position.y > deathHeight)
                 {
@@ -6629,8 +6629,8 @@ void EntityBreakUpEffect::vf2(const RenderFrameMessage* message, int32_t)
         return;
     if (drawnModelCount > 0)
     {
-        SelectEffect_util_824A1230(entityRadius, 0.0f, message->drawContext, drawnFrame, entityCentre);
-        SelectEffect_util(drawnModels, drawnModelCount, drawnFrame, message, entityTexture, 0, 0, nullptr, 0);
+        DrawContext_GetSphereFrame(entityRadius, 0.0f, message->drawContext, drawnFrame, entityCentre);
+        ModelDrawEntries_DrawToTexture(drawnModels, drawnModelCount, drawnFrame, message, entityTexture, 0, 0, nullptr, 0);
     }
     isTextureDrawn = 1;
     flags &= ~4u;
@@ -6647,15 +6647,15 @@ void EntityBreakUpEffect::vf3(const RenderFrameMessage* message)
     D3DDevice_SetPixelShader(device, g_texturePixelShader);
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
-    D3DDevice_SetStateBit31(device, 1);
-    D3DDevice_SetStateBit30(device, 1);
-    Common_util_8223D118(device, 0x40FFFFFF);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
-    D3DDevice_SetStateBits16(device, 12);
-    D3DDevice_SetStateBits24(device, 0);
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits21(device, 0);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+    D3DDevice_SetBlendFactor(device, 0x40FFFFFF);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
+    D3DDevice_SetSrcBlendAlpha(device, 12);
+    D3DDevice_SetDestBlendAlpha(device, 0);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetBlendOpAlpha(device, 0);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaTest = (device->alphaTest & ~7u) | 4u;
@@ -6667,7 +6667,7 @@ void EntityBreakUpEffect::vf3(const RenderFrameMessage* message)
     device->dirtyStates |= 0x20800;
     device->depthStencil |= 4;
     device->dirtyStates |= 0x800;
-    Common_util_82374570(context, nullptr);
+    DrawContext_SetWorldViewProjection(context, nullptr);
 }
 
 // 0x82302F40. The live squares as quads of the texture facing the camera.

@@ -13,11 +13,11 @@ void ActorNetFieldDescs::vf1()
 {
     velocitiesFollowPosition = 0;
     AvatarNetFieldDescs::vf1();
-    Group8267B128(&state, this, "State");
+    NetDef_AddToBlock(&state, this, "State");
     SetValueByte(&isTruePlayer.defaultValue, 0);
-    Group8267B128(&isTruePlayer, this, "True Player");
+    NetDef_AddToBlock(&isTruePlayer, this, "True Player");
     SetValueByte(&isEnabled.defaultValue, 1);
-    Group8267B128(&isEnabled, this, "Enabled");
+    NetDef_AddToBlock(&isEnabled, this, "Enabled");
 }
 
 // 0x824BFDB0, the deleting destructor
@@ -27,18 +27,18 @@ ActorStateField::~ActorStateField() = default;
 void ActorStateField::vf1()
 {
     if (watcher)
-        FnTable82116960_util(static_cast<MultiplayerObject*>(watcher), watchedField, true);
+        ActorNetObj_OnStateFieldChanged(static_cast<MultiplayerObject*>(watcher), watchedField, true);
 }
 
 // 0x8235E5F8
 void ActorStateField::vf3()
 {
     if (watcher)
-        FnTable82116960_util(static_cast<MultiplayerObject*>(watcher), watchedField, false);
+        ActorNetObj_OnStateFieldChanged(static_cast<MultiplayerObject*>(watcher), watchedField, false);
 }
 
 // 0x8227EEC8
-void FnTable82116960_util(MultiplayerObject* net, NetField* field, bool beforeChange)
+void ActorNetObj_OnStateFieldChanged(MultiplayerObject* net, NetField* field, bool beforeChange)
 {
     constexpr uint64_t kStateHoldMs = 300;
     if (beforeChange || field != &static_cast<ActorNetFields*>(net->fields)->state)
@@ -55,18 +55,18 @@ ActorEnabledField::~ActorEnabledField() = default;
 void ActorEnabledField::vf1()
 {
     if (watcher)
-        FnTable8211699C_shared(static_cast<MultiplayerObject*>(watcher), watchedField, true);
+        ActorNetObj_OnEnabledFieldChanged(static_cast<MultiplayerObject*>(watcher), watchedField, true);
 }
 
 // 0x8235E638
 void ActorEnabledField::vf3()
 {
     if (watcher)
-        FnTable8211699C_shared(static_cast<MultiplayerObject*>(watcher), watchedField, false);
+        ActorNetObj_OnEnabledFieldChanged(static_cast<MultiplayerObject*>(watcher), watchedField, false);
 }
 
 // 0x8227EF48
-void FnTable8211699C_shared(MultiplayerObject* net, NetField* field, bool beforeChange)
+void ActorNetObj_OnEnabledFieldChanged(MultiplayerObject* net, NetField* field, bool beforeChange)
 {
     ActorEnabledField* const enabled = &static_cast<ActorNetFields*>(net->fields)->isEnabled;
     if (beforeChange || field != enabled)
@@ -88,11 +88,11 @@ void ActorNetFields::vf2()
     AvatarNetFields::vf2();
     auto* const descs = static_cast<ActorNetFieldDescs*>(this->descs);
     InstallField(this, &state, &descs->state);
-    Common_util_8227F428(&state.current, &descs->state.defaultValue);
+    NetFieldValue_Assign(&state.current, &descs->state.defaultValue);
     InstallField(this, &isTruePlayer, &descs->isTruePlayer);
-    Common_util_8227F428(&isTruePlayer.current, &descs->isTruePlayer.defaultValue);
+    NetFieldValue_Assign(&isTruePlayer.current, &descs->isTruePlayer.defaultValue);
     InstallField(this, &isEnabled, &descs->isEnabled);
-    Common_util_8227F428(&isEnabled.current, &descs->isEnabled.defaultValue);
+    NetFieldValue_Assign(&isEnabled.current, &descs->isEnabled.defaultValue);
 }
 
 // 0x8235B6F8, the deleting destructor
@@ -113,13 +113,13 @@ void BanjoactorNetFieldDescs::vf1()
 {
     ActorNetFieldDescs::vf1();
     NetDef_SetNoKey(&groupUserKey);
-    Group8267B128(&groupUserKey, this, "Group User NetObjID");
+    NetDef_AddToBlock(&groupUserKey, this, "Group User NetObjID");
     SetValueByte(&isLiveChallengeParticipant.defaultValue, 1);
-    Group8267B128(&isLiveChallengeParticipant, this, "Live Challenge Participant");
+    NetDef_AddToBlock(&isLiveChallengeParticipant, this, "Live Challenge Participant");
     NetDef_SetNoKey(&carryAvatarKey);
-    Group8267B128(&carryAvatarKey, this, "Carry Avatar NetObjID");
+    NetDef_AddToBlock(&carryAvatarKey, this, "Carry Avatar NetObjID");
     SetValueByte(&isInGarage.defaultValue, 0);
-    Group8267B128(&isInGarage, this, "Is in garage");
+    NetDef_AddToBlock(&isInGarage, this, "Is in garage");
 }
 
 // 0x824B7C00
@@ -136,10 +136,10 @@ void BanjoactorNetFields::vf2()
     auto* const descs = static_cast<BanjoactorNetFieldDescs*>(this->descs);
     InstallField(this, &groupUserKey, &descs->groupUserKey);
     InstallField(this, &isLiveChallengeParticipant, &descs->isLiveChallengeParticipant);
-    Common_util_8227F428(&isLiveChallengeParticipant.current, &descs->isLiveChallengeParticipant.defaultValue);
+    NetFieldValue_Assign(&isLiveChallengeParticipant.current, &descs->isLiveChallengeParticipant.defaultValue);
     InstallField(this, &carryAvatarKey, &descs->carryAvatarKey);
     InstallField(this, &isInGarage, &descs->isInGarage);
-    Common_util_8227F428(&isInGarage.current, &descs->isInGarage.defaultValue);
+    NetFieldValue_Assign(&isInGarage.current, &descs->isInGarage.defaultValue);
 }
 
 // 0x824B8828, the deleting destructor
@@ -151,7 +151,7 @@ void HoopNetFieldDescs::vf1()
 {
     AvatarNetFieldDescs::vf1();
     NetDef_SetRange(&hoopScore, 0, 0, 127);
-    Group8267B128(&hoopScore, this, "Hoop Score");
+    NetDef_AddToBlock(&hoopScore, this, "Hoop Score");
 }
 
 // 0x824B8880
@@ -166,19 +166,19 @@ void ProjectileNetFieldDescs::vf1()
 {
     AvatarNetFieldDescs::vf1();
     NetDef_SetNoKey(&firingBlockKey);
-    Group8267B128(&firingBlockKey, this, "Firing block ID");
+    NetDef_AddToBlock(&firingBlockKey, this, "Firing block ID");
     NetDef_SetNoKey(&attachedVehicleKey);
-    Group8267B128(&attachedVehicleKey, this, "Attached Vehicle ID");
+    NetDef_AddToBlock(&attachedVehicleKey, this, "Attached Vehicle ID");
     SetValueByte(&isExpired.defaultValue, 0);
-    Group8267B128(&isExpired, this, "Expired");
-    Group8267B128(&explosionPosition, this, "Explosion Location");
-    Group8267B128(&relativeExplosionPosition, this, "Relative Explosion Location");
+    NetDef_AddToBlock(&isExpired, this, "Expired");
+    NetDef_AddToBlock(&explosionPosition, this, "Explosion Location");
+    NetDef_AddToBlock(&relativeExplosionPosition, this, "Relative Explosion Location");
     NetDef_SetNoKey(&hitVehicleKey);
-    Group8267B128(&hitVehicleKey, this, "Hit Vehicle ID");
+    NetDef_AddToBlock(&hitVehicleKey, this, "Hit Vehicle ID");
     SetValueByte(&finishedUsing.defaultValue, 0);
-    Group8267B128(&finishedUsing, this, "Finished Using");
+    NetDef_AddToBlock(&finishedUsing, this, "Finished Using");
     NetDef_SetRange(&subState, 0, 0, 3);
-    Group8267B128(&subState, this, "Sub State");
+    NetDef_AddToBlock(&subState, this, "Sub State");
 }
 
 // 0x824B8A10
@@ -196,12 +196,12 @@ void ProjectileNetFields::vf2()
     InstallField(this, &firingBlockKey, &descs->firingBlockKey);
     InstallField(this, &attachedVehicleKey, &descs->attachedVehicleKey);
     InstallField(this, &finishedUsing, &descs->finishedUsing);
-    Common_util_8227F428(&finishedUsing.current, &descs->finishedUsing.defaultValue);
+    NetFieldValue_Assign(&finishedUsing.current, &descs->finishedUsing.defaultValue);
     InstallField(this, &isExpired, &descs->isExpired);
-    Common_util_8227F428(&isExpired.current, &descs->isExpired.defaultValue);
+    NetFieldValue_Assign(&isExpired.current, &descs->isExpired.defaultValue);
     InstallField(this, &explosionPosition, &descs->explosionPosition);
     InstallField(this, &relativeExplosionPosition, &descs->relativeExplosionPosition);
     InstallField(this, &hitVehicleKey, &descs->hitVehicleKey);
     InstallField(this, &subState, &descs->subState);
-    Common_util_8227F428(&subState.current, &descs->subState.defaultValue);
+    NetFieldValue_Assign(&subState.current, &descs->subState.defaultValue);
 }

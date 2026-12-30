@@ -54,7 +54,7 @@ public:
     void* watcher = nullptr; // 0x38, the watcher, a MultiplayerObject
     uint32_t lastCount = 0;  // 0x3C, the count last seen
 };
-void FnTable82143054_3_helper(VehicleInvulnerableSignalField* field); // 0x824C0000
+void VehicleInvulnerableSignalField_ShowEffect(VehicleInvulnerableSignalField* field); // 0x824C0000
 
 // vtable 0x82143048, 1676 bytes in the game: a vehicle's fields.
 class VehicleNetFields : public AvatarNetFields
@@ -103,7 +103,7 @@ public:
     void* watcher = nullptr; // 0x38, the watcher, a VehicleBlockNetObject
     uint32_t lastCount = 0;  // 0x3C, the count last seen
 };
-void FnTable82143164_3_helper(BlockActivationField* field); // 0x824C00F0
+void BlockActivationField_PassOnActivations(BlockActivationField* field); // 0x824C00F0
 
 // vtable 0x82143158, 524 bytes in the game: a vehicle block's fields.
 class VehicleBlockNetFields : public ObjNetFields
@@ -156,9 +156,9 @@ public:
     void* watcher = nullptr; // 0x38, the watcher, a VehicleBlockWeaponNetObjControls
     uint32_t lastCount = 0;  // 0x3C, the count last seen
 };
-void FnTable821431C8_3_helper(WeaponFireSignalField* field); // 0x824C01D0
+void WeaponFireSignalField_PassOnShots(WeaponFireSignalField* field); // 0x824C01D0
 // Has the controls' block fire count times on the machines that don't own the controls.
-void FnTable821431C8_3_helper_82628BF8(VehicleBlockWeaponNetObjControls* controls, uint32_t count); // 0x82628BF8
+void VehicleBlockWeaponNetObjControls_FireShots(VehicleBlockWeaponNetObjControls* controls, uint32_t count); // 0x82628BF8
 
 // vtable 0x821431BC, 300 bytes in the game: a weapon block's controls' fields.
 class WeaponControlsNetFields : public NetObjectFields

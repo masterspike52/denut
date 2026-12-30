@@ -71,7 +71,7 @@ struct Leaderboard : XuiClassList
     int32_t firstRank;    // 0x32E4, the first rank read
     int32_t readCount;    // 0x32E8, the rows asked for, then the rows read
     int32_t rowCount;     // 0x32EC, the shown row count
-    uint32_t unk32F0;     // 0x32F0, XuiSend_XM_2012's count, asked before the list has its object
+    uint32_t unk32F0;     // 0x32F0, XuiList_CountItemControls's count, asked before the list has its object
     int32_t pad;          // 0x32F4, the pad, 255 for the first player's
     int32_t state;        // 0x32F8, 1 while reading, 2 while an error shows, 3 once it's closed
     uint32_t readMode;    // 0x32FC, what's read: 0 the top, 1 around a rank or the player, 2 the friends

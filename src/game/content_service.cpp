@@ -128,16 +128,16 @@ bool ContentService_Start(ContentService* service)
     params.cfgSockDefaultRecvBufsizeInK = 0xFF;
     params.cfgSockDefaultSendBufsizeInK = 0xFF;
     params.cfgKeyRegMax = 0xFF;
-    if (XNetStartup(&params) || ContentService_util_82A05190() < 0)
+    if (XNetStartup(&params) || XOnlineStartup() < 0)
         return false;
 
     WsaData data;
     const int32_t error = WSAStartup(kWinsockVersion, &data);
     if (error || data.version[1] != 2 || data.version[0] != 2)
     {
-        NetDll_XNetCleanup_thunk();
+        XNetCleanup();
         if (!error)
-            NetDll_WSACleanup_thunk();
+            Socket_Cleanup();
         return false;
     }
 
@@ -216,11 +216,11 @@ void ContentService_AbortPendingTasks(ContentService* service)
 }
 
 // 0x824A2DF8. Retires the first task that has stopped running.
-void ContentService_Update_helper_824A2DF8(ContentService* service)
+void ContentService_RetireFinishedTask(ContentService* service)
 {
     for (auto it = service->runningTasks.begin(); it != service->runningTasks.end(); ++it)
     {
-        const int32_t status = Common_util_8225D578(it->first);
+        const int32_t status = XTS_TaskPoll(it->first);
         if (status == kTaskRunning)
             continue;
         XTS_TaskClose(it->first);
@@ -246,20 +246,20 @@ void ContentService_Update(ContentService* service)
             const float start = Time_SinceStartup();
             for (uint32_t i = 0; i < 12; ++i)
             {
-                status = Common_util_8225D578(service->managerTask);
+                status = XTS_TaskPoll(service->managerTask);
                 if (Time_SinceStartup() - start >= 0.15f)
                     break;
             }
         }
         else
         {
-            status = Common_util_8225D578(service->managerTask);
+            status = XTS_TaskPoll(service->managerTask);
         }
         running = status == kTaskRunning || status == 0;
     }
     service->isRunning = running;
     if (status != kStatusUnset)
-        ContentService_Update_helper_824A2DF8(service);
+        ContentService_RetireFinishedTask(service);
 
     if (g_session.hasFirstPlayer)
     {

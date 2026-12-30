@@ -28,21 +28,21 @@ constexpr uint8_t kNumbers[] = {2,  6,  7,  8,  19, 12, 13, 18, 17, 11, 14, 15, 
                                 16, 3,  4,  5,  9,  10, 25, 24, 26, 29, 41, 35, 52, 53, 54, 55, 56, 57, 58};
 static_assert(std::size(kNumbers) == 57);
 
-Entity_AC0ComponentCrate& Fields(Entity* entity)
+EntityAvatarComponentCrateState& Fields(Entity* entity)
 {
     return entity->componentCrate;
 }
 
-void ShowHologram(Entity_AC0ComponentCrate& own, int32_t shown)
+void ShowHologram(EntityAvatarComponentCrateState& own, int32_t shown)
 {
     if (own.hologram->wantsShown == shown)
         return;
     own.hologram->wantsShown = shown;
-    Common_util_82529638(own.hologram);
+    LevelScript_RecordHologramShown(own.hologram);
 }
 
 // Finds the place crates are taken to, once.
-void FindPlace(Entity_AC0ComponentCrate& own, GameWorld* world)
+void FindPlace(EntityAvatarComponentCrateState& own, GameWorld* world)
 {
     constexpr uint32_t kCratePlace = 0x400;
     if (own.hasLookedForPlace)
@@ -64,8 +64,8 @@ void FindPlace(Entity_AC0ComponentCrate& own, GameWorld* world)
 // Whether the player carries the crate, or drives what holds it.
 bool IsTakenBy(Entity* entity, const Entity* player)
 {
-    const Entity_AC0ComponentCrate& own = Fields(entity);
-    return player->carriedEntity == entity || (own.containerBlock && Common_util_82200AA0(own.containerBlock->vehicle) == player);
+    const EntityAvatarComponentCrateState& own = Fields(entity);
+    return player->carriedEntity == entity || (own.containerBlock && Vehicle_GetDriver(own.containerBlock->vehicle) == player);
 }
 
 void SceneBegun(Entity* entity)
@@ -73,7 +73,7 @@ void SceneBegun(Entity* entity)
     constexpr uint32_t kProperty201B = 0x201B;
     constexpr uint32_t kProperty201D = 0x201D;
     constexpr uint32_t kProperty2023 = 0x2023;
-    Entity_AC0ComponentCrate& own = Fields(entity);
+    EntityAvatarComponentCrateState& own = Fields(entity);
     GameWorld* const world = entity->world;
     if (own.hologramTexture)
     {
@@ -110,7 +110,7 @@ const ObjectClass* EntityAvatarComponentCrate_GetClass()
         table.init = EntityAvatarComponentCrate_Init;
         table.destroy = ObjectClass_DoNothing;
         table.handleMessage = EntityAvatarComponentCrate_HandleMessage;
-        table.step = EntityAvatarComponentCrate_Slot5;
+        table.step = EntityAvatarComponentCrate_Step;
         return table;
     }();
     return &objectClass;
@@ -127,7 +127,7 @@ void EntityAvatarComponentCrate_GetSize(ObjectSizes* sizes)
 int32_t EntityAvatarComponentCrate_Init(Object* object, const ObjCreateParams* params)
 {
     Entity* const entity = AsEntity(object);
-    Entity_AC0ComponentCrate& own = Fields(entity);
+    EntityAvatarComponentCrateState& own = Fields(entity);
     const auto& own1C0 = *static_cast<const EntityAvatarComponentCrateParams*>(params);
     own.unk00 = own1C0.unk1C0;
     own.hologramTexture = own1C0.hologramTexture;
@@ -144,13 +144,13 @@ int32_t EntityAvatarComponentCrate_Init(Object* object, const ObjCreateParams* p
 }
 
 // 0x823FF268. Points who takes it to where it goes.
-void EntityAvatarComponentCrate_Slot5(Entity* entity, GameWorld* world)
+void EntityAvatarComponentCrate_Step(Entity* entity, GameWorld* world)
 {
     constexpr int32_t kIndicatorCratePlace = 129;
-    Entity_AC0ComponentCrate& own = Fields(entity);
+    EntityAvatarComponentCrateState& own = Fields(entity);
     if (own.unlockFlag && PlayerHasFlag(own.unlockFlag) && own.hologram)
         ShowHologram(own, entity->hiddenCount == 0);
-    Entity* const player = Common_util_821F4D38(world);
+    Entity* const player = World_GetLocalPlayerActor(world);
     if (player && IsTakenBy(entity, player) && !player->indicatorKind)
     {
         FindPlace(own, world);
@@ -163,19 +163,19 @@ void EntityAvatarComponentCrate_Slot5(Entity* entity, GameWorld* world)
             player->indicatorPosition[3] = own.placePosition.w;
         }
     }
-    avatar_Slot5(entity, world);
+    avatar_Step(entity, world);
 }
 
 // 0x823FF3C8
 void EntityAvatarComponentCrate_HandleMessage(Object* object, void* message)
 {
     Entity* const entity = AsEntity(object);
-    Entity_AC0ComponentCrate& own = Fields(entity);
+    EntityAvatarComponentCrateState& own = Fields(entity);
     switch (static_cast<const WorldMessage*>(message)->type)
     {
     case kObjMsgAvatarRegister:
         Unlockables_UnlockBlockSet(&entity->world->level->display->unlockedBlocks, own.unlockFlag, 1);
-        Common_util_82384340(entity, 0);
+        Entity_RemoveWithChildren(entity, 0);
         break;
     case kObjMsgAvatarSceneInsertHavok:
         if (entity->rigidBody)
@@ -186,8 +186,8 @@ void EntityAvatarComponentCrate_HandleMessage(Object* object, void* message)
         {
             const Vec4 position = entity->position;
             const Vec4 rotation = entity->rotation;
-            const auto inContainer = static_cast<uint32_t>(EntityAvatarComponentCrate_util(entity->world, entity));
-            Common_util_8239EEB0(static_cast<const WorldMessageSerialise*>(message)->task, &position, &rotation, 0,
+            const auto inContainer = static_cast<uint32_t>(World_IsEntityInVehicleContainer(entity->world, entity));
+            WorldPendingTask_AddPlacement(static_cast<const WorldMessageSerialise*>(message)->task, &position, &rotation, 0,
                                  inContainer, entity->elementId, 0);
         }
         break;

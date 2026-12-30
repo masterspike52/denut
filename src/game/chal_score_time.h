@@ -46,9 +46,9 @@ void ChalScoreTime_c_SetScore(UIScene* scene, int32_t score);  // 0x825AF970
 void ChalScoreTime_c_UpdateProgressMarker(ChalScoreTime* scene, float value); // 0x825AFD98
 void ChalScoreTime_c_ValueToBarPosition(ChalScoreTime* scene, float value, float markerWidth,
                                         Vec4* out); // 0x825AFF28
-void WorldHook4_shared_825AFA90(UIScene* scene, uint32_t medal);          // 0x825AFA90
-void WorldHook4_shared_825AFCD8(UIScene* scene, uint32_t row);            // 0x825AFCD8, hides the row
-void UsesStr_Fill_825AFB40(ChalScoreTime* scene, uint32_t row, uint32_t color, uint32_t color2); // 0x825AFB40
-void WorldHook4_util_82553FC8(Profile* player, uint32_t row, int32_t score, int32_t position, uint32_t color,
+void ChalScoreTime_c_LightMedal(UIScene* scene, uint32_t medal);          // 0x825AFA90
+void ChalScoreTime_c_HideRow(UIScene* scene, uint32_t row);            // 0x825AFCD8, hides the row
+void ChalScoreTime_c_SetRowFillColours(ChalScoreTime* scene, uint32_t row, uint32_t color, uint32_t color2); // 0x825AFB40
+void ChalScoreTime_c_ShowRowForPlayer(Profile* player, uint32_t row, int32_t score, int32_t position, uint32_t color,
                               uint32_t color2, const char16_t* name); // 0x82553FC8
-void WorldHook4_util_82554128(Profile* player, bool show);            // 0x82554128
+void ChalScoreTime_c_ShowTimeForPlayer(Profile* player, bool show);            // 0x82554128

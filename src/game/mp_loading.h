@@ -57,4 +57,4 @@ int32_t MultiPlayerLoading_c_CreateInstance(void* object, void** instance); // 0
 // Whether the tip has been up long enough: half a second for the pause, else half a second a word and 5 at least.
 bool MultiPlayerLoading_IsMinTimeElapsed(const MultiPlayerLoading_Tip* tip); // 0x82568E80
 // The next tip for the page, which is chosen on the first call from whether any component option is set.
-std::u16string UsesStr_mpmenus_ComponentOptionsSummary(MultiPlayerLoading_c* scene); // 0x82568F78
+std::u16string MultiPlayerLoading_GetTipText(MultiPlayerLoading_c* scene); // 0x82568F78

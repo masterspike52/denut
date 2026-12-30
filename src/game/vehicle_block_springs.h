@@ -19,9 +19,9 @@ struct VehicleBlockBufferParams : VehicleBlockParams
     float outTime;   // 0x3D4
     float inTime;    // 0x3D8
     uint8_t unk3DC[8];
-    Entity_1390_Record outSound;  // 0x3E4, the sound as it goes out
-    Entity_1390_Record hitSound;  // 0x424, as it hits
-    Entity_1390_Record backSound; // 0x464, and once it's back in
+    BlockSoundRecord outSound;  // 0x3E4, the sound as it goes out
+    BlockSoundRecord hitSound;  // 0x424, as it hits
+    BlockSoundRecord backSound; // 0x464, and once it's back in
     int32_t hasDamageType;        // 0x4A4, set, its hits have the damage type hitDamageTypeName names
     char hitDamageTypeName[0x40]; // 0x4A8
     int32_t swings;               // 0x4E8 to 0x4F8, the block's
@@ -60,12 +60,12 @@ struct VehicleBlockBuffer : VehicleBlock
     float unk4D8;        // 0x4D8, its params' unk51C
     float strength;      // 0x4DC, 50000
     float unk4E0;        // 0x4E0
-    Entity_1390_Handle* outSoundHandle;  // 0x4E4
-    Entity_1390_Record outSound;         // 0x4E8
-    Entity_1390_Handle* hitSoundHandle;  // 0x528
-    Entity_1390_Record hitSound;         // 0x52C
-    Entity_1390_Handle* backSoundHandle; // 0x56C
-    Entity_1390_Record backSound;        // 0x570
+    BlockSoundHandle* outSoundHandle;  // 0x4E4
+    BlockSoundRecord outSound;         // 0x4E8
+    BlockSoundHandle* hitSoundHandle;  // 0x528
+    BlockSoundRecord hitSound;         // 0x52C
+    BlockSoundHandle* backSoundHandle; // 0x56C
+    BlockSoundRecord backSound;        // 0x570
     int32_t hasDamageType; // 0x5B0, its params'
     int32_t damageType;    // 0x5B4, the damage type its hits have, -2 for none
     int32_t unk5B8;        // 0x5B8
@@ -97,9 +97,9 @@ struct VehicleBlockSpringParams : VehicleBlockParams
     int32_t onCompression;        // 0x3E0, its action's pushesWhenShort
     int32_t onExtension;          // 0x3E4, and pullsWhenLong
     float direction[3];           // 0x3E8, the way it goes
-    Entity_1390_Record outSound;  // 0x3F4, the sound as it goes out
-    Entity_1390_Record hitSound;  // 0x434, as it hits
-    Entity_1390_Record backSound; // 0x474, and once it's back in
+    BlockSoundRecord outSound;  // 0x3F4, the sound as it goes out
+    BlockSoundRecord hitSound;  // 0x434, as it hits
+    BlockSoundRecord backSound; // 0x474, and once it's back in
     AssetId hitEffect;            // 0x4B4, its effect as it hits
     float startPush;              // 0x4B8 to 0x4C0, the block's
     float endPush;                // 0x4BC
@@ -130,12 +130,12 @@ struct VehicleBlockSpring : VehicleBlock
     float outTime;          // 0x4DC, how long it stays out
     float inTime;           // 0x4E0, and in
     float strength;         // 0x4E4, its params'
-    Entity_1390_Handle* outSoundHandle;  // 0x4E8
-    Entity_1390_Record outSound;         // 0x4EC
-    Entity_1390_Handle* hitSoundHandle;  // 0x52C
-    Entity_1390_Record hitSound;         // 0x530
-    Entity_1390_Handle* backSoundHandle; // 0x570
-    Entity_1390_Record backSound;        // 0x574
+    BlockSoundHandle* outSoundHandle;  // 0x4E8
+    BlockSoundRecord outSound;         // 0x4EC
+    BlockSoundHandle* hitSoundHandle;  // 0x52C
+    BlockSoundRecord hitSound;         // 0x530
+    BlockSoundHandle* backSoundHandle; // 0x570
+    BlockSoundRecord backSound;        // 0x574
     AssetId hitEffect;       // 0x5B4
     int32_t unk5B8;          // 0x5B8
     int32_t countsInVehicle; // 0x5BC, set while it counts in the vehicle's activeCounts[0]
@@ -161,11 +161,11 @@ int32_t vehicleBlockBuffer_AttachToVehicle(VehicleBlock* block, Entity* vehicle,
 void vehicleBlockBuffer_DetachFromVehicle(VehicleBlock* block, Entity* vehicle,
                                           GameWorld* world);                    // 0x82605E78
 void vehicleBlockBuffer_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x82605F00
-void vehicleBlockBuffer_InitClass_callback_82606440(VehicleBlock* block, Entity* vehicle,
+void vehicleBlockBuffer_SecondUpdate(VehicleBlock* block, Entity* vehicle,
                                                     float dt); // 0x82606440, slot 8
-void vehicleBlockBuffer_InitClass_callback_82606710(VehicleBlock* block, Entity* vehicle,
+void vehicleBlockBuffer_Fire(VehicleBlock* block, Entity* vehicle,
                                                     int32_t index); // 0x82606710, slot 18
-void vehicleBlockBuffer_InitClass_callback_826067C8(VehicleBlock* block,
+void vehicleBlockBuffer_AddToPhysicsLists(VehicleBlock* block,
                                                     VehiclePhysicsLists* lists); // 0x826067C8, slot 15
 
 const ObjectClass* VehicleBlockSpring_GetClass();                                // 0x8261EE00
@@ -173,13 +173,13 @@ void vehicleBlockSpring_InitClass(VehicleBlockTable* table);                    
 void vehicleBlockSpring_GetSize(ObjectSizes* sizes);                             // 0x8261EDE8
 int32_t vehicleBlockSpring_Init(Object* object, const ObjCreateParams* params);  // 0x8261EF20
 void vehicleBlockSpring_HandleMessage(Object* object, void* message);            // 0x821B3EB8
-int32_t vehicleBlockSpring_Slot5(VehicleBlock* block, Entity* vehicle, uint32_t position, int32_t rotation,
+int32_t vehicleBlockSpring_AttachToVehicle(VehicleBlock* block, Entity* vehicle, uint32_t position, int32_t rotation,
                                  uint32_t* shift, uint32_t flags);               // 0x8261F160
-void vehicleBlockSpring_Slot6(VehicleBlock* block, Entity* vehicle, GameWorld* world); // 0x8261F230
-void UsesStr_jumpPerturbation(VehicleBlock* block, Entity* vehicle, float dt); // 0x8226F938, slot 7
-void vehicleBlockSpring_InitClass_callback_821B8500(VehicleBlock* block, Entity* vehicle,
+void vehicleBlockSpring_DetachFromVehicle(VehicleBlock* block, Entity* vehicle, GameWorld* world); // 0x8261F230
+void vehicleBlockSpring_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x8226F938, slot 7
+void vehicleBlockSpring_SecondUpdate(VehicleBlock* block, Entity* vehicle,
                                                     float dt); // 0x821B8500, slot 8
-void vehicleBlockSpring_Slot9(VehicleBlock* block, Entity* vehicle, GameWorld* world);  // 0x8261F2C8
-void vehicleBlockSpring_Slot10(VehicleBlock* block, Entity* vehicle, GameWorld* world); // 0x8261F6B0
-void vehicleBlockSpring_Slot18(VehicleBlock* block, Entity* vehicle, int32_t index);    // 0x8261F7C8
-void vehicleBlockSpring_Slot19(VehicleBlock* block, Entity* vehicle, int32_t index);    // 0x8261F898
+void vehicleBlockSpring_EnterWorld(VehicleBlock* block, Entity* vehicle, GameWorld* world);  // 0x8261F2C8
+void vehicleBlockSpring_LeaveWorld(VehicleBlock* block, Entity* vehicle, GameWorld* world); // 0x8261F6B0
+void vehicleBlockSpring_Fire(VehicleBlock* block, Entity* vehicle, int32_t index);    // 0x8261F7C8
+void vehicleBlockSpring_StopFire(VehicleBlock* block, Entity* vehicle, int32_t index);    // 0x8261F898

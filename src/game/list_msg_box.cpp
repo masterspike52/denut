@@ -54,12 +54,12 @@ ListMsgBox_List* ListFromHandle(void* object)
 }
 
 // 0x825C25A8. Plays the move cue, and tells the callback when the current item wraps round the list's end.
-int32_t UsesStr_ListMsgBox_List_c(ListMsgBox* box, void* source)
+int32_t ListMsgBox_OnSelectionChanged(ListMsgBox* box, void* source)
 {
     int32_t close = 0;
     if (source == box->mainList)
     {
-        const int32_t current = XuiSend_XM_2007(box->mainList);
+        const int32_t current = XuiList_GetCurrentItem(box->mainList);
         if (current != kNoItem && !box->muteCount)
             Audio_PlayCueFromTable(g_frontendSounds, kMoveCue);
         Profile* const player = ScenePlayer(box);
@@ -104,7 +104,7 @@ int32_t ListMsgBox::ProcessMessage(XuiMessage* message)
     {
         const auto* const notify = static_cast<const XuiNotifyData*>(message->payload);
         if (notify->kind == kNotifyFocusMoved)
-            return UsesStr_ListMsgBox_List_c(this, notify->source);
+            return ListMsgBox_OnSelectionChanged(this, notify->source);
     }
     return UIScene::ProcessMessage(message);
 }
@@ -120,29 +120,29 @@ int32_t ListMsgBox::OnInit(const void* data)
     XuiElementGetChildById(object, u"titleText", &titleText);
     usesSceneStacks = 1;
     Profile* const player = ScenePlayer(this);
-    Common_util_82A25780(titleText, params.text);
+    XuiTextElement_SetText(titleText, params.text);
     callback = params.callback;
     context = params.context;
     FullButtonMenu_ClearAllTexts(player);
-    Common_util_82552510(player, params.buttonLabels[0]);
-    Common_util_82552580(player, params.buttonLabels[1]);
-    Common_util_825525F0(player, params.buttonLabels[2]);
-    Class8215D560_util(player, params.buttonLabels[3]);
+    FullButtonMenu_SetALabel(player, params.buttonLabels[0]);
+    FullButtonMenu_SetBLabel(player, params.buttonLabels[1]);
+    FullButtonMenu_SetXLabel(player, params.buttonLabels[2]);
+    FullButtonMenu_SetYLabel(player, params.buttonLabels[3]);
     ListMsgBox_List* const list = ListFromHandle(mainList);
     if (list->itemCount)
     {
         const Array* const items = list->listItems;
         const int32_t count = static_cast<int32_t>((items->end - items->begin) / items->elementSize);
         if (count > 0)
-            Common_util_823B1758(list->object, 0, count);
+            XuiList_DeleteItems(list->object, 0, count);
     }
     list->itemText = params.itemText;
     list->context = context;
     list->player = player;
     list->itemCount = params.itemCount;
     if (params.itemCount > 0)
-        Common_util_823B2130(list, params.itemCount);
-    Common_util_82570CA0(list->object, params.firstItem);
+        XuiClassList_InsertItemsAtTop(list, params.itemCount);
+    XuiList_SetCurrentItem(list->object, params.firstItem);
     return 1;
 }
 
@@ -191,7 +191,7 @@ int32_t ListMsgBox::vf13(void* source, int32_t, uint8_t)
     {
         return 0;
     }
-    const int32_t current = XuiSend_XM_2007(mainList);
+    const int32_t current = XuiList_GetCurrentItem(mainList);
     if (button == kButtonA && current == kNoItem)
         return 1;
     const int32_t close = callback ? callback(context, button, current, player) : 1;
@@ -207,7 +207,7 @@ void ListMsgBox::Close()
     Profile* const player = ScenePlayer(this);
     if (sceneIndex == kListMsgBoxScene)
     {
-        Class8215D560_util_helper(player, 0);
+        IngameView_CloseListMsgBox(player, 0);
         return;
     }
     uint32_t id = sceneId;
@@ -221,10 +221,10 @@ ListMsgBox_List::~ListMsgBox_List()
     itemCount = 0;
 }
 
-// The vtable holds XuiClassList_vf1_wrapper itself here.
+// The vtable holds XuiClassList_HandleMessageAndCount itself here.
 int32_t ListMsgBox_List::HandleMessage(XuiMessage* message)
 {
-    return XuiClassList_vf1_wrapper(this, message);
+    return XuiClassList_HandleMessageAndCount(this, message);
 }
 
 // 0x825C2790. The callback writes the item's text and says whether it's enabled.
@@ -235,11 +235,11 @@ int32_t ListMsgBox_List::vf10(int32_t index, GameListItem* item)
     if (itemText)
         enabled = itemText(context, index, player, text, kItemTextSize);
     ListItem_SetText(item, 0, text);
-    Common_util_823B2730(item, enabled);
+    ListItem_SetEnabled(item, enabled);
     return 1;
 }
 
-// Returns itemCount, as UIManager_B4_List's shared slot does.
+// Returns itemCount, as MultiPlayerMenuList's shared slot does.
 int32_t ListMsgBox_List::vf12()
 {
     return itemCount;

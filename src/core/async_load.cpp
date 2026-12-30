@@ -24,7 +24,7 @@ uint8_t s_compressionArenaMade;       // 0x82E19E2E
 }                                     // namespace
 
 // 0x8226CBC8. Made on first use.
-CompressionArena* Common_util_8226CBC8()
+CompressionArena* CompressionArena_GetInstance()
 {
     if (s_compressionArenaMade)
         return s_compressionArena;
@@ -41,20 +41,20 @@ CompressionArena* Common_util_8226CBC8()
 }
 
 // 0x8252B878
-void* AsyncLoad_util_helper(uint32_t size)
+void* CompressionArena_Alloc(uint32_t size)
 {
-    void* const block = ChunkedArena_Alloc(&Common_util_8226CBC8()->arena, static_cast<int32_t>(size), false, 16);
-    ++Common_util_8226CBC8()->blocksInUse;
+    void* const block = ChunkedArena_Alloc(&CompressionArena_GetInstance()->arena, static_cast<int32_t>(size), false, 16);
+    ++CompressionArena_GetInstance()->blocksInUse;
     return block;
 }
 
 // 0x8252B8D0. The last block back rewinds the first chunk and frees the others.
-void AsyncLoad_util_helper_8252B8D0(void*)
+void CompressionArena_Free(void*)
 {
-    --Common_util_8226CBC8()->blocksInUse;
-    if (Common_util_8226CBC8()->blocksInUse)
+    --CompressionArena_GetInstance()->blocksInUse;
+    if (CompressionArena_GetInstance()->blocksInUse)
         return;
-    ChunkedArena* const arena = &Common_util_8226CBC8()->arena;
+    ChunkedArena* const arena = &CompressionArena_GetInstance()->arena;
     arena->first.cur = arena->first.start;
     for (ArenaChunk* chunk = arena->first.next; chunk;)
     {
@@ -84,7 +84,7 @@ void Zlib_ZFree(void*, void* address)
 }
 
 // 0x8252A4A8. Compresses the load's data into a block led by {compressed size, size}; always true.
-bool AsyncLoad_util(AsyncLoad* load)
+bool ReplayChunk_Compress(ReplayChunk* load)
 {
     std::atomic_thread_fence(std::memory_order_acquire);
     const uint32_t size = load->dataSize;
@@ -97,10 +97,10 @@ bool AsyncLoad_util(AsyncLoad* load)
         return true;
     }
 
-    auto* scratch = static_cast<uint8_t*>(AsyncLoad_util_helper(size + kHeaderSize + kWorstCaseSlack));
+    auto* scratch = static_cast<uint8_t*>(CompressionArena_Alloc(size + kHeaderSize + kWorstCaseSlack));
     load->compressedData = scratch;
-    g_zlibFree = AsyncLoad_util_helper_8252B8D0;
-    g_zlibAlloc = AsyncLoad_util_helper;
+    g_zlibFree = CompressionArena_Free;
+    g_zlibAlloc = CompressionArena_Alloc;
     ZStream stream = {};
     stream.nextIn = data;
     stream.availIn = size;
@@ -125,7 +125,7 @@ bool AsyncLoad_util(AsyncLoad* load)
     auto* block = static_cast<uint8_t*>(Mem_Alloc(load->compressedSize));
     *load->byteCount += load->compressedSize;
     std::memcpy(block, load->compressedData, load->compressedSize);
-    AsyncLoad_util_helper_8252B8D0(load->compressedData);
+    CompressionArena_Free(load->compressedData);
     const uint32_t header[2] = {compressedSize, size};
     load->compressedData = block;
     std::memcpy(block, header, sizeof(header));
@@ -135,15 +135,15 @@ bool AsyncLoad_util(AsyncLoad* load)
 }
 
 // 0x82528DA8. Type 18 runs the load on the I/O thread and answers with type 19 on the main queue.
-void AsyncLoad_HandleJob(JobMessage* message)
+void ReplayChunk_HandleJob(JobMessage* message)
 {
     std::atomic_thread_fence(std::memory_order_acquire);
-    auto* load = reinterpret_cast<AsyncLoad*>(message->args[0]);
+    auto* load = reinterpret_cast<ReplayChunk*>(message->args[0]);
     if (message->type == kJobAsyncLoad)
     {
         if (load->state == kAsyncLoadQueued)
         {
-            AsyncLoad_util(load);
+            ReplayChunk_Compress(load);
             Job_Post(kJobAsyncLoadDone, 0, message->args[0]);
         }
     }

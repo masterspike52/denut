@@ -74,7 +74,7 @@ int32_t GameFontRenderer_GetCharMetrics(GameFontRenderer* renderer, void* font, 
                                         XuiCharMetrics* metrics); // 0x822F44C0
 // Draws the characters within the rect through the matrix: 1 when a glyph isn't ready yet. Moves the
 // characters by their glyphs' left edges and turns the button ones into spaces.
-int32_t GameFontRenderer_Unknown8(GameFontRenderer* renderer, void* font, GameFontChar* characters, uint32_t count,
+int32_t GameFontRenderer_DrawCharacters(GameFontRenderer* renderer, void* font, GameFontChar* characters, uint32_t count,
                                   const D3DRect* rect, void* dc, const Matrix44* matrix); // 0x822F47E8
 
 constexpr size_t kFontCachePathLength = 261;
@@ -82,10 +82,10 @@ void GameFont_GetCachePaths(int32_t language, char* metafontPath, char* precache
 int32_t GameFontRenderer_Precache(GameFontRenderer* renderer, const char* path);        // 0x822F51F8
 
 // Draws a textured quad with a vertex colour of 0xRRGGBBAA; a null matrix is the display in pixels.
-void GameFontRenderer_Unknown8_helper(const Matrix44* matrix, const float* min, const float* max, const float* uvMax,
+void GameFontRenderer_DrawButtonQuad(const Matrix44* matrix, const float* min, const float* max, const float* uvMax,
                                       const float* uvMin, uint32_t colour, float offset, float aspect); // 0x822E0B88
-void GameFontRenderer_Unknown8_helper_822E94D8(const Matrix44* matrix, const float* min, const float* max,
+void GameFontRenderer_DrawTexturedQuad(const Matrix44* matrix, const float* min, const float* max,
                                                const float* uvMax, const float* uvMin, uint32_t colour, float offset,
                                                float aspect); // 0x822E94D8
-Matrix44* GameFontRenderer_Unknown8_helper_829FB670(Matrix44* out, float top, float bottom, float left, float right,
+Matrix44* Matrix44_OrthographicOffCentre(Matrix44* out, float top, float bottom, float left, float right,
                                                     float nearZ, float farZ); // 0x829FB670

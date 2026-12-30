@@ -173,9 +173,9 @@ struct Replays : UIScene
     int32_t friendsReplayCount = -1;  // 0x110, the replays friends sent, -1 until counted
     int32_t refreshAlbumLabels = 0;   // 0x114, set to refresh the album labels
     int32_t refreshFriendsLabels = 0; // 0x118, set to refresh the friends' labels
-    int32_t state;                    // 0x11C, the state UsesStr_replays last moved to
+    int32_t state;                    // 0x11C, the state Replays_SetState last moved to
     int32_t slotSelectMode;           // 0x120, its second argument then: 1 picks a slot, 2 while a delete is asked
-    int32_t isChangingState = 0;      // 0x124, set while UsesStr_replays runs
+    int32_t isChangingState = 0;      // 0x124, set while Replays_SetState runs
     int32_t holdsUiPause = 0;         // 0x128, set while the scene holds g_uiPauseHolds up
     LocTextReader locText;            // 0x12C, "frontend_loctext"'s "frontend" section
     uint32_t buttonBarScene = kNoScene; // 0x150, the button bar scene
@@ -213,14 +213,14 @@ int32_t Replays_CreateInstance(void* object, void** instance);         // 0x8259
 void Replays_RegisterClasses();                                        // 0x8259CCD8
 
 // The scene's states and presses.
-void UsesStr_replays(Replays* scene, int32_t state, int32_t slotSelectMode);                  // 0x8259A490
+void Replays_SetState(Replays* scene, int32_t state, int32_t slotSelectMode);                  // 0x8259A490
 void Replays_SetSlotSelectMode(Replays* scene, int32_t slotSelectMode);          // 0x8259B378
 int32_t Replays_HandleMainMenuPress(Replays* scene, void* source);               // 0x8259B400
 int32_t Replays_HandleMyReplaysPress(Replays* scene, void* source);              // 0x8259B598
-int32_t Class82157E70_vf13_helper_8259B8D8(Replays* scene, void* source);        // 0x8259B8D8, the upload list
+int32_t Replays_HandleUploadPress(Replays* scene, void* source);        // 0x8259B8D8, the upload list
 int32_t Replays_ConfirmCancelOnBack(Replays* scene, void* source, uint8_t user); // 0x8259B9F0
-int32_t UsesStr_replays_confirmdelete_8259BAC8(Replays* scene, void* source);    // 0x8259BAC8, the friends' replays
-void Player_util_8259BE68(Replays* scene);                                       // 0x8259BE68, saves a friend's replay
+int32_t Replays_HandleFriendsReplaysPress(Replays* scene, void* source);    // 0x8259BAC8, the friends' replays
+void Replays_SaveFriendReplay(Replays* scene);                                       // 0x8259BE68, saves a friend's replay
 int32_t Replays_OnSelectionChanged(Replays* scene, void* source, const int32_t* data); // 0x8259A3B8
 void Replays_SetButtonPrompts(Replays* scene, const char* a, const char* b, const char* x, const char* y); // 0x8259A210
 void Replays_CloseButtonPrompts(Replays* scene);                                  // 0x8259A360
@@ -231,33 +231,33 @@ void Replays_SetLocTextLabel(Replays* scene, void** element, const char16_t* key
 void Replays_OnFriendReplayCount(bool ok, void* scene, uint32_t count, int32_t result); // 0x8259CCB8
 
 // The scene's callbacks.
-void UsesStr_replays_callback_8259B3D8(bool ok, void* scene, int32_t result);     // 0x8259B3D8, the upload is done
+void Replays_OnUploadDone(bool ok, void* scene, int32_t result);     // 0x8259B3D8, the upload is done
 bool Replays_OnConfirmDeleteYes(void* scene, Profile* owner);                     // 0x8259BF28
 bool Replays_OnConfirmDeleteNo(void* scene, Profile* owner);                      // 0x8259BFB8
-bool Player_LoadSave_wrapper_8259C038(void* scene, Profile* owner);               // 0x8259C038
-void Player_LoadSave_wrapper_callback_8259C088(uintptr_t scene, Profile* profile); // 0x8259C088
-bool UsesStr_replays_callback(void* scene, Profile* owner);                       // 0x8259C0E8
+bool Replays_OnChooseStorageDevice(void* scene, Profile* owner);               // 0x8259C038
+void Replays_OnStorageDeviceChosen(uintptr_t scene, Profile* profile); // 0x8259C088
+bool Replays_OnStorageCancelled(void* scene, Profile* owner);                       // 0x8259C0E8
 void Replays_OnReplayTitleEntered(bool ok, void* scene);                          // 0x8259C128
 bool Replays_ShowReplayTitleKeyboard(void* scene, Profile* owner);                // 0x8259C188
 bool Replays_OnConfirmDownloadYes(void* scene, Profile* owner);                   // 0x8259C230
 bool Replays_OnConfirmDownloadNo(void* scene, Profile* owner);                    // 0x8259C260
 bool Replays_OnCancelUploadConfirmed(void* scene, Profile* owner);                // 0x8259C278
 bool Replays_RestoreUploadPrompts(void* scene, Profile* owner);                   // 0x8259C300
-bool UsesStr_replays_callback_8259C378(void* scene, Profile* owner);              // 0x8259C378
-bool UsesStr_replays_callback_8259C400(void* scene, Profile* owner);              // 0x8259C400
-bool UsesStr_replays_callback_8259C458(void* scene, Profile* owner);              // 0x8259C458
-bool UsesStr_replays_callback_8259C4D0(void* scene, Profile* owner);              // 0x8259C4D0
-void UsesStr_replays_callback_8259C500(bool ok, void* scene, int32_t result);     // 0x8259C500
-void UsesStr_replays_confirmdelete_callback_8259C570(bool ok, void* scene, int32_t error); // 0x8259C570
-bool UsesStr_replays_callback_8259C5A0(void* scene, Profile* owner);              // 0x8259C5A0
-int32_t UsesStr_replays_callback_8259C5D0(void* scene, int32_t button, int32_t index, Profile* player); // 0x8259C5D0
-int32_t UsesStr_replays_callback_8259C680(void* scene, int32_t index, Profile* player, char16_t* out,
+bool Replays_OnCinemaFullYes(void* scene, Profile* owner);              // 0x8259C378
+bool Replays_OnCinemaFullNo(void* scene, Profile* owner);              // 0x8259C400
+bool Replays_OnConfirmOverwriteYes(void* scene, Profile* owner);              // 0x8259C458
+bool Replays_OnConfirmOverwriteNo(void* scene, Profile* owner);              // 0x8259C4D0
+void Replays_OnOutboxListed(bool ok, void* scene, int32_t result);     // 0x8259C500
+void Replays_OnPlayFailed(bool ok, void* scene, int32_t error); // 0x8259C570
+bool Replays_OnOutboxFullContinue(void* scene, Profile* owner);              // 0x8259C5A0
+int32_t Replays_OnOutboxSlotPicked(void* scene, int32_t button, int32_t index, Profile* player); // 0x8259C5D0
+int32_t Replays_FormatOutboxSlot(void* scene, int32_t index, Profile* player, char16_t* out,
                                           int32_t capacity);                     // 0x8259C680
-void UsesStr_replays_callback_8259C808(bool ok, void* scene, int32_t result);     // 0x8259C808
-bool UsesStr_replays_callback_8259C830(void* scene, Profile* owner);              // 0x8259C830
-bool UsesStr_replays_callback_8259C860(void* scene, Profile* owner);              // 0x8259C860
-bool UsesStr_replays_callback_8259C890(void* scene, Profile* owner);              // 0x8259C890
-bool UsesStr_replays_callback_8259C920(void* scene, Profile* owner);              // 0x8259C920
+void Replays_OnOutboxSlotEmptied(bool ok, void* scene, int32_t result);     // 0x8259C808
+bool Replays_ReturnToMyReplays(void* scene, Profile* owner);              // 0x8259C830
+bool Replays_ReturnToMenu(void* scene, Profile* owner);              // 0x8259C860
+bool Replays_OpenMarketplace(void* scene, Profile* owner);              // 0x8259C890
+bool Replays_ReturnToFriendsReplays(void* scene, Profile* owner);              // 0x8259C920
 
 // Replays_Album's functions.
 void Replays_Album_ClearItems(Replays_Album* list);                              // 0x8259D0B8
@@ -269,7 +269,7 @@ bool Replays_Album_LoadSelectedForPlayback(Replays_Album* list, Replays* scene);
 void Replays_Album_LoadItem(Replays_Album* list, GameListItem* item);            // 0x8259D948
 D3DTexture* ReplayAlbumItem_GetTexture(void* item);                              // 0x8259DAA0
 void ReplayAlbumItem_ReleaseTexture(void* item);                                 // 0x8259DBC8
-void ReplayAlbumItem_OnInfoLoaded(void* item, ReplayAlbum_FB8B8_04* result);     // 0x8259DC20
+void ReplayAlbumItem_OnInfoLoaded(void* item, ReplayAlbumEntryInfo* result);     // 0x8259DC20
 void ReplayAlbumItem_OnDataLoaded(IoResult* result, void* item);                 // 0x8259DC98
 void Replays_Album_OnReplayAssetLoaded(IoResult* result, void* list);            // 0x8259DCE0
 
@@ -279,18 +279,18 @@ bool Replays_Friends_BeginQuery(Replays_Friends* list, int32_t reset);          
 void Replays_Friends_OnQueryDone(bool ok, void* list, int32_t result);            // 0x8259E150
 int32_t Replays_Friends_ScrollPage(Replays_Friends* list, int32_t index, int32_t old); // 0x8259E2D8
 void Replays_Friends_RefreshItemText(Replays_Friends* list);                      // 0x8259E4A8
-bool Class82157E70_util_8259E8A0(Replays_Friends* list);                          // 0x8259E8A0, the current replay is downloaded
+bool Replays_Friends_IsSelectedDownloaded(Replays_Friends* list);                          // 0x8259E8A0, the current replay is downloaded
 int32_t Replays_Friends_PlaySelected(Replays_Friends* list);                       // 0x8259E938
-bool UsesStr_replays_helper_8259E9F8(Replays_Friends* list);                      // 0x8259E9F8, downloads the current replay
+bool Replays_Friends_DownloadSelected(Replays_Friends* list);                      // 0x8259E9F8, downloads the current replay
 void Replays_Friends_ClearPageText(Replays_Friends* list);                        // 0x8259EAC0
 void Replays_Friends_RemoveItem(Replays_Friends* list);                           // 0x8259EB78
 void Replays_Friends_OnDeleteDone(bool ok, void* list, int32_t result);           // 0x8259EC68
-void UsesStr_replays_callback_8259ECA8(bool ok, void* list, int32_t result);      // 0x8259ECA8, the download is done
-void UsesStr_Friend_Replay_callback_8259ED30(int32_t error, void* list);          // 0x8259ED30, the save is done
+void Replays_Friends_OnDownloadDone(bool ok, void* list, int32_t result);      // 0x8259ECA8, the download is done
+void Replays_Friends_OnSaveDone(int32_t error, void* list);          // 0x8259ED30, the save is done
 D3DTexture* ReplayFriendsItem_GetTexture(void* item);                             // 0x8259ED40
 void ReplayFriendsItem_ReleaseTexture(void* item);                                // 0x8259EE58
 
 // Replays_Upload's functions.
-int32_t UsesStr_replays_helper_8259EF38(Replays_Upload* list);                    // 0x8259EF38, lists the friends again
+int32_t Replays_Upload_Refresh(Replays_Upload* list);                    // 0x8259EF38, lists the friends again
 // The current friend's XUID and name; false without one.
-bool Class82157E70_vf13_helper_8259F050(Replays_Upload* list, uint64_t* xuid, char* name); // 0x8259F050
+bool Replays_Upload_GetSelectedFriend(Replays_Upload* list, uint64_t* xuid, char* name); // 0x8259F050

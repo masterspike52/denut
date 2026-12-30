@@ -21,7 +21,7 @@ public:
 
     void vf0(int32_t flags) override;                        // 0x8227EA90
     bool vf5() override;                                     // 0x826B9BC8
-    MultiplayerObject_vf8 vf8() override;                    // 0x823F31A0
+    NetObjOwnershipPermission vf8() override;                    // 0x823F31A0
     uint16_t vf14() override;                                // 0x826B6860, 4
     bool vf17() override;                                    // 0x8227EAF8, makes its actor from its asset alone
     bool vf19() override;                                    // 0x8227EBC8, sends its actor's state or, remote, takes it
@@ -42,9 +42,9 @@ public:
 
 MultiplayerObject* ActorNetObj_New(MultiplayerSession* party); // a new one of the party's, inlined in 0x8227CDE8
 // Its step: sends the state still waiting, or puts its actor in the one the field has.
-void actor_Slot5_helper_8227ED48(MultiplayerObject* net); // 0x8227ED48
+void ActorNetObj_Step(MultiplayerObject* net); // 0x8227ED48
 // Puts the state field's value in the entity while vf37 lets it; whether it took.
-bool actor_util_8227F170(ActorNetObj* net, Entity* entity); // 0x8227F170
+bool ActorNetObj_ApplyState(ActorNetObj* net, Entity* entity); // 0x8227F170
 
 // A player's or gruntbot's net object (vtable 0x82121CA0, 39 slots), 448 bytes on the Xbox: "banjoactorNetObj_c",
 // class 8. Its fields are a BanjoactorNetFields, whose isLiveChallengeParticipant is set for one a Live player drives.
@@ -57,7 +57,7 @@ public:
 
     void vf0(int32_t flags) override;        // 0x823D1878
     bool vf7() override;                     // 0x826B9BC8
-    MultiplayerObject_vf8 vf8() override;    // 0x823D1E20
+    NetObjOwnershipPermission vf8() override;    // 0x823D1E20
     void vf9(NetMachine* oldOwner) override; // 0x823D1EE0
     uint16_t vf14() override;                // 0x82A6AA10, 8
     bool vf16() override;                    // 0x823D1FE8

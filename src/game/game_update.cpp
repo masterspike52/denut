@@ -24,7 +24,7 @@
 std::set<BundleRequest*> g_pendingBundleSet;
 
 // 0x8228A720
-void Asset_GetSize_wrapper(IoResult* result, void* data)
+void BundleRequest_OnLoaded(IoResult* result, void* data)
 {
     auto* const request = static_cast<BundleRequest*>(data);
     std::atomic_thread_fence(std::memory_order_acquire);
@@ -171,7 +171,7 @@ void Game_Update()
 
     UpdateLevelLoad();
     Transitions_Update(g_frameTime);
-    Game_UpdateUnknown78B80();
+    Achievements_FinishWrites();
 
     for (uint8_t i = 0; i < kPadCount; ++i)
     {

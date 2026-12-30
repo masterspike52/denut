@@ -85,7 +85,7 @@ void SwapRelocRecords(CaffRelocRecord* records, uint32_t count)
     }
 }
 
-// What the open, the header read and Group829FFF50 pass the host: hostSource is never set, so the context.
+// What the open, the header read and Caff_EndFailedLoad pass the host: hostSource is never set, so the context.
 uintptr_t HostSource(const Caff* caff)
 {
     return caff->hostSource ? caff->hostSource : reinterpret_cast<uintptr_t>(caff->allocContext);
@@ -101,7 +101,7 @@ uint32_t DeltaOffset(const Caff* delta, uint32_t index)
 {
     uint32_t offset = 0;
     if (delta)
-        Caff_util_82A01180(delta, index, &offset);
+        CaffDelta_GetBlockOffset(delta, index, &offset);
     return offset;
 }
 
@@ -255,7 +255,7 @@ uint32_t CaffStream_NextSection(CaffStream* stream)
 }
 
 // 0x82C4F7A0. Copies what it can of the current target: the header, a stream, then each section.
-void CaffStream_Feed_helper(CaffStream* stream, const uint8_t** data, uint32_t* size)
+void CaffStream_CopyToTarget(CaffStream* stream, const uint8_t** data, uint32_t* size)
 {
     uint8_t* target;
     if (!stream->stream)
@@ -314,7 +314,7 @@ uint32_t CaffStream_Feed(CaffStream* stream, const void* data, uint32_t size)
                 stream->stage = 1;
             break;
         case 1:
-            CaffStream_Feed_helper(stream, &cursor, &left);
+            CaffStream_CopyToTarget(stream, &cursor, &left);
             if (!stream->remaining)
             {
                 caff->flags |= kCaffHeaderRead;
@@ -338,7 +338,7 @@ uint32_t CaffStream_Feed(CaffStream* stream, const void* data, uint32_t size)
         case 3:
             if (CaffStream_NextStream(stream))
             {
-                CaffStream_Feed_helper(stream, &cursor, &left);
+                CaffStream_CopyToTarget(stream, &cursor, &left);
             }
             else
             {
@@ -362,7 +362,7 @@ uint32_t CaffStream_Feed(CaffStream* stream, const void* data, uint32_t size)
         case 6:
             if (CaffStream_NextSection(stream))
             {
-                CaffStream_Feed_helper(stream, &cursor, &left);
+                CaffStream_CopyToTarget(stream, &cursor, &left);
             }
             else
             {
@@ -546,7 +546,7 @@ uint32_t Caff_AllocateStreams(Caff* caff)
 
         uint32_t allocSize;
         if (delta)
-            Caff_shared(delta, i + 1, &allocSize);
+            CaffDelta_GetBlockSize(delta, i + 1, &allocSize);
         else
             allocSize = info.fileSize;
 
@@ -573,7 +573,7 @@ void Caff_ParseInfo(Caff* caff, bool full, bool swapped)
     if (caff->deltaBase && !full)
     {
         uint32_t skip;
-        Caff_util_82A01180(caff->deltaBase, 1, &skip);
+        CaffDelta_GetBlockOffset(caff->deltaBase, 1, &skip);
         info += skip;
     }
     caff->sections = reinterpret_cast<CaffSection*>(info);
@@ -698,7 +698,7 @@ uint32_t Caff_AllocateSections(Caff* caff, bool streamed)
 
         uint32_t size = 0;
         if (delta)
-            Caff_shared(delta, i + 3, &size);
+            CaffDelta_GetBlockSize(delta, i + 3, &size);
         if (!size)
             size = section.fileSize;
         const uint32_t allocSize = (streamed ? 0 : offset + kStreamPadding) + size;
@@ -949,7 +949,7 @@ bool Caff_HasCaffMagic(void* data)
 }
 
 // 0x829FF4D8
-void Caff_util_829FF4D8(void* context, void* block)
+void Caff_FreeDataBlock(void* context, void* block)
 {
     g_caffDataSectionType.free(context, block);
 }
@@ -961,7 +961,7 @@ void Caff_ReleaseDelta(Caff* caff)
     if (!delta)
         return;
     if (delta->flags & kCaffFreeDelta)
-        Caff_util_829FF4D8(delta->allocContext, delta);
+        Caff_FreeDataBlock(delta->allocContext, delta);
     caff->deltaBase = nullptr;
 }
 
@@ -1016,7 +1016,7 @@ uint32_t Caff_LoadBegin(CaffAsyncHost* host, const char* name, CaffCallback call
 
     Caff* caff = reuse ? *out : nullptr;
     if (Caff_CreateForStream(name, callback, allocContext, &caff, flags, alignment))
-        return Group829FFF50(host, caff, callback);
+        return Caff_EndFailedLoad(host, caff, callback);
     *out = caff;
     caff->hostSource = hostSource;
 
@@ -1038,7 +1038,7 @@ uint32_t Caff_LoadBegin(CaffAsyncHost* host, const char* name, CaffCallback call
 
 // 0x829FFF50. Ends a failed load: frees the Caff and reports its errors, or kCaffErrorNoCaff without one.
 // Without a Caff the load is never counted out, so g_caffLoadsInFlight stays above 0.
-uint32_t Group829FFF50(CaffAsyncHost* host, Caff* caff, CaffCallback callback)
+uint32_t Caff_EndFailedLoad(CaffAsyncHost* host, Caff* caff, CaffCallback callback)
 {
     uint32_t errors = kCaffErrorNoCaff;
     uintptr_t source = 0;
@@ -1071,7 +1071,7 @@ uint32_t Caff_LoadReadHeader(CaffAsyncHost* host, Caff* caff, uint32_t status)
     if (status)
         caff->errors |= kCaffErrorOpen;
     if (caff->errors)
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
 
     const uint32_t offset = caff->readOffset;
     const uint32_t size = AlignUp(static_cast<uint32_t>(sizeof(CaffHeader)), caff->alignment);
@@ -1090,7 +1090,7 @@ uint32_t Caff_LoadOnHeaderRead(CaffAsyncHost* host, Caff* caff, uint32_t status)
     if (status)
         caff->errors |= kCaffErrorHeaderRead;
     if (caff->errors)
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
 
     caff->flags |= kCaffHeaderRead;
     if (!std::strncmp(caff->header->magic, kCaffMagic, 4))
@@ -1098,7 +1098,7 @@ uint32_t Caff_LoadOnHeaderRead(CaffAsyncHost* host, Caff* caff, uint32_t status)
     if (!std::strncmp(caff->header->magic, kCaffDeltaMagic, 4))
         return Caff_LoadOnDeltaHeader(host, caff);
     caff->errors |= kCaffErrorBadHeader;
-    return Group829FFF50(host, caff, caff->callback);
+    return Caff_EndFailedLoad(host, caff, caff->callback);
 }
 
 // 0x82A008D8. A part smaller than its fileSize is read near the end of its block, unless the host reads in place.
@@ -1111,11 +1111,11 @@ uint32_t Caff_LoadReadStreams(CaffAsyncHost* host, Caff* caff)
     else
         caff->flags |= kCaffHeaderChecked;
     if (caff->errors)
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
     if (Caff_AllocateStreams(caff))
     {
         caff->errors |= kCaffErrorInfoAlloc;
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
     }
 
     caff->pendingStreams = 0;
@@ -1157,10 +1157,10 @@ uint32_t Caff_LoadOnStreamsRead(CaffAsyncHost* host, Caff* caff, uint32_t status
     if (--caff->pendingStreams)
         return caff->errors;
     if (caff->errors)
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
 
     caff->flags |= kCaffStreamsRead;
-    UsesStr_CAFF_helper_829FF758(caff);
+    Caff_MoveStreamStarts(caff);
 
     caff->pendingStreams = 0;
     if (caff->header->compressed)
@@ -1194,7 +1194,7 @@ uint32_t Caff_LoadOnStreamsRead(CaffAsyncHost* host, Caff* caff, uint32_t status
 
 // 0x829FF758. Each stream's first offset bytes came with the read before it, at the end of the header or of
 // the previous stream; this moves them to the stream's start.
-void UsesStr_CAFF_helper_829FF758(Caff* caff)
+void Caff_MoveStreamStarts(Caff* caff)
 {
     Caff* delta = caff->deltaBase;
     CaffHeader* header = caff->header;
@@ -1229,14 +1229,14 @@ uint32_t Caff_LoadReadSections(CaffAsyncHost* host, Caff* caff, uint32_t status)
     if (--caff->pendingStreams)
         return caff->errors;
     if (caff->errors)
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
 
     caff->flags |= kCaffStreamsFinished;
     Caff_ParseInfo(caff, delta == nullptr, false);
     if (Caff_AllocateSections(caff, false))
     {
         caff->errors |= kCaffErrorSectionAlloc;
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
     }
 
     caff->pendingSections = 0;
@@ -1279,10 +1279,10 @@ uint32_t Caff_LoadOnSectionsRead(CaffAsyncHost* host, Caff* caff, uint32_t statu
     if (--caff->pendingSections)
         return caff->errors;
     if (caff->errors)
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
 
     caff->flags |= kCaffSectionsRead;
-    UsesStr_CAFF_helper_829FF888(caff);
+    Caff_MoveSectionStarts(caff);
 
     CaffHeader* header = caff->header;
     caff->pendingSections = 0;
@@ -1316,8 +1316,8 @@ uint32_t Caff_LoadOnSectionsRead(CaffAsyncHost* host, Caff* caff, uint32_t statu
     return result;
 }
 
-// 0x829FF888. As UsesStr_CAFF_helper_829FF758, for the sections; the first takes its bytes from the last stream.
-void UsesStr_CAFF_helper_829FF888(Caff* caff)
+// 0x829FF888. As Caff_MoveStreamStarts, for the sections; the first takes its bytes from the last stream.
+void Caff_MoveSectionStarts(Caff* caff)
 {
     Caff* delta = caff->deltaBase;
     CaffHeader* header = caff->header;
@@ -1349,7 +1349,7 @@ void UsesStr_CAFF_helper_829FF888(Caff* caff)
 }
 
 // 0x82A00048. Goes on after a failed patch. A load that fails here is closed and counted out twice, the second
-// time by Group829FFF50.
+// time by Caff_EndFailedLoad.
 uint32_t Caff_LoadFinish(CaffAsyncHost* host, Caff* caff, uint32_t status)
 {
     if (status)
@@ -1357,7 +1357,7 @@ uint32_t Caff_LoadFinish(CaffAsyncHost* host, Caff* caff, uint32_t status)
     if (--caff->pendingSections)
         return caff->errors;
     if (caff->errors)
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
 
     caff->flags |= kCaffSectionsFinished;
     if (caff->deltaBase)
@@ -1369,7 +1369,7 @@ uint32_t Caff_LoadFinish(CaffAsyncHost* host, Caff* caff, uint32_t status)
     Caff_FreeFixups(caff);
     CloseHost(host, caff);
     if (caff->errors)
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
 
     caff->flags |= kCaffLoaded | kCaffWholeFileLoaded;
     Caff_CountSymbols(caff);
@@ -1390,7 +1390,7 @@ uint32_t Caff_LoadOnDeltaHeader(CaffAsyncHost* host, Caff* caff)
     else
         caff->flags |= kCaffDeltaHeaderChecked;
     if (caff->errors)
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
 
     if (DeltaNeedsSwap(header))
     {
@@ -1410,7 +1410,7 @@ uint32_t Caff_LoadOnDeltaHeader(CaffAsyncHost* host, Caff* caff)
     if (Caff_CreateForDelta(caff, extra, caff, &caff->deltaBase))
     {
         caff->errors |= kCaffErrorDeltaAlloc;
-        return Group829FFF50(host, caff, caff->callback);
+        return Caff_EndFailedLoad(host, caff, caff->callback);
     }
 
     // The Caff starts over for the patched file. That drops kCaffOwnsSelf, so Caff_Free never frees its block.
@@ -1476,7 +1476,7 @@ uint32_t Caff_LoadOnDeltaInfoRead(CaffAsyncHost* host, Caff* delta, uint32_t sta
     if (status)
         delta->errors |= kCaffErrorDeltaInfoRead;
     if (delta->errors)
-        return Group829FFF50(host, delta, delta->callback);
+        return Caff_EndFailedLoad(host, delta, delta->callback);
 
     delta->flags |= kCaffDeltaInfoRead;
     const CaffDeltaHeader* header = delta->deltaHeader;
@@ -1494,13 +1494,13 @@ uint32_t Caff_LoadDeltaBase(CaffAsyncHost* host, Caff* delta, uint32_t status)
     if (status)
         delta->errors |= kCaffErrorDeltaExpand;
     if (delta->errors)
-        return Group829FFF50(host, delta, delta->callback);
+        return Caff_EndFailedLoad(host, delta, delta->callback);
 
     delta->flags |= kCaffDeltaParsed;
     CaffDelta_ParseInfo(delta);
     CloseHost(host, delta);
     if (delta->errors)
-        return Group829FFF50(host, delta, delta->callback);
+        return Caff_EndFailedLoad(host, delta, delta->callback);
 
     delta->flags |= kCaffLoaded | kCaffWholeFileLoaded;
     Caff* base = delta->deltaBase;
@@ -1556,7 +1556,7 @@ const CaffDeltaRecord* DeltaRecordFor(const Caff* delta, uint32_t index)
 } // namespace
 
 // 0x82A01118. The block a part of the patched Caff needs: room for the old contents at the offset and the new.
-void Caff_shared(const Caff* delta, uint32_t index, uint32_t* out)
+void CaffDelta_GetBlockSize(const Caff* delta, uint32_t index, uint32_t* out)
 {
     const CaffDeltaRecord* record = DeltaRecordFor(delta, index);
     if (!record)
@@ -1568,7 +1568,7 @@ void Caff_shared(const Caff* delta, uint32_t index, uint32_t* out)
 }
 
 // 0x82A01180. How far into its block a part of the patched Caff is read.
-void Caff_util_82A01180(const Caff* delta, uint32_t index, uint32_t* out)
+void CaffDelta_GetBlockOffset(const Caff* delta, uint32_t index, uint32_t* out)
 {
     const CaffDeltaRecord* record = DeltaRecordFor(delta, index);
     *out = record ? record->offset : 0;
@@ -1663,11 +1663,11 @@ uint32_t CaffDelta_ApplyToStreams(Caff* caff)
             std::memcpy(Caff_Pointer(info.data), Caff_Pointer(record.data), record.dataSize);
             break;
         case kCaffDeltaPatch:
-            Group82BC7E58(Caff_Pointer(info.data + DeltaOffset(delta, 1 + i)), record.baseSize,
+            CaffPatch_Apply(Caff_Pointer(info.data + DeltaOffset(delta, 1 + i)), record.baseSize,
                           Caff_Pointer(info.data), record.size, Caff_Pointer(record.data), record.dataSize);
             break;
         case kCaffDeltaRemove:
-            Caff_util_829FF4D8(caff->allocContext, Caff_Pointer(info.data));
+            Caff_FreeDataBlock(caff->allocContext, Caff_Pointer(info.data));
             info.data = 0;
             break;
         default:
@@ -1721,7 +1721,7 @@ uint32_t CaffDelta_ApplyToSections(Caff* caff)
         else if (record.type == kCaffDeltaPatch)
         {
             const uint32_t data = section.dataPadding + section.data;
-            Group82BC7E58(Caff_Pointer(data + DeltaOffset(delta, kFirstSectionRecord + i)), record.baseSize,
+            CaffPatch_Apply(Caff_Pointer(data + DeltaOffset(delta, kFirstSectionRecord + i)), record.baseSize,
                           Caff_Pointer(data), record.size, Caff_Pointer(record.data), record.dataSize);
         }
     }
@@ -1729,7 +1729,7 @@ uint32_t CaffDelta_ApplyToSections(Caff* caff)
 }
 
 // 0x82BC7F40. Four little-endian bytes, the top bit a sign.
-int32_t Group82BC7E58_82BC7F40(const uint8_t* bytes)
+int32_t CaffPatch_ReadInt(const uint8_t* bytes)
 {
     int32_t value = bytes[3] & 0x7F;
     for (int i = 2; i >= 0; --i)
@@ -1739,10 +1739,10 @@ int32_t Group82BC7E58_82BC7F40(const uint8_t* bytes)
 
 // 0x82BC7E58. Builds dest from source with the patch's operations: copy old bytes, skip them, or put in new ones.
 // The patch starts with three counts, decoded in place; the sizes aren't read.
-void Group82BC7E58(const uint8_t* source, uint32_t, uint8_t* dest, uint32_t, uint8_t* patch, uint32_t)
+void CaffPatch_Apply(const uint8_t* source, uint32_t, uint8_t* dest, uint32_t, uint8_t* patch, uint32_t)
 {
     for (uint32_t i = 0; i < 3; ++i)
-        StoreU32(patch + 4 * i, static_cast<uint32_t>(Group82BC7E58_82BC7F40(patch + 4 * i)));
+        StoreU32(patch + 4 * i, static_cast<uint32_t>(CaffPatch_ReadInt(patch + 4 * i)));
     const int32_t count = static_cast<int32_t>(LoadU32(patch));
     const uint8_t* operation = patch + 12;
     const uint8_t* inserts = operation + 5 * count;
@@ -1752,7 +1752,7 @@ void Group82BC7E58(const uint8_t* source, uint32_t, uint8_t* dest, uint32_t, uin
     uint32_t inserted = 0;
     for (int32_t i = 0; i < count; ++i, operation += 5)
     {
-        const uint32_t length = static_cast<uint32_t>(Group82BC7E58_82BC7F40(operation + 1));
+        const uint32_t length = static_cast<uint32_t>(CaffPatch_ReadInt(operation + 1));
         switch (operation[0])
         {
         case 0: // copy

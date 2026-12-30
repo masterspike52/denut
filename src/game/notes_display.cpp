@@ -29,7 +29,7 @@ void ShowCount(const NotesDisplay* scene)
         WString_Printf(text, kTextSize, u"%d", scene->count);
     else
         WString_Printf(text, kTextSize, u"%d / %d", scene->count, scene->total);
-    Common_util_82A25780(scene->countText, text);
+    XuiTextElement_SetText(scene->countText, text);
 }
 } // namespace
 
@@ -94,10 +94,10 @@ int32_t NotesDisplay::OnInit(const void* data)
     return 1;
 }
 
-// The vtable holds Mem_Alloc_wrapper_825C9488 itself.
+// The vtable holds UIScene_SaveSceneIndex itself.
 void* NotesDisplay::vf21()
 {
-    return Mem_Alloc_wrapper_825C9488(this);
+    return UIScene_SaveSceneIndex(this);
 }
 
 // 0x8225A920. Shows only while the health gauge is hidden; steps the count each interval, cycling the item icon,
@@ -123,7 +123,7 @@ void NotesDisplay::vf6(float frameTime)
             return;
         }
         Profile* const player = userIndex == kSharedSceneSlot ? g_session.players[0] : Profile_FindLocal(userIndex);
-        NotesDisplay_util(player, 1);
+        IngameView_HideNotesDisplay(player, 1);
         return;
     }
 

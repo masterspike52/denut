@@ -136,22 +136,22 @@ int32_t BingoSquare_CreateInstance(void* object, void** instance);         // 0x
 int32_t JinjoBingo_c_CreateInstance(void* object, void** instance);        // 0x825D1188
 int32_t JinjoBingo_c_HandleNavigate(JinjoBingo* scene, XuiNavigateData* data, int32_t* handled); // 0x825D1E38
 // Shows the focused square's row prize and column notes.
-int32_t UsesStr_jinjobingo_mysteryprize(JinjoBingo* scene, void* control); // 0x825D2020
+int32_t JinjoBingo_OnFocusMoved(JinjoBingo* scene, void* control); // 0x825D2020
 // Places the held token on the square.
-void JinjoBingo_c_vf1_helper_825D2410(JinjoBingo* scene, void* square);    // 0x825D2410
+void JinjoBingo_OnTokenPlaced(JinjoBingo* scene, void* square);    // 0x825D2410
 // Picks up a token of colour heldTokenColour: only the empty squares of that colour can take it.
-void UsesStr_tex_jinjotoken_s(JinjoBingo* scene);                          // 0x825D2500
+void JinjoBingo_PickUpToken(JinjoBingo* scene);                          // 0x825D2500
 void JinjoBingo_c_CheckCompletedLines(JinjoBingo* scene, uint8_t row, uint8_t column); // 0x825D26E8
 bool JinjoBingo_c_FindSquare(const JinjoBingo* scene, void* control, uint8_t* row, uint8_t* column); // 0x825D2A10
 // Drops whatever's held and shows the squares and piles as they are.
-void JinjoBingo_shared_825D2AB0(JinjoBingo* scene);                        // 0x825D2AB0
+void JinjoBingo_ClearHeldToken(JinjoBingo* scene);                        // 0x825D2AB0
 // The pile's count text, or every pile's for 7.
 void JinjoBingo_c_UpdateTokenCountText(JinjoBingo* scene, int32_t colour); // 0x825D2BC0
 int32_t JinjoBingo_c_UpdateButtonPrompts(JinjoBingo* scene, void* control); // 0x825D2C70
 void JinjoBingo_c_RegisterClasses();                                       // 0x825D2DF8
-void BingoSquare_vf1_helper_825D2FC8(XuiMessage* message, XuiNotifyData* notify, BingoSquareNotify* data,
+void BingoSquare_InitNotifyMessage(XuiMessage* message, XuiNotifyData* notify, BingoSquareNotify* data,
                                      void* source, uint8_t number, int32_t state); // 0x825D2FC8
 int32_t BingoSquare_SetPlacedState(BingoSquare* square, int32_t state, int32_t* handled); // 0x825D3110
 void BingoSquare_SetupVisual(BingoSquare* square);                         // 0x825D3250
 // Shows the square with the free backgrounds and no number or token.
-void UsesStr_tex_jinjobingo_background_s(BingoSquare* square);             // 0x825D33A8
+void BingoSquare_ShowAsFree(BingoSquare* square);             // 0x825D33A8

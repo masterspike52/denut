@@ -9,7 +9,7 @@
 #include "game/app.h"
 #include "game/xui_list.h"
 
-// One result WorldHook4_util_824DCE18 records, 36 bytes in the game.
+// One result MultiplayerResults_RecordPlayer records, 36 bytes in the game.
 struct PlayerMatchResult
 {
     uint32_t playerId;        // 0x00, the player's profileKey
@@ -76,7 +76,7 @@ struct SeriesPlayerTotal
     uint8_t unk21[3];
 };
 
-// The 0x88-byte block MultiplayerPrompts_Update_helper_824E3C78 makes; offsets in comments are the Xbox's.
+// The 0x88-byte block MultiplayerSeries_Update makes; offsets in comments are the Xbox's.
 struct SeriesResults
 {
     SeriesResults(uint32_t rounds, uint8_t hasSides); // 0x824DF968
@@ -105,7 +105,7 @@ struct MultiplayerResultsState // 0x824DCC38
 {
     ~MultiplayerResultsState(); // 0x82D010C8, the static's destructor
 
-    MatchResults* gameResults = nullptr;    // 0x00, freed by Class82150178_util_824DCD68
+    MatchResults* gameResults = nullptr;    // 0x00, freed by MultiplayerResults_Clear
     SeriesResults* seriesResults = nullptr; // 0x04
     uint8_t isSeries = 0;                   // 0x08, Replay_SetMenuState clears it
     uint8_t unk09[3]{};
@@ -265,7 +265,7 @@ void MultiPlayerResults_AddGamercardButtonLabels(MultiPlayerResults* scene, Butt
 extern MultiPlayerResults* g_multiplayerResults; // 0x82E1A85C, the open results scene
 extern uint64_t g_nextGameTime;            // 0x82E1A860, SystemClock milliseconds when the series' next game starts
 extern uint32_t g_resultsButtonBar;            // 0x82D8B80C, its button bar's scene id, -1 for none
-extern uint32_t dword_82D8B810;            // never opened
+extern uint32_t g_unusedResultsBox;            // never opened
 extern uint32_t g_noSpaceBox;            // 0x82D8B814, the no space box's
 extern int32_t g_pickedReplay;             // 0x82D8B818, the replay entry the album picked, -1 for none
 extern uint32_t g_replayAlbumScene;            // 0x82D8B81C, the replay album's
@@ -288,17 +288,17 @@ void MultiPlayerResults_RegisterClasses();                                      
 void MultiPlayerResults_UpdatePartyUpPrompt(MultiPlayerResults* scene);                   // 0x825892C0
 void MultiPlayerResults_SetPartyUpText(MultiPlayerResults* scene, uint32_t index);        // 0x82589468
 // Leaves once: back to the lobby, or on to the series' next game.
-void Class821554F8_vf6_helper(MultiPlayerResults* scene);                                 // 0x82589528
+void MultiPlayerResults_LeaveOrContinue(MultiPlayerResults* scene);                                 // 0x82589528
 void MultiPlayerResults_SetTableMode(MultiPlayerResults* scene, int32_t mode);            // 0x825896C0
 void MultiPlayerResults_ShowResultsTable(MultiPlayerResults* scene);                      // 0x82589780
 void MultiPlayerResults_ShowLeagueTable(MultiPlayerResults* scene);                       // 0x82589848
-int32_t Class821554F8_vf13_helper(MultiPlayerResults* scene, void* source, uint8_t user); // 0x82589A78
-int32_t Class821554F8_vf13_helper_82589EE8(MultiPlayerResults* scene, void* source,
+int32_t MultiPlayerResults_HandleResultsPress(MultiPlayerResults* scene, void* source, uint8_t user); // 0x82589A78
+int32_t MultiPlayerResults_HandleLeaguePress(MultiPlayerResults* scene, void* source,
                                            uint8_t user);                                 // 0x82589EE8
-bool Class821554F8_shared(MultiPlayerResults* scene); // 0x8258A020, a replay can be saved now
+bool MultiPlayerResults_CanSaveReplay(MultiPlayerResults* scene); // 0x8258A020, a replay can be saved now
 bool MultiPlayerResults_OnNoSpaceBoxClosed(void* data, Profile* player); // 0x8258A1B0
 void MultiPlayerResults_OnReplaySaved(bool succeeded, void* data);       // 0x8258A1D0
-void Class821554F8_vf13_callback(void* data);                            // 0x8258A290, once the album closes
+void MultiPlayerResults_OnReplayAlbumClosed(void* data);                            // 0x8258A290, once the album closes
 void MultiPlayerResultsList_SetSource(MultiPlayerResults_List* list, const MatchResults* results,
                                       const SeriesResults* series, int32_t count); // 0x8258A5F8
 
@@ -311,25 +311,25 @@ struct ResultsSceneParams
     uint8_t fromLoading;                // 0x0C, set when the loading scene opens it
 };
 
-void MultiplayerPrompts_util_824DCCB0(SeriesResults* block); // 0x824DCCB0, destroys and frees it
-MultiplayerResultsState* Common_util_824DCC38();                   // 0x824DCC38
-void Class82150178_util_824DCD68(MultiplayerResultsState* prompts); // 0x824DCD68
+void SeriesResults_Destroy(SeriesResults* block); // 0x824DCCB0, destroys and frees it
+MultiplayerResultsState* MultiplayerResults_Get();                   // 0x824DCC38
+void MultiplayerResults_Clear(MultiplayerResultsState* prompts); // 0x824DCD68
 
 // The results of a finished game: each player's is recorded, the game's achievements awarded, then the scene shown.
 struct Profile;
 struct WorldLevel;
-void WorldHook4_util_824DCE18(MultiplayerResultsState* prompts, Profile* player, int32_t side, int32_t colour, int32_t place,
+void MultiplayerResults_RecordPlayer(MultiplayerResultsState* prompts, Profile* player, int32_t side, int32_t colour, int32_t place,
                               int32_t score, const uint32_t* sideScores, float time, uint8_t finished,
                               uint8_t stayed); // 0x824DCE18
-void WorldHook4_util_824DD340(MultiplayerResultsState* prompts); // 0x824DD340
+void MultiplayerResults_RankAndAward(MultiplayerResultsState* prompts); // 0x824DD340
 // The level's game is handed on the Xbox as its 0x1B60; null skips the cue and the results dialog.
-void UsesStr_dialog_results_teammatchwin(MultiplayerResultsState* prompts, WorldLevel* level); // 0x824DE310
-bool UsesStr_dialog_results_teammatchwin_helper(const MultiplayerResultsState* prompts); // 0x824DE110, a local winner
-const PlayerMatchResult& Class821554F8_util_824DF8E0(const MatchResults* block,
+void MultiplayerResults_ShowMatchResults(MultiplayerResultsState* prompts, WorldLevel* level); // 0x824DE310
+bool MultiplayerResults_HasLocalPlayerWonMatch(const MultiplayerResultsState* prompts); // 0x824DE110, a local winner
+const PlayerMatchResult& MatchResults_GetResult(const MatchResults* block,
                                                          uint32_t index); // 0x824DF8E0, by place then order
-// The series' like UsesStr_dialog_results_teammatchwin: once every round is in, the cue and the series win or
+// The series' like MultiplayerResults_ShowMatchResults: once every round is in, the cue and the series win or
 // draw dialog, then the results scene with the series.
-void UsesStr_dialog_results_teamserieswin(MultiplayerResultsState* prompts, WorldLevel* level); // 0x824DEC90
-bool UsesStr_dialog_results_teamserieswin_helper(const MultiplayerResultsState* prompts); // 0x824DE208, a local winner
+void MultiplayerResults_ShowSeriesResults(MultiplayerResultsState* prompts, WorldLevel* level); // 0x824DEC90
+bool MultiplayerResults_HasLocalPlayerWonSeries(const MultiplayerResultsState* prompts); // 0x824DE208, a local winner
 // The player in the place: playersByPoints's key looked up in players, which must hold it.
-const SeriesPlayerTotal& Common_util_824DFB10(const SeriesResults* series, uint32_t index); // 0x824DFB10
+const SeriesPlayerTotal& SeriesResults_GetPlayerByRank(const SeriesResults* series, uint32_t index); // 0x824DFB10

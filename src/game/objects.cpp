@@ -575,7 +575,7 @@ void ObjCreateParams_SetTag(ObjCreateParams* params, int32_t tag)
 
 // 0x822B9B40. The avatar class's defaults, tagged objTag_Avatar.
 // The Xbox stores 0x110's three floats from v77, the zero vector (kVecZero).
-void Common_util_822B9B40(AvatarParams* params)
+void AvatarParams_InitDefaults(AvatarParams* params)
 {
     constexpr int32_t kAvatarTag = 3;  // objTag_Avatar
     constexpr int32_t kAvatarType = 2; // the avatar class
@@ -626,7 +626,7 @@ void Common_util_822B9B40(AvatarParams* params)
 
 // 0x822B9CE8. Sets the params' angles from the quaternion; with the x angle at about a quarter turn, the y angle is
 // 0 and the z angle takes the rest.
-void Common_util_822B9CE8(AvatarParams* params, const Vec4* rotation)
+void AvatarParams_SetAnglesFromQuat(AvatarParams* params, const Vec4* rotation)
 {
     constexpr float kGimbalBound = 0.000001f;
     const float x = rotation->x;
@@ -712,7 +712,7 @@ void Object_RunDestroyChain(Object* object, int32_t type, ObjectDestroyStep prev
 }
 
 // 0x821EDD50. Whether g_networkedObjects holds the object.
-bool Group821EDD50(Object* object)
+bool Object_IsNetworked(Object* object)
 {
     return g_networkedObjects.find(object) != g_networkedObjects.end();
 }
@@ -735,7 +735,7 @@ void Object_DestroyAndFree(void* block)
             }
         }
         object->netObject = nullptr;
-        if (Group821EDD50(object))
+        if (Object_IsNetworked(object))
             g_networkedObjects.erase(object);
     }
     const int32_t type = object->type;
@@ -792,7 +792,7 @@ Object* Object_Create(int32_t type, const ObjCreateParams* params, MultiplayerOb
     object->objectClass = objectClass;
     object->type = type;
     if (params->assetId)
-        object->isNetworked = Common_util_helper_82358CD0(&params->assetId) && !params->notNetworked ? 1 : 0;
+        object->isNetworked = NetworkEnum_HasNetObj(&params->assetId) && !params->notNetworked ? 1 : 0;
     else
         object->isNetworked = 0;
     if (net)

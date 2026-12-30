@@ -47,7 +47,7 @@ void NetField_WritePosition(NetField* field, const float* v)
         BitStream_WriteBits(&stream, positive ? 1u : 0u, 1);
         BitStream_WriteBits(&stream, std::min(magnitude, kMost), 15);
     }
-    WorldHook4_util_822B5F98(field, bytes);
+    NetField_SetBytes6(field, bytes);
 }
 
 // 0x822B45B0. The angle is the middle of its step.
@@ -60,7 +60,7 @@ void NetField_ReadRotation(NetField* field, Vec4* out)
     const double angle = (step + 0.5) * 0.00390625 * kPi;
     float axis[4];
     NetQuat_ReadAxis(&stream, axis);
-    FnTable821007C8_util_829FBB38(axis, static_cast<float>(angle), out);
+    Quaternion_FromAxisAngle(axis, static_cast<float>(angle), out);
 }
 
 // 0x822B46A0. A turn past a half goes the other way about the opposite axis. The last 7 bits stay as they were.
@@ -129,7 +129,7 @@ void NetField_WriteQuantizedTriple(NetField* field, float a, float b, float c)
     BitStream stream = StreamOf(&byte, 1);
     for (int i = 0; i < 3; ++i)
         BitStream_WriteBits(&stream, values[i], kTripleWidths[i]);
-    EntityAvatarTerroriumMudMonster_util_822B5270(field, &byte);
+    NetField_SetPackedByte(field, &byte);
 }
 
 // 0x825F41E0
@@ -147,7 +147,7 @@ void NetField_ReadQuantizedTriple(NetField* field, float* a, float* b, float* c)
 }
 
 // 0x8268F8C8. As the scalar sets do, within the description's signed range, though it never sends a field whole.
-void AvatarNetObj_util_8268F8C8(NetField* field, int32_t value)
+void NetField_SetIntInRange(NetField* field, int32_t value)
 {
     const NetFieldDesc* const desc = field->desc;
     if (value < static_cast<int32_t>(desc->minWord) || value > static_cast<int32_t>(desc->maxWord))
@@ -158,7 +158,7 @@ void AvatarNetObj_util_8268F8C8(NetField* field, int32_t value)
     uint32_t* stored = nullptr;
     if (owner->vf1() || owner->vf3())
         stored = &field->current.contents;
-    else if (NetFieldPending* const pending = owner->vf4())
+    else if (NetFieldReceived* const pending = owner->vf4())
         stored = &pending->peerValues.contents[field->party->localMachine->peerSlot];
     if (!stored || static_cast<uint32_t>(value) == *stored)
         return;
@@ -166,5 +166,5 @@ void AvatarNetObj_util_8268F8C8(NetField* field, int32_t value)
     *stored = static_cast<uint32_t>(value);
     field->vf11();
     if (!field->desc->bypassesDirtyList)
-        WorldHook4_util_82688688(field->party, field);
+        MultiplayerSession_AddDirtyField(field->party, field);
 }

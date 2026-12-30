@@ -76,6 +76,6 @@ void EntityAvatarShowDownTownWarpPad_SetRamp1Enabled(Entity* pad, int32_t enable
 void EntityAvatarShowDownTownWarpPad_SetWarpTargetMode(Entity* pad, uint32_t mode); // 0x824286A8
 void EntityAvatarShowDownTownWarpPad_SetState(Entity* pad, int32_t state);          // 0x82428800
 // Moves each entity warped from this pad onto the pad warped to, keeping where it stands and faces from the pad.
-void WarpPadMenu_util_helper(Entity* pad); // 0x82426B90
+void EntityAvatarShowDownTownWarpPad_MoveWarped(Entity* pad); // 0x82426B90
 // WarpPadEffect's end: a warp out (mode 1) goes on to mode 2; a warp in ends with mode 0, freeing the pad.
-void UsesStr_warptarget_callback(Entity* pad); // 0x82204C30
+void EntityAvatarShowDownTownWarpPad_OnWarpEnd(Entity* pad); // 0x82204C30

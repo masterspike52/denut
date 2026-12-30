@@ -201,9 +201,9 @@ public:
 void BundleDependency_OnLoaded(IoResult* result, void* userData); // 0x822904E0
 void BundleDatabase_Activate(AssetDatabase* database);           // 0x82290A88
 // Releases what BundleDatabase_Activate requested, then does the same for the loaded bundles it depends on.
-void UsesStr_aid_bundle_banjox_common_helper(AssetDatabase* database); // 0x822901F0
-void UsesStr_aid_bundle_banjox_common(const AssetId* id);             // 0x8228BD58
-void World_util_822903D8(AssetDatabase* database, bool deep);         // 0x822903D8, drops its models' texture mips
-void World_util_helper_8228C1E8(const AssetId* id, bool deep);        // 0x8228C1E8, for the bundle the id names
-void World_util_822902A0(AssetDatabase* database, bool deep);         // 0x822902A0, gets them back
-void World_util_helper_8228C158(const AssetId* id, bool deep);        // 0x8228C158, for the bundle the id names
+void BundleDatabase_Deactivate(AssetDatabase* database); // 0x822901F0
+void BundleDatabase_DeactivateById(const AssetId* id);             // 0x8228BD58
+void BundleDatabase_DropMips(AssetDatabase* database, bool deep);         // 0x822903D8, drops its models' texture mips
+void BundleDatabase_DropMipsById(const AssetId* id, bool deep);        // 0x8228C1E8, for the bundle the id names
+void BundleDatabase_RestoreMips(AssetDatabase* database, bool deep);         // 0x822902A0, gets them back
+void BundleDatabase_RestoreMipsById(const AssetId* id, bool deep);        // 0x8228C158, for the bundle the id names

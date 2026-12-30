@@ -90,36 +90,36 @@ public:
     float ceilingDistance = 0; // 0x94
 };
 
-WorldPath* entityMindHuman_util_822CFF10(GameWorld* world);        // 0x822CFF10
-void entityMindHuman_util_822D0110(WorldPath* path); // 0x822D0110
-void entityMindHuman_util_822D01F0(WorldPath* path); // 0x822D01F0
-void entityMindHuman_util_helper_822D0940(WorldPath* path, WorldPathPoint* from,
+WorldPath* WorldPath_Create(GameWorld* world);        // 0x822CFF10
+void WorldPath_BuildSegments(WorldPath* path); // 0x822D0110
+void WorldPath_MeasureSegments(WorldPath* path); // 0x822D01F0
+void WorldPath_AddSegment(WorldPath* path, WorldPathPoint* from,
                                           WorldPathPoint* to);        // 0x822D0940
-void entityMindHuman_util_helper_822D0B90(WorldPathSegment* segment); // 0x822D0B90
-bool World_util_helper_82545CE0(WorldPath* path, GameWorld* world, uint32_t mask,
+void WorldPathSegment_MeasureSplineLengths(WorldPathSegment* segment); // 0x822D0B90
+bool WorldPath_AddCheckpointPoints(WorldPath* path, GameWorld* world, uint32_t mask,
                                 uint16_t start);                              // 0x82545CE0
-bool World_util_helper_82549610(const LevelElementLists* lists, uint16_t id); // 0x82549610
-void World_util_82384DB8(GameWorld* world, uint32_t groups);                  // 0x82384DB8
+bool LevelElements_IsPathStartCheckpoint(const LevelElementLists* lists, uint16_t id); // 0x82549610
+void World_CreateCheckpointPaths(GameWorld* world, uint32_t groups);                  // 0x82384DB8
 
 // The path's world step: each entity's block follows it and keeps a point ahead of it to steer for.
 struct WorldPathFollower;
-void World_StepState_helper_822CFC98(WorldPath* path); // 0x822CFC98
-void World_StepState_helper_822D06F8(WorldPath* path); // 0x822D06F8
+void WorldPath_Step(WorldPath* path); // 0x822CFC98
+void WorldPath_StepFollowers(WorldPath* path); // 0x822D06F8
 // The point the distance ahead of point along the segments from segment, blended across the path; smooth follows
 // the spline. outSegment, if set, takes the segment it is on.
 void SplinePath_GetPointAtDistance(WorldPathSegment* segment, int32_t smooth, Vec4* out, WorldPathSegment** outSegment,
                                    float distance, float blend, const Vec4& point); // 0x821E3F30
-void World_StepState_helper_82235F88(WorldPath* path, WorldPathFollower* block,
+void WorldPathFollower_UpdateProgress(WorldPath* path, WorldPathFollower* block,
                                      const Vec4& position); // 0x82235F88
-void World_StepState_helper_821D8730(WorldPathFollower* block, WorldPath* path,
+void WorldPathFollower_CountLap(WorldPathFollower* block, WorldPath* path,
                                      const Vec4& position); // 0x821D8730
-int32_t World_StepState_helper_822D0820(WorldPath* path, WorldPathSegment** segment, int32_t widen,
+int32_t WorldPath_UpdateCurrentSegment(WorldPath* path, WorldPathSegment** segment, int32_t widen,
                                         const Vec4& position); // 0x822D0820
-WorldPathSegment* World_util_822D05E8(const WorldPath* path, WorldPathSegment* segment, int32_t steps,
+WorldPathSegment* WorldPath_FindSegmentNear(const WorldPath* path, WorldPathSegment* segment, int32_t steps,
                                    const Vec4& position); // 0x822D05E8
-float World_StepState_helper_822CFDB0(const WorldPath* path, const WorldPathFollower* block); // 0x822CFDB0
-void World_StepState_helper_821E41F0(WorldPath* path, WorldPathFollower* block, float distance, float lead,
+float WorldPathFollower_GetLevelPathBlend(const WorldPath* path, const WorldPathFollower* block); // 0x822CFDB0
+void WorldPathFollower_AdvanceAimPoint(WorldPath* path, WorldPathFollower* block, float distance, float lead,
                                      const Vec4& position); // 0x821E41F0
-void World_StepState_helper_821E40F8(const WorldPath* path, WorldPathFollower* block,
+void WorldPathFollower_KeepAimPointAhead(const WorldPath* path, WorldPathFollower* block,
                                      const Vec4& position); // 0x821E40F8
-void World_StepState_helper_82273708(WorldPathFollower* block, float distance, const Vec4& position); // 0x82273708
+void WorldPathFollower_PlaceAimPointAhead(WorldPathFollower* block, float distance, const Vec4& position); // 0x82273708

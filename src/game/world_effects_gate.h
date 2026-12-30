@@ -10,7 +10,7 @@ struct Entity;
 struct TextureAsset;
 
 // The world object vtable 0x82113B98 starts, 0x90C0 bytes on the Xbox: small coloured squares that rise from a point
-// for two seconds, then sink back. Group8230F020_82420F50 makes it.
+// for two seconds, then sink back. EntityAvatarShowDownTownJigOVend_StartSquares makes it.
 class FallingSquaresEffect final : public LinkedWorldObject
 {
 public:

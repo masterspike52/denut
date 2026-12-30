@@ -37,7 +37,7 @@ struct ListMsgBox : UIScene
 struct ListMsgBox_List : XuiClassList
 {
     ~ListMsgBox_List() override;                              // 0x825C2730, its deleting form
-    int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_vf1_wrapper
+    int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_HandleMessageAndCount
     int32_t vf10(int32_t index, GameListItem* item) override; // 0x825C2790
     int32_t vf12() override;                                  // the shared 0x82CC58B0: itemCount
 

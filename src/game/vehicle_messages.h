@@ -101,7 +101,7 @@ struct VehicleMessageFxOverrides : WorldMessage // CheckCollisionFxOverrides, 32
 struct VehicleMessageEnterVehicle : WorldMessage // 16 bytes on the Xbox
 {
     Entity* vehicle;                 // 0x04, the vehicle
-    const struct Entity_C40* seat; // 0x08, the seat
+    const struct VehicleSeat* seat; // 0x08, the seat
     uint8_t entersAtOnce;                 // 0x0C, the rider's
 };
 struct VehicleMessageImpact : WorldMessage // VehicleImpact, 48 bytes on the Xbox

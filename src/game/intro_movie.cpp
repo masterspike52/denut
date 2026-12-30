@@ -37,7 +37,7 @@ namespace
 {
 constexpr uint32_t kIntroMovieStackSize = 0x4000;
 constexpr uint32_t kIntroMovieProcessor = 2;
-constexpr int32_t kPlayerCallAgain = 0x166600E8; // Game_util_82A67B00 is called again at once
+constexpr int32_t kPlayerCallAgain = 0x166600E8; // XMedia2Player_RenderNextFrame is called again at once
 constexpr int32_t kPlayerEnded = 0x16660026;     // ends playback without presenting the frame
 constexpr uint32_t kSkipButtons = 0x1010;
 
@@ -50,7 +50,7 @@ void PlayToEnd()
     do
     {
         do
-            result = Game_util_82A67B00(movie->player, nullptr, nullptr);
+            result = XMedia2Player_RenderNextFrame(movie->player, nullptr, nullptr);
         while (result == kPlayerCallAgain);
         if (result != kPlayerEnded)
             Display_PresentFrame();
@@ -135,7 +135,7 @@ uint32_t IntroMovieThread(void*)
     movie->callback1 = IntroMovie_CheckForSkip;
     movie->callback1Context = &g_introSkipAllowedEvent;
     if (movie->player)
-        Common_util_82A67DC0(movie->player, 1, IntroMovie_CheckForSkip, &g_introSkipAllowedEvent);
+        XMedia2Player_SetCallback(movie->player, 1, IntroMovie_CheckForSkip, &g_introSkipAllowedEvent);
     if (g_bootUpMovie)
     {
         if (StartMovie(g_introMovie, g_bootUpMovie, g_bootUpMovieSize))
@@ -148,7 +148,7 @@ uint32_t IntroMovieThread(void*)
     if (g_discReadFailed)
     {
         for (;;)
-            D3DDevice_Swap_822554F8(g_device, g_frontBuffers[g_frontBufferIndex], nullptr);
+            D3DDevice_Swap(g_device, g_frontBuffers[g_frontBufferIndex], nullptr);
     }
     D3DDevice_ReleaseThread(g_device);
     std::atomic_thread_fence(std::memory_order_seq_cst); // eieio
@@ -178,7 +178,7 @@ void IntroMovie_Start()
 }
 
 // 0x822F6C30. AsyncCore_ReleaseBuffer with owner 0, inlined.
-void Frontend_FinishIntro_helper(void* buffer)
+void File_ReleaseReadBuffer(void* buffer)
 {
     AsyncCore_ReleaseBuffer(g_asyncCore, buffer, 0);
 }
@@ -199,12 +199,12 @@ void Frontend_FinishIntro()
     g_introMusicStartedEvent = nullptr;
     if (g_logoMovie)
     {
-        Frontend_FinishIntro_helper(g_logoMovie);
+        File_ReleaseReadBuffer(g_logoMovie);
         g_logoMovie = nullptr;
     }
     if (g_bootUpMovie)
     {
-        Frontend_FinishIntro_helper(g_bootUpMovie);
+        File_ReleaseReadBuffer(g_bootUpMovie);
         g_bootUpMovie = nullptr;
     }
 
@@ -215,7 +215,7 @@ void Frontend_FinishIntro()
 
     const AssetId bundle = AssetId_FromName("aid_bundle_banjox_ui_frontend_startscreen", 0);
     AssetId id = AssetId_FromName("aid_streambundle_banjox_ui_frontend_startscreen", 0);
-    UsesStr_aid_bundle_banjox_common(&bundle);
+    BundleDatabase_DeactivateById(&bundle);
     BundleSlots_Release(&bundle);
     BundleSlots_Release(&id);
 

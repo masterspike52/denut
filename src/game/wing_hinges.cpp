@@ -34,7 +34,7 @@ const HavokCdBody* Root(const HavokCdBody* body)
 void AimHinge(HavokReferencedObject* hinge, float angle)
 {
     void* const data = HavokConstraint_Data(hinge);
-    vehicleBlockWing_util_8296E678(data, hinge, true);
+    hkpLimitedHingeConstraintData_SetMotorEnabled(data, hinge, true);
     HavokLimitedHinge_SetTargetAngle(data, angle);
 }
 
@@ -116,7 +116,7 @@ void WingContactListener::Forget()
 }
 
 // 0x8254A088
-void UsesStr_vapourTrailLocator_helper(WingHinges* hinges)
+void WingHinges_CreateBodies(WingHinges* hinges)
 {
     constexpr int32_t kCapsuleSize = 0x40;
     constexpr int32_t kShapeMemoryClass = 39;
@@ -158,7 +158,7 @@ void WingHinges_Destroy(WingHinges* hinges)
 }
 
 // 0x8254A2E8. The middle body lies turned around on the other two; the vehicle doesn't feel the root's hinge.
-void vehicleBlockWing_InitClass_callback_helper_8254A2E8(WingHinges* hinges, Entity* vehicle, void* body,
+void WingHinges_AddToWorld(WingHinges* hinges, Entity* vehicle, void* body,
                                                          const Vec4* position, const Vec4* rotation)
 {
     const Vec4 kTurnedAround{0.0f, 1.0f, 0.0f, 0.0f}; // half a turn about y
@@ -178,7 +178,7 @@ void vehicleBlockWing_InitClass_callback_helper_8254A2E8(WingHinges* hinges, Ent
         hinges->startRotations[i] = back ? Quat_Multiply(turn, kTurnedAround) : turn;
         hinges->listeners[i]->vehicle = vehicle;
         HavokWorldObject_SetUserData(hinges->bodies[i], vehicle);
-        Common_util_8296B108(hinges->bodies[i], &hinges->startPositions[i], &hinges->startRotations[i]);
+        hkpRigidBody_setPositionAndRotation(hinges->bodies[i], &hinges->startPositions[i], &hinges->startRotations[i]);
     }
 
     const WingHingeParams& params = hinges->params;
@@ -220,7 +220,7 @@ void vehicleBlockWing_DestroyHinges(WingHinges* hinges)
 }
 
 // 0x8254A9B8
-int32_t vehicleBlockWing_InitClass_callback_helper(WingHinges* hinges, float dt)
+int32_t WingHinges_Step(WingHinges* hinges, float dt)
 {
     constexpr float kPast = 0.2f;
     if (!hinges->isInWorld)
@@ -281,7 +281,7 @@ int32_t vehicleBlockWing_InitClass_callback_helper(WingHinges* hinges, float dt)
 }
 
 // 0x8254AC90
-void vehicleBlockWing_InitClass_callback_helper_8254AC90(WingHinges* hinges)
+void WingHinges_Fold(WingHinges* hinges)
 {
     constexpr int32_t kNoHinge = 3;
     hinges->hinge = kNoHinge;

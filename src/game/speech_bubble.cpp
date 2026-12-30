@@ -14,7 +14,7 @@ namespace
 {
 constexpr uint32_t kGetExtentsMessage = 0x7FE;
 constexpr uint32_t kSetTeletypeMessage = 0x7FF;
-constexpr uint32_t kMessage80E = 0x80E;
+constexpr uint32_t kSetRevealedLengthMessage = 0x80E;
 constexpr int32_t kLineHeight = 31;
 constexpr float kMinStep = 1.0f;
 constexpr float kEndMargin = 0.4f; // flt_82100528
@@ -152,34 +152,34 @@ int32_t SpeechBubble::HandleMessage(XuiMessage* message)
 }
 
 // 0x823B3E88. Message 0x7FE, whose 16 bytes of data take the control's extents.
-void SpeechBubble_XuiMessage(XuiMessage* message, int32_t* extents)
+void XuiMessage_InitGetExtents(XuiMessage* message, int32_t* extents)
 {
-    XuiObject_XuiMessage_82A661E0(message, kGetExtentsMessage);
+    XuiMessage_Init(message, kGetExtentsMessage);
     XuiObject_XuiMessageSetData(message, extents, 4 * sizeof(int32_t));
 }
 
 // 0x823B3EC0. Message 0x7FF, with the character count as its data.
-void SpeechBubble_XuiMessage_823B3EC0(XuiMessage* message, int32_t* data, int32_t count)
+void XuiMessage_InitSetTeletype(XuiMessage* message, int32_t* data, int32_t count)
 {
-    XuiObject_XuiMessage_82A661E0(message, kSetTeletypeMessage);
+    XuiMessage_Init(message, kSetTeletypeMessage);
     XuiObject_XuiMessageSetData(message, data, sizeof(int32_t));
     *data = count;
 }
 
 // 0x823B3E38. Message 0x80E, with the value as its data.
-void WorldHook4_util_helper_823B3E38(XuiMessage* message, int32_t* data, int32_t value)
+void XuiMessage_InitSetRevealedLength(XuiMessage* message, int32_t* data, int32_t value)
 {
-    XuiObject_XuiMessage_82A661E0(message, kMessage80E);
+    XuiMessage_Init(message, kSetRevealedLengthMessage);
     XuiObject_XuiMessageSetData(message, data, sizeof(int32_t));
     *data = value;
 }
 
 // 0x823B4020. Sends the control's outer object message 0x80E with the value.
-int32_t WorldHook4_util_823B4020(void* control, int32_t value)
+int32_t HtmlControl_SetRevealedLength(void* control, int32_t value)
 {
     int32_t data[4];
     XuiMessage message;
-    WorldHook4_util_helper_823B3E38(&message, data, value);
+    XuiMessage_InitSetRevealedLength(&message, data, value);
     return XuiSendMessage(XuiGetOuter(control), &message);
 }
 
@@ -188,7 +188,7 @@ int32_t HtmlControl_GetExtents(void* control, int32_t* extents)
 {
     int32_t data[4];
     XuiMessage message;
-    SpeechBubble_XuiMessage(&message, data);
+    XuiMessage_InitGetExtents(&message, data);
     const int32_t result = XuiSendMessage(XuiGetOuter(control), &message);
     if (result < 0)
         return result;
@@ -201,7 +201,7 @@ int32_t HtmlControl_SetTeletype(void* control, int32_t count)
 {
     int32_t data[4];
     XuiMessage message;
-    SpeechBubble_XuiMessage_823B3EC0(&message, data, count);
+    XuiMessage_InitSetTeletype(&message, data, count);
     return XuiSendMessage(XuiGetOuter(control), &message);
 }
 

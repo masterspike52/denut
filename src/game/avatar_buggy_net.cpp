@@ -14,23 +14,23 @@ void BuggyNetFieldDescs::vf1()
 {
     AvatarNetFieldDescs::vf1();
     NetDef_SetRange(&activation, 0, 0, 15);
-    Group8267B128(&activation, this, "Activation");
+    NetDef_AddToBlock(&activation, this, "Activation");
 }
 
 // 0x824BE9F8
 void BuggyActivationField::vf3()
 {
-    BuggyActivationField_vf3_helper(this);
+    BuggyActivationField_FireNewShots(this);
 }
 
 // 0x824BE9F8
 void BuggyActivationField::vf11()
 {
-    BuggyActivationField_vf3_helper(this);
+    BuggyActivationField_FireNewShots(this);
 }
 
 // 0x824BFF20. A count a little lower than the last starts over from there; one far lower has wrapped.
-void BuggyActivationField_vf3_helper(BuggyActivationField* field)
+void BuggyActivationField_FireNewShots(BuggyActivationField* field)
 {
     uint32_t count = static_cast<uint32_t>(field->vf14());
     if (count < field->lastCount)
@@ -57,7 +57,7 @@ void BuggyNetFields::vf2()
     AvatarNetFields::vf2();
     NetFieldDesc* const desc = &static_cast<BuggyNetFieldDescs*>(descs)->activation;
     InstallField(this, &activation, desc);
-    Common_util_8227F428(&activation.current, &desc->defaultValue);
+    NetFieldValue_Assign(&activation.current, &desc->defaultValue);
 }
 
 EntityAvatarBuggyNetObj::EntityAvatarBuggyNetObj(MultiplayerSession* party) : AvatarNetObj(party, 14)
@@ -80,7 +80,7 @@ void EntityAvatarBuggyNetObj::vf0(int32_t flags)
 }
 
 // 0x823FDC28
-MultiplayerObject_vf8 EntityAvatarBuggyNetObj::vf8()
+NetObjOwnershipPermission EntityAvatarBuggyNetObj::vf8()
 {
     return {0, 24};
 }
@@ -116,7 +116,7 @@ void EntityAvatarBuggyNetObj::vf34(uint32_t)
 {
     Entity* const buggy = GetEntity();
     if (buggy && buggy->driver)
-        EntityAvatarBuggyNetObj_util(AsBuggy(buggy));
+        entityAvatarBuggy_Fire(AsBuggy(buggy));
 }
 
 BuggyNetFields* EntityAvatarBuggyNetObj_Fields(const MultiplayerObject* net)

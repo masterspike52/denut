@@ -114,10 +114,10 @@ public:
     std::set<uint64_t> unk24C[3];          // 0x24C, trees of 8-byte values; nothing seen so far reads them
 };
 
-void LiveSession_util(LiveSession* session);                // 0x821B8E88, makes the create or join asked for
+void LiveSession_StartCreateOrJoin(LiveSession* session);                // 0x821B8E88, makes the create or join asked for
 void LiveSession_AbortPendingIo(LiveSession* session);      // 0x8226ECE8, the delete asked for
-void LiveSession_shared_826C6838(LiveSession* session);     // 0x826C6838, the modify the wanted flags need
-bool LiveSession_util_826C6A98(const LiveSession* session); // 0x826C6A98, true while a call runs
+void LiveSession_ModifyIfNeeded(LiveSession* session);     // 0x826C6838, the modify the wanted flags need
+bool LiveSession_IsBusy(const LiveSession* session); // 0x826C6A98, true while a call runs
 // Join a player to the session: 0 for a local session, else the XSession call's result.
-uint32_t SharedVf0_util_helper_826C6B10(LiveSession* session, int32_t user, bool privateSlot);   // 0x826C6B10
-uint32_t SharedVf0_util_helper_826C6B80(LiveSession* session, uint64_t xuid, bool privateSlot); // 0x826C6B80
+uint32_t LiveSession_JoinLocalPlayer(LiveSession* session, int32_t user, bool privateSlot);   // 0x826C6B10
+uint32_t LiveSession_JoinRemotePlayer(LiveSession* session, uint64_t xuid, bool privateSlot); // 0x826C6B80

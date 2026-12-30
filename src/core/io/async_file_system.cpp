@@ -140,7 +140,7 @@ void IoThread_Loop(intptr_t)
         if (message)
         {
             if (message->type == kJobAsyncLoad || message->type == kJobAsyncLoad2)
-                AsyncLoad_HandleJob(message);
+                ReplayChunk_HandleJob(message);
             else if (message->type == kJobPumpFileManager)
                 while (PumpFileManager())
                 {

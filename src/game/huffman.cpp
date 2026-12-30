@@ -128,7 +128,7 @@ HuffmanTree::~HuffmanTree()
 }
 
 // 0x82696E60
-HuffmanSymbol* Common_util_82696E60(HuffmanSymbol* out, const HuffmanTree* tree, uint32_t symbol)
+HuffmanSymbol* HuffmanTree_MakeSymbol(HuffmanSymbol* out, const HuffmanTree* tree, uint32_t symbol)
 {
     out->symbol = symbol;
     out->isEscape = tree->escapeLeaf == tree->leaves[symbol];

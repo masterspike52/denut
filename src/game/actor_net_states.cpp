@@ -34,7 +34,7 @@ struct EntityMessage : WorldMessage
 // The entity a net object key names, or null.
 Entity* FindLinked(const NetObjKey* key)
 {
-    MultiplayerObject* const object = Class821638AC_FindNetObj(g_slaveParty->netObjects, key);
+    MultiplayerObject* const object = PartyNetObjects_Find(g_slaveParty->netObjects, key);
     return object ? reinterpret_cast<Entity*>(object->linkedObject) : nullptr;
 }
 
@@ -119,7 +119,7 @@ bool ActorNetObjVDTStateDefault::vf6(Entity* entity)
 {
     if (!entity)
         return false;
-    EntityAC8* const ac8 = entity->body;
+    ActorBody* const ac8 = entity->body;
     if (stateId == kStateStand || stateId == kStateStandIdle)
     {
         const Vec4& velocity = entity->velocity;
@@ -128,7 +128,7 @@ bool ActorNetObjVDTStateDefault::vf6(Entity* entity)
             return false;
     }
     if (ac8->state != stateId && stateId)
-        Common_util_822495A8(ac8, stateId);
+        actorBody_ChangeState(ac8, stateId);
     return true;
 }
 
@@ -242,7 +242,7 @@ bool BanjoactorNetObjVDTStateDriveVehicle::vf5(Entity* entity)
 {
     stateId = entity->body->state;
     const Entity* const ride = entity->ride;
-    const Entity_C40* const seat = entity->seat;
+    const VehicleSeat* const seat = entity->seat;
     if (!ride || !seat || !ride->netObject)
         return false;
     vehicleKey = ride->netObject->key;
@@ -260,7 +260,7 @@ bool BanjoactorNetObjVDTStateDriveVehicle::vf5(Entity* entity)
 bool BanjoactorNetObjVDTStateDriveVehicle::vf6(Entity* entity)
 {
     Entity* const vehicle = FindLinked(&vehicleKey);
-    Entity_C40* seat = nullptr;
+    VehicleSeat* seat = nullptr;
     if (vehicle)
     {
         const MultiplayerObject* const net = vehicle->netObject;
@@ -276,7 +276,7 @@ bool BanjoactorNetObjVDTStateDriveVehicle::vf6(Entity* entity)
         local = seat->netObject ? static_cast<VehicleBlockNetObject*>(seat->netObject)->vf28() : true;
     if (local)
         return false;
-    banjoactorNetObjVDTStateDriveVehicle_util_825F6540(vehicle, entity, Common_util_82617388(seat), seat, unk18);
+    Vehicle_SetRider(vehicle, entity, Seat_GetRole(seat), seat, unk18);
     return true;
 }
 
@@ -340,7 +340,7 @@ bool BanjoactorNetObjVDTStateLastHitBy::vf6(Entity* entity)
     if (!entity || !TakeLastHitBy(&lastHitByKey, entity))
         return false;
     if (stateId)
-        Common_util_822495A8(entity->body, stateId);
+        actorBody_ChangeState(entity->body, stateId);
     return true;
 }
 
@@ -400,12 +400,12 @@ bool BanjoactorNetObjVDTStateKnockDown::vf6(Entity* entity)
 {
     if (!entity || !TakeLastHitBy(&lastHitByKey, entity))
         return false;
-    EntityAC8* const ac8 = entity->body;
+    ActorBody* const ac8 = entity->body;
     ++ac8->knockDownCount;
     ++ac8->knockDownsInARow;
     ac8->lieTime = 1.0f;
     ac8->knockDownVelocity = hitVelocity;
-    Common_util_822495A8(ac8, kStateKnockDown);
+    actorBody_ChangeState(ac8, kStateKnockDown);
     return true;
 }
 
@@ -440,9 +440,9 @@ BanjoactorNetObjVDTStateLastHitBy* BanjoactorNetObjVDTStateLastHitBy_Create()
 }
 
 // 0x825F2600
-int32_t VehicleNetObj_FindBlockIndex(const MultiplayerObject* vehicle, const Entity_C40* block)
+int32_t VehicleNetObj_FindBlockIndex(const MultiplayerObject* vehicle, const VehicleSeat* block)
 {
-    const std::vector<Entity_C40*>& blocks = vehicle->blocks;
+    const std::vector<VehicleSeat*>& blocks = vehicle->blocks;
     const auto found = std::find(blocks.begin(), blocks.end(), block);
     return found == blocks.end() ? -1 : static_cast<int32_t>(found - blocks.begin());
 }

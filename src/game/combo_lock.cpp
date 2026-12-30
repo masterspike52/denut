@@ -87,7 +87,7 @@ int32_t ComboLock::OnInit(const void* data)
     }
     XuiElementGetChildById(object, u"title", &titleText);
     GameText_GetIngame("combolock_title", text, kTextSize, 1);
-    Common_util_82A25780(titleText, text);
+    XuiTextElement_SetText(titleText, text);
     ComboLock_UpdateDigitTexts(this, kComboLockReels);
     return 1;
 }

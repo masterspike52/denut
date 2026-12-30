@@ -92,9 +92,9 @@ RingQueueHolder* DialogQueue(const BoggysGym* scene)
 void Resume(BoggysGym* scene)
 {
     if (scene->state != kWaiting)
-        Class8215F7D0_shared(scene, &scene->settings->speedDialog);
+        BoggysGym_c_QueueDialog(scene, &scene->settings->speedDialog);
     scene->usesSceneStacks = 1;
-    j_XuiElementSetUserFocus(scene->object, scene->userIndex);
+    XuiElement_FocusForUser(scene->object, scene->userIndex);
 }
 
 // Replaces the element's text, a key, with the section's text for it; inlined at each use.
@@ -102,9 +102,9 @@ void LocalizeText(BoggysGym* scene, void* element, char16_t* text)
 {
     text[0] = 0;
     char key[kKeySize];
-    String_Printf(key, sizeof(key), "%s_%ls", kSection, Common_util_82A257D0(element));
+    String_Printf(key, sizeof(key), "%s_%ls", kSection, XuiTextElement_GetText(element));
     LocTextReader_Get(&scene->texts, key, text, kTextSize, 1);
-    Common_util_82A25780(element, text);
+    XuiTextElement_SetText(element, text);
 }
 } // namespace
 
@@ -126,7 +126,7 @@ BoggysGym::BoggysGym() : UIScene(kBoggysGymScene)
     AssetId id = 0;
     NamedAssets_Find("showdowntown_loctext", &id);
     LocTextReader_Open(&texts, &id, "showdowntown");
-    Common_util_82383B88(&g_uiWorld->holds, kAllGroups, 0);
+    EntityGroupPauses_HoldOrRelease(&g_uiWorld->holds, kAllGroups, 0);
 }
 
 // 0x825CBFC8 is BoggysGym's deleting dtor: the body below, then Mem_Free.
@@ -137,7 +137,7 @@ BoggysGym::~BoggysGym()
         --static_cast<NotesDisplay*>(notes)->holdCount;
     CameraSystem_RemoveCamera(&camera);
     if (g_uiWorld)
-        Common_util_82383B88(&g_uiWorld->holds, kAllGroups, 1);
+        EntityGroupPauses_HoldOrRelease(&g_uiWorld->holds, kAllGroups, 1);
     Asset_Release(const_cast<BoggysGymSettings*>(settings));
     if (texts.data)
     {
@@ -146,14 +146,14 @@ BoggysGym::~BoggysGym()
     }
 }
 
-// 0x825CBEB8. A focus notify goes to Class8215F7D0_vf1_helper.
+// 0x825CBEB8. A focus notify goes to BoggysGym_c_OnFocusMoved.
 int32_t BoggysGym::ProcessMessage(XuiMessage* message)
 {
     if (message->id == kMessageNotify)
     {
         const auto* const notify = static_cast<const XuiNotifyData*>(message->payload);
         if (notify->kind == kNotifyFocus)
-            return Class8215F7D0_vf1_helper(this, notify->source);
+            return BoggysGym_c_OnFocusMoved(this, notify->source);
     }
     return UIScene::ProcessMessage(message);
 }
@@ -193,7 +193,7 @@ int32_t BoggysGym::OnInit(const void*)
     settings = static_cast<const BoggysGymSettings*>(Asset_Get(&id, 1));
 
     Profile* const player = ScenePlayer(this);
-    const EntityAC8* const mind = PlayerAvatar(player)->body;
+    const ActorBody* const mind = PlayerAvatar(player)->body;
     BoggysGym_c_UpdateUpgradeDisplay(this, kSpeed, mind->gymLevels[kSpeed]);
     BoggysGym_c_UpdateUpgradeDisplay(this, kStrength, mind->gymLevels[kStrength]);
     BoggysGym_c_UpdateUpgradeDisplay(this, kStamina, mind->gymLevels[kStamina]);
@@ -209,8 +209,8 @@ int32_t BoggysGym::OnInit(const void*)
     IngameView_ShowNotesDisplay(player, 0, 9, 1, -1, -1, -1, notes, notes, 0.0f, 0.0f, 0.2f, 0);
     buttonMenus = g_minigameButtonMenus == -1 ? kButtonMenus : g_minigameButtonMenus;
     IngameView_ShowButtonMenu(player, buttonMenus);
-    Common_util_82552510(player, "buy");
-    Common_util_82552580(player, "back");
+    FullButtonMenu_SetALabel(player, "buy");
+    FullButtonMenu_SetBLabel(player, "back");
     return 1;
 }
 
@@ -220,7 +220,7 @@ int32_t BoggysGym::vf13(void* source, int32_t, uint8_t)
     if (source == backButton)
     {
         if (state != kLeaving)
-            Class8215F7D0_vf13_helper_825CCD28(this, kLeaving);
+            BoggysGym_c_SetState(this, kLeaving);
         return 0;
     }
     for (uint32_t i = 0; i < kUpgrades; ++i)
@@ -232,9 +232,9 @@ int32_t BoggysGym::vf13(void* source, int32_t, uint8_t)
 }
 
 // 0x825CC618. Puts the cursor on the focused upgrade and has Boggy talk about it.
-int32_t Class8215F7D0_vf1_helper(BoggysGym* scene, void* source)
+int32_t BoggysGym_c_OnFocusMoved(BoggysGym* scene, void* source)
 {
-    const EntityAC8* const mind = PlayerAvatar(ScenePlayer(scene))->body;
+    const ActorBody* const mind = PlayerAvatar(ScenePlayer(scene))->body;
     if (scene->hadSelectionChange)
         Audio_PlayCueFromTable(g_frontendSounds, kFocusCue);
     const BoggysGymSettings* const settings = scene->settings;
@@ -252,7 +252,7 @@ int32_t Class8215F7D0_vf1_helper(BoggysGym* scene, void* source)
             dialog = soldOut ? &settings->staminaSoldOutDialog : &settings->staminaDialog;
         else
             dialog = soldOut ? &settings->strengthSoldOutDialog : &settings->strengthDialog;
-        Class8215F7D0_shared(scene, dialog);
+        BoggysGym_c_QueueDialog(scene, dialog);
     }
     return 0;
 }
@@ -278,7 +278,7 @@ void BoggysGym_c_PurchaseUpgrade(BoggysGym* scene, uint32_t kind)
     Profile* const first = g_session.players[0];
     Profile* const player = ScenePlayer(scene);
     Entity* const avatar = PlayerAvatar(player);
-    EntityAC8* const mind = avatar->body;
+    ActorBody* const mind = avatar->body;
     const BoggysGymSettings* const settings = scene->settings;
     const int32_t level = mind->gymLevels[kind];
     if (level < kMaxLevel)
@@ -286,12 +286,12 @@ void BoggysGym_c_PurchaseUpgrade(BoggysGym* scene, uint32_t kind)
         const int32_t price = Price(settings, kind, level);
         if (first->counters[kNotesCounter] < price)
         {
-            Class8215F7D0_shared(scene, &settings->notEnoughNotesDialog);
+            BoggysGym_c_QueueDialog(scene, &settings->notEnoughNotesDialog);
             scene->state = kWaiting;
         }
         else
         {
-            entityMindPlayer_util_823CEDC8(mind, kind, level + 1);
+            actorBody_SetGymLevel(mind, kind, level + 1);
             Player_SetFlag(g_session.players[0], 0, static_cast<uint32_t>(kUpgradeFlags[kind] + level), true);
             Player_SpendNotes(g_session.players[0], price);
             Audio_PlayCueFromTable(g_frontendSounds, kBuyCue);
@@ -316,11 +316,11 @@ void BoggysGym_c_PurchaseUpgrade(BoggysGym* scene, uint32_t kind)
             return;
         dialog = kind == kSpeed ? &settings->speedBoughtDialog : kind == kStamina ? &settings->staminaBoughtDialog : &settings->strengthBoughtDialog;
     }
-    Class8215F7D0_shared(scene, dialog);
+    BoggysGym_c_QueueDialog(scene, dialog);
 }
 
 // 0x825CCC40. Queues the dialog unless the scene is leaving or the asset isn't there; nonzero once queued.
-int32_t Class8215F7D0_shared(BoggysGym* scene, const AssetId* dialog)
+int32_t BoggysGym_c_QueueDialog(BoggysGym* scene, const AssetId* dialog)
 {
     RingQueueHolder* const queue = DialogQueue(scene);
     if (scene->isLeaving || !*dialog)
@@ -328,12 +328,12 @@ int32_t Class8215F7D0_shared(BoggysGym* scene, const AssetId* dialog)
     AssetKey key(*dialog);
     if (!FileManager_Contains(&key, kAnyDatabase))
         return 0;
-    return Common_util_823F0890(queue, dialog, nullptr, ScenePlayer(scene), "", 1, nullptr, 0, nullptr, 0, 0, 0,
+    return Dialog_QueueAsset(queue, dialog, nullptr, ScenePlayer(scene), "", 1, nullptr, 0, nullptr, 0, 0, 0,
                                 0) != 0;
 }
 
 // 0x825CCD28. Switches mode: 0 greets and takes input, 1 says the notes fall short, 2 says goodbye and leaves.
-void Class8215F7D0_vf13_helper_825CCD28(BoggysGym* scene, int32_t mode)
+void BoggysGym_c_SetState(BoggysGym* scene, int32_t mode)
 {
     if (mode == kIdle)
     {
@@ -341,7 +341,7 @@ void Class8215F7D0_vf13_helper_825CCD28(BoggysGym* scene, int32_t mode)
     }
     else if (mode == kWaiting)
     {
-        Class8215F7D0_shared(scene, &scene->settings->notEnoughNotesDialog);
+        BoggysGym_c_QueueDialog(scene, &scene->settings->notEnoughNotesDialog);
     }
     else if (mode == kLeaving && scene->state != kLeaving)
     {
@@ -349,7 +349,7 @@ void Class8215F7D0_vf13_helper_825CCD28(BoggysGym* scene, int32_t mode)
         XuiElementSetShow(scene->object, 0);
         scene->usesSceneStacks = 0;
         UIScene_UnregisterFocus(scene);
-        Class8215F7D0_shared(scene, &scene->settings->leaveDialog);
+        BoggysGym_c_QueueDialog(scene, &scene->settings->leaveDialog);
         scene->isLeaving = 1;
     }
     scene->state = mode;
@@ -377,7 +377,7 @@ void BoggysGym_c_UpdateUpgradeDisplay(BoggysGym* scene, uint32_t kind, int32_t l
         return;
     }
     WString_Printf(text.get(), kTextSize, u"%d", Price(scene->settings, kind, level));
-    Common_util_82A25780(upgrade.price, text.get());
+    XuiTextElement_SetText(upgrade.price, text.get());
     XuiElementSetShow(upgrade.soldOut, 0);
 }
 

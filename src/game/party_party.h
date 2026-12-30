@@ -10,7 +10,7 @@
 struct MultiplayerInfo;
 struct Profile;
 struct UIManager;
-class UIManager_B4_324;
+class MultiPlayerMenu_ComponentOptionsMenu_c;
 
 // The 511 bits of the "Party" party's session vars and its auto join vars.
 using NetDefPacked511 = NetDefPackedBitsOneToAll_c<288, 64, 128, 1, 1, 4, 1, 10, 8, 1, 3, 1, 1>;
@@ -75,9 +75,9 @@ public:
     void vf3() override;               // 0x824BCA20
 };
 // Once the session vars changed, the block wants a move while their bit 3 is set and bit 4 is clear.
-void PartySessionVarsField_shared(PartyMover* block, NetField* field, bool before); // 0x8269A848
+void PartyMover_OnMoveFieldChange(PartyMover* block, NetField* field, bool before); // 0x8269A848
 
-// vtable 0x82142B38: a watched word field; while it has a watcher, it tells PartyNetParty_util_824C2180.
+// vtable 0x82142B38: a watched word field; while it has a watcher, it tells PartyNetParty_OnFieldChange.
 class PartyWatchedWordField : public NetWatchedField<NetWordField>
 {
 public:
@@ -141,7 +141,7 @@ inline PartyGlobalFields* PartyFields(const MultiplayerSession* party)
     return static_cast<PartyGlobalFields*>(party->globalObject->fields);
 }
 // The "Party" party's "Global" class's 0x24.
-NetFieldBlock* PartyNetParty_vf20_callback(MultiplayerObject* object); // 0x824C0400
+NetFieldBlock* PartyGlobalFields_Create(MultiplayerObject* object); // 0x824C0400
 
 // vtable 0x82142EC0, 684 bytes in the game: the Stats party's player fields and the TrueSkill.
 class StatsPlayerFields : public PlayerNetFields
@@ -170,7 +170,7 @@ inline PartyPlayerFieldBlock* PartyPlayerFields(const MultiplayerObject* player)
     return static_cast<PartyPlayerFieldBlock*>(player->fields);
 }
 // The "Party" party's "Player" class's 0x24.
-NetFieldBlock* PartyNetParty_vf20_callback_824C04A0(MultiplayerObject* object); // 0x824C04A0
+NetFieldBlock* PartyPlayerFieldBlock_Create(MultiplayerObject* object); // 0x824C04A0
 
 // The watcher the "Party" party's object puts on its 0x210, 0x2C4 and 0x340 fields; only its address is used.
 extern uint8_t g_partySessionWatcher;
@@ -200,17 +200,17 @@ public:
     void vf9(NetMachine* oldOwner) override; // 0x824C2038
 };
 // The "Party" party's "Global" class's 0x28.
-void PartyNetParty_vf20_callback_824C0450(RemoteObjectParams* params); // 0x824C0450
+void PartyWatchedSessionObject_Create(RemoteObjectParams* params); // 0x824C0450
 
 // A watched field of the "Party" party's object changed: the series and its running flag go to the series info,
 // and the options to the menu's options list.
-void PartyNetParty_util_824C2180(NetField* field, bool local, bool before); // 0x824C2180
+void PartyNetParty_OnFieldChange(NetField* field, bool local, bool before); // 0x824C2180
 // After the series field changed, takes the host's series into the info; after the running flag cleared, ends it.
-void PartyNetParty_util_helper(MultiplayerInfo* info, NetField* field, bool local); // 0x824E4690
+void MultiplayerInfo_OnSeriesFieldChange(MultiplayerInfo* info, NetField* field, bool local); // 0x824E4690
 // The series' game count by its type.
-void PartyNetParty_util_helper_824E4990(MultiplayerInfo* info); // 0x824E4990
+void MultiplayerInfo_CountSeriesGames(MultiplayerInfo* info); // 0x824E4990
 // Takes the host's component options into the list, telling a client of each that changed.
-void PartyNetParty_util_helper_82571C60(UIManager_B4_324* list, const ComponentOptionsVDT* options); // 0x82571C60
+void MultiPlayerMenu_NotifyOptionChanges(MultiPlayerMenu_ComponentOptionsMenu_c* list, const ComponentOptionsVDT* options); // 0x82571C60
 // The component kind's name, "mpmenus_Weapons" and on, from g_multiplayerText.
 std::u16string MultiPlayerMenu_GetLocStringByIndex(uint32_t index); // 0x824B6BB8
 
@@ -228,9 +228,9 @@ extern AssetId g_gadgetOptionIcons[2];
 extern AssetId g_wheelOptionIcons[2];
 extern AssetId g_wingOptionIcons[2];
 // The icon of the option the party's options give the kind; null unconnected, without options or past the kinds.
-const AssetId* MultiPlayerMenu_GameInfo_ComponentOptionsList_c_vf10_helper(uint32_t kind); // 0x824B6AB0
+const AssetId* Party_GetComponentOptionIcon(uint32_t kind); // 0x824B6AB0
 // A bit per disabled weapon, propulsion, gadget, wheel or wing option, and the free ammo and fuel; 0 unconnected.
-uint32_t UsesStr_mpmenus_ComponentOptionsSummary_helper_824CB1C0(const UIManager* manager); // 0x824CB1C0
+uint32_t UIManager_GetComponentOptionBits(const UIManager* manager); // 0x824CB1C0
 
 // vtable 0x82116288, 112 bytes in the game: the "Party" party's player object, which notes its players coming and
 // going and sends a local one's TrueSkill.
@@ -248,13 +248,13 @@ public:
     bool vf16() override;             // 0x82358620
 };
 // The "Party" party's "Player" class's 0x28.
-void PartyNetParty_vf20_callback_824C04F0(RemoteObjectParams* params); // 0x824C04F0
+void PartyPlayerObject_Create(RemoteObjectParams* params); // 0x824C04F0
 // A local player's profile TrueSkill goes to its field; a remote one's field, once set, goes to its profile.
-void FnTable8211623C_util(PlayerNetObject* player); // 0x82357D20
+void PlayerNetObject_SyncTrueSkill(PlayerNetObject* player); // 0x82357D20
 // Packs the TrueSkill into the 5-byte field: mu held to 0 to 6 and sigma to 0 to 1.
-void FnTable8211623C_util_helper(NetField* field, uint32_t games, float mu, float sigma); // 0x82357AD0
+void TrueSkillField_Write(NetField* field, uint32_t games, float mu, float sigma); // 0x82357AD0
 // Notes the player joining or leaving for the UI manager's notices, unless it's noted already.
-void Common_util_824CBE28(UIManager* ui, bool left, MultiplayerObject* player); // 0x824CBE28
+void UIManager_QueuePlayerNotice(UIManager* ui, bool left, MultiplayerObject* player); // 0x824CBE28
 
 // vtable 0x82116528 over NetDefBits_c<491>: the 62 bytes of "Car park session", which print as nothing.
 class SessionBitsDesc : public NetDefBits_c<491>
@@ -327,19 +327,19 @@ public:
              bool* flag200, bool* flag400) override; // 0x8235BF98
     bool vf2(const std::vector<NetMachine*>* missing, bool expired) override; // 0x8235C000
 };
-// Runs PartyPartyMover_util; a set isInLobby is cleared with the session's releasedPlayers and retiredPlayerIndices.
+// Runs Carpark_RemovePlayersAndVehicles; a set isInLobby is cleared with the session's releasedPlayers and retiredPlayerIndices.
 // Then picks the flags.
-void PartyPartyMover_vf1_helper(UIManager* ui, bool rankedMatch, bool socialMatch, bool* flag2, bool* flag4, bool* flag8,
+void UIManager_PrepareForPartyMove(UIManager* ui, bool rankedMatch, bool socialMatch, bool* flag2, bool* flag4, bool* flag8,
                               bool* flag10, bool* flag100, bool* flag200, bool* flag400); // 0x824C93B8
 // Makes the party's 0x12F0 and 0x12F4 blocks, both with the "Slave" party.
-void UsesStr_live_networkenum_helper_8235BD10(MultiplayerSession* party); // 0x8235BD10
+void PartyNetParty_CreateMoverAndProbes(MultiplayerSession* party); // 0x8235BD10
 
 // The party's phase changed: a client hears it got in, and a leave says why; leaving phase 2 ends the series.
-void UsesStr_couldntcreatesessionlive(UIManager* ui, int32_t from, int32_t to); // 0x824C98D8
+void UIManager_OnPartyStateChange(UIManager* ui, int32_t from, int32_t to); // 0x824C98D8
 // The host's answer to a joiner: 0 to let it in, 7 for no room or a locked party, 10 for other flags.
-int32_t PartyNetParty_vf9_helper(UIManager* ui, int32_t players, int32_t totalPlayers, int32_t held, bool force,
+int32_t UIManager_GetJoinResponse(UIManager* ui, int32_t players, int32_t totalPlayers, int32_t held, bool force,
                                  uint8_t variableFlags); // 0x824CB090
 // Puts the UI's join flags in the session's variableFlags and, hosting, opens the session to joins as they allow.
-void PartyNetParty_util_824CB2B0(UIManager* ui); // 0x824CB2B0
+void UIManager_ApplySessionVariableFlags(UIManager* ui); // 0x824CB2B0
 // Its message box's button: the UI manager's leavesMultiplayer is set.
-bool UIManager_Get_wrapper_824CAD28(void* unk, Profile* owner); // 0x824CAD28
+bool UIManager_OnCreateSessionFailedOk(void* unk, Profile* owner); // 0x824CAD28

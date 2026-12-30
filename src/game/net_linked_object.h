@@ -23,10 +23,10 @@ public:
     bool vf5() override;                           // 0x826B9BC8
     float vf6() override;                          // 0x8227F418, 2
     bool vf7() override;                           // 0x826B9BD0
-    MultiplayerObject_vf8 vf8() override;          // 0x82357AB8, {0, 1}
+    NetObjOwnershipPermission vf8() override;          // 0x82357AB8, {0, 1}
     void vf9(NetMachine* oldOwner) override;       // 0x82616A68, tells its object whether it's local
     void vf10(NetPriorityOrigin* origin) override; // 0x824E3AD0
-    MultiplayerObject_vf11 vf11() override;        // 0x82357AA8, {0}
+    NetObjHandoverPriority vf11() override;        // 0x82357AA8, {0}
     bool vf12() override;                          // 0x826B9BC8
     bool vf13(NetMachine* link) override;          // 0x826B9BD0
     uint16_t vf14() override;                      // 0x82353320, 2

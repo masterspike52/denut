@@ -86,7 +86,7 @@ int32_t WarpPadMenu::OnInit(const void* data)
     XuiElementGetChildById(object, u"title", &title);
     XuiElementGetChildById(object, u"backButton", &backButton);
     char16_t text[kTextSize] = {};
-    const char16_t* current = Common_util_82A257D0(title);
+    const char16_t* current = XuiTextElement_GetText(title);
     if (!current)
         current = u"(null)";
     std::string key = std::string(kSection) + "_";
@@ -95,7 +95,7 @@ int32_t WarpPadMenu::OnInit(const void* data)
     if (key.size() > kKeySize - 1)
         key.resize(kKeySize - 1);
     GameText_GetIngame(key.c_str(), text, kTextSize, 1);
-    Common_util_82A25780(title, text);
+    XuiTextElement_SetText(title, text);
 
     WarpPadMenu_ListWarpPads* const list = ListFromHandle(warpPadList);
     list->openedFromPad = warpPad->warpPad.padId;
@@ -107,7 +107,7 @@ int32_t WarpPadMenu::OnInit(const void* data)
     }
     list->itemCount = list->pads.count;
     if (list->itemCount)
-        Common_util_823B2130(list, list->itemCount);
+        XuiClassList_InsertItemsAtTop(list, list->itemCount);
     usesSceneStacks = 1;
     return 1;
 }
@@ -123,7 +123,7 @@ int32_t WarpPadMenu::vf13(void* source, int32_t, uint8_t)
     if (source != warpPadList)
         return 0;
     const WarpPadMenu_ListWarpPads* const list = ListFromHandle(warpPadList);
-    const int32_t index = XuiSend_XM_2007(warpPadList);
+    const int32_t index = XuiList_GetCurrentItem(warpPadList);
     const int32_t pad = InlineArray_Begin<int32_t>(list->pads)[index];
     warpPad->warpPad.targetPad = static_cast<uint8_t>(pad);
     EntityAvatarShowDownTownWarpPad_SetState(warpPad, kPadPicked);
@@ -165,10 +165,10 @@ WarpPadMenu_ListWarpPads::~WarpPadMenu_ListWarpPads()
     }
 }
 
-// The vtable holds XuiClassList_vf1_wrapper itself here.
+// The vtable holds XuiClassList_HandleMessageAndCount itself here.
 int32_t WarpPadMenu_ListWarpPads::HandleMessage(XuiMessage* message)
 {
-    return XuiClassList_vf1_wrapper(this, message);
+    return XuiClassList_HandleMessageAndCount(this, message);
 }
 
 // 0x825D70A0. The pad's name, keyed by its number, which it prints into 3 bytes.

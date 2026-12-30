@@ -98,7 +98,7 @@ public:
 // Readies the world's physics block: its queues, its surface assets and its listener.
 void WorldSurfaces_Init(WorldPhysics* block); // 0x8238DF58
 // Frees what WorldSurfaces_Init and Physics_CreateHavokWorld made.
-void Level_Destroy_helper_8238E130(WorldPhysics* block); // 0x8238E130
+void WorldPhysics_Destroy(WorldPhysics* block); // 0x8238E130
 // Takes the hkpWorld off the physics threads and drops it with its listener, util, parts, border and filter.
 void Physics_DestroyHavokWorld(WorldPhysics* block); // 0x8238E5D0
 // Makes the world's hkpWorld from the "havokParams" asset, with its border, break-off util, group filter and
@@ -107,6 +107,6 @@ void Physics_CreateHavokWorld(WorldPhysics* block, GameWorld* world); // 0x8238E
 // Fills the world info from the "havokParams" asset; gravity gets its gravity too.
 void World_ApplyHavokParams(HavokWorldCinfo* info, Vec4* gravity); // 0x8234A928
 // Makes the hkpWorld this thread's, and posts it to the thread slots 5, 4 and 1.
-void World_shared_82352F58(void* const* world); // 0x82352F58
+void Physics_SetHavokWorldOnThreads(void* const* world); // 0x82352F58
 // Sets which collision layers of the group filter collide.
 void World_SetupCollisionLayers(void* filter); // 0x823445D8

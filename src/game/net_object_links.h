@@ -26,8 +26,8 @@ struct NetObjLinkList
 };
 
 struct NetObjLink;
-void VehicleNetObj_util_824DB5A0(NetObjLink* link);                       // 0x824DB5A0, unlinks it
-void VehicleNetObj_util_824DB620(NetObjLink* link, NetObjLinkList* list); // 0x824DB620
+void NetObjLink_Unlink(NetObjLink* link);                       // 0x824DB5A0, unlinks it
+void NetObjLink_SetList(NetObjLink* link, NetObjLinkList* list); // 0x824DB620
 
 // Follows a net object: its list goes null once the object is gone. 12 bytes in the game.
 struct NetObjLink : NetObjLinkNode
@@ -35,15 +35,15 @@ struct NetObjLink : NetObjLinkNode
     NetObjLink() : NetObjLinkNode{this, this} {}
     explicit NetObjLink(NetObjLinkList* list) : NetObjLink()
     {
-        VehicleNetObj_util_824DB620(this, list);
+        NetObjLink_SetList(this, list);
     }
     NetObjLink(const NetObjLink& other) : NetObjLink(other.list) {}
     NetObjLink& operator=(const NetObjLink& other)
     {
-        VehicleNetObj_util_824DB620(this, other.list);
+        NetObjLink_SetList(this, other.list);
         return *this;
     }
-    ~NetObjLink() { VehicleNetObj_util_824DB5A0(this); }
+    ~NetObjLink() { NetObjLink_Unlink(this); }
 
     // The net object it follows, or null.
     MultiplayerObject* Owner() const { return this->list ? this->list->Owner() : nullptr; }

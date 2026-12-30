@@ -21,7 +21,7 @@
 
 namespace
 {
-// The systems Game_RenderFrame_helper_82220A30 ticks after 0x3C and 0x78 and the lists, by index into systems.
+// The systems EffectManager_Update ticks after 0x3C and 0x78 and the lists, by index into systems.
 constexpr int kTickedSystems[] = {0, 1, 2, 3, 5, 6, 7, 10, 13, 14, 15, 16, 17, 18, 20};
 
 void TickSystem(EffectSystem* system, GameWorld* world, float time)
@@ -93,7 +93,7 @@ void PlaceFrom(Effect* effect, const Matrix44& frame)
 
 // 0x82220E40. Places the effect's locator: through its bone in the world's slot when it has one, then through the
 // frame it follows or its own transform; the frame only counts when transform changed or it follows one.
-void Common_util_82220E40(EffectInstance* handle, GameWorld* world, bool evenIfInactive)
+void EffectInstance_UpdatePlacement(EffectInstance* handle, GameWorld* world, bool evenIfInactive)
 {
     Effect* const effect = handle->ownerEffect;
     if ((!effect->isActive && !evenIfInactive) || effect->skipsPlacement)
@@ -110,7 +110,7 @@ void Common_util_82220E40(EffectInstance* handle, GameWorld* world, bool evenIfI
     {
         const uint32_t slot = world ? world->frameIndex : 0;
         Matrix44 bone;
-        Class82004438_util_82211A40(&bone, static_cast<const EntityBones*>(effect->boneBuffers[slot]), effect->boneIndex);
+        EntityBones_GetMatrix(&bone, static_cast<const EntityBones*>(effect->boneBuffers[slot]), effect->boneIndex);
         PlaceFrom(effect, bone);
         PlaceThrough(effect, effect->followedFrame ? *effect->followedFrame : effect->transform);
     }
@@ -123,7 +123,7 @@ void Common_util_82220E40(EffectInstance* handle, GameWorld* world, bool evenIfI
 }
 
 // 0x82220A30. Ticks the manager's systems and counts down each listed effect, removing those whose time ran out.
-void Game_RenderFrame_helper_82220A30(EffectManager* manager, GameWorld* world, float time)
+void EffectManager_Update(EffectManager* manager, GameWorld* world, float time)
 {
     TickSystem(manager->systems[4], world, time);  // 0x3C
     TickSystem(manager->systems[19], world, time); // 0x78
@@ -134,14 +134,14 @@ void Game_RenderFrame_helper_82220A30(EffectManager* manager, GameWorld* world, 
         {
             effect->wasPlaced = 0;
             if (effect->isActive && !(effect->strength <= 0.0f) && !effect->skipsPlacement)
-                Common_util_82220E40(static_cast<EffectInstance*>(effect->instanceBlock), world, false);
+                EffectInstance_UpdatePlacement(static_cast<EffectInstance*>(effect->instanceBlock), world, false);
             if (effect->timeLeft != -1.0f)
             {
                 effect->timeLeft -= time - effect->lastUpdateTime;
                 if (!(effect->timeLeft > 0.0f))
                 {
                     Effect* next = effect->next;
-                    if (Common_util_821ED860(manager, effect))
+                    if (EffectManager_RemoveEffect(manager, effect))
                     {
                         effect = next;
                         continue;
@@ -168,7 +168,7 @@ void Game_RenderFrame_helper_82220A30(EffectManager* manager, GameWorld* world, 
 
 // 0x822117F8. Pass 0's effects: system 3's vf6, the 0x14 list's instances, then the systems' draws, system 0's with
 // the viewport's first shadow texture on sampler 16.
-void Game_RenderFrame_helper_822117F8(EffectManager* manager, GameWorld* world, float time, int32_t viewport)
+void EffectManager_DrawFirstPass(EffectManager* manager, GameWorld* world, float time, int32_t viewport)
 {
     const auto view = static_cast<uint32_t>(viewport);
     if (EffectSystem* system = manager->systems[3])
@@ -186,7 +186,7 @@ void Game_RenderFrame_helper_822117F8(EffectManager* manager, GameWorld* world, 
     {
         D3DDevice_SetTexture(g_device, 16, shadow, 1ull << 15);
         if (avatar)
-            Game_shared_82319720(world, avatar);
+            World_SetAvatarShadowConstants(world, avatar);
     }
     if (EffectSystem* system = manager->systems[0])
         system->vf7(time, view);
@@ -217,13 +217,13 @@ void BindShadow(EffectManager* manager, int32_t viewport)
     {
         D3DDevice_SetTexture(g_device, 16, shadow, 1ull << 15);
         if (avatar)
-            Game_shared_82319720(world, avatar);
+            World_SetAvatarShadowConstants(world, avatar);
     }
 }
 } // namespace
 
 // 0x821D4E48. The scene pass's particles: system 0's vf6 with the shadow bound.
-void Game_RenderFrame_helper_821D4E48(EffectManager* manager, float time, int32_t viewport)
+void EffectManager_DrawSceneParticles(EffectManager* manager, float time, int32_t viewport)
 {
     BindShadow(manager, viewport);
     if (EffectSystem* system = manager->systems[0])
@@ -233,17 +233,17 @@ void Game_RenderFrame_helper_821D4E48(EffectManager* manager, float time, int32_
 
 // 0x8223C178. Particles over the scene copy: system 0's buffers flagged for it on sampler 1's copy, then system 8's
 // vf8, with the shadow bound.
-void Game_RenderFrame_helper_8223C178(EffectManager* manager, float time, int32_t viewport)
+void EffectManager_DrawOverSceneCopy(EffectManager* manager, float time, int32_t viewport)
 {
     BindShadow(manager, viewport);
     if (auto* const system = static_cast<ParticleSystem*>(manager->systems[0]))
     {
         ParticleSystem::BufferNode* node = system->firstBuffer;
-        D3DDevice_SetTexture(g_device, 1, Common_util_82208B50(), 1ull << 30);
+        D3DDevice_SetTexture(g_device, 1, PostProcess_GetViewportDepth(), 1ull << 30);
         for (; node; node = node->next)
         {
             if (node->drawsOverSceneCopy)
-                Common_util_821F9DC8(node->buffer, time, static_cast<uint32_t>(viewport), true);
+                GpuParticleBuffer_Draw(node->buffer, time, static_cast<uint32_t>(viewport), true);
         }
     }
     if (EffectSystem* system = manager->systems[8])
@@ -252,25 +252,25 @@ void Game_RenderFrame_helper_8223C178(EffectManager* manager, float time, int32_
 }
 
 // 0x82234D90. Pass 1's effects: the 0x1C list's instances, then system 0's vf8.
-void Game_RenderFrame_helper_82234D90(EffectManager* manager, float time, int32_t viewport)
+void EffectManager_DrawSecondPass(EffectManager* manager, float time, int32_t viewport)
 {
     const auto view = static_cast<uint32_t>(viewport);
-    Game_util_821EFD38(g_device, 0, 64, 64);
+    D3DDevice_SetShaderGPRAllocation(g_device, 0, 64, 64);
     for (Effect* effect = manager->secondPassEffects.head; effect; effect = effect->next)
         static_cast<EffectInstance*>(effect->instanceBlock)->vf0(time, view);
     if (EffectSystem* system = manager->systems[0])
         system->vf8(time, view);
-    Game_RenderFrame_helper_821FE748(manager->world, viewport);
+    World_DrawDecalBatches(manager->world, viewport);
 }
 
 // 0x821F50C8. Pass 2's effects. When systems 5, 7, 9 or 12 have something to draw, or the world's chameleon
 // effect is asked for, the viewport's frame is resolved first; system 6 resolves with flag 4 unless it's underwater.
-void Game_RenderFrame_helper_821F50C8(EffectManager* manager, float time, int32_t viewport)
+void EffectManager_DrawThirdPass(EffectManager* manager, float time, int32_t viewport)
 {
     // The Xbox first clears any of systems 5, 7, 9 and 12 below 0x3FFFFFFF, which no heap pointer is.
     constexpr int kResolving[] = {5, 7, 9, 12}; // 0x40, 0x48, 0x50, 0x5C
     const auto view = static_cast<uint32_t>(viewport);
-    Game_util_821EFD38(g_device, 0, 64, 64);
+    D3DDevice_SetShaderGPRAllocation(g_device, 0, 64, 64);
     GameWorld* const world = manager->world;
     bool resolve = false;
     for (int index : kResolving)
@@ -285,8 +285,8 @@ void Game_RenderFrame_helper_821F50C8(EffectManager* manager, float time, int32_
     if (resolve || world->chameleon.isRequested[viewport])
     {
         D3DRect rect;
-        Viewport_GetSplitScreenPixelRect(view, &rect, Game_util_821FFF38(viewport));
-        D3DDevice_Resolve(g_device, 0, &rect, Game_util_821FFF38(viewport), nullptr, 0, 0, nullptr, 0.0f, 0,
+        Viewport_GetSplitScreenPixelRect(view, &rect, PostProcess_GetCurrentViewportCopy(viewport));
+        D3DDevice_Resolve(g_device, 0, &rect, PostProcess_GetCurrentViewportCopy(viewport), nullptr, 0, 0, nullptr, 0.0f, 0,
                           nullptr);
     }
     const int32_t skipLaser = world->environment->isUnderwater[viewport];
@@ -294,8 +294,8 @@ void Game_RenderFrame_helper_821F50C8(EffectManager* manager, float time, int32_
     if (!skipLaser && laser && static_cast<uint8_t>(laser->vf5(view)))
     {
         D3DRect rect;
-        Viewport_GetSplitScreenPixelRect(view, &rect, Common_util_82208B50());
-        D3DDevice_Resolve(g_device, 4, &rect, Common_util_82208B50(), nullptr, 0, 0, nullptr, 0.0f, 0, nullptr);
+        Viewport_GetSplitScreenPixelRect(view, &rect, PostProcess_GetViewportDepth());
+        D3DDevice_Resolve(g_device, 4, &rect, PostProcess_GetViewportDepth(), nullptr, 0, 0, nullptr, 0.0f, 0, nullptr);
     }
     for (int index : {5, 7})
     {
@@ -329,7 +329,7 @@ void EffectManager_DestroyEffectArray(EffectManager* manager, Effect** effects, 
 
 // 0x821ED860. Removes the effect from its manager's particleEffects, secondPassEffects or firstPassEffects list; true
 // if it was on one, or is null.
-bool Common_util_821ED860(EffectManager* manager, Effect* effect)
+bool EffectManager_RemoveEffect(EffectManager* manager, Effect* effect)
 {
     if (!effect)
         return true;
@@ -377,7 +377,7 @@ bool EffectList_RemoveEffect(Effect* effect, EffectList* list)
     else
         list->head = found->next;
     Mem_Free(found);
-    Level_util(effect);
+    LevelScript_ReleaseEffect(effect);
     return true;
 }
 
@@ -415,14 +415,14 @@ void EffectList_DestroyMatchingFlags(uint32_t flags, EffectList* list)
             previous->next = next;
         else
             list->head = next;
-        Level_util(effect);
+        LevelScript_ReleaseEffect(effect);
         Mem_Free(effect);
         effect = next;
     }
 }
 
 // 0x823ACDD0
-void WorldHook2_util_823ACDD0(GameWorld* world, uint32_t flags)
+void World_DestroyEffectsWithFlags(GameWorld* world, uint32_t flags)
 {
     EffectManager* const manager = world->effectManager;
     if (!manager)
@@ -675,9 +675,9 @@ int32_t EffectInstance::vf1(int32_t param, uintptr_t value)
             return 0;
         effect->isActive = static_cast<int32_t>(value);
         if (effect->isActive)
-            Common_shared(effect);
+            Effect_RecordActivate(effect);
         else
-            vehicleBlockEnergyShield_util_821DA818(effect);
+            Effect_RecordDeactivate(effect);
         return 1;
     case 1:
         if (effect)
@@ -701,7 +701,7 @@ int32_t EffectInstance::vf1(int32_t param, uintptr_t value)
 
 // 0x823176F8. The Xbox first clears any system value below 0x3FFFFFFF, which isn't a heap address there; slot 13's
 // delete clears slot 10 instead of itself.
-void Level_Destroy_helper_823176F8(EffectManager* manager)
+void EffectManager_Destroy(EffectManager* manager)
 {
     constexpr size_t kOrder[] = {4, 19, 2, 0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20};
     for (const size_t index : kOrder)
@@ -734,7 +734,7 @@ void Level_Destroy_helper_823176F8(EffectManager* manager)
                 Mem_Free(effect->instanceBlock);
                 effect->instanceBlock = nullptr;
             }
-            Level_util(effect);
+            LevelScript_ReleaseEffect(effect);
             Mem_Free(effect);
             effect = next;
         }

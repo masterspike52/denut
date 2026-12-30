@@ -69,5 +69,5 @@ bool ContentService_RegisterTask(ContentService* service, uint32_t task, Content
                                  void* userData);                       // 0x824A2BB0
 bool ContentService_CancelTask(ContentService* service, uint32_t task); // 0x824A2C20
 void ContentService_AbortPendingTasks(ContentService* service);           // 0x824A2D18
-void ContentService_Update_helper_824A2DF8(ContentService* service);      // 0x824A2DF8
+void ContentService_RetireFinishedTask(ContentService* service);      // 0x824A2DF8
 void ContentService_Update(ContentService* service);                      // 0x821C8850

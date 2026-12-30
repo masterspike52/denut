@@ -97,9 +97,9 @@ void Frontend_Init()
     dword_82DE97C0 = errorId;
     dword_82DE97C4 = errorId;
     dword_82DE97C8 = errorId;
-    g_scriptConditionTypes[17] = {ScriptCondition_Test17, ScriptCondition_Update17};
-    g_scriptConditionTypes[19] = {ScriptCondition_Test19, NoUpdate};
-    g_scriptConditionTypes[21] = {ScriptCondition_Test21, NoUpdate};
+    g_scriptConditionTypes[17] = {ScriptCondition_TestPlayerEnteredRide, ScriptCondition_UpdatePlayerEnteredRide};
+    g_scriptConditionTypes[19] = {ScriptCondition_TestVehicleUpright, NoUpdate};
+    g_scriptConditionTypes[21] = {ScriptCondition_TestCounter, NoUpdate};
 
     ObjectTypes_BuildIndex();
     for (int32_t i = 0; i < 9; ++i)
@@ -190,7 +190,7 @@ void Game_ResetVolatileState()
 }
 
 // 0x824FA2E0. Spawns the actor g_playerActorHook picks, or nothing when it picks none.
-Object* FrontendHook0(GameWorld* world, const Vec4* position, const float* angles)
+Object* World_SpawnPlayerActor(GameWorld* world, const Vec4* position, const float* angles)
 {
     AssetId actor;
     if (!g_playerActorHook(&actor))
@@ -199,7 +199,7 @@ Object* FrontendHook0(GameWorld* world, const Vec4* position, const float* angle
 }
 
 // 0x824FA358. Banjo wears the tuxedo once bit 6 of the player's volatile byte 0x5E is set.
-bool FrontendHook1(AssetId* actor)
+bool Player_PickActorAsset(AssetId* actor)
 {
     if (g_spawnsRobotPlayer)
         return NamedAssets_Find("robotbanjo_actor", actor);

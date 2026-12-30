@@ -24,7 +24,7 @@ void PublishCaff(AssetLoader* loader, IoResult* out)
 void FreeResult(IoResult* result)
 {
     if (result)
-        IoResult_Free_82294618(result);
+        IoResult_Delete(result);
 }
 } // namespace
 
@@ -120,7 +120,7 @@ uint32_t LooseAssetLoader::Poll(FileManager*, IoResult* out)
             if (!status && closeResult)
                 status = closeResult->status;
         }
-        IoResult_Free_82294618(openResult);
+        IoResult_Delete(openResult);
     }
     FreeResult(readResult);
     FreeResult(closeResult);

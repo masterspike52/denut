@@ -10,7 +10,7 @@ using namespace avatars_misc;
 
 namespace
 {
-Entity_AC0Blocker& Fields(Entity* entity)
+EntityAvatarBlockerState& Fields(Entity* entity)
 {
     return entity->blocker;
 }
@@ -87,7 +87,7 @@ int32_t EntityAvatarBlocker_Init(Object* object, const ObjCreateParams* params)
 void EntityAvatarBlocker_HandleMessage(Object* object, void* message)
 {
     Entity* const entity = AsEntity(object);
-    Entity_AC0Blocker& own = Fields(entity);
+    EntityAvatarBlockerState& own = Fields(entity);
     void* const body = entity->rigidBody;
     switch (static_cast<const WorldMessage*>(message)->type)
     {

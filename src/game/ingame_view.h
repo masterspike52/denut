@@ -10,8 +10,8 @@
 #include "game/display.h"
 #include "game/ui.h"
 
-struct App_50;
-struct App_50_Entry;
+struct ViewportLayoutStack;
+struct ViewportLayoutEntry;
 struct Profile;
 
 // The per-layout view (Xui_IngameView_SP_c, _MPHorz_c or _MPVert_c) IngameView_FromPlayer goes through.
@@ -29,7 +29,7 @@ struct GameWorld;
 // What IngameView_ShowCountdown hands the countdown scene, 44 bytes on the Xbox.
 struct ChallengeCountdownParams // 0x823B8AC8
 {
-    void (*onDone)(GameWorld* world, Profile* player); // 0x00, UsesStr_bingocard_params in Common_util_helper_825537B8
+    void (*onDone)(GameWorld* world, Profile* player); // 0x00, FinishedGame_OnResultsClosed in IngameView_ShowFinishedGameResults
     GameWorld* context;   // 0x04
     Profile* player;      // 0x08
     int32_t state;        // 0x0C, picks the scene's style
@@ -46,15 +46,15 @@ struct D3DTexture;
 
 // The "XuiClass_DynamicTexture_c" control on "XuiControl" (vtable 0x821209A0), 76 bytes on the Xbox: what a dynamic
 // texture view draws into. Offsets in comments are the Xbox's.
-struct DialogSceneView_A0
+struct XuiClassDynamicTexture
 {
     static void* operator new(size_t size) noexcept;
     static void operator delete(void* block);
 
-    DialogSceneView_A0();                               // inlined in its CreateInstance
+    XuiClassDynamicTexture();                               // inlined in its CreateInstance
     virtual int32_t ObjectProc(XuiMessage* message);    // UIScene's 0x823AF840, HandleMessage
     virtual int32_t HandleMessage(XuiMessage* message); // 0x823B09D0
-    virtual ~DialogSceneView_A0();                      // 0x823B0A88, its deleting form 0x823B0A38
+    virtual ~XuiClassDynamicTexture();                      // 0x823B0A88, its deleting form 0x823B0A38
 
     void* object;              // 0x04, its XUI object
     App* app;                  // 0x08
@@ -67,18 +67,18 @@ struct DialogSceneView_A0
     uint32_t height;           // 0x30, its height, likewise
     uint32_t surfaceWidth;     // 0x34, the surfaces' width
     uint32_t surfaceHeight; // 0x38, its rows
-    void (*draw)(void* unk, void* data); // 0x3C, draws into it; entityMindPlayer_callback is one
+    void (*draw)(void* unk, void* data); // 0x3C, draws into it; BlueprintPreview_DrawTexture is one
     void* drawData;    // 0x40, draw's data
     int32_t cullMode;  // 0x44
     void* maskTexture; // 0x48, the dialog scenes' "dialogueMaskTexture" asset
 };
 
 int32_t XuiClass_DynamicTexture_c_CreateInstance(void* object, void** instance); // 0x823AEE30
-DialogSceneView_A0* XuiClass_DynamicTexture_c_FromHandle(void* handle);         // 0x8255EDA0
+XuiClassDynamicTexture* XuiClass_DynamicTexture_c_FromHandle(void* handle);         // 0x8255EDA0
 // Makes the texture, the surfaces it's drawn on and its brush the size of its element, rounded up to 32.
-int32_t XuiClass_DynamicTexture_c_CreateTextures(DialogSceneView_A0* texture);  // 0x823B0B08
+int32_t XuiClass_DynamicTexture_c_CreateTextures(XuiClassDynamicTexture* texture);  // 0x823B0B08
 // Calls its draw, then blends its maskTexture over what that drew.
-void XuiClass_DynamicTexture_c_Render(DialogSceneView_A0* texture);             // 0x823B0CA0
+void XuiClass_DynamicTexture_c_Render(XuiClassDynamicTexture* texture);             // 0x823B0CA0
 extern void* g_dynamicTextureClass;     // 0x82E0BC24, the XuiClass_DynamicTexture_c class
 extern void* g_dynamicTextureBaseClass; // 0x82E0BC20, the XuiControl class, with it
 
@@ -89,7 +89,7 @@ struct DialogSceneView
     Matrix44 projection; // 0x40, the projection
     Vec4 centre;         // 0x80, the model's bounds centre
     Vec4 lightDirection; // 0x90, a direction: where the side-on camera looks from, raised
-    DialogSceneView_A0* target;  // 0xA0
+    XuiClassDynamicTexture* target;  // 0xA0
     struct ModelInstance* model; // 0xA4, the model shown
     float angles[3];             // 0xA8
     uint8_t unkB4[8];
@@ -201,8 +201,8 @@ struct CrossHair : UIScene
     ~CrossHair() override = default; // 0x825D7758, its deleting form
 };
 
-void Vehicle_util_825D7688(VehicleDials* dials, int32_t show); // 0x825D7688, shows or hides the fuel dial
-void Vehicle_util_825D76F0(VehicleDials* dials, int32_t show); // 0x825D76F0, shows or hides the ammo dial
+void VehicleDials_SetFuelVisible(VehicleDials* dials, int32_t show); // 0x825D7688, shows or hides the fuel dial
+void VehicleDials_SetAmmoVisible(VehicleDials* dials, int32_t show); // 0x825D76F0, shows or hides the ammo dial
 int32_t VehicleDials_c_CreateInstance(void* object, void** instance); // 0x825D7408
 int32_t CrossHair_c_CreateInstance(void* object, void** instance);    // 0x825D7490
 void VehicleDials_c_RegisterClasses();                                 // 0x825D77B0
@@ -227,7 +227,7 @@ struct ReturnUIScene : UIScene
     void* returnText = nullptr; // 0xC0, the returnText element
     void* backIcon = nullptr;   // 0xC4, the returnIconBack element, shown by the params' showsBackIcon
     void* yIcon = nullptr;      // 0xC8, the returnIconY element, shown by the params' showsYIcon
-    int32_t priority; // 0xCC, the params'; UsesStr_skip leaves the scene up while it's above 1
+    int32_t priority; // 0xCC, the params'; IngameView_ShowSkipPrompt leaves the scene up while it's above 1
 };
 
 // What IngameView_ShowNotesDisplay hands the notes display scene, 48 bytes on the Xbox.
@@ -278,7 +278,7 @@ struct NotesDisplay : UIScene
     NotesDisplay() : UIScene(21) {}
     int32_t OnInit(const void* data) override; // 0x825CACE0, data is a NotesDisplayParams
     void vf6(float frameTime) override;        // 0x8225A920
-    void* vf21() override;                     // Mem_Alloc_wrapper_825C9488
+    void* vf21() override;                     // UIScene_SaveSceneIndex
 
     uint8_t unkB1[0xF];
     void* countText = nullptr; // 0xC0, the "numNotes" text
@@ -303,7 +303,7 @@ struct NotesDisplay : UIScene
 
 int32_t NotesDisplay_c_CreateInstance(void* object, void** instance); // 0x825CABD0
 // With close set, closes the player's notes display; else lets go of one hold on it.
-void NotesDisplay_util(Profile* player, int32_t close); // 0x825549E8
+void IngameView_HideNotesDisplay(Profile* player, int32_t close); // 0x825549E8
 
 // What IngameView_ShowScoreTimeAward hands the challenge score and time scene, 52 bytes on the Xbox.
 struct ChalScoreTimeParams // 0x82553C78
@@ -335,68 +335,68 @@ extern void* g_ingameViewMpHorzBaseClass; // the XuiScene class, with it
 extern void* g_ingameViewMpVertClass;     // the Xui_IngameView_MPVert_c class
 extern void* g_ingameViewMpVertBaseClass; // the XuiScene class, with it
 
-bool AudioListener_util(App_50* owner, Profile* player);                                  // 0x822288B0
-IngameView* IngameView_FromPlayer(App_50* owner, App_50_Entry* entry, Profile* player);    // 0x82228A88
-UIScene* IngameView_GetFaceButtonMenuScene(App_50* owner, Profile* player);               // 0x823B98F0
-UIScene* IngameView_GetFullButtonMenuScene(App_50* owner, Profile* player);               // 0x823B9A50
-UIScene* IngameView_GetReturnUIScene(App_50* owner, Profile* player);                     // 0x823B99A0
-UIScene* IngameView_GetIntroMovieScene(App_50* owner, Profile* player);                   // 0x823BA290
-UIScene* IngameView_GetScoreTimeAwardScene(App_50* owner, Profile* player);               // 0x823B9D10
-void Group8221A350_825CBD30(ScoreTimeAwardScene* scene, float bonus);                     // 0x825CBD30
-void Unreferenced_helper_825CBC28(ScoreTimeAwardScene* scene, int32_t score);             // 0x825CBC28
-void IngameView_ShowReturnUI(App_50* owner, Profile* player, const ReturnUIParams* params); // 0x823B8D80
+bool ViewportLayoutStack_HasPlayer(ViewportLayoutStack* owner, Profile* player);                                  // 0x822288B0
+IngameView* IngameView_FromPlayer(ViewportLayoutStack* owner, ViewportLayoutEntry* entry, Profile* player);    // 0x82228A88
+UIScene* IngameView_GetFaceButtonMenuScene(ViewportLayoutStack* owner, Profile* player);               // 0x823B98F0
+UIScene* IngameView_GetFullButtonMenuScene(ViewportLayoutStack* owner, Profile* player);               // 0x823B9A50
+UIScene* IngameView_GetReturnUIScene(ViewportLayoutStack* owner, Profile* player);                     // 0x823B99A0
+UIScene* IngameView_GetIntroMovieScene(ViewportLayoutStack* owner, Profile* player);                   // 0x823BA290
+UIScene* IngameView_GetScoreTimeAwardScene(ViewportLayoutStack* owner, Profile* player);               // 0x823B9D10
+void ScoreTimeAwardScene_AddTimeBonus(ScoreTimeAwardScene* scene, float bonus);                     // 0x825CBD30
+void ScoreTimeAwardScene_AddScoreBonus(ScoreTimeAwardScene* scene, int32_t score);             // 0x825CBC28
+void IngameView_ShowReturnUI(ViewportLayoutStack* owner, Profile* player, const ReturnUIParams* params); // 0x823B8D80
 void IngameView_ShowIntroMovie(Profile* player, int32_t kind);                            // 0x82558458
 void IngameView_ShowBanjoHealthIndicator(Profile* player);                                // 0x82552168
 void IngameView_ShowMap(Profile* player); // 0x8255A490, when the active level has a map texture
 void IngameView_ShowVehicleDials(Profile* player);                                        // 0x8255BB78
 void IngameView_HideVehicleDials(Profile* player);                                        // 0x8255BC10
 void IngameView_SetCrossHairVisible(Profile* player, int32_t show, int32_t ammo);         // 0x8255BC98
-UIScene* UsesStr_Container_ChallengeScoreTime(IngameView* view, Profile* player,
+UIScene* IngameView_ShowChallengeScoreTime(IngameView* view, Profile* player,
                                               const ChalScoreTimeParams* params); // 0x825B2858
 void IngameView_ShowScoreTimeAward(Profile* player, uint32_t showsTime, uint32_t showsScore, uint32_t showsRanking, uint32_t scoreIsPosition,
                                    uint32_t showsHealth, const int32_t* scoreIcon, uint32_t rankMode, uint32_t score, float time,
                                    uint32_t unk20, const uint32_t* barValues, uint32_t unk28,
                                    uint32_t online); // 0x82553C78
-int32_t UsesStr_skip(Profile* player); // 0x8255B940, shows the skip prompt
-int32_t Class82150178_util_8255B868(Profile* player, const char* label); // 0x8255B868, shows the label's prompt
-UIScene* WorldHook4_util_8225E4E8(App_50* owner, Profile* player);                        // 0x8225E4E8
-void Common_util_823B9450(App_50* owner, Profile* player, int32_t destroy);              // 0x823B9450
-UIScene* WorldHook4_util_82260128(App_50* owner, Profile* player, bool first);           // 0x82260128
-void IngameView_HideDialog(App_50* owner, Profile* player, bool first);                  // 0x823B8E28
+int32_t IngameView_ShowSkipPrompt(Profile* player); // 0x8255B940, shows the skip prompt
+int32_t IngameView_ShowBackPrompt(Profile* player, const char* label); // 0x8255B868, shows the label's prompt
+UIScene* IngameView_GetChallengeScoreTimeScene(ViewportLayoutStack* owner, Profile* player);                        // 0x8225E4E8
+void IngameView_HideReturnUI(ViewportLayoutStack* owner, Profile* player, int32_t destroy);              // 0x823B9450
+UIScene* IngameView_GetDialogScene(ViewportLayoutStack* owner, Profile* player, bool first);           // 0x82260128
+void IngameView_HideDialog(ViewportLayoutStack* owner, Profile* player, bool first);                  // 0x823B8E28
 // The joinsSceneStack arguments end up in the scene's DialogSceneParams.
-void IngameView_ShowDialog(App_50* owner, Profile* player, bool first, uint32_t joinsSceneStack, uint32_t showsContinue,
+void IngameView_ShowDialog(ViewportLayoutStack* owner, Profile* player, bool first, uint32_t joinsSceneStack, uint32_t showsContinue,
                            uint32_t growsToText); // 0x823B8830
 struct DialogSpeechBox;
-void WorldHook2_util_82554AA0(DialogSpeechBox* box, Profile* player);                      // 0x82554AA0, hides it
-void WorldHook4_util_82554EB0(DialogSpeechBox* box, Profile* player, int32_t growsToText); // 0x82554EB0
+void DialogSpeechBox_Hide(DialogSpeechBox* box, Profile* player);                      // 0x82554AA0, hides it
+void DialogSpeechBox_SetGrowsToText(DialogSpeechBox* box, Profile* player, int32_t growsToText); // 0x82554EB0
 // The box's scene for the side: its own one, or the player's dialog scene.
 DialogScene* DialogSpeechBox_Scene(const DialogSpeechBox* box, Profile* player, bool first);
-void WorldHook4_helper_82554B28(DialogSpeechBox* box, Profile* player, bool first); // 0x82554B28, opens it
-void WorldHook4_helper_82554C00(DialogSpeechBox* box, Profile* player, bool first); // 0x82554C00, shows its text
-void WorldHook4_shared_82554DC0(DialogSpeechBox* box, Profile* player, bool first); // 0x82554DC0, clears its text
-void WorldHook4_shared_82554CF0(DialogSpeechBox* box, Profile* player, bool first); // 0x82554CF0, closes it
+void DialogSpeechBox_OpenBox(DialogSpeechBox* box, Profile* player, bool first); // 0x82554B28, opens it
+void DialogSpeechBox_ShowText(DialogSpeechBox* box, Profile* player, bool first); // 0x82554C00, shows its text
+void DialogSpeechBox_HideText(DialogSpeechBox* box, Profile* player, bool first); // 0x82554DC0, clears its text
+void DialogSpeechBox_CloseBox(DialogSpeechBox* box, Profile* player, bool first); // 0x82554CF0, closes it
 bool DialogDisplay_PlayTimeline(DialogScene* scene, int32_t start, int32_t end);          // 0x825B3930
 // While growsToText is set it only measures the text into targetGrowth and returns false.
 bool DialogDisplay_ShowSpeechText(DialogScene* scene, const char16_t* text);             // 0x825B36D8
-void WorldHook4_util_helper_825B3880(DialogScene* scene, int32_t shown, bool done);       // 0x825B3880
-void Common_util_823B1100(DialogSceneView_A0* target);                                   // 0x823B1100, clears it
-void WorldHook4_util_823B5200(DialogSceneView* view, struct ModelInstance* model, const float* offset,
+void DialogDisplay_SetRevealedLength(DialogScene* scene, int32_t shown, bool done);       // 0x825B3880
+void XuiClassDynamicTexture_Clear(XuiClassDynamicTexture* target);                                   // 0x823B1100, clears it
+void DialogSceneView_SetModel(DialogSceneView* view, struct ModelInstance* model, const float* offset,
                               const Vec4* unused, const Vec4* center, float radius); // 0x823B5200
-// A view of the model for the dynamic texture, drawn through Common_util_callback_823B5600; null model draws nothing.
-DialogSceneView* Common_util_823B5160(DialogSceneView_A0* target, struct ModelInstance* model, const float* offset,
+// A view of the model for the dynamic texture, drawn through DialogSceneView_DrawModel; null model draws nothing.
+DialogSceneView* DialogSceneView_Create(XuiClassDynamicTexture* target, struct ModelInstance* model, const float* offset,
                                       float radius, const Vec4* unused, const Vec4* center); // 0x823B5160
-void Common_util_callback_823B5600(void* unk, void* data); // 0x823B5600
-void UsesStr_DIALOGSIDEONCAMLOCATOR_helper(DialogSceneView* view, Vec4 position, Vec4 origin,
+void DialogSceneView_DrawModel(void* unk, void* data); // 0x823B5600
+void DialogSceneView_LookFrom(DialogSceneView* view, Vec4 position, Vec4 origin,
                                            Vec4 up); // 0x823B5340
-void WorldHook4_util_823B5530(DialogSceneView* view, float nearZ, float farZ, float fovX,
+void DialogSceneView_SetProjection(DialogSceneView* view, float nearZ, float farZ, float fovX,
                               float fovY); // 0x823B5530
-void WorldHook4_shared_82554FA8(DialogSpeechBox* box, Profile* player, bool first, int32_t focus); // 0x82554FA8
-UIScene* IngameView_GetCountdownScene(App_50* owner, Profile* player);                   // 0x823B9580
-void IngameView_HideCountdown(App_50* owner, Profile* player, int32_t destroy);          // 0x823B90A0
-void IngameView_ShowCountdown(App_50* owner, Profile* player, const ChallengeCountdownParams* params); // 0x823B8AC8
-void Group825B2A58(IngameView* view, bool raise);                                       // 0x825B2A58
-UIScene* IngameView_GetNotesDisplayScene(App_50* owner, Profile* player);               // 0x823BA3F0
-UIScene* IngameView_GetFinishPositionsScene(App_50* owner, Profile* player);            // 0x823BA4A0
+void DialogSpeechBox_SetFocus(DialogSpeechBox* box, Profile* player, bool first, int32_t focus); // 0x82554FA8
+UIScene* IngameView_GetCountdownScene(ViewportLayoutStack* owner, Profile* player);                   // 0x823B9580
+void IngameView_HideCountdown(ViewportLayoutStack* owner, Profile* player, int32_t destroy);          // 0x823B90A0
+void IngameView_ShowCountdown(ViewportLayoutStack* owner, Profile* player, const ChallengeCountdownParams* params); // 0x823B8AC8
+void IngameView_HoldCrossHairHidden(IngameView* view, bool raise);                                       // 0x825B2A58
+UIScene* IngameView_GetNotesDisplayScene(ViewportLayoutStack* owner, Profile* player);               // 0x823BA3F0
+UIScene* IngameView_GetFinishPositionsScene(ViewportLayoutStack* owner, Profile* player);            // 0x823BA4A0
 // What IngameView_ShowFinishPositions hands the scene, 8 bytes on the Xbox.
 struct FinishPositionsParams
 {
@@ -409,33 +409,33 @@ void IngameView_HideScoreTimeAward(Profile* player);                            
 void IngameView_ShowNotesDisplay(Profile* player, int32_t itemIcon, int32_t worldIcon, int32_t tokenIcon, int32_t cycleStep,
                                  int32_t cycleLength, int32_t total, int32_t before, int32_t after, float startDelay,
                                  float stayTime, float stepInterval, int32_t closesItself); // 0x82554828
-UIScene* IngameView_GetMsgBoxScene(App_50* owner, Profile* player);                       // 0x823B9BB0
-void IngameView_ShowMsgBox(App_50* owner, Profile* player);                               // 0x823B8B98
-UIScene* IngameView_GetFullButtonMenu2Scene(App_50* owner, Profile* player);              // 0x823B9B00
+UIScene* IngameView_GetMsgBoxScene(ViewportLayoutStack* owner, Profile* player);                       // 0x823B9BB0
+void IngameView_ShowMsgBox(ViewportLayoutStack* owner, Profile* player);                               // 0x823B8B98
+UIScene* IngameView_GetFullButtonMenu2Scene(ViewportLayoutStack* owner, Profile* player);              // 0x823B9B00
 void IngameView_ShowFullButtonMenu2(Profile* player, int32_t menus);                      // 0x82552F00
 void IngameView_HideFullButtonMenu2(Profile* player, int32_t destroy);                    // 0x82552FE8
 void FullButtonMenu2_ClearAllTexts(Profile* player);                                      // 0x825530B8
-void Class8215BD30_util_82553288(Profile* player, const char* label);                     // 0x82553288
-void Class8215BD30_util_825532F8(Profile* player, const char* label);                     // 0x825532F8
+void FullButtonMenu2_SetALabel(Profile* player, const char* label);                     // 0x82553288
+void FullButtonMenu2_SetBLabel(Profile* player, const char* label);                     // 0x825532F8
 void IngameView_ShowMsgBoxText(Profile* player, const char16_t* text, MessageBoxTextSource source); // 0x8255A948
 // Shows the player a message box with the text and one button labelled from the label.
-void Common_util_8255A9D8(Profile* player, const char16_t* text, const char* label, MessageBoxCallback onFirst,
+void IngameView_ShowMsgBoxOneButton(Profile* player, const char16_t* text, const char* label, MessageBoxCallback onFirst,
                           void* firstData, int32_t onB, MessageBoxNotify notify, void* notifyData); // 0x8255A9D8
 void IngameView_ShowMsgBoxTwoButtons(Profile* player, const char16_t* text, const char* first,
                                      MessageBoxCallback onFirst, void* firstData, const char* second,
                                      MessageBoxCallback onSecond, void* secondData); // 0x8255AAE0
-void Class8215E940_util(Profile* player, int32_t destroy);                                // 0x8255AD38
+void IngameView_HideMsgBox(Profile* player, int32_t destroy);                                // 0x8255AD38
 void IngameView_HideButtonMenu(Profile* player, int32_t menus, int32_t destroy);          // 0x82552370
 uint32_t ButtonMenu_FlagToIndex(int32_t menus);                                          // 0x825B2C00
 void IngameView_ShowButtonMenu(Profile* player, int32_t menus);                          // 0x82552200
-void Common_util_82552510(Profile* player, const char* label);                           // 0x82552510
-void Common_util_82552580(Profile* player, const char* label);                           // 0x82552580
-void SharedVf1_util_825526D0(Profile* player);                                           // 0x825526D0
-void Common_util_825525F0(Profile* player, const char* label);                           // 0x825525F0
-void Class8215D560_util(Profile* player, const char* label);                             // 0x82552660
-void entityMindPlayer_util_82552728(Profile* player, const char* label);                 // 0x82552728
-void GaragePartsDisplay_util_82552788(Profile* player, const char* label);               // 0x82552788
-void Class82159A48_util_825527F8(Profile* player, const char* a, const char* b, const char* x, const char* y,
+void FullButtonMenu_SetALabel(Profile* player, const char* label);                           // 0x82552510
+void FullButtonMenu_SetBLabel(Profile* player, const char* label);                           // 0x82552580
+void FullButtonMenu_SetRightBumperToInfo(Profile* player);                                           // 0x825526D0
+void FullButtonMenu_SetXLabel(Profile* player, const char* label);                           // 0x825525F0
+void FullButtonMenu_SetYLabel(Profile* player, const char* label);                             // 0x82552660
+void FullButtonMenu_SetLeftBumperLabel(Profile* player, const char* label);                 // 0x82552728
+void FullButtonMenu_SetBackLabel(Profile* player, const char* label);               // 0x82552788
+void FullButtonMenu_SetAllLabels(Profile* player, const char* a, const char* b, const char* x, const char* y,
                                  const char* rightTrigger, const char* leftTrigger, const char* rightBumper, const char* leftBumper,
                                  const char* dPad, const char* back); // 0x825527F8
 void FullButtonMenu_ClearAllTexts(Profile* player);                                      // 0x82552EB0
@@ -444,18 +444,18 @@ void FrontendLoadVehicleDisplay_Close(Profile* player, int32_t destroy);        
 // The face button menu's asset buttons, 0x1000, 0x2000 and 0x4000; the frame picks the texture's header.
 struct Entity;
 struct FaceButtonMenu;
-void UsesStr_XuiClass_FaceButtonMenu_c_helper(void** asset, const AssetId* id, int32_t frame,
+void FaceButtonMenu_ReplaceTexture(void** asset, const AssetId* id, int32_t frame,
                                               void** brush); // 0x823B1450, a null or zero id clears it
-void UsesStr_XuiClass_FaceButtonMenu_c_825B4418(FaceButtonMenu* menu, uint32_t button, const AssetId* id,
+void FaceButtonMenu_SetButtonAsset(FaceButtonMenu* menu, uint32_t button, const AssetId* id,
                                                 int32_t frame); // 0x825B4418
-void ComponentSelection_util_825529E0(Profile* player, uint32_t button, const AssetId* id,
+void IngameView_SetFaceButtonAsset(Profile* player, uint32_t button, const AssetId* id,
                                       int32_t frame); // 0x825529E0
 // Shows or dims the button's part of the player's face button menu.
-void UsesStr_XuiClass_FaceButtonMenu_c(Profile* player, uint32_t button, int32_t state); // 0x82552A30
-void entityStateDriveVehicle_util_helper_82552AE8(Entity* vehicle, Profile* player, uint32_t button); // 0x82552AE8
-void entityStateDriveVehicle_util_helper_82552B68(Entity* vehicle, Entity* driver); // 0x82552B68
+void IngameView_SetFaceButtonOverlay(Profile* player, uint32_t button, int32_t state); // 0x82552A30
+void IngameView_SetFaceButtonFromVehicle(Entity* vehicle, Profile* player, uint32_t button); // 0x82552AE8
+void IngameView_SetAllFaceButtonsFromVehicle(Entity* vehicle, Entity* driver); // 0x82552B68
 // Shows the driver's face button menu with the vehicle's asset buttons, or hides it.
-void entityStateDriveVehicle_util_82552D70(Entity* driver); // 0x82552D70
+void IngameView_UpdateFaceButtonMenu(Entity* driver); // 0x82552D70
 
 struct Array;
 struct ComponentInfoEntry;
@@ -546,36 +546,36 @@ struct IngameLoadVehicleDisplay : UIScene
     uint8_t isLeaving = 0;        // 0x17F, set once it transitions out; the face buttons are left alone then
 };
 
-void AudioListener_util_825B29C8(IngameView* view, bool raise);                         // 0x825B29C8
-void Group825B2AE8(IngameView* view, bool raise);                                       // 0x825B2AE8
-void IngameView_ShowComponentInfo(App_50* owner, Profile* player, const ComponentInfoParams* params); // 0x823B8C38
+void IngameView_HoldGarageHidden(IngameView* view, bool raise);                         // 0x825B29C8
+void IngameView_HoldFullViewportHidden(IngameView* view, bool raise);                                       // 0x825B2AE8
+void IngameView_ShowComponentInfo(ViewportLayoutStack* owner, Profile* player, const ComponentInfoParams* params); // 0x823B8C38
 struct ComponentInfoSetting;
 void IngameView_ShowComponentInfoForBlock(Profile* player, ComponentInfoCallback callback, void* data,
                                           const AssetId* block, int32_t listSettings, int32_t count,
                                           int32_t setting, const ComponentInfoSetting* settings,
                                           int32_t settingCount, ComponentColourCallback colour,
                                           ComponentFrameCallback frame); // 0x825545B8
-void IngameView_HideComponentInfo(App_50* owner, Profile* player); // 0x823B9308
+void IngameView_HideComponentInfo(ViewportLayoutStack* owner, Profile* player); // 0x823B9308
 
 // What IngameView_ShowMPTimer hands the multiplayer timer scene, 16 bytes on the Xbox.
 struct MPTimerParams // 0x82553AC0
 {
     float time;        // 0x00, the time
     const char* label; // 0x04, the label
-    void (*onTimeUp)(Profile* player, void* data); // 0x08, UsesStr_Container_MPTimer_callback
+    void (*onTimeUp)(Profile* player, void* data); // 0x08, ChallengeStartDisplay_c_OnTimeUp
     void* callbackData;         // 0x0C, its data
 };
 void IngameView_ShowMPTimer(Profile* player, float time, const char* label, void* data); // 0x82553AC0
 void IngameView_CloseMPTimer(Profile* player);
-UIScene* IngameView_GetLoadVehicleScene(App_50* owner, Profile* player);                // 0x823B96E0
-UIScene* IngameView_GetComponentInfoScene(App_50* owner, Profile* player);              // 0x823B9F20
-UIScene* IngameView_GetFullViewportScene(App_50* owner, Profile* player);               // 0x823BA130
+UIScene* IngameView_GetLoadVehicleScene(ViewportLayoutStack* owner, Profile* player);                // 0x823B96E0
+UIScene* IngameView_GetComponentInfoScene(ViewportLayoutStack* owner, Profile* player);              // 0x823B9F20
+UIScene* IngameView_GetFullViewportScene(ViewportLayoutStack* owner, Profile* player);               // 0x823BA130
 // 0x823B8970
-void IngameView_ShowFullViewport(App_50* owner, const void* sceneData, int32_t sceneIndex, Profile* player);
-void IngameView_HideFullViewport(App_50* owner, Profile* player);                                  // 0x823B8F38
-int32_t ScriptCommand_FrontendB_helper_825559A0(uint32_t index);                   // 0x825559A0
-void ScriptCommand_FrontendB_helper(Profile* player, uint32_t index, const void* sceneData); // 0x82555850
-UIScene* entityStrategyJogger_util(int32_t sceneIndex);                            // 0x82555940
+void IngameView_ShowFullViewport(ViewportLayoutStack* owner, const void* sceneData, int32_t sceneIndex, Profile* player);
+void IngameView_HideFullViewport(ViewportLayoutStack* owner, Profile* player);                                  // 0x823B8F38
+int32_t IngameView_GetFullViewportSceneIndex(uint32_t index);                   // 0x825559A0
+void IngameView_ShowFullViewportByIndex(Profile* player, uint32_t index, const void* sceneData); // 0x82555850
+UIScene* IngameView_FindFullViewportScene(int32_t sceneIndex);                            // 0x82555940
 
 class BlueprintPreview;
 struct ChallengeGameRecord;
@@ -588,7 +588,7 @@ struct ChallengeStartDisplay : UIScene
     int32_t OnInit(const void* data) override;                       // 0x825AC490
     void vf5() override;                                              // 0x825AC718
     void vf6(float frameTime) override;                               // 0x825AC780
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override;  // ChallengeStartDisplay_c_OnNotify7
+    int32_t vf13(void* source, int32_t unk, uint8_t user) override;  // ChallengeStartDisplay_c_OnPressing
     void* vf16(void* target, void* from) override;                   // ChallengeStartDisplay_c_FilterNavigation
 
     uint8_t unkB1[0xF];
@@ -609,20 +609,20 @@ struct ChallengeStartDisplay : UIScene
     void* replayButton = nullptr;             // 0xF8, "replayButton"
     void* iconBackground = nullptr;           // 0xFC, "iconBG", hidden online
     void* notesIcon = nullptr;                // 0x100, "NotesIcon", lit once the player has the record's normal flag
-    void* jiggyIcon = nullptr;                // 0x104, "JiggyIcon", likewise for the Common_util_823E93A0 flag
-    void* trophyIcon = nullptr;               // 0x108, "TTIcon", likewise for the Common_util_823E9420 flag
+    void* jiggyIcon = nullptr;                // 0x104, "JiggyIcon", likewise for the WorldChallenges_FindJiggyFlag flag
+    void* trophyIcon = nullptr;               // 0x108, "TTIcon", likewise for the WorldChallenges_FindTrophyFlag flag
     void* ratingNotesIcon = nullptr;          // 0x10C, "RatingNotesIcon"
     void* ratingJiggyIcon = nullptr;          // 0x110, "RatingJiggyIcon"
     void* ratingTrophyIcon = nullptr;         // 0x114, "RatingTTIcon"
     BlueprintPreview* preview; // 0x118, the vehicle preview
     AssetId vehicle;           // 0x11C, the vehicle
     AssetId challenge;         // 0x120, the challenge
-    int32_t previewCoverCount; // 0x124, raised by UsesStr_replay while something covers the preview
+    int32_t previewCoverCount; // 0x124, raised by ChallengeStartDisplay_c_SetPreviewCovered while something covers the preview
     int32_t goesToGarage;      // 0x128, set once the create vehicle button heads for the garage
     int32_t isHidden = 0; // 0x12C, set once IngameView_HideChallengeStart hides it
     int32_t step;              // 0x130, the step ChallengeStartDisplay_c_SetStep set
-    int32_t objectivesDialog;  // 0x134, the objectives dialog Class82159A48_util_825ADFC8 queued
-    int32_t vehicleDialog;     // 0x138, the dialog Class82159A48_util_helper queued
+    int32_t objectivesDialog;  // 0x134, the objectives dialog ChallengeStartDisplay_c_ShowObjectives queued
+    int32_t vehicleDialog;     // 0x138, the dialog ChallengeStartDisplay_c_QueueIntroDialog queued
     int32_t startDialog;       // 0x13C, -1 for none; it, objectivesDialog or vehicleDialog keeps instructionDialog off
     int32_t instructionDialog; // 0x140, the instruction dialog ChallengeStartDisplay_c_FilterNavigation queued
     const ChallengeGameRecord* records; // 0x144, the challenge's game records
@@ -636,49 +636,49 @@ struct ChallengeStartDisplay : UIScene
     int32_t albumEntry = 0;       // 0x15C, the album entry being looked at
     int32_t higherIsBetter;       // 0x160, the type 1 record's rankMode: 1 when a higher value is better
     AssetId gameAsset;            // 0x164, the level's gameId, the game's asset
-    ReplayAlbum_FB8B8_04 replayInfo; // 0x168, what the album last told about an entry
+    ReplayAlbumEntryInfo replayInfo; // 0x168, what the album last told about an entry
     float inputDelay; // 0x17C
 };
-UIScene* IngameView_GetChallengeStartScene(App_50* owner, Profile* player); // 0x823B9790
+UIScene* IngameView_GetChallengeStartScene(ViewportLayoutStack* owner, Profile* player); // 0x823B9790
 void IngameView_ShowChallengeStart(Profile* player, const uint32_t* challenge, const uint32_t* vehicle,
                                    bool queuesDialog); // 0x82553448
 // 0x82553560
 void IngameView_HideChallengeStart(Profile* player, int32_t queuesDialog, int32_t respawn, int32_t endRound);
 void IngameView_ShowLoadVehicle(Profile* player, LoadVehicleCallback callback, void* callbackData, uint32_t mode,
                                 const uint32_t* firstVehicle, int32_t saveSize); // 0x82559D48
-UIScene* IngameView_GetGarageScene(App_50* owner, Profile* player);                  // 0x823B94D0
-UIScene* IngameView_GetCrossHairScene(App_50* owner, Profile* player);               // 0x823B9630
-UIScene* Vehicle_util_82256990(App_50* owner, Profile* player);                      // 0x82256990
-UIScene* Common_util_821C7E68(App_50* owner, Profile* player);                       // 0x821C7E68
-UIScene* AudioListener_Update_helper(App_50* owner, Profile* player);                // 0x823B9840
-UIScene* IngameView_GetListMsgBoxScene(App_50* owner, Profile* player);              // 0x823B9C60
-UIScene* IngameView_GetGarageModeDisplayScene(App_50* owner, Profile* player);       // 0x823B9E70
-UIScene* AudioListener_Update_helper_823B9FD0(App_50* owner, Profile* player);       // 0x823B9FD0
-UIScene* IngameView_GetBanjoHealthIndicatorScene(App_50* owner, Profile* player);    // 0x823BA080
-UIScene* IngameView_GetInfoPointScene(App_50* owner, Profile* player);               // 0x823BA1E0
-UIScene* IngameView_GetMPTimerScene(App_50* owner, Profile* player);                 // 0x823BA340
-UIScene* IngameView_GetPreviewerScene(App_50* owner, Profile* player);               // 0x823BA550
-UIScene* IngameView_GetEditorDisplayScene(App_50* owner, Profile* player);           // 0x823B9DC0
-// Opens and closes the player's vehicle editor display, as UsesStr_Container_EditorDisplay does inline.
+UIScene* IngameView_GetGarageScene(ViewportLayoutStack* owner, Profile* player);                  // 0x823B94D0
+UIScene* IngameView_GetCrossHairScene(ViewportLayoutStack* owner, Profile* player);               // 0x823B9630
+UIScene* IngameView_GetVehicleDialsScene(ViewportLayoutStack* owner, Profile* player);                      // 0x82256990
+UIScene* IngameView_GetRewindDialScene(ViewportLayoutStack* owner, Profile* player);                       // 0x821C7E68
+UIScene* IngameView_GetTimedScene(ViewportLayoutStack* owner, Profile* player);                // 0x823B9840
+UIScene* IngameView_GetListMsgBoxScene(ViewportLayoutStack* owner, Profile* player);              // 0x823B9C60
+UIScene* IngameView_GetGarageModeDisplayScene(ViewportLayoutStack* owner, Profile* player);       // 0x823B9E70
+UIScene* AudioListener_Update_helper_823B9FD0(ViewportLayoutStack* owner, Profile* player);       // 0x823B9FD0
+UIScene* IngameView_GetBanjoHealthIndicatorScene(ViewportLayoutStack* owner, Profile* player);    // 0x823BA080
+UIScene* IngameView_GetInfoPointScene(ViewportLayoutStack* owner, Profile* player);               // 0x823BA1E0
+UIScene* IngameView_GetMPTimerScene(ViewportLayoutStack* owner, Profile* player);                 // 0x823BA340
+UIScene* IngameView_GetPreviewerScene(ViewportLayoutStack* owner, Profile* player);               // 0x823BA550
+UIScene* IngameView_GetEditorDisplayScene(ViewportLayoutStack* owner, Profile* player);           // 0x823B9DC0
+// Opens and closes the player's vehicle editor display, as VehicleEditor_SetMode does inline.
 void IngameView_OpenEditorDisplay(Profile* player);
 void IngameView_CloseEditorDisplay(Profile* player);
 
-struct Challenges;
-void IngameView_ShowGarage(Challenges* garage, int32_t sceneIndex, Profile* player); // 0x82555B48
+struct PitStopGarage;
+void IngameView_ShowGarage(PitStopGarage* garage, int32_t sceneIndex, Profile* player); // 0x82555B48
 void IngameView_HideGarage(Profile* player);                                         // 0x82555BF8
 void IngameView_HideGarageModeDisplay(Profile* player);                              // 0x82555A68
-void GaragePartsDisplay_util_82555AF0(Challenges* garage, Profile* player, int32_t mode, int32_t lit,
+void IngameView_SetGarageDisplayMode(PitStopGarage* garage, Profile* player, int32_t mode, int32_t lit,
                                       int32_t icons); // 0x82555AF0, sets the mode display
-void GaragePartsDisplay_util_82555C80(Profile* player, int32_t refresh, int32_t timeline,
+void IngameView_FocusGarage(Profile* player, int32_t refresh, int32_t timeline,
                                       int32_t lower); // 0x82555C80
-void Class8215BD30_util_82555DE8(Profile* player, int32_t page, int32_t raise); // 0x82555DE8
+void IngameView_UnfocusGarage(Profile* player, int32_t page, int32_t raise); // 0x82555DE8
 void IngameView_ShowPreviewer(Profile* player);                                      // 0x82555FC8
 void IngameView_HidePreviewer(Profile* player);                                      // 0x82556060
 void IngameView_PreviewerSetBlockSize(Profile* player, const AssetId* block, int32_t show); // 0x825560E8
-void GaragePartsDisplay_util_82556148(Profile* player, int32_t show, uint32_t colour,
+void IngameView_PreviewerSetPaintColour(Profile* player, int32_t show, uint32_t colour,
                                       const char16_t* text); // 0x82556148
-void GaragePartsDisplay_util_825562A8(Profile* player, int32_t show); // 0x825562A8
-void Class82157E70_util(App_50* owner, Profile* player, int32_t destroy);             // 0x823B9168
+void IngameView_PreviewerShowPartSize(Profile* player, int32_t show); // 0x825562A8
+void IngameView_HideListMsgBox(ViewportLayoutStack* owner, Profile* player, int32_t destroy);             // 0x823B9168
 
 // The list message box's answer: the button pressed (0 the first), the item picked or -1, and the player.
 using ListMsgBoxCallback = int32_t (*)(void* context, int32_t button, int32_t index, Profile* player);
@@ -703,10 +703,10 @@ struct ListMsgBoxParams
 void IngameView_ShowListMsgBox(Profile* player, const char16_t* text, const char* a, const char* b, const char* x,
                                const char* y, ListMsgBoxCallback callback, void* context, int32_t count,
                                ListMsgBoxItemText itemText); // 0x82558568
-// Hides every button menu; then destroys the player's list message box, or has AudioListener_Update close it.
-void Class8215D560_util_helper(Profile* player, int32_t destroy); // 0x825587D8
+// Hides every button menu; then destroys the player's list message box, or has ViewportLayoutStack_Update close it.
+void IngameView_CloseListMsgBox(Profile* player, int32_t destroy); // 0x825587D8
 // The start menu's "cancel the game you have?" box, as scene 82 on its own; its scene id.
-uint32_t Storage_ShowNoSaveDeviceMsgBox(Profile* player, const char16_t* text, void* menu); // 0x82558898
-void AudioListener_Update(App_50* owner, float frameTime);                            // 0x8225DBB8
-void IngameView_HideLoadVehicle(App_50* owner, Profile* player); // 0x823B9200
+uint32_t StartMenu_AskOverwriteGame(Profile* player, const char16_t* text, void* menu); // 0x82558898
+void ViewportLayoutStack_Update(ViewportLayoutStack* owner, float frameTime);                            // 0x8225DBB8
+void IngameView_HideLoadVehicle(ViewportLayoutStack* owner, Profile* player); // 0x823B9200
 void IngameView_CloseLoadVehicle(Profile* player);               // 0x82559EA8

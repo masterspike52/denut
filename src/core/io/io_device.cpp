@@ -39,8 +39,8 @@ uint32_t AlignToSector(const DvdDevice* device, uint32_t size)
 // Records the open's error in the result and returns it, as each failing open does.
 uint32_t FailTransfer(IoTransfer* transfer)
 {
-    transfer->result->status.store(j_GetLastError(), std::memory_order_release);
-    return j_GetLastError();
+    transfer->result->status.store(XGetLastError(), std::memory_order_release);
+    return XGetLastError();
 }
 
 // 0x826CFFC0. Sends the text to an attached debugger.
@@ -76,7 +76,7 @@ DvdDevice::DvdDevice(const char* root_, uint32_t unk0C_) : root(root_), unk0C(un
 uint32_t DvdDevice::GetSize(IoFile* file, uint32_t* size)
 {
     *size = GetFileSize(file->handle, nullptr);
-    return *size == kFailed ? j_GetLastError() : 0;
+    return *size == kFailed ? XGetLastError() : 0;
 }
 
 // 0x826CF910
@@ -148,7 +148,7 @@ uint32_t DvdDevice::Read(IoTransfer* transfer)
 
     uint32_t bytesRead;
     if (!ReadFile(file->handle, transfer->buffer, size, &bytesRead, op))
-        return j_GetLastError();
+        return XGetLastError();
     if (bytesRead)
     {
         AsyncIo_IoLog("Synchronous Read!");
@@ -156,10 +156,10 @@ uint32_t DvdDevice::Read(IoTransfer* transfer)
     }
 
     AsyncIo_IoLog("Failed to read data, EOF\n");
-    transfer->result->status.store(j_GetLastError(), std::memory_order_release);
+    transfer->result->status.store(XGetLastError(), std::memory_order_release);
     const uint32_t status = transfer->result->status;
     if (status && status != kIoPending && status != kIoIncomplete)
-        return j_GetLastError();
+        return XGetLastError();
     AsyncIo_IoLog("Reading zero byte file?\n");
     return 0;
 }
@@ -170,7 +170,7 @@ uint32_t DvdDevice::GetReadResult(IoTransfer* transfer)
     uint32_t transferred;
     if (GetOverlappedResult(transfer->file->handle, TransferOp(transfer), &transferred, 0))
         return 0;
-    return j_GetLastError() == kErrorHandleEof ? 0 : j_GetLastError();
+    return XGetLastError() == kErrorHandleEof ? 0 : XGetLastError();
 }
 
 // 0x826CFCE8. The size check looks at the high word of the file's size, so it grows any file below 4 GB.
@@ -187,9 +187,9 @@ uint32_t DvdDevice::Write(IoTransfer* transfer)
     if (sizeHigh < end)
     {
         if (SetFilePointer(file->handle, static_cast<int32_t>(end), nullptr, kFileBegin) == kFailed)
-            return j_GetLastError();
+            return XGetLastError();
         if (!SetEndOfFile(file->handle))
-            return j_GetLastError();
+            return XGetLastError();
     }
 
     op->event = CreateEventW(nullptr, 1, 0, nullptr);
@@ -197,12 +197,12 @@ uint32_t DvdDevice::Write(IoTransfer* transfer)
     op->status = 0;
     op->bytesTransferred = 0;
     if (SetFilePointer(file->handle, static_cast<int32_t>(op->offset), nullptr, kFileBegin) == kFailed)
-        return j_GetLastError();
+        return XGetLastError();
 
     uint32_t written;
     const auto* source = static_cast<const uint8_t*>(transfer->buffer) + transfer->offset;
     if (!WriteFile(file->handle, source, size, &written, op))
-        return j_GetLastError();
+        return XGetLastError();
     AsyncIo_IoLog("Synchronous Write!");
     return 0;
 }
@@ -216,7 +216,7 @@ uint32_t DvdDevice::Poll(IoTransfer* transfer)
     uint32_t transferred;
     if (GetOverlappedResult(transfer->file->handle, op, &transferred, 0))
         return 0;
-    return j_GetLastError();
+    return XGetLastError();
 }
 
 // 0x826CFE80
@@ -224,7 +224,7 @@ uint32_t DvdDevice::Delete(IoTransfer* transfer)
 {
     char path[264];
     std::sprintf(path, "%s%s", root, transfer->file->path);
-    return DeleteFileA(path) ? 0 : j_GetLastError();
+    return DeleteFileA(path) ? 0 : XGetLastError();
 }
 
 // 0x826B9BC8

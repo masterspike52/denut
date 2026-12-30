@@ -44,7 +44,7 @@ XuiClassList* ListFromHandle(void* object, void*& listClass, void*& baseClass, c
 }
 
 // The challenge's first type 1 record, which names it; the records end at a type 0 one.
-const ChallengeGameRecord* FindType1(const ChallengeGameRecord* record)
+const ChallengeGameRecord* FindChallengeRecord(const ChallengeGameRecord* record)
 {
     for (; record; record = reinterpret_cast<const ChallengeGameRecord*>(
                        reinterpret_cast<const uint8_t*>(record) + record->size))
@@ -126,20 +126,20 @@ int32_t ChallengeSelect::OnInit(const void*)
         list->autobeginList = Asset_Get(&id, 0);
         list->itemCount = static_cast<int32_t>(Asset_GetSize(list->autobeginList) / sizeof(ChallengeAutobeginEntry));
     }
-    Common_util_823B2130(list, list->itemCount);
+    XuiClassList_InsertItemsAtTop(list, list->itemCount);
 
     char16_t caption[kCaptionSize] = {};
     char key[kKeySize];
-    String_Printf(key, kKeySize, "%s_%ls", kTitleSection, Common_util_82A257D0(titleText));
+    String_Printf(key, kKeySize, "%s_%ls", kTitleSection, XuiTextElement_GetText(titleText));
     LocTextReader_Get(&locText, key, caption, kCaptionSize, 1);
-    Common_util_82A25780(titleText, caption);
+    XuiTextElement_SetText(titleText, caption);
     return 1;
 }
 
 // 0x8255E8E0. Pauses the worlds while it's up.
 void ChallengeSelect::OnTransitionIn()
 {
-    Common_util_823AE8A0();
+    UI_AddPauseHold();
     UIScene::OnTransitionIn();
 }
 
@@ -147,7 +147,7 @@ void ChallengeSelect::OnTransitionIn()
 void ChallengeSelect::vf9()
 {
     if (g_uiPauseHolds > 0 && --g_uiPauseHolds == 0)
-        Common_util_8228A1A0();
+        Worlds_Resume();
 }
 
 // 0x8255E938. Back goes back; the list starts its challenge, from the first player's avatar when its scene is
@@ -157,13 +157,13 @@ int32_t ChallengeSelect::vf13(void* source, int32_t, uint8_t)
     if (source == backButton)
     {
         Audio_PlayCueFromTable(g_frontendSounds, kBackSound);
-        ChallengeSelect_util(this);
+        UIScene_GoBack(this);
         return 0;
     }
     if (source != challengeList)
         return 0;
 
-    const int32_t index = XuiSend_XM_2007(challengeList);
+    const int32_t index = XuiList_GetCurrentItem(challengeList);
     AssetId id = 0;
     NamedAssets_Find("challenge_autobegin_list", &id);
     if (!id)
@@ -177,7 +177,7 @@ int32_t ChallengeSelect::vf13(void* source, int32_t, uint8_t)
         const LevelScript* const script = here ? Level_CurrentScript() : nullptr;
         if (!here || (script && script->isReplay))
         {
-            Common_util_82548110(&entry->scene, world, 0, nullptr);
+            Level_LeaveForScene(&entry->scene, world, 0, nullptr);
             std::memcpy(&g_pendingLevelLoad, entry, sizeof(g_pendingLevelLoad));
             g_showsFinishedGame = 0;
         }
@@ -189,8 +189,8 @@ int32_t ChallengeSelect::vf13(void* source, int32_t, uint8_t)
             {
                 std::memcpy(&g_pendingLevelLoad, entry, sizeof(g_pendingLevelLoad));
                 g_showsFinishedGame = 0;
-                Common_util_82543038(avatar);
-                Common_util_823B36D0(this);
+                Entity_ArriveForPendingChallenge(avatar);
+                UIScene_Close(this);
             }
         }
     }
@@ -209,10 +209,10 @@ ChallengeSelect_ListChallenges::~ChallengeSelect_ListChallenges()
     }
 }
 
-// The vtable holds XuiClassList_vf1_wrapper itself here.
+// The vtable holds XuiClassList_HandleMessageAndCount itself here.
 int32_t ChallengeSelect_ListChallenges::HandleMessage(XuiMessage* message)
 {
-    return XuiClassList_vf1_wrapper(this, message);
+    return XuiClassList_HandleMessageAndCount(this, message);
 }
 
 // 0x8255EB30. "World : challenge" from the challenge's type 1 record, or nothing when either is missing.
@@ -222,7 +222,7 @@ int32_t ChallengeSelect_ListChallenges::vf10(int32_t index, GameListItem* item)
     const auto* const entries = static_cast<const ChallengeAutobeginEntry*>(autobeginList);
     const auto* const records = static_cast<const ChallengeGameRecord*>(Asset_Get(&entries[index].challenge, 1));
     // The keys are read from a null record when the challenge has no type 1 one.
-    const ChallengeGameRecord* const record = FindType1(records);
+    const ChallengeGameRecord* const record = FindChallengeRecord(records);
     char16_t world[kNameSize] = {};
     char16_t name[kNameSize] = {};
     GameText_GetChallenge(record->worldNameKey, world, kNameSize, 1);
@@ -266,14 +266,14 @@ void ChallengeSelect_RegisterClasses()
     g_challengeSelectListBaseClass = XuiFindClass(u"XuiList");
 }
 
-// The vtable holds SharedVf1_825660F8 itself here.
+// The vtable holds UIScene_ProcessMessageWithMoveSound itself here.
 int32_t ChallengeSelect::ProcessMessage(XuiMessage* message)
 {
-    return SharedVf1_825660F8(this, message);
+    return UIScene_ProcessMessageWithMoveSound(this, message);
 }
 
 // 0x825660F8
-int32_t SharedVf1_825660F8(UIScene* scene, XuiMessage* message)
+int32_t UIScene_ProcessMessageWithMoveSound(UIScene* scene, XuiMessage* message)
 {
     if (message->id != kMessageNotify ||
         static_cast<const XuiNotifyData*>(message->payload)->kind != kNotifyFocusMoved)

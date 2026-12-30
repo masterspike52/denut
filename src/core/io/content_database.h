@@ -172,7 +172,7 @@ public:
 extern bool g_dlcPackageFound; // set once a marketplace index lists aid_misc_banjoxdlc_dlccontentpackage1
 
 ContentDatabaseEntry* ContentDatabase_CopyEntry(AssetDatabase* database, const uint32_t* id); // 0x82297280
-void Common_util_82298D58(const AssetFileDesc* file, char* out, uint32_t size);           // 0x82298D58
-void ContentDatabase_vf2_helper(ContentDatabase* database, uint32_t flags, uint32_t flags2);   // 0x82296630
-bool UsesStr_index_txt(ContentDatabase* database, uint32_t device, const char* fileName,
+void AssetFileDesc_GetPackageName(const AssetFileDesc* file, char* out, uint32_t size);           // 0x82298D58
+void ContentDatabase_ApplyOtherTitleSaves(ContentDatabase* database, uint32_t flags, uint32_t flags2);   // 0x82296630
+bool ContentDatabase_AddPackage(ContentDatabase* database, uint32_t device, const char* fileName,
                        const wchar_t* displayName); // 0x82296DF0

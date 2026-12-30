@@ -38,7 +38,7 @@ struct MultiPlayerMenu_StartLobby_c : XuiClassList
 {
     MultiPlayerMenu_StartLobby_c();                           // 0x82580DE8
     ~MultiPlayerMenu_StartLobby_c() override;                 // 0x82580F10, the deleting form
-    int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_vf1_wrapper
+    int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_HandleMessageAndCount
     void vf2() override;                                      // 0x825810C8
     int32_t vf10(int32_t index, GameListItem* item) override; // 0x82581130
     int32_t vf12() override;                                  // the shared Get32_50, rowCount
@@ -60,7 +60,7 @@ struct MultiPlayerMenu_StartLobby_c : XuiClassList
     uint32_t unk58 = 0;          // 0x58
     void* statusGroup = nullptr; // 0x5C, the "statusTextGroup", hidden at first
     SpeechBubble* statusBubble = nullptr; // 0x60, its status speech bubble
-    int32_t teamChoiceMode; // 0x64, the mode UsesStr_mpmenus_StartLobbyChoosingTeams set
+    int32_t teamChoiceMode; // 0x64, the mode StartLobby_SetStatusMode set
     AssetId completedIcon;  // 0x68, "challengestatusicon_completed"
     uint8_t isInGame = 0;   // 0x6C, set for a challenge level with a game state of 2 to 10
     uint8_t unk6D[3];
@@ -84,13 +84,13 @@ void StartLobby_PushStatusLine(MultiPlayerMenu_StartLobby_c* lobby, const std::u
 // Skips the line when it's the last one already.
 void StartLobby_PushStatusLineUnique(MultiPlayerMenu_StartLobby_c* lobby, const std::u16string& line); // 0x825833B0
 // Sets the mode and the bubble's text for it; count is the players or seconds still wanted.
-void UsesStr_mpmenus_StartLobbyChoosingTeams(MultiPlayerMenu_StartLobby_c* lobby, int32_t mode,
+void StartLobby_SetStatusMode(MultiPlayerMenu_StartLobby_c* lobby, int32_t mode,
                                              uint32_t count); // 0x825826A8
 // Shows the waiting title while waiting, otherwise clears the mode.
-void UsesStr_mpmenus_ChallengeWaitingForPlayers(MultiPlayerMenu_StartLobby_c* lobby, int32_t waiting); // 0x82582410
+void StartLobby_SetGroupWanted(MultiPlayerMenu_StartLobby_c* lobby, int32_t waiting); // 0x82582410
 extern uint32_t g_lobbyCancelBox; // the lobby's cancel box while it's up, else -1
 // Takes the status group's title and bubble, and the scene above it; the bubble starts empty and hidden.
-void UsesStr_statusTextGroup(MultiPlayerMenu_StartLobby_c* lobby, void* group); // 0x82580F90
+void StartLobby_SetUpGroup(MultiPlayerMenu_StartLobby_c* lobby, void* group); // 0x82580F90
 // Gives the list's first item the focus while no item has it.
 int32_t StartLobby_EnsureListFocus(MultiPlayerMenu_StartLobby_c* lobby); // 0x82583018
 // Shows the row's voice icon, if it's a known player's.
@@ -105,16 +105,16 @@ bool WString_IsEllipsis(const std::u16string& text);                       // 0x
 bool StartLobbyEntryRange_Equal(const StartLobbyEntry* first, const StartLobbyEntry* last,
                                 const StartLobbyEntry* other); // 0x825844E0
 // Each frame: the status group, its bubble and frames, the status text, and a second player's X to change team.
-void MultiPlayerLoading_util_82582870(MultiPlayerMenu_StartLobby_c* lobby, float frameTime); // 0x82582870
+void StartLobby_Update(MultiPlayerMenu_StartLobby_c* lobby, float frameTime); // 0x82582870
 // Moves the status group's state on as its timeline reaches the frame.
-void UsesStr_StartLobbyGroupTransOutDone(MultiPlayerMenu_StartLobby_c* lobby, const char16_t* frame); // 0x825830A0
+void StartLobby_UpdateGroupTransition(MultiPlayerMenu_StartLobby_c* lobby, const char16_t* frame); // 0x825830A0
 void StartLobby_BuildStatusText(MultiPlayerMenu_StartLobby_c* lobby); // 0x82583418, joins the lines into statusText
 // The lobby's keys: 0x5801 asks to cancel, 0x5802 changes team, 0x5803 shows a gamercard and 0x5840 mutes or
 // starts; whether it took the key.
-bool UsesStr_mpmenus_wouldyouliketocancelthisgame(MultiPlayerMenu_StartLobby_c* lobby, int32_t key,
+bool StartLobby_HandleKey(MultiPlayerMenu_StartLobby_c* lobby, int32_t key,
                                                   uint8_t user); // 0x82582C28
 // The cancel box's yes: the game is left or its matchmaking stopped. Its no only forgets the box.
-bool UsesStr_mpmenus_wouldyouliketocancelthisgame_callback(void* data, Profile* owner);          // 0x82582A48
-bool UsesStr_mpmenus_wouldyouliketocancelthisgame_callback_82582C10(void* data, Profile* owner); // 0x82582C10
+bool StartLobby_OnCancelConfirmed(void* data, Profile* owner);          // 0x82582A48
+bool StartLobby_OnCancelBoxClosed(void* data, Profile* owner); // 0x82582C10
 // The host may start: the slave party has players, the game wants it and team picking allows it.
-bool Class82153AD0_vf24_helper(MultiPlayerMenu_StartLobby_c* lobby); // 0x825831A0
+bool StartLobby_CanStart(MultiPlayerMenu_StartLobby_c* lobby); // 0x825831A0

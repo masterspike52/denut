@@ -101,7 +101,7 @@ bool ObjNetObj::vf7()
 }
 
 // 0x82357AB8
-MultiplayerObject_vf8 ObjNetObj::vf8()
+NetObjOwnershipPermission ObjNetObj::vf8()
 {
     return {0, 1};
 }
@@ -117,7 +117,7 @@ void ObjNetObj::vf9(NetMachine*)
 void ObjNetObj::vf10(NetPriorityOrigin*) {}
 
 // 0x82357AA8
-MultiplayerObject_vf11 ObjNetObj::vf11()
+NetObjHandoverPriority ObjNetObj::vf11()
 {
     return {0.0f};
 }

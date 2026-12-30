@@ -35,7 +35,7 @@ MultiplayerObject* NetObjLinkList::Owner()
 }
 
 // 0x824DB5A0. Its own nodes and list stay as they are.
-void VehicleNetObj_util_824DB5A0(NetObjLink* link)
+void NetObjLink_Unlink(NetObjLink* link)
 {
     NetObjLinkList* const list = link->list;
     if (!list)
@@ -47,11 +47,11 @@ void VehicleNetObj_util_824DB5A0(NetObjLink* link)
 }
 
 // 0x824DB620. Unlinks it under its old list's lock, then links it first in the new one under that one's.
-void VehicleNetObj_util_824DB620(NetObjLink* link, NetObjLinkList* list)
+void NetObjLink_SetList(NetObjLink* link, NetObjLinkList* list)
 {
     if (link->list == list)
         return;
-    VehicleNetObj_util_824DB5A0(link);
+    NetObjLink_Unlink(link);
     link->list = list;
     if (!list)
         return;

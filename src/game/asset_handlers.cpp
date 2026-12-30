@@ -142,24 +142,24 @@ void TextureResource_D3DTexture(const TextureAsset* texture, D3DTexture** out)
 }
 
 // 0x821C3A78
-uint32_t Common_util_821C3A78(const TextureAsset* texture)
+uint32_t TextureAsset_GetFrameCount(const TextureAsset* texture)
 {
     return texture->kind == 4 || texture->kind == 5 ? texture->frameCount : 1;
 }
 
 // 0x821BF578
-uint8_t entityStrategyNPC_util_helper(const TextureAsset* texture)
+uint8_t TextureAsset_GetFramesPerSecond(const TextureAsset* texture)
 {
     return texture->kind == 4 ? texture->framesPerSecond : 0;
 }
 
 // 0x821C39E0. A frame count that's 0 as a byte divides by zero.
-uint32_t entityStrategyNPC_util(const TextureAsset* texture, float time)
+uint32_t TextureAsset_GetFrameAt(const TextureAsset* texture, float time)
 {
-    const float rate = static_cast<float>(entityStrategyNPC_util_helper(texture));
+    const float rate = static_cast<float>(TextureAsset_GetFramesPerSecond(texture));
     if (rate == 0.0f)
         return 0;
-    const uint8_t frames = static_cast<uint8_t>(Common_util_821C3A78(texture));
+    const uint8_t frames = static_cast<uint8_t>(TextureAsset_GetFrameCount(texture));
     const uint32_t frame = static_cast<uint32_t>(static_cast<int64_t>(rate * time));
     return frame % frames;
 }
@@ -193,11 +193,11 @@ void TextureResource_Init(void*, const TextureAsset* texture)
                            texture->baseData, texture->mipData, 0, header, &baseSize, nullptr);
         break;
     case 2:
-        TextureResource_util_827E2D78(texture->width, texture->levelCount, 0, texture->format, 1, texture->baseData,
+        XGSetCubeTextureHeader(texture->width, texture->levelCount, 0, texture->format, 1, texture->baseData,
                                       texture->mipData, header, &baseSize, nullptr);
         break;
     case 3:
-        XGSetTextureHeaderInternal_wrapper_827E2E48(texture->width, texture->height, texture->frameCount,
+        XGSetVolumeTextureHeader(texture->width, texture->height, texture->frameCount,
                                                     texture->levelCount, 0, texture->format, 0, texture->baseData,
                                                     texture->mipData, header, &baseSize, nullptr);
         break;
@@ -215,13 +215,13 @@ void TextureResource_Init(void*, const TextureAsset* texture)
         break;
     }
     case 5:
-        XGSetTextureHeaderInternal_wrapper(texture->width, texture->height, texture->frameCount, texture->levelCount,
+        XGSetArrayTextureHeader(texture->width, texture->height, texture->frameCount, texture->levelCount,
                                            0, texture->format, 0, texture->baseData, texture->mipData, 0, header,
                                            &baseSize, nullptr);
         break;
     }
-    if (const int32_t which = TextureResource_Init_helper())
-        TextureResource_Init_helper_82BC64F8(texture, which);
+    if (const int32_t which = TextureResource_GetMipPaintMode())
+        TextureResource_PaintMips(texture, which);
 }
 
 // 0x82BC5468. The size of the texture's record for its kind; 0 for kinds 1 and 6.
@@ -256,7 +256,7 @@ void TextureResource_TakeMipLevels(TextureAsset* texture, const TextureAsset* fr
                            texture->baseData, from->mipData, 0, header, nullptr, nullptr);
         break;
     case 2:
-        TextureResource_util_827E2D78(texture->width, from->levelCount, 0, texture->format, 0, texture->baseData,
+        XGSetCubeTextureHeader(texture->width, from->levelCount, 0, texture->format, 0, texture->baseData,
                                       from->mipData, header, nullptr, nullptr);
         break;
     case 4:
@@ -277,7 +277,7 @@ void TextureResource_TakeMipLevels(TextureAsset* texture, const TextureAsset* fr
         break;
     }
     case 5:
-        XGSetTextureHeaderInternal_wrapper(texture->width, texture->height, texture->frameCount, from->levelCount, 0,
+        XGSetArrayTextureHeader(texture->width, texture->height, texture->frameCount, from->levelCount, 0,
                                            texture->format, 0, texture->baseData, from->mipData, 0, header, nullptr,
                                            nullptr);
         break;
@@ -343,7 +343,7 @@ void ModelVertexData_Init(void* chunk)
         else if (remainder < 0)
             size -= remainder;
         const uint32_t kind = desc->kindWord >> 29;
-        Common_util_827E2BD8(static_cast<uint32_t>(size), 0, 0, desc->baseAddress, &entry.vertexBuffer);
+        XGSetVertexBufferHeader(static_cast<uint32_t>(size), 0, 0, desc->baseAddress, &entry.vertexBuffer);
         entry.unk04 = kind == 6;
     }
 }
@@ -381,7 +381,7 @@ void ModelAsset_OnFinish(IoResult* result, void*)
     auto* chunks = CaffAt<ModelChunks>(AssetData<ModelAsset>(result)->parts);
     if (chunks->chunks[kModelRenderGraphSlot])
         ModelRenderGraph_FinishTextures(chunks->chunks[kModelRenderGraphSlot],
-                                        static_cast<ModelAsset_10_60*>(chunks->renderGraph));
+                                        static_cast<ModelTextureBinding*>(chunks->renderGraph));
 }
 
 // 0x822D7A38. Releases the textures loaded by id, then the chunk index.
@@ -390,7 +390,7 @@ void ModelAsset_OnUnload(void* data, AssetKey*)
     auto* chunks = CaffAt<ModelChunks>(static_cast<ModelAsset*>(data)->parts);
     if (chunks->chunks[kModelRenderGraphSlot])
         ModelAsset_ReleaseTextures(chunks->chunks[kModelRenderGraphSlot],
-                                   static_cast<ModelAsset_10_60*>(chunks->renderGraph));
+                                   static_cast<ModelTextureBinding*>(chunks->renderGraph));
     if (auto* list = static_cast<ModelTextureList*>(chunks->chunks[kModelTextureSlot]))
     {
         for (uint32_t i = 0; i < list->count; ++i)
@@ -416,7 +416,7 @@ void HavokAsset_OnLoad(IoResult* result, void*, LoadAssetRequest*)
     asset->physicsSystem = 0;
     HavokAsset_LoadShapes(asset);
     HavokAsset_LoadMesh(asset);
-    HavokAsset_LoadChunk0(asset);
+    HavokAsset_LoadSingleShape(asset);
     HavokAsset_LoadPackfileChunk(asset);
     HavokAsset_LoadPhysics(asset);
 }
@@ -507,7 +507,7 @@ void LoadConvexShape(HavokAsset* asset, uint32_t packfile, uint32_t size, void**
     hkMemoryStreamReader_ctor(&stream, Caff_Pointer(packfile), size, 2);
     if (StreamLoads(&reader, &stream))
     {
-        *shape = hkBinaryPackfileReader_getContents(&reader, Get32_0(&g_convexVerticesShapeClass));
+        *shape = hkBinaryPackfileReader_getContents(&reader, hkClass_getName(&g_convexVerticesShapeClass));
         KeepPackfileData(asset, &reader);
     }
     hkMemoryStreamReader_dtor(&stream);
@@ -540,14 +540,14 @@ void PointSubpart(HavokTrianglesSubpart* subpart, const HavokMeshChunk* chunk, u
 } // namespace
 
 // 0x82257208
-HavokShapesChunk* Common_util_82257208(HavokAsset* asset)
+HavokShapesChunk* HavokAsset_FindShapesChunk(HavokAsset* asset)
 {
     return FindHavokChunk<HavokShapesChunk>(asset, 3);
 }
 
 // 0x822D6C98. The chunk's mass properties with that mass, by which hkMatrix3_mulColumnsComponentwise scales the
 // inertia.
-void Common_util_822D6C98(const HavokShapesChunk* chunk, HavokMassProperties* out, float mass)
+void HavokShapesChunk_GetMassProperties(const HavokShapesChunk* chunk, HavokMassProperties* out, float mass)
 {
     ScaleMassProperties(reinterpret_cast<const HavokMassProperties*>(Caff_Pointer(chunk->massProperties)), out, mass);
 }
@@ -558,7 +558,7 @@ HavokPackfileChunk* HavokAsset_FindPackfileChunk(HavokAsset* asset)
 }
 
 // 0x822D71C0. The same for chunk 4, whose mass properties follow its four words.
-void Common_util_822D71C0(const HavokPackfileChunk* chunk, HavokMassProperties* out, float mass)
+void HavokPackfileChunk_GetMassProperties(const HavokPackfileChunk* chunk, HavokMassProperties* out, float mass)
 {
     ScaleMassProperties(reinterpret_cast<const HavokMassProperties*>(chunk + 1), out, mass);
 }
@@ -578,7 +578,7 @@ HavokPackfileChunk* HavokAsset_FindPhysicsChunk(HavokAsset* asset)
 // 0x822D69F0. Several shapes become one list shape, which gets any that failed to load unset.
 void HavokAsset_LoadShapes(HavokAsset* asset)
 {
-    HavokShapesChunk* const chunk = Common_util_82257208(asset);
+    HavokShapesChunk* const chunk = HavokAsset_FindShapesChunk(asset);
     if (!chunk)
         return;
 
@@ -604,7 +604,7 @@ void HavokAsset_LoadShapes(HavokAsset* asset)
 
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, 0x70, 39);
     static_cast<HavokReferencedObject*>(memory)->memSizeAndFlags = 0x70;
-    asset->mainObject = Caff_Address(hkpListShape_ctor_8292AA18(memory, shapes, count));
+    asset->mainObject = Caff_Address(hkpListShape_ctor(memory, shapes, count));
     for (int32_t i = 0; i < count; ++i)
         RemoveReference(shapes[i]);
     if (shapes)
@@ -625,7 +625,7 @@ void HavokAsset_LoadMesh(HavokAsset* asset)
 }
 
 // 0x822D7248. Like HavokAsset_LoadMesh for chunk 0, whose contents are the mesh itself rather than a tree over it.
-void HavokAsset_LoadChunk0(HavokAsset* asset)
+void HavokAsset_LoadSingleShape(HavokAsset* asset)
 {
     HavokMeshChunk* const chunk = FindHavokChunk<HavokMeshChunk>(asset, 0);
     if (!chunk)
@@ -688,7 +688,7 @@ void HavokAsset_LoadPhysics(HavokAsset* asset)
         hkBinaryPackfileReader_loadEntireFile(&reader, Get32_8_8291F470(&archive));
         HavokAsset_util_829F1E50(&reader, g_havokVersionRegistry);
         asset->physicsData =
-            Caff_Address(hkBinaryPackfileReader_getContents(&reader, Get32_0(&g_physicsDataClass)));
+            Caff_Address(hkBinaryPackfileReader_getContents(&reader, hkClass_getName(&g_physicsDataClass)));
         KeepPackfileData(asset, &reader);
         hkBinaryPackfileReader_ctor_829ECA50(&reader);
         hkIArchive_dtor(&archive);
@@ -701,7 +701,7 @@ void HavokAsset_LoadPhysics(HavokAsset* asset)
     HavokPackfileReader reader;
     hkBinaryPackfileReader_ctor(&reader);
     hkBinaryPackfileReader_loadEntireFile(&reader, Get32_8_8291F470(&archive));
-    asset->physicsSystem = Caff_Address(hkBinaryPackfileReader_getContents(&reader, Get32_0(&g_physicsSystemClass)));
+    asset->physicsSystem = Caff_Address(hkBinaryPackfileReader_getContents(&reader, hkClass_getName(&g_physicsSystemClass)));
     KeepPackfileData(asset, &reader);
     if (asset->loaderKind == 3)
     {
@@ -722,7 +722,7 @@ void HavokAsset_LoadPhysics(HavokAsset* asset)
 }
 
 // 0x822D6F48. The contents of chunk 5, or null without one; its packfile data gets one reference, not two, which
-// avatar_Destroy_helper_822D6890 drops.
+// HavokAsset_FreeUnusedObjects drops.
 void* HavokAsset_LoadChunk5Packfile(HavokAsset* asset)
 {
     const HavokRagdollChunk* const chunk = FindHavokChunk<HavokRagdollChunk>(asset, 5);
@@ -735,7 +735,7 @@ void* HavokAsset_LoadChunk5Packfile(HavokAsset* asset)
     hkBinaryPackfileReader_ctor(&reader);
     hkBinaryPackfileReader_loadEntireFile(&reader, Get32_8_8291F470(&archive));
     HavokAsset_util_829F1E50(&reader, g_havokVersionRegistry);
-    void* const contents = hkBinaryPackfileReader_getContents(&reader, Get32_0(&g_rootLevelContainerClass));
+    void* const contents = hkBinaryPackfileReader_getContents(&reader, hkClass_getName(&g_rootLevelContainerClass));
     HavokReferencedObject* const data = hkBinaryPackfileReader_getPackfileData(&reader);
     AddReference(data);
     PushPackfileData(asset, data);

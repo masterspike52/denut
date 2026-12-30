@@ -36,7 +36,7 @@ constexpr int32_t kNotifySliderMoved = 11;
 constexpr int32_t kSelectSound = 0; // frontend sound 0
 constexpr int32_t kMoveSound = 2;   // frontend sound 2
 
-// AudioSettings_util's kinds.
+// VolumeSlider_SetTextAndIcon's kinds.
 constexpr int32_t kSliderMusic = 0;
 constexpr int32_t kSliderSfx = 1;
 constexpr int32_t kSliderSpeech = 2;
@@ -54,7 +54,7 @@ constexpr int32_t kCounterMusicVolume = 246;
 constexpr uint32_t kFlagBigFontChosen = 0x419;
 constexpr uint32_t kFlagBigFont = 0x41A;
 
-// The speaker EntityAvatarShowDownTownLOGsPalace_util gives the speech slider, its talk set and long page cue.
+// The speaker LoadedDialogActor_CreateForObjectType gives the speech slider, its talk set and long page cue.
 constexpr int32_t kSpeechSliderSpeaker = 9;
 constexpr int32_t kSpeechSliderSet = 2;
 constexpr int32_t kLongPageCue = 2;
@@ -140,7 +140,7 @@ AudioSettings::AudioSettings() : UIScene(kAudioSettingsScene)
     skipsDisabledControls = 1;
 }
 
-// 0x8255DDD0. A focus move relabels the bar; a slider's move goes to UsesStr_Speech.
+// 0x8255DDD0. A focus move relabels the bar; a slider's move goes to AudioSettings_OnSliderMoved.
 int32_t AudioSettings::ProcessMessage(XuiMessage* message)
 {
     if (message->id == kMessageNotify)
@@ -149,13 +149,13 @@ int32_t AudioSettings::ProcessMessage(XuiMessage* message)
         if (notify->kind == kNotifyFocusMoved)
         {
             if (buttonBarScene != kNoScene)
-                UsesStr_changesfxvolume(this);
+                AudioSettings_UpdateButtonBar(this);
             PlaySound(kMoveSound);
             message->isHandled = 1;
             return 0;
         }
         if (notify->kind == kNotifySliderMoved)
-            return UsesStr_Speech(this, notify->source, static_cast<const int32_t*>(notify->payload), &message->isHandled);
+            return AudioSettings_OnSliderMoved(this, notify->source, static_cast<const int32_t*>(notify->payload), &message->isHandled);
     }
     return UIScene::ProcessMessage(message);
 }
@@ -169,21 +169,21 @@ int32_t AudioSettings::OnInit(const void* data)
     XuiElementGetChildById(object, u"speechVolumeSlider", &speechVolumeSlider);
     XuiElementGetChildById(object, u"sfxVolumeSlider", &sfxVolumeSlider);
     XuiElementGetChildById(object, u"musicVolumeSlider", &musicVolumeSlider);
-    AudioSettings_util(&speechVolumeSlider, kSliderSpeech);
-    AudioSettings_util(&sfxVolumeSlider, kSliderSfx);
-    AudioSettings_util(&musicVolumeSlider, kSliderMusic);
-    AudioSettings_util_82A25868(sfxVolumeSlider, static_cast<int32_t>(g_sfxVolume * 100.0f));
-    AudioSettings_util_82A25868(speechVolumeSlider, static_cast<int32_t>(g_speechVolume * 100.0f));
-    AudioSettings_util_82A25868(musicVolumeSlider, static_cast<int32_t>(g_musicVolume * 100.0f));
+    VolumeSlider_SetTextAndIcon(&speechVolumeSlider, kSliderSpeech);
+    VolumeSlider_SetTextAndIcon(&sfxVolumeSlider, kSliderSfx);
+    VolumeSlider_SetTextAndIcon(&musicVolumeSlider, kSliderMusic);
+    XuiSliderSetValue(sfxVolumeSlider, static_cast<int32_t>(g_sfxVolume * 100.0f));
+    XuiSliderSetValue(speechVolumeSlider, static_cast<int32_t>(g_speechVolume * 100.0f));
+    XuiSliderSetValue(musicVolumeSlider, static_cast<int32_t>(g_musicVolume * 100.0f));
     XuiElementSetShow(speechVolumeSlider, 1);
     XuiElementSetShow(sfxVolumeSlider, 1);
     XuiElementSetShow(musicVolumeSlider, 1);
     XuiSend_XM_CONTROL_SET_ENABLE(speechVolumeSlider, 0);
     XuiSend_XM_CONTROL_SET_ENABLE(sfxVolumeSlider, 0);
     XuiSend_XM_CONTROL_SET_ENABLE(musicVolumeSlider, 0);
-    j_XuiElementSetUserFocus(speechVolumeSlider, userIndex);
-    UsesStr_changesfxvolume(this);
-    speechSpeaker = EntityAvatarShowDownTownLOGsPalace_util(kSpeechSliderSpeaker);
+    XuiElement_FocusForUser(speechVolumeSlider, userIndex);
+    AudioSettings_UpdateButtonBar(this);
+    speechSpeaker = LoadedDialogActor_CreateForObjectType(kSpeechSliderSpeaker);
     speechCue = nullptr;
     return 1;
 }
@@ -191,9 +191,9 @@ int32_t AudioSettings::OnInit(const void* data)
 // 0x8255DFF8. Lets the icons and the speaker go, and stops its line.
 void AudioSettings::vf5()
 {
-    AudioSettings_util_8254B348(kSliderSpeech);
-    AudioSettings_util_8254B348(kSliderSfx);
-    AudioSettings_util_8254B348(kSliderMusic);
+    VolumeSlider_ReleaseIcon(kSliderSpeech);
+    VolumeSlider_ReleaseIcon(kSliderSfx);
+    VolumeSlider_ReleaseIcon(kSliderMusic);
     if (speechSpeaker)
     {
         if (--speechSpeaker->referenceCount == 0)
@@ -217,7 +217,7 @@ int32_t AudioSettings::vf13(void*, int32_t, uint8_t)
 }
 
 // 0x8255E078
-void UsesStr_sfxVolumeSlider(AudioSettings* scene, int32_t editing)
+void AudioSettings_SetMovingSlider(AudioSettings* scene, int32_t editing)
 {
     scene->isMovingSlider = editing;
     if (editing)
@@ -226,7 +226,7 @@ void UsesStr_sfxVolumeSlider(AudioSettings* scene, int32_t editing)
         XuiSend_XM_CONTROL_SET_ENABLE(scene->movingSlider, 1);
         XuiElement_SetNavUpDown(scene->movingSlider, u"", u"");
         PlaySound(kSelectSound);
-        UsesStr_changesfxvolume(scene);
+        AudioSettings_UpdateButtonBar(scene);
         return;
     }
 
@@ -245,11 +245,11 @@ void UsesStr_sfxVolumeSlider(AudioSettings* scene, int32_t editing)
         Audio_StopCue(scene->speechCue, 1);
         scene->speechCue = nullptr;
     }
-    UsesStr_changesfxvolume(scene);
+    AudioSettings_UpdateButtonBar(scene);
 }
 
 // 0x8255E1B0
-void UsesStr_changesfxvolume(AudioSettings* scene)
+void AudioSettings_UpdateButtonBar(AudioSettings* scene)
 {
     void* const focus = XuiElementGetUserFocus(scene->userIndex);
     const uint32_t bar = scene->buttonBarScene;
@@ -258,25 +258,25 @@ void UsesStr_changesfxvolume(AudioSettings* scene)
     const char* back = "";
     if (scene->isMovingSlider)
     {
-        Class8214D060_util_82555490(bar, "confirm");
+        ButtonBar_SetALabel(bar, "confirm");
     }
     else
     {
         if (focus == scene->sfxVolumeSlider)
-            Class8214D060_util_82555490(bar, "changesfxvolume");
+            ButtonBar_SetALabel(bar, "changesfxvolume");
         else if (focus == scene->speechVolumeSlider)
-            Class8214D060_util_82555490(bar, "changespeechvolume");
+            ButtonBar_SetALabel(bar, "changespeechvolume");
         else if (focus == scene->musicVolumeSlider)
-            Class8214D060_util_82555490(bar, "changemusicvolume");
+            ButtonBar_SetALabel(bar, "changemusicvolume");
         back = scene->backLabel;
     }
-    Class8214D060_util_82555500(scene->buttonBarScene, back);
-    Class8214D060_util_82555570(scene->buttonBarScene, "");
-    Class8214D060_util_825555E0(scene->buttonBarScene, "");
+    ButtonBar_SetBLabel(scene->buttonBarScene, back);
+    ButtonBar_SetXLabel(scene->buttonBarScene, "");
+    ButtonBar_SetYLabel(scene->buttonBarScene, "");
 }
 
 // 0x8255E290. The speech slider also plays a line while it moves; the sfx one a sound.
-int32_t UsesStr_Speech(AudioSettings* scene, void* source, const int32_t* data, int32_t* handled)
+int32_t AudioSettings_OnSliderMoved(AudioSettings* scene, void* source, const int32_t* data, int32_t* handled)
 {
     Profile* const owner = Owner(scene);
     if (!scene->isMovingSlider)
@@ -291,7 +291,7 @@ int32_t UsesStr_Speech(AudioSettings* scene, void* source, const int32_t* data, 
         if (g_audioReady)
         {
             g_speechVolume = static_cast<float>(value) * 0.01f;
-            Group82B48CB0("Speech", g_speechVolume, 0.0f);
+            Audio_FadeCategory("Speech", g_speechVolume, 0.0f);
         }
         KeepValue(owner, kCounterSpeechVolume, value);
         if (scene->speechCue && !AudioEmitter_IsHandlePlaying(scene->speechCue))
@@ -309,7 +309,7 @@ int32_t UsesStr_Speech(AudioSettings* scene, void* source, const int32_t* data, 
         if (g_audioReady)
         {
             g_sfxVolume = static_cast<float>(value) * 0.01f;
-            Group82B48CB0("Sfx", g_sfxVolume, 0.0f);
+            Audio_FadeCategory("Sfx", g_sfxVolume, 0.0f);
         }
         KeepValue(owner, kCounterSfxVolume, value);
         PlaySound(kMoveSound);
@@ -319,7 +319,7 @@ int32_t UsesStr_Speech(AudioSettings* scene, void* source, const int32_t* data, 
         if (g_audioReady)
         {
             g_musicVolume = static_cast<float>(value) * 0.01f;
-            Group82B48CB0("Music", g_musicVolume, 0.0f);
+            Audio_FadeCategory("Music", g_musicVolume, 0.0f);
         }
         KeepValue(owner, kCounterMusicVolume, value);
     }
@@ -341,10 +341,10 @@ int32_t ControlSettings_CreateInstance(void* object, void** instance)
 // 0x82560528 is the deleting form: the base's destructor, then Mem_Free.
 ControlSettings::~ControlSettings() = default;
 
-// The vtable holds XuiClassList_vf1_wrapper itself here.
+// The vtable holds XuiClassList_HandleMessageAndCount itself here.
 int32_t ControlSettings::HandleMessage(XuiMessage* message)
 {
-    return XuiClassList_vf1_wrapper(this, message);
+    return XuiClassList_HandleMessageAndCount(this, message);
 }
 
 // 0x82560580. The row's text, its icon in column 1, and its tick.
@@ -357,7 +357,7 @@ int32_t ControlSettings::vf10(int32_t index, GameListItem* item)
     AssetId icon = 0;
     if (NamedAssets_Find(row.icon, &icon))
         ListItem_SetImageAsset(item, 1, &icon);
-    UsesStr_tick(this, index);
+    ControlSettings_UpdateTick(this, index);
     return 1;
 }
 
@@ -368,21 +368,21 @@ int32_t ControlSettings::vf12()
 }
 
 // 0x82560628
-void Class82155C60_util(ControlSettings* list)
+void ControlSettings_ToggleSelected(ControlSettings* list)
 {
-    const int32_t index = XuiSend_XM_2007(list->object);
+    const int32_t index = XuiList_GetCurrentItem(list->object);
     Profile* const profile = list->playerSlot == kSharedSlot ? g_session.players[0] : Profile_FindLocal(list->playerSlot);
     const uint32_t flag = kControlSettingsRows[index].flag;
     if (FlagSet(profile->globalFlags, flag))
         Player_ClearProgressBit(profile, 1, flag);
     else
         Player_SetFlag(profile, 1, flag, true);
-    UsesStr_tick(list, index);
+    ControlSettings_UpdateTick(list, index);
     PlaySound(kSelectSound);
 }
 
 // 0x825606F8
-void UsesStr_tick(ControlSettings* list, int32_t index)
+void ControlSettings_UpdateTick(ControlSettings* list, int32_t index)
 {
     const Profile* const profile =
         list->playerSlot == kSharedSlot ? g_session.players[0] : Profile_FindLocal(list->playerSlot);
@@ -391,7 +391,7 @@ void UsesStr_tick(ControlSettings* list, int32_t index)
     if (row.invert)
         on = !on;
     void* visual = nullptr;
-    XuiControlGetVisual(XuiSend_XM_2009(list->object, index), &visual);
+    XuiControlGetVisual(XuiList_GetItemControl(list->object, index), &visual);
     void* tick = nullptr;
     XuiElementGetChildById(visual, u"tick", &tick);
     XuiElementSetShow(tick, on);
@@ -449,8 +449,8 @@ int32_t DisplaySettingsScene::OnInit(const void* data)
     XuiElementGetChildById(object, u"tickBox", &tickBox);
     XuiElementGetChildById(object, u"tick", &tick);
     XuiElementGetChildById(object, u"aButton", &aButton);
-    AudioSettings_util(&brightnessSlider, kSliderBrightness);
-    AudioSettings_util(&contrastSlider, kSliderContrast);
+    VolumeSlider_SetTextAndIcon(&brightnessSlider, kSliderBrightness);
+    VolumeSlider_SetTextAndIcon(&contrastSlider, kSliderContrast);
     const Profile* const owner = Owner(this);
 
     if (hidesBigFont)
@@ -477,13 +477,13 @@ int32_t DisplaySettingsScene::OnInit(const void* data)
         XuiElementSetShow(tick, isBigFontOn);
     }
 
-    AudioSettings_util_82A25868(brightnessSlider, DisplaySliderValue(g_displayBrightness));
-    AudioSettings_util_82A25868(contrastSlider, DisplaySliderValue(g_displayContrast));
+    XuiSliderSetValue(brightnessSlider, DisplaySliderValue(g_displayBrightness));
+    XuiSliderSetValue(contrastSlider, DisplaySliderValue(g_displayContrast));
     XuiElementSetShow(brightnessSlider, 1);
     XuiElementSetShow(contrastSlider, 1);
     XuiSend_XM_CONTROL_SET_ENABLE(brightnessSlider, 0);
     XuiSend_XM_CONTROL_SET_ENABLE(contrastSlider, 0);
-    j_XuiElementSetUserFocus(brightnessSlider, userIndex);
+    XuiElement_FocusForUser(brightnessSlider, userIndex);
     XuiSend_XM_CONTROL_SET_ENABLE(aButton, 1);
     DisplaySettings_UpdateButtonPrompts(this);
     return 1;
@@ -492,8 +492,8 @@ int32_t DisplaySettingsScene::OnInit(const void* data)
 // 0x82560C28
 void DisplaySettingsScene::vf5()
 {
-    AudioSettings_util_8254B348(kSliderBrightness);
-    AudioSettings_util_8254B348(kSliderContrast);
+    VolumeSlider_ReleaseIcon(kSliderBrightness);
+    VolumeSlider_ReleaseIcon(kSliderContrast);
 }
 
 // 0x82560D38
@@ -544,17 +544,17 @@ void DisplaySettings_UpdateButtonPrompts(DisplaySettingsScene* scene)
         return;
     if (scene->isMovingSlider)
     {
-        Class8214D060_util_82555490(bar, "confirm");
-        Class8214D060_util_82555500(scene->buttonBarScene, "");
+        ButtonBar_SetALabel(bar, "confirm");
+        ButtonBar_SetBLabel(scene->buttonBarScene, "");
         return;
     }
     if (focus == scene->brightnessSlider)
-        Class8214D060_util_82555490(bar, "changedisplaybrightness");
+        ButtonBar_SetALabel(bar, "changedisplaybrightness");
     else if (focus == scene->contrastSlider)
-        Class8214D060_util_82555490(bar, "changedisplaycontrast");
+        ButtonBar_SetALabel(bar, "changedisplaycontrast");
     else if (focus == scene->bigFontButton)
-        Class8214D060_util_82555490(bar, "toggleoption");
-    Class8214D060_util_82555500(scene->buttonBarScene, scene->backLabel);
+        ButtonBar_SetALabel(bar, "toggleoption");
+    ButtonBar_SetBLabel(scene->buttonBarScene, scene->backLabel);
 }
 
 // 0x82560EB0. The gamma follows the slider and the player keeps its value.
@@ -624,13 +624,13 @@ int32_t FakePauseScreen::OnInit(const void*)
     constexpr int32_t kCaptionSize = 2048;
     XuiElementGetChildById(object, u"fakePauseCaption", &captionText);
     std::string key = std::string(kFakePauseSection) + "_";
-    for (const char16_t* c = Common_util_82A257D0(captionText); *c; ++c)
+    for (const char16_t* c = XuiTextElement_GetText(captionText); *c; ++c)
         key += static_cast<char>(*c);
     if (key.size() > kKeySize - 1)
         key.resize(kKeySize - 1);
     auto caption = std::make_unique<char16_t[]>(kCaptionSize);
     LocTextReader_Get(&frontendText, key.c_str(), caption.get(), kCaptionSize, 1);
-    Common_util_82A25780(captionText, caption.get());
+    XuiTextElement_SetText(captionText, caption.get());
     return 1;
 }
 

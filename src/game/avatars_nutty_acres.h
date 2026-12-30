@@ -82,8 +82,8 @@ void EntityAvatarNuttyAcresBomb_GetSize(ObjectSizes* sizes);                    
 int32_t EntityAvatarNuttyAcresBomb_Init(Object* object, const ObjCreateParams* params); // 0x82407A78
 void EntityAvatarNuttyAcresBomb_Destroy(Object* object);                                // 0x82407B18
 void EntityAvatarNuttyAcresBomb_HandleMessage(Object* object, void* message);           // 0x82407B58
-void EntityAvatarNuttyAcresBomb_Slot5(Entity* entity, GameWorld* world);                // 0x82407CF8
-void EntityAvatarNuttyAcresBomb_Slot6(Entity* entity, GameWorld* world);                // 0x82407D80
+void EntityAvatarNuttyAcresBomb_Step(Entity* entity, GameWorld* world);                // 0x82407CF8
+void EntityAvatarNuttyAcresBomb_StepAfterPhysics(Entity* entity, GameWorld* world);                // 0x82407D80
 
 // The coconut cocoon, which sucks up what is in a cone in front of it.
 struct EntityAvatarNuttyAcresCoconutCocoonParams : AvatarParams
@@ -143,20 +143,20 @@ const ObjectClass* EntityAvatarNuttyAcresCoconutCocoon_GetClass();              
 void EntityAvatarNuttyAcresCoconutCocoon_GetSize(ObjectSizes* sizes);                            // 0x82407E68
 int32_t EntityAvatarNuttyAcresCoconutCocoon_Init(Object* object, const ObjCreateParams* params); // 0x82407F10
 void EntityAvatarNuttyAcresCoconutCocoon_Destroy(Object* object);                                // 0x82407FF8
-void EntityAvatarNuttyAcresCoconutCocoon_Slot5(Entity* entity, GameWorld* world);                // 0x82408048
-void EntityAvatarNuttyAcresCoconutCocoon_Slot6(Entity* entity, GameWorld* world);                // 0x82408228
+void EntityAvatarNuttyAcresCoconutCocoon_Step(Entity* entity, GameWorld* world);                // 0x82408048
+void EntityAvatarNuttyAcresCoconutCocoon_StepAfterPhysics(Entity* entity, GameWorld* world);                // 0x82408228
 void EntityAvatarNuttyAcresCoconutCocoon_HandleMessage(Object* object, void* message);           // 0x82408488
-void UsesStr_airlock_laser(Entity* entity, int32_t on); // 0x82408738, turns it on or off
+void EntityAvatarNuttyAcresCoconutCocoon_SetOn(Entity* entity, int32_t on); // 0x82408738, turns it on or off
 // Finds its mouth: the model's node 19, or null without one.
-const EntityAudioPoint10* EntityAvatarNuttyAcresCoconutCocoon_GetClass_callback_helper(Entity* entity); // 0x824087F8
+const ModelNode* EntityAvatarNuttyAcresCoconutCocoon_FindMouth(Entity* entity); // 0x824087F8
 void EntityAvatarNuttyAcresCoconutCocoon_AddSuckTarget(Entity* entity, Entity* target); // 0x82408920
 void EntityAvatarNuttyAcresCoconutCocoon_UpdateSuckTargets(Entity* entity);             // 0x82408A08
-void EntityAvatarNuttyAcresCoconutCocoon_GetClass_callback_helper_824093C8(Entity* entity); // 0x824093C8, the effects
+void EntityAvatarNuttyAcresCoconutCocoon_UpdateEffects(Entity* entity); // 0x824093C8, the effects
 bool EntityAvatarNuttyAcresCoconutCocoon_IsTargetInCone(Entity* entity, const Entity* target); // 0x82409598
-int32_t EntityAvatarNuttyAcresCoconutCocoon_GetClass_callback_helper_824096D8(Entity* entity,
+int32_t EntityAvatarNuttyAcresCoconutCocoon_CanSuckUp(Entity* entity,
                                                                               Entity* target); // 0x824096D8
 // Whether nothing is between the point and the target.
-int32_t EntityAvatarNuttyAcresCoconutCocoon_GetClass_callback_helper_824097F0(Entity* entity, Entity* target,
+int32_t EntityAvatarNuttyAcresCoconutCocoon_IsPathClear(Entity* entity, Entity* target,
                                                                               const Vec4& from); // 0x824097F0
 
 // The fireball, hot or cold, which heat and water change over.
@@ -214,14 +214,14 @@ struct EntityAvatarNuttyAcresFireball : Entity // 3136 bytes on the Xbox
 const ObjectClass* EntityAvatarNuttyAcresFireball_GetClass();                               // 0x824098D0
 void EntityAvatarNuttyAcresFireball_GetSize(ObjectSizes* sizes);                            // 0x824098B8
 int32_t EntityAvatarNuttyAcresFireball_Init(Object* object, const ObjCreateParams* params); // 0x82409970
-void EntityAvatarNuttyAcresFireball_Slot5(Entity* entity, GameWorld* world);                // 0x82409AE8
-void EntityAvatarNuttyAcresFireball_Slot6(Entity* entity, GameWorld* world);                // 0x8240A120
+void EntityAvatarNuttyAcresFireball_Step(Entity* entity, GameWorld* world);                // 0x82409AE8
+void EntityAvatarNuttyAcresFireball_StepAfterPhysics(Entity* entity, GameWorld* world);                // 0x8240A120
 void EntityAvatarNuttyAcresFireball_HandleMessage(Object* object, void* message);           // 0x8240A1A0
 void EntityAvatarNuttyAcresFireball_UpdateGlowTint(Entity* entity);                         // 0x8240A410
-void EntityAvatarNuttyAcresFireball_util(Entity* entity); // 0x8240A528, what shows it changed over
-void EntityAvatarNuttyAcresFireball_GetClass_callback_helper(Entity* entity); // 0x8240A610, sets its heat hazes up
+void EntityAvatarNuttyAcresFireball_ShowHeatChange(Entity* entity); // 0x8240A528, what shows it changed over
+void EntityAvatarNuttyAcresFireball_SetUpHeatHaze(Entity* entity); // 0x8240A610, sets its heat hazes up
 // Looks for material 12 from 10 metres above from to to; whether it was there.
-int32_t EntityAvatarNuttyAcresFireball_util_82549138(HeatState* state, GameWorld* world, const Vec4* from,
+int32_t HeatState_ProbeSurfaces(HeatState* state, GameWorld* world, const Vec4* from,
                                                      Entity* entity, const Vec4& to); // 0x82549138
 uint32_t Color_LerpRGB(uint32_t a, uint32_t b, float t); // 0x82366860, a at t = 1, b at t = 0, with a's low byte
 
@@ -267,11 +267,11 @@ struct EntityPropsNuttyAcresCookingEgg : Entity // 3280 bytes on the Xbox
 const ObjectClass* EntityPropsNuttyAcresCookingEgg_GetClass();                               // 0x824422F0
 void EntityPropsNuttyAcresCookingEgg_GetSize(ObjectSizes* sizes);                            // 0x824422D8
 int32_t EntityPropsNuttyAcresCookingEgg_Init(Object* object, const ObjCreateParams* params); // 0x82442380
-void EntityPropsNuttyAcresCookingEgg_Slot5(Entity* entity, GameWorld* world);                // 0x82442418
+void EntityPropsNuttyAcresCookingEgg_Step(Entity* entity, GameWorld* world);                // 0x82442418
 void EntityPropsNuttyAcresCookingEgg_HandleMessage(Object* object, void* message);           // 0x824428C8
 void EntityPropsNuttyAcresCookingEgg_ApplyTintAndGlow(Entity* entity);                       // 0x824429D0
 // Whether it's in the world's water of the kind.
-int32_t EntityPropsNuttyAcresCookingEgg_GetClass_callback_helper_82442A88(Entity* entity, GameWorld* world,
+int32_t EntityPropsNuttyAcresCookingEgg_IsInWaterOfKind(Entity* entity, GameWorld* world,
                                                                           uint32_t kind); // 0x82442A88
 
 // The statue, which sounds like one thing up to a height and like another above it.

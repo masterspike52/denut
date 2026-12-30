@@ -43,16 +43,16 @@ void Physics_StepMultithreaded(float frameTime, float step)
     void* world = t_threadContext.world;
     if (frameTime > step * 4.0f)
         frameTime = step * 4.0f;
-    Physics_StepMultithreaded_helper(world, frameTime);
-    UsesStr_TtWatchDog_FreeMem_8295FFA8(world);
-    while (!Physics_StepMultithreaded_helper_8295F1B0(world))
+    hkpWorld_SetFrameTimeMarker(world, frameTime);
+    hkpWorld_AdvanceTime(world);
+    while (!hkpWorld_IsSimulationAtMarker(world))
     {
-        Physics_StepMultithreaded_helper_8295F1C0(world, step);
+        hkpWorld_SetStepLength(world, step);
         t_threadContext.pendingReplies = kPhysicsReplies;
         Job_Post(kJobPhysicsWorldStep, kPhysicsQueue);
         const int32_t threadIndex = 0;
         hkpWorld_StepProcessMt(world, &threadIndex);
-        UsesStr_TtWatchDog_FreeMem_829600A0(world);
+        hkpWorld_FinishMtStep(world);
         Jobs_WaitForAcks();
     }
     t_threadContext.pendingReplies = kPhysicsReplies;

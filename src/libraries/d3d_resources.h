@@ -73,9 +73,9 @@ inline uint32_t D3DVertexBuffer_Size(const D3DVertexBuffer* buffer)
 }
 
 // Fill in a header; its data is at the base offset until XGOffsetResourceAddress moves it.
-void Common_util_827E2BD8(uint32_t length, uint32_t usage, uint32_t pool, uint32_t baseOffset,
+void XGSetVertexBufferHeader(uint32_t length, uint32_t usage, uint32_t pool, uint32_t baseOffset,
                           D3DVertexBuffer* buffer); // 0x827E2BD8, XGSetVertexBufferHeader
-void Common_util_827E2C70(uint32_t length, uint32_t usage, uint32_t format, uint32_t pool, uint32_t baseOffset,
+void XGSetIndexBufferHeader(uint32_t length, uint32_t usage, uint32_t format, uint32_t pool, uint32_t baseOffset,
                           D3DIndexBuffer* buffer); // 0x827E2C70, XGSetIndexBufferHeader
 
 // Adds an address to where the header has its data, for a texture to its mips too when it has them.

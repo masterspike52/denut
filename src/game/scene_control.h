@@ -34,7 +34,7 @@ void sceneControlObj_GetSize(ObjectSizes* sizes);                           // 0
 int32_t sceneControlObj_Init(Object* object, const ObjCreateParams* params); // 0x82384AE8
 void sceneControlObj_Destroy(Object* object);                               // 0x82384BC0
 void sceneControlObj_HandleMessage(Object* object, void* message);          // 0x82384C68
-void Unreferenced_821B3EA8(Object* object, GameWorld* world, float frameTime); // 0x821B3EA8, its slot 5
+void sceneControlObj_Step(Object* object, GameWorld* world, float frameTime); // 0x821B3EA8, its slot 5
 void sceneControlObj_InitClass(SceneControlObjClass* objectClass);          // 0x82384A70
 const ObjectClass* SceneControlObj_GetClass();                              // 0x82384A28
 

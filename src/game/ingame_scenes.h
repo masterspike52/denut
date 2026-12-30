@@ -20,7 +20,7 @@ struct RewindDial : UIScene
 {
     RewindDial() : UIScene(91) {}
     int32_t OnInit(const void* data) override; // 0x825CB980
-    void* vf21() override;                     // Mem_Alloc_wrapper_825C9488
+    void* vf21() override;                     // UIScene_SaveSceneIndex
 
     uint8_t unkB1[0xF];
     void* rewindDial = nullptr; // 0xC0, the rewindDial element
@@ -67,7 +67,7 @@ struct MPTimer : UIScene
     MPTimer() : UIScene(89) {}
     int32_t OnInit(const void* data) override; // 0x825C9808, data is a MPTimerParams
     void vf6(float frameTime) override;        // 0x825C9908
-    void* vf21() override;                     // Mem_Alloc_wrapper_825C9488
+    void* vf21() override;                     // UIScene_SaveSceneIndex
 
     uint8_t unkB1[0xF];
     void* labelText = nullptr; // 0xC0, the text element
@@ -123,7 +123,7 @@ struct TextDisplayState
     char16_t text[16];  // 0x04, the text, cut to 15 characters
 };
 
-void* Mem_Alloc_wrapper_825C9488(const UIScene* scene); // 0x825C9488, the scene index alone
+void* UIScene_SaveSceneIndex(const UIScene* scene); // 0x825C9488, the scene index alone
 
 // The IngameAll classes' CreateInstance functions.
 int32_t IngameAll_CreateInstance(void* object, void** instance);      // 0x825A3970
@@ -136,7 +136,7 @@ int32_t MPTimer_c_CreateInstance(void* object, void** instance);       // 0x825C
 int32_t MultiPlayerCollectPoints_c_CreateInstance(void* object, void** instance); // 0x825CA7B0
 int32_t TextDisplay_c_CreateInstance(void* object, void** instance);   // 0x825D7258
 // Shows the points at the position in the MultiPlayerCollectPoints_c scene, for each local player.
-void SharedVf3_util_helper_82553B78(int32_t points, const Vec4& position); // 0x82553B78
+void MultiPlayerCollectPoints_Show(int32_t points, const Vec4& position); // 0x82553B78
 // Registers the in-game XUI classes, each scene's with the others' RegisterClasses.
 int32_t IngameAll_RegisterClasses(); // 0x825A3A00
 

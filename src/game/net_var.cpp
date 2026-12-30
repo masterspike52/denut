@@ -90,7 +90,7 @@ NetVarMsg_c* FindQueued(NetMachine* machine, const NetField* field)
     }
     while (cursor.message->vf1() != kNetVarMsgType || static_cast<NetVarMsg_c*>(cursor.message)->netField != field)
     {
-        ObjectFieldCodec_shared_8224C6C0(&cursor);
+        NetPeerMessageCursor_Advance(&cursor);
         if (!cursor.message)
             return nullptr;
     }
@@ -105,7 +105,7 @@ void RefPtr_Assign(uint32_t* slot, const uint32_t* source)
 }
 
 // 0x8267AA50
-NetFieldValue* Class82116C18_CopyCtor(NetFieldValue* value, const NetFieldValue* source)
+NetFieldValue* NetFieldValue_InitCopy(NetFieldValue* value, const NetFieldValue* source)
 {
     value->kind = source->kind;
     value->contents = 0;
@@ -130,7 +130,7 @@ NetFieldValue* Class82116C18_CopyCtor(NetFieldValue* value, const NetFieldValue*
 }
 
 // 0x8267A7D0
-NetFieldValue* Class82116C18_CtorFromArrayElement(NetFieldValue* value, const NetFieldPeerValues* values,
+NetFieldValue* NetFieldValue_InitFromPeerValue(NetFieldValue* value, const NetFieldPeerValues* values,
                                                   uint32_t peer)
 {
     value->kind = values->kind;
@@ -156,7 +156,7 @@ NetFieldValue* Class82116C18_CtorFromArrayElement(NetFieldValue* value, const Ne
 }
 
 // 0x8227F428
-void Common_util_8227F428(NetFieldValue* value, const NetFieldValue* source)
+void NetFieldValue_Assign(NetFieldValue* value, const NetFieldValue* source)
 {
     if (value->kind == kAsMade && source->kind == kBytes)
     {
@@ -194,7 +194,7 @@ void Common_util_8227F428(NetFieldValue* value, const NetFieldValue* source)
 }
 
 // 0x8267A338
-void SharedVf0_util_helper_8267A338(NetFieldPeerValues* values, uint32_t peer, const NetFieldPeerValues* source,
+void NetFieldPeerValues_CopyPeerValue(NetFieldPeerValues* values, uint32_t peer, const NetFieldPeerValues* source,
                                     uint32_t sourcePeer)
 {
     if (values->kind == kAsMade && source->kind == kBytes)
@@ -239,7 +239,7 @@ void SharedVf0_util_helper_8267A338(NetFieldPeerValues* values, uint32_t peer, c
 }
 
 // 0x8267A5A8
-bool Class82116C18_Equals(const NetFieldValue* a, const NetFieldValue* b)
+bool NetFieldValue_Equals(const NetFieldValue* a, const NetFieldValue* b)
 {
     const uint32_t kind = a->kind;
     if (kind != b->kind || kind > kCounted)
@@ -248,7 +248,7 @@ bool Class82116C18_Equals(const NetFieldValue* a, const NetFieldValue* b)
 }
 
 // 0x8267A6A8
-bool Class82116C18_EqualsArrayElement(const NetFieldValue* value, const NetFieldPeerValues* values, uint32_t peer)
+bool NetFieldValue_EqualsPeerValue(const NetFieldValue* value, const NetFieldPeerValues* values, uint32_t peer)
 {
     const uint32_t kind = value->kind;
     if (kind != values->kind || kind > kCounted)
@@ -258,7 +258,7 @@ bool Class82116C18_EqualsArrayElement(const NetFieldValue* value, const NetField
 }
 
 // 0x8267AC58
-bool Class821635CC_ElementEquals(const NetFieldPeerValues* values, uint32_t peer, const NetFieldValue* value)
+bool NetFieldPeerValues_PeerValueEquals(const NetFieldPeerValues* values, uint32_t peer, const NetFieldValue* value)
 {
     const uint32_t kind = values->kind;
     if (kind != value->kind || kind > kCounted)
@@ -269,7 +269,7 @@ bool Class821635CC_ElementEquals(const NetFieldPeerValues* values, uint32_t peer
 
 // 0x8267AE28
 // 0x8267ADD0 is its deleting form.
-void Class821635CC_Dtor(NetFieldPeerValues* values)
+void NetFieldPeerValues_Destroy(NetFieldPeerValues* values)
 {
     if (values->kind == kBytes)
     {
@@ -293,7 +293,7 @@ void Class821635CC_Dtor(NetFieldPeerValues* values)
 }
 
 // 0x8267AEE8
-void Class821635CC_SetElement(NetFieldPeerValues* values, uint32_t peer, const NetFieldValue* value)
+void NetFieldPeerValues_SetPeerValue(NetFieldPeerValues* values, uint32_t peer, const NetFieldValue* value)
 {
     if (values->kind == kAsMade && value->kind == kBytes)
     {
@@ -350,19 +350,19 @@ void NetFieldOwner::operator delete(void* block)
 NetFieldPeersWithValues::NetFieldPeersWithValues(const NetFieldDesc* desc)
 {
     for (uint32_t peer = 0; peer < kNetPeers; ++peer)
-        Class821635CC_SetElement(&peerValues, peer, &desc->defaultValue);
+        NetFieldPeerValues_SetPeerValue(&peerValues, peer, &desc->defaultValue);
 }
 
 // 0x8267AB70
 NetFieldPeersWithValues::~NetFieldPeersWithValues()
 {
-    Class821635CC_Dtor(&peerValues);
+    NetFieldPeerValues_Destroy(&peerValues);
 }
 
 // 0x8267ABF0
 void NetFieldPeersWithValues::vf10(uint32_t peer, const NetFieldValue* value)
 {
-    Class821635CC_SetElement(&peerValues, peer, value);
+    NetFieldPeerValues_SetPeerValue(&peerValues, peer, value);
 }
 
 // 0x8267ABF8, also slots 12 and 13
@@ -434,57 +434,57 @@ float NetFieldPeersWithValues::vf22(uint32_t peer)
 // 0x8267AD78
 bool NetFieldPeersWithValues::vf23(uint32_t peer, const NetFieldValue* value)
 {
-    return Class821635CC_ElementEquals(&peerValues, peer, value);
+    return NetFieldPeerValues_PeerValueEquals(&peerValues, peer, value);
 }
 
 // 0x8267AD80
 void NetFieldPeersWithValues::vf24(uint32_t peer, const NetFieldValue* value)
 {
-    Class821635CC_SetElement(&peerValues, peer, value);
+    NetFieldPeerValues_SetPeerValue(&peerValues, peer, value);
     ++peerValues.contents[peer];
 }
 
 // 0x82678528
-NetFieldPending::~NetFieldPending()
+NetFieldReceived::~NetFieldReceived()
 {
-    Class821635CC_Dtor(&peerValues);
+    NetFieldPeerValues_Destroy(&peerValues);
 }
 
 // 0x82678718
 NetFieldOwnerValues::~NetFieldOwnerValues()
 {
-    Class821635CC_Dtor(&sentValues);
-    Class821635CC_Dtor(&peerValues);
+    NetFieldPeerValues_Destroy(&sentValues);
+    NetFieldPeerValues_Destroy(&peerValues);
 }
 
 // 0x826784C8
 NetFieldDirect::~NetFieldDirect()
 {
-    Class82116C18_Dtor(&sentValue);
+    NetFieldValue_Destroy(&sentValue);
 }
 
 // 0x82678120
-void ObjectFieldCodec_util_helper(NetField* field, NetMachine* machine, bool initial)
+void NetField_MakeOwnerSide(NetField* field, NetMachine* machine, bool initial)
 {
     switch (field->desc->ownerKind)
     {
     case 1:
         if (initial)
-            Common_util_82678268(field, machine->vf4(), machine);
+            NetField_InitPeersSide(field, machine->vf4(), machine);
         else
-            ObjectFieldCodec_util_helper_82678780(field, machine->vf4(), machine);
+            NetField_RemakePeersSide(field, machine->vf4(), machine);
         break;
     case 2:
         if (initial)
-            ObjectFieldCodec_util_helper_82678360(field, !machine->vf4(), machine);
+            NetField_InitToOwnerSide(field, !machine->vf4(), machine);
         else
-            ObjectFieldCodec_util_helper_82678878(field, !machine->vf4(), machine);
+            NetField_RemakeToOwnerSide(field, !machine->vf4(), machine);
         break;
     case 3:
         if (initial)
-            ObjectFieldCodec_util_helper_82678588(field, machine->vf4(), machine);
+            NetField_InitPerPeerSide(field, machine->vf4(), machine);
         else
-            ObjectFieldCodec_util_helper_826789D8(field, machine->vf4(), machine);
+            NetField_RemakePerPeerSide(field, machine->vf4(), machine);
         break;
     }
 }
@@ -492,7 +492,7 @@ void ObjectFieldCodec_util_helper(NetField* field, NetMachine* machine, bool ini
 namespace
 {
 // A failed allocation is written through.
-NetFieldPeersSource* NewClass821633C4(NetMachine* machine)
+NetFieldPeersSource* NewNetFieldPeersSource(NetMachine* machine)
 {
     auto* const owner = new NetFieldPeersSource();
     owner->machine = machine;
@@ -500,7 +500,7 @@ NetFieldPeersSource* NewClass821633C4(NetMachine* machine)
     return owner;
 }
 
-NetFieldOwnerValuesSource* NewClass8216343C(NetMachine* machine)
+NetFieldOwnerValuesSource* NewNetFieldOwnerValuesSource(NetMachine* machine)
 {
     auto* const owner = new NetFieldOwnerValuesSource();
     owner->machine = machine;
@@ -513,16 +513,16 @@ NetFieldDirect* NewNetFieldDirect(NetField* field, NetMachine* machine)
     auto* const owner = new NetFieldDirect();
     owner->isPending = 0;
     owner->syncNumber = 0;
-    Common_util_8227F428(&owner->sentValue, &field->desc->defaultValue);
+    NetFieldValue_Assign(&owner->sentValue, &field->desc->defaultValue);
     owner->machine = machine;
     return owner;
 }
 } // namespace
 
 // 0x82678268
-void Common_util_82678268(NetField* field, bool local, NetMachine* machine)
+void NetField_InitPeersSide(NetField* field, bool local, NetMachine* machine)
 {
-    Common_util_8227F428(&field->current, &field->desc->defaultValue);
+    NetFieldValue_Assign(&field->current, &field->desc->defaultValue);
     if (local)
     {
         auto* const owner = new NetFieldPeersWithValues(field->desc);
@@ -530,34 +530,34 @@ void Common_util_82678268(NetField* field, bool local, NetMachine* machine)
     }
     else
     {
-        field->owner = NewClass821633C4(machine);
+        field->owner = NewNetFieldPeersSource(machine);
     }
 }
 
 // 0x82678360
-void ObjectFieldCodec_util_helper_82678360(NetField* field, bool remote, NetMachine* machine)
+void NetField_InitToOwnerSide(NetField* field, bool remote, NetMachine* machine)
 {
-    Common_util_8227F428(&field->current, &field->desc->defaultValue);
+    NetFieldValue_Assign(&field->current, &field->desc->defaultValue);
     if (remote)
     {
         field->owner = NewNetFieldDirect(field, machine);
         return;
     }
-    auto* const owner = new NetFieldPending();
+    auto* const owner = new NetFieldReceived();
     field->owner = owner;
     for (uint8_t& sync : owner->syncNumbers)
         sync = 0;
     for (uint32_t peer = 0; peer < kNetPeers; ++peer)
-        Class821635CC_SetElement(&owner->peerValues, peer, &field->desc->defaultValue);
+        NetFieldPeerValues_SetPeerValue(&owner->peerValues, peer, &field->desc->defaultValue);
 }
 
 // 0x82678588
-void ObjectFieldCodec_util_helper_82678588(NetField* field, bool local, NetMachine* machine)
+void NetField_InitPerPeerSide(NetField* field, bool local, NetMachine* machine)
 {
-    Common_util_8227F428(&field->current, &field->desc->defaultValue);
+    NetFieldValue_Assign(&field->current, &field->desc->defaultValue);
     if (!local)
     {
-        field->owner = NewClass8216343C(machine);
+        field->owner = NewNetFieldOwnerValuesSource(machine);
         return;
     }
     auto* const owner = new NetFieldOwnerValues();
@@ -567,18 +567,18 @@ void ObjectFieldCodec_util_helper_82678588(NetField* field, bool local, NetMachi
     for (uint8_t& sync : owner->syncNumbers)
         sync = 0;
     for (uint32_t peer = 0; peer < kNetPeers; ++peer)
-        Class821635CC_SetElement(&owner->peerValues, peer, &field->desc->defaultValue);
+        NetFieldPeerValues_SetPeerValue(&owner->peerValues, peer, &field->desc->defaultValue);
     for (uint32_t peer = 0; peer < kNetPeers; ++peer)
-        Class821635CC_SetElement(&owner->sentValues, peer, &field->desc->defaultValue);
+        NetFieldPeerValues_SetPeerValue(&owner->sentValues, peer, &field->desc->defaultValue);
 }
 
 // 0x82678780
-void ObjectFieldCodec_util_helper_82678780(NetField* field, bool local, NetMachine* machine)
+void NetField_RemakePeersSide(NetField* field, bool local, NetMachine* machine)
 {
-    ObjectFieldCodec_shared(field);
+    NetField_DeleteOwnerSide(field);
     if (!local)
     {
-        field->owner = NewClass821633C4(machine);
+        field->owner = NewNetFieldPeersSource(machine);
         field->checksDefaultOnly = 1;
         return;
     }
@@ -594,32 +594,32 @@ void ObjectFieldCodec_util_helper_82678780(NetField* field, bool local, NetMachi
 }
 
 // 0x82678878
-void ObjectFieldCodec_util_helper_82678878(NetField* field, bool remote, NetMachine* machine)
+void NetField_RemakeToOwnerSide(NetField* field, bool remote, NetMachine* machine)
 {
-    ObjectFieldCodec_shared(field);
+    NetField_DeleteOwnerSide(field);
     if (remote)
     {
         field->owner = NewNetFieldDirect(field, machine);
         field->checksDefaultOnly = 1;
         return;
     }
-    auto* const owner = new NetFieldPending();
+    auto* const owner = new NetFieldReceived();
     field->owner = owner;
     for (uint32_t peer = 0; peer < kNetPeers; ++peer)
     {
         owner->syncNumbers[peer] = 0;
-        Class821635CC_SetElement(&owner->peerValues, peer, peer == machine->peerSlot ? &field->current : &field->desc->defaultValue);
+        NetFieldPeerValues_SetPeerValue(&owner->peerValues, peer, peer == machine->peerSlot ? &field->current : &field->desc->defaultValue);
     }
     field->checksDefaultOnly = 0;
 }
 
 // 0x826789D8
-void ObjectFieldCodec_util_helper_826789D8(NetField* field, bool local, NetMachine* machine)
+void NetField_RemakePerPeerSide(NetField* field, bool local, NetMachine* machine)
 {
-    ObjectFieldCodec_shared(field);
+    NetField_DeleteOwnerSide(field);
     if (!local)
     {
-        field->owner = NewClass8216343C(machine);
+        field->owner = NewNetFieldOwnerValuesSource(machine);
         field->checksDefaultOnly = 1;
         return;
     }
@@ -631,59 +631,59 @@ void ObjectFieldCodec_util_helper_826789D8(NetField* field, bool local, NetMachi
     {
         owner->syncNumbers[peer] = 0;
         const NetFieldValue* const value = peer == machine->peerSlot ? &field->current : &field->desc->defaultValue;
-        Class821635CC_SetElement(&owner->peerValues, peer, value);
-        Class821635CC_SetElement(&owner->sentValues, peer, value);
+        NetFieldPeerValues_SetPeerValue(&owner->peerValues, peer, value);
+        NetFieldPeerValues_SetPeerValue(&owner->sentValues, peer, value);
     }
     field->checksDefaultOnly = 0;
 }
 
 // 0x82677FF8
-void ObjectFieldCodec_util_82677FF8(NetField* field, NetMachine* machine)
+void NetField_DropQueuedMessageTo(NetField* field, NetMachine* machine)
 {
     NetFieldOwner* const owner = field->owner;
     if (owner && (owner->vf1() || owner->vf5()))
     {
-        if (NetVarMsg_c* const message = ObjectFieldCodec_util_82677DA8(field, machine))
+        if (NetVarMsg_c* const message = NetField_FindQueuedMessageTo(field, machine))
             delete message;
     }
 }
 
 // 0x826780A8
-void ObjectFieldCodec_util_826780A8(NetField* field)
+void NetField_DropQueuedMessageToOwner(NetField* field)
 {
     if (field->owner && field->owner->vf3())
     {
-        if (NetVarMsg_c* const message = ObjectFieldCodec_util_82677EC8(field))
+        if (NetVarMsg_c* const message = NetField_FindQueuedMessageToOwner(field))
             delete message;
     }
 }
 
 // 0x82678B50
-void ObjectFieldCodec_shared(NetField* field)
+void NetField_DeleteOwnerSide(NetField* field)
 {
     NetFieldOwner* const owner = field->owner;
     if (owner && owner->vf1())
     {
         for (const auto& [key, machine] : field->party->machines)
-            ObjectFieldCodec_util_82677FF8(field, machine);
+            NetField_DropQueuedMessageTo(field, machine);
     }
     else if (owner && owner->vf3())
     {
-        ObjectFieldCodec_util_826780A8(field);
+        NetField_DropQueuedMessageToOwner(field);
     }
     else if (owner && owner->vf5())
     {
         for (const auto& [key, machine] : field->party->machines)
-            ObjectFieldCodec_util_82677FF8(field, machine);
+            NetField_DropQueuedMessageTo(field, machine);
     }
-    SharedVf0_util_826887B8(field->party, field);
+    MultiplayerSession_RemoveDirtyField(field->party, field);
     field->checksDefaultOnly = 0;
     delete field->owner;
     field->owner = nullptr;
 }
 
 // 0x826887B8
-void SharedVf0_util_826887B8(MultiplayerSession* party, NetField* field)
+void MultiplayerSession_RemoveDirtyField(MultiplayerSession* party, NetField* field)
 {
     NetField* const next = field->nextDirty;
     if (!next && !field->previousDirty && party->dirtyFields != field)
@@ -702,20 +702,20 @@ void SharedVf0_util_826887B8(MultiplayerSession* party, NetField* field)
 NetFieldState::NetFieldState(MultiplayerSession* party, NetField* field, const NetFieldValue* value)
     : party(party), sourceField(field), desc(field->desc), peer(-1)
 {
-    Class82116C18_CopyCtor(&fieldValue, value);
+    NetFieldValue_InitCopy(&fieldValue, value);
 }
 
 NetFieldState::NetFieldState(MultiplayerSession* party, NetField* field, const NetFieldPeerValues* values, uint32_t peer)
     : party(party), sourceField(field), desc(field->desc), peer(-1)
 {
-    Class82116C18_CtorFromArrayElement(&fieldValue, values, peer);
+    NetFieldValue_InitFromPeerValue(&fieldValue, values, peer);
 }
 
 // 0x8267A918
 NetVarMsg_c::NetVarMsg_c(NetField* field, const NetFieldValue* value, uint8_t sync, int32_t peer)
     : desc(field->desc), netField(field), syncNumber(sync), targetPeer(peer)
 {
-    Class82116C18_CopyCtor(&fieldValue, value);
+    NetFieldValue_InitCopy(&fieldValue, value);
     scope.key = field->scope->key;
     scope.kind = field->scope->kind;
 }
@@ -723,7 +723,7 @@ NetVarMsg_c::NetVarMsg_c(NetField* field, const NetFieldValue* value, uint8_t sy
 NetVarMsg_c::NetVarMsg_c(NetField* field, const NetFieldPeerValues* values, uint8_t sync, int32_t peer)
     : desc(field->desc), netField(field), syncNumber(sync), targetPeer(peer)
 {
-    Class82116C18_CtorFromArrayElement(&fieldValue, values, static_cast<uint32_t>(peer));
+    NetFieldValue_InitFromPeerValue(&fieldValue, values, static_cast<uint32_t>(peer));
     scope.key = field->scope->key;
     scope.kind = field->scope->kind;
 }
@@ -733,8 +733,8 @@ NetVarMsg_c::NetVarMsg_c(NetField* field, const NetFieldPeerValues* values, uint
 NetVarMsg_c::~NetVarMsg_c()
 {
     if (netField)
-        NetVarMsg_c_vf0_helper_82679C28(netField, this);
-    Class82116C18_Dtor(&fieldValue);
+        NetField_ClearMessagePending(netField, this);
+    NetFieldValue_Destroy(&fieldValue);
 }
 
 // 0x82299350
@@ -789,7 +789,7 @@ bool NetVarMsg_c::vf27()
 }
 
 // 0x82677C18
-void NetVarMsg_util(NetField* field, uint32_t peer, bool set)
+void NetField_SetPeerPending(NetField* field, uint32_t peer, bool set)
 {
     uint8_t* const bits = OwnerBits(field);
     if (!bits)
@@ -802,7 +802,7 @@ void NetVarMsg_util(NetField* field, uint32_t peer, bool set)
 }
 
 // 0x82677D20
-void NetVarMsg_util_82677D20(NetField* field, bool set)
+void NetField_SetOwnerPending(NetField* field, bool set)
 {
     NetFieldOwner* const owner = field->owner;
     if (owner && owner->vf3())
@@ -810,7 +810,7 @@ void NetVarMsg_util_82677D20(NetField* field, bool set)
 }
 
 // 0x826779E8
-bool SharedVf0_util_826779E8(const NetField* field)
+bool NetField_IsOwnerPending(const NetField* field)
 {
     NetFieldOwner* const owner = field->owner;
     if (!owner || !owner->vf3())
@@ -819,7 +819,7 @@ bool SharedVf0_util_826779E8(const NetField* field)
 }
 
 // 0x82677A80
-bool SharedVf0_util_helper_82677A80(const NetField* field)
+bool NetField_IsAnyPending(const NetField* field)
 {
     NetFieldOwner* const owner = field->owner;
     if (owner && owner->vf1())
@@ -838,7 +838,7 @@ bool SharedVf0_util_helper_82677A80(const NetField* field)
 }
 
 // 0x82679628
-bool SharedVf0_util_helper_82679628(NetField* field)
+bool NetField_IsOwnerUpToDate(NetField* field)
 {
     NetFieldOwner* const owner = field->owner;
     NetFieldDirect* const direct = owner ? owner->vf3() : nullptr;
@@ -849,30 +849,30 @@ bool SharedVf0_util_helper_82679628(NetField* field)
         return false;
     if (machine->vf4())
         return true;
-    if (SharedVf0_util_826779E8(field))
+    if (NetField_IsOwnerPending(field))
         return false;
-    return Class82116C18_Equals(&direct->sentValue, &field->current);
+    return NetFieldValue_Equals(&direct->sentValue, &field->current);
 }
 
 // 0x82677430
-void SharedVf0_util_helper_82677430(MultiplayerSession* party, NetMachine* link)
+void MultiplayerSession_SendDirtyFields(MultiplayerSession* party, NetMachine* link)
 {
     for (NetField* field = party->dirtyFields; field;)
     {
         NetField* const next = field->nextDirty;
         if (!field->skipsDirtyPass)
         {
-            SharedVf0_util_82678D40(field, link, false, false);
-            if (!SharedVf0_util_helper_82677A80(field))
+            NetField_SendOrTakeState(field, link, false, false);
+            if (!NetField_IsAnyPending(field))
             {
                 NetFieldOwner* const owner = field->owner;
                 bool done = true;
                 if (owner && (owner->vf1() || owner->vf5()))
-                    done = Common_util_82679718(field);
+                    done = NetField_HasReachedAll(field);
                 else if (owner && owner->vf3())
-                    done = SharedVf0_util_helper_82679628(field);
+                    done = NetField_IsOwnerUpToDate(field);
                 if (done)
-                    SharedVf0_util_826887B8(party, field);
+                    MultiplayerSession_RemoveDirtyField(party, field);
             }
         }
         field = next;
@@ -880,7 +880,7 @@ void SharedVf0_util_helper_82677430(MultiplayerSession* party, NetMachine* link)
 }
 
 // 0x8224C6C0
-void ObjectFieldCodec_shared_8224C6C0(NetPeerMessageCursor* cursor)
+void NetPeerMessageCursor_Advance(NetPeerMessageCursor* cursor)
 {
     NetPeer* const peer = Network_FindPeer(cursor->peerId);
     NetMessage* const message = cursor->message;
@@ -891,21 +891,21 @@ void ObjectFieldCodec_shared_8224C6C0(NetPeerMessageCursor* cursor)
 }
 
 // 0x82677DA8
-NetVarMsg_c* ObjectFieldCodec_util_82677DA8(NetField* field, NetMachine* machine)
+NetVarMsg_c* NetField_FindQueuedMessageTo(NetField* field, NetMachine* machine)
 {
     NetFieldOwner* const owner = field->owner;
     if (!(owner && owner->vf1()) && !(owner && owner->vf5()))
         return nullptr;
-    if (!WorldHook4_util_826778E0(field, machine) || !machine->vf5())
+    if (!NetField_IsSendPending(field, machine) || !machine->vf5())
         return nullptr;
     return FindQueued(machine, field);
 }
 
 // 0x82677EC8
-NetVarMsg_c* ObjectFieldCodec_util_82677EC8(NetField* field)
+NetVarMsg_c* NetField_FindQueuedMessageToOwner(NetField* field)
 {
     NetFieldOwner* const owner = field->owner;
-    if (!owner || !owner->vf3() || !SharedVf0_util_826779E8(field))
+    if (!owner || !owner->vf3() || !NetField_IsOwnerPending(field))
         return nullptr;
     NetMachine* const machine = owner->vf3()->machine;
     if (!machine || !machine->vf5())
@@ -914,19 +914,19 @@ NetVarMsg_c* ObjectFieldCodec_util_82677EC8(NetField* field)
 }
 
 // 0x82679C28
-void NetVarMsg_c_vf0_helper_82679C28(NetField* field, NetVarMsg_c* message)
+void NetField_ClearMessagePending(NetField* field, NetVarMsg_c* message)
 {
     NetFieldOwner* const owner = field->owner;
     if (owner && owner->vf1())
-        NetVarMsg_util(field, static_cast<uint32_t>(message->targetPeer), false);
+        NetField_SetPeerPending(field, static_cast<uint32_t>(message->targetPeer), false);
     else if (owner && owner->vf3())
-        NetVarMsg_util_82677D20(field, false);
+        NetField_SetOwnerPending(field, false);
     else if (owner && owner->vf5())
-        NetVarMsg_util(field, static_cast<uint32_t>(message->targetPeer), false);
+        NetField_SetPeerPending(field, static_cast<uint32_t>(message->targetPeer), false);
 }
 
 // 0x82678D40. Owner calls the Xbox makes twice to cast the result are made once.
-NetFieldState* SharedVf0_util_82678D40(NetField* field, NetMachine* machine, bool create, bool includesAll)
+NetFieldState* NetField_SendOrTakeState(NetField* field, NetMachine* machine, bool create, bool includesAll)
 {
     const bool wanted = field->block->vf1(field, machine);
     NetFieldOwner* const owner = field->owner;
@@ -941,7 +941,7 @@ NetFieldState* SharedVf0_util_82678D40(NetField* field, NetMachine* machine, boo
             leaveOut = false;
         else if (owner && owner->vf6())
             leaveOut = desc->leftOutOfCreate != 0;
-        if (Class82116C18_Equals(&field->current, &desc->defaultValue) || leaveOut)
+        if (NetFieldValue_Equals(&field->current, &desc->defaultValue) || leaveOut)
             return nullptr;
         return new NetFieldState(field->party, field, &field->current);
     }
@@ -953,9 +953,9 @@ NetFieldState* SharedVf0_util_82678D40(NetField* field, NetMachine* machine, boo
     if (owner && owner->vf1())
     {
         NetFieldPeers* const peers = owner->vf1();
-        if (NetVarMsg_c* const queued = ObjectFieldCodec_util_82677DA8(field, machine))
+        if (NetVarMsg_c* const queued = NetField_FindQueuedMessageTo(field, machine))
         {
-            if (Class82116C18_Equals(&queued->fieldValue, &field->current))
+            if (NetFieldValue_Equals(&queued->fieldValue, &field->current))
                 return nullptr;
             delete queued;
         }
@@ -968,9 +968,9 @@ NetFieldState* SharedVf0_util_82678D40(NetField* field, NetMachine* machine, boo
         if (create)
             return leaveOut ? nullptr : new NetFieldState(field->party, field, &field->current);
         auto* const message = new NetVarMsg_c(field, &field->current, peers->vf7(peer), static_cast<int32_t>(peer));
-        Common_util_823DF0A0(message, -1);
-        NetVarMsg_util(field, peer, true);
-        Common_util_8269B890(field->party, message, Common_util_8268C608(machine));
+        NetMessage_SetResendInterval(message, -1);
+        NetField_SetPeerPending(field, peer, true);
+        MultiplayerSession_SendMessage(field->party, message, NetMachine_GetPeer(machine));
         return nullptr;
     }
 
@@ -979,53 +979,53 @@ NetFieldState* SharedVf0_util_82678D40(NetField* field, NetMachine* machine, boo
         NetFieldDirect* const direct = owner->vf3();
         if (machine != direct->machine)
             return nullptr;
-        if (NetVarMsg_c* const queued = ObjectFieldCodec_util_82677EC8(field))
+        if (NetVarMsg_c* const queued = NetField_FindQueuedMessageToOwner(field))
         {
-            if (Class82116C18_Equals(&queued->fieldValue, &field->current))
+            if (NetFieldValue_Equals(&queued->fieldValue, &field->current))
                 return nullptr;
             delete queued;
         }
-        else if (Class82116C18_Equals(&direct->sentValue, &field->current))
+        else if (NetFieldValue_Equals(&direct->sentValue, &field->current))
         {
             return nullptr;
         }
         direct->vf7();
-        Common_util_8227F428(&direct->sentValue, &field->current);
+        NetFieldValue_Assign(&direct->sentValue, &field->current);
         if (create)
             return new NetFieldState(field->party, field, &field->current);
         auto* const message = new NetVarMsg_c(field, &field->current, direct->syncNumber, static_cast<int32_t>(peer));
-        Common_util_823DF0A0(message, -1);
-        NetVarMsg_util_82677D20(field, true);
-        Common_util_8269B890(field->party, message, Common_util_8268C608(machine));
+        NetMessage_SetResendInterval(message, -1);
+        NetField_SetOwnerPending(field, true);
+        MultiplayerSession_SendMessage(field->party, message, NetMachine_GetPeer(machine));
         return nullptr;
     }
 
     NetFieldOwnerValues* const values = owner ? owner->vf5() : nullptr;
     if (!values)
         return nullptr;
-    if (NetVarMsg_c* const queued = ObjectFieldCodec_util_82677DA8(field, machine))
+    if (NetVarMsg_c* const queued = NetField_FindQueuedMessageTo(field, machine))
     {
-        if (Class82116C18_EqualsArrayElement(&queued->fieldValue, &values->peerValues, peer))
+        if (NetFieldValue_EqualsPeerValue(&queued->fieldValue, &values->peerValues, peer))
             return nullptr;
         delete queued;
     }
-    else if (WorldHook4_util_8267A460(&values->sentValues, peer, &values->peerValues, peer))
+    else if (NetFieldPeerValues_SlotsEqual(&values->sentValues, peer, &values->peerValues, peer))
     {
         return nullptr;
     }
     values->vf7(peer);
-    SharedVf0_util_helper_8267A338(&values->sentValues, peer, &values->peerValues, peer);
+    NetFieldPeerValues_CopyPeerValue(&values->sentValues, peer, &values->peerValues, peer);
     if (create)
         return leaveOut ? nullptr : new NetFieldState(field->party, field, &values->peerValues, peer);
     auto* const message = new NetVarMsg_c(field, &values->peerValues, values->syncNumbers[peer], static_cast<int32_t>(peer));
-    Common_util_823DF0A0(message, -1);
-    NetVarMsg_util(field, peer, true);
-    Common_util_8269B890(field->party, message, Common_util_8268C608(machine));
+    NetMessage_SetResendInterval(message, -1);
+    NetField_SetPeerPending(field, peer, true);
+    MultiplayerSession_SendMessage(field->party, message, NetMachine_GetPeer(machine));
     return nullptr;
 }
 
 // 0x82679FD8
-void Group82679FD8(NetField* field, NetMachine* machine, NetFieldState* value)
+void NetField_RecordPeerValue(NetField* field, NetMachine* machine, NetFieldState* value)
 {
     NetFieldOwner* const owner = field->owner;
     const NetFieldValue* const source = value ? &value->fieldValue : &field->current;
@@ -1034,7 +1034,7 @@ void Group82679FD8(NetField* field, NetMachine* machine, NetFieldState* value)
     if (owner && owner->vf1())
     {
         NetFieldPeers* const peers = owner->vf1();
-        Class82116C18_CopyCtor(&copy, source);
+        NetFieldValue_InitCopy(&copy, source);
         peers->vf10(peer, &copy);
         if (!peers->vf23(peer, &field->current))
         {
@@ -1046,35 +1046,35 @@ void Group82679FD8(NetField* field, NetMachine* machine, NetFieldState* value)
                     block->updateWaits[i] = 0;
                     block->peersGetUpdates[i] = 1;
                 }
-                Group82679FD8_8267A238(field, static_cast<int32_t>(peer));
+                NetField_MarkToSendWhole(field, static_cast<int32_t>(peer));
             }
             else
             {
-                WorldHook4_util_82688688(field->party, field);
+                MultiplayerSession_AddDirtyField(field->party, field);
             }
         }
-        Class82116C18_Dtor(&copy);
+        NetFieldValue_Destroy(&copy);
         return;
     }
     if (owner && owner->vf4())
     {
-        Class82116C18_CopyCtor(&copy, source);
-        Class821635CC_SetElement(&owner->vf4()->peerValues, peer, &copy);
-        Class82116C18_Dtor(&copy);
+        NetFieldValue_InitCopy(&copy, source);
+        NetFieldPeerValues_SetPeerValue(&owner->vf4()->peerValues, peer, &copy);
+        NetFieldValue_Destroy(&copy);
         return;
     }
     if (owner && owner->vf5())
     {
         NetFieldOwnerValues* const values = owner->vf5();
-        Class82116C18_CopyCtor(&copy, source);
-        Class821635CC_SetElement(&values->sentValues, peer, &copy);
-        Class821635CC_SetElement(&values->peerValues, peer, &copy);
-        Class82116C18_Dtor(&copy);
+        NetFieldValue_InitCopy(&copy, source);
+        NetFieldPeerValues_SetPeerValue(&values->sentValues, peer, &copy);
+        NetFieldPeerValues_SetPeerValue(&values->peerValues, peer, &copy);
+        NetFieldValue_Destroy(&copy);
     }
 }
 
 // 0x8267A238
-void Group82679FD8_8267A238(NetField* field, int32_t peer)
+void NetField_MarkToSendWhole(NetField* field, int32_t peer)
 {
     const NetFieldDesc* desc = field->desc;
     while (desc->parent)
@@ -1098,7 +1098,7 @@ void Group82679FD8_8267A238(NetField* field, int32_t peer)
 }
 
 // 0x826797F0
-void ObjectFieldCodec_util_826797F0(NetField* field, NetMachine* machine)
+void NetField_ResetPeer(NetField* field, NetMachine* machine)
 {
     NetFieldOwner* const owner = field->owner;
     const NetFieldValue* const initial = &field->desc->defaultValue;
@@ -1111,17 +1111,17 @@ void ObjectFieldCodec_util_826797F0(NetField* field, NetMachine* machine)
         peers->vf8(peer);
         peers->vf10(peer, initial);
         peers->pendingPeers[peer / 8] &= static_cast<uint8_t>(~(1 << peer % 8));
-        if (!Class82116C18_Equals(&field->current, initial))
-            WorldHook4_util_82688688(field->party, field);
+        if (!NetFieldValue_Equals(&field->current, initial))
+            MultiplayerSession_AddDirtyField(field->party, field);
         return;
     }
     if (owner && owner->vf4())
     {
-        NetFieldPending* const pending = owner->vf4();
+        NetFieldReceived* const pending = owner->vf4();
         if (peer >= kNetPeers)
             return;
         pending->syncNumbers[peer] = 0;
-        Class821635CC_SetElement(&pending->peerValues, peer, initial);
+        NetFieldPeerValues_SetPeerValue(&pending->peerValues, peer, initial);
         return;
     }
     if (owner && owner->vf5())
@@ -1129,15 +1129,15 @@ void ObjectFieldCodec_util_826797F0(NetField* field, NetMachine* machine)
         NetFieldOwnerValues* const values = owner->vf5();
         if (peer >= kNetPeers)
             return;
-        Class821635CC_SetElement(&values->peerValues, peer, initial);
-        Class821635CC_SetElement(&values->sentValues, peer, initial);
+        NetFieldPeerValues_SetPeerValue(&values->peerValues, peer, initial);
+        NetFieldPeerValues_SetPeerValue(&values->sentValues, peer, initial);
         values->syncNumbers[peer] = 0;
         values->pendingPeers[peer / 8] &= static_cast<uint8_t>(~(1 << peer % 8));
     }
 }
 
 // 0x82679CF8
-bool FWNetObjSpamMessage_util_82679CF8(NetField* field, NetMachine* machine, bool checkSync, uint8_t sync,
+bool NetField_ReceiveValue(NetField* field, NetMachine* machine, bool checkSync, uint8_t sync,
                                        const NetFieldValue* value)
 {
     NetFieldOwner* const owner = field->owner;
@@ -1150,7 +1150,7 @@ bool FWNetObjSpamMessage_util_82679CF8(NetField* field, NetMachine* machine, boo
     }
     else if (owner && owner->vf4())
     {
-        NetFieldPending* const pending = owner->vf4();
+        NetFieldReceived* const pending = owner->vf4();
         const uint32_t peer = machine->peerSlot;
         if (checkSync)
         {
@@ -1159,10 +1159,10 @@ bool FWNetObjSpamMessage_util_82679CF8(NetField* field, NetMachine* machine, boo
             pending->syncNumbers[peer] = sync;
         }
         field->vf6(machine);
-        if (!Class821635CC_ElementEquals(&pending->peerValues, peer, value))
+        if (!NetFieldPeerValues_PeerValueEquals(&pending->peerValues, peer, value))
         {
             field->vf2(machine);
-            Class821635CC_SetElement(&pending->peerValues, peer, value);
+            NetFieldPeerValues_SetPeerValue(&pending->peerValues, peer, value);
             field->vf4(machine);
         }
         field->vf8(machine);
@@ -1187,10 +1187,10 @@ bool FWNetObjSpamMessage_util_82679CF8(NetField* field, NetMachine* machine, boo
         *last = sync;
     }
     field->vf5();
-    if (!Class82116C18_Equals(&field->current, value))
+    if (!NetFieldValue_Equals(&field->current, value))
     {
         field->vf1();
-        Common_util_8227F428(&field->current, value);
+        NetFieldValue_Assign(&field->current, value);
         field->vf3();
     }
     field->vf7();

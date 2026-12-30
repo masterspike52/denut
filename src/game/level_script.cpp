@@ -84,7 +84,7 @@ LevelScript* Level_CurrentScript()
 }
 
 // 0x825285B8. Whether the script, or the current one when null, has both hasRecording and hasRecordingArena set.
-bool Level_CurrentScript_wrapper(const LevelScript* script)
+bool LevelScript_CanSaveReplay(const LevelScript* script)
 {
     if (!script)
         script = Level_CurrentScript();
@@ -92,7 +92,7 @@ bool Level_CurrentScript_wrapper(const LevelScript* script)
 }
 
 // 0x82528E60
-void Level_CurrentScript_wrapper_82528E60(uint8_t value)
+void LevelScript_SetRecordsEffects(uint8_t value)
 {
     LevelScript* const script = Level_CurrentScript();
     if (TracksHandles(script))
@@ -100,7 +100,7 @@ void Level_CurrentScript_wrapper_82528E60(uint8_t value)
 }
 
 // 0x82518548. While isReplay is set: pushes state 3 on the script's world and clears stickState and playsAtRest.
-void GameCallback40_util(LevelScript* script)
+void Replay_Pause(LevelScript* script)
 {
     if (!script)
         script = Level_CurrentScript();
@@ -112,20 +112,20 @@ void GameCallback40_util(LevelScript* script)
 }
 
 // 0x825185F0. While isReplay is set: pushes state 1 on the script's world, sets playsAtRest and clears stickState.
-void GameCallback41_util(LevelScript* script)
+void Replay_Play(LevelScript* script)
 {
     if (!script)
         script = Level_CurrentScript();
     if (!script || !script->isReplay)
         return;
     World_PushState(script->world, 1);
-    GameCallback41_util_825184E0(script, 1.0f);
+    Replay_SetSpeed(script, 1.0f);
     script->playsAtRest = 1;
     script->stickState = 0;
 }
 
 // 0x825184E0. Until hasNextSpeed is set: keeps a value of speed's sign in speed, else latches it in nextSpeed.
-void GameCallback41_util_825184E0(LevelScript* script, float value)
+void Replay_SetSpeed(LevelScript* script, float value)
 {
     if (!script)
         script = Level_CurrentScript();
@@ -143,7 +143,7 @@ void GameCallback41_util_825184E0(LevelScript* script, float value)
 }
 
 // 0x822617F0. Records a playing cue in the level script's handle table, then passes the cue on to the script.
-void Common_util_822617F0(void* handle, const uint32_t* cue, const Vec4* position, const Vec4* direction,
+void LevelScript_RecordCue(void* handle, const uint32_t* cue, const Vec4* position, const Vec4* direction,
                           uint32_t workspace, bool tracksHandle, void* parentCue, float volume)
 {
     if (!handle && tracksHandle)
@@ -172,7 +172,7 @@ void Common_util_822617F0(void* handle, const uint32_t* cue, const Vec4* positio
         entry->volumeWasSet = 0;
         entry->parentHandleId = 0xFFFFFFFF;
         entry->volumeSentTime = -1.0f;
-        entry->lifeLeft = FnTable821007C8_util(*cue) ? kLoopingCueLife : kCueLife;
+        entry->lifeLeft = Audio_IsCueLooping(*cue) ? kLoopingCueLife : kCueLife;
         if (parentCue)
         {
             if (const ScriptHandle* parent = ScriptHandles_Find(handles, parentCue, kScriptHandleCue))
@@ -184,18 +184,18 @@ void Common_util_822617F0(void* handle, const uint32_t* cue, const Vec4* positio
     {
         const int32_t parentId = entry ? static_cast<int32_t>(entry->parentHandleId) : -1;
         const int32_t id = entry ? static_cast<int32_t>(entry->id) : -1;
-        WorldHook4_util_8252D370(script, cue, position, direction, workspace, id, parentId, volume, parentCue);
+        LevelScript_SendCueStarted(script, cue, position, direction, workspace, id, parentId, volume, parentCue);
     }
 }
 
 // 0x8252D370. Tells recorder a tracked cue started: event 41 with both vectors, 40 with a position, else 39.
 // With a parent id the position is the parent's (+0x50) while it is tracked as type 0, else zero.
-void WorldHook4_util_8252D370(LevelScript* script, const uint32_t* cue, const Vec4* position, const Vec4* direction,
+void LevelScript_SendCueStarted(LevelScript* script, const uint32_t* cue, const Vec4* position, const Vec4* direction,
                               uint32_t workspace, int32_t id, int32_t parentId, float volume, void* parent)
 {
     if (parentId >= 0)
     {
-        LevelScriptCueEvent40 event;
+        LevelScriptCueEventStartedAt event;
         event.cue = *cue;
         event.position = ScriptHandles_Find(&script->handles, parent, 0) ? static_cast<const Entity*>(parent)->position
                                                                           : Vec4{0.0f, 0.0f, 0.0f, 0.0f};
@@ -206,7 +206,7 @@ void WorldHook4_util_8252D370(LevelScript* script, const uint32_t* cue, const Ve
     }
     else if (direction)
     {
-        LevelScriptCueEvent41 event;
+        LevelScriptCueEventStartedBetween event;
         event.position = *position;
         event.cue = *cue;
         event.direction = *direction;
@@ -217,7 +217,7 @@ void WorldHook4_util_8252D370(LevelScript* script, const uint32_t* cue, const Ve
     }
     else if (position)
     {
-        LevelScriptCueEvent40 event;
+        LevelScriptCueEventStartedAt event;
         event.position = *position;
         event.cue = *cue;
         event.workspace = workspace;
@@ -227,7 +227,7 @@ void WorldHook4_util_8252D370(LevelScript* script, const uint32_t* cue, const Ve
     }
     else
     {
-        LevelScriptCueEvent39 event;
+        LevelScriptCueEventStarted event;
         event.volume = volume;
         event.workspace = workspace;
         event.id = id;
@@ -258,7 +258,7 @@ void LevelScript_ReleaseHandle(void* handle)
 }
 
 // 0x8220D080. A cue keeps up to six sliders; one past those is never recorded.
-void VehicleEngine_util(void* handle, const char* slider)
+void LevelScript_RecordCueSlider(void* handle, const char* slider)
 {
     constexpr int32_t kMaxSliders = 6;
     constexpr float kSliderInterval = 0.5f;
@@ -300,7 +300,7 @@ void VehicleEngine_util(void* handle, const char* slider)
 }
 
 // 0x82232F98. Drops the key's type 0 handle, telling recorder when tracked, then destroys its replay object.
-void Level_util(void* key)
+void LevelScript_ReleaseEffect(void* key)
 {
     LevelScript* script = Level_CurrentScript();
     if (TracksHandles(script))
@@ -319,35 +319,35 @@ void Level_util(void* key)
     script = Level_CurrentScript();
     if (!script || !script->isReplay)
         return;
-    if (const ReplayObject* const object = FnTable821007C8_util_82519A50(script, key))
+    if (const ReplayObject* const object = ReplayObjects_FindByKey(script, key))
         ReplayObjects_Destroy(script, object->id);
 }
 
 // 0x822B0CC0. Sets 4-bit value index of the entity's model instance and of secondModel's.
-void Common_util_822B0CC0(Entity* entity, uint8_t index, uint8_t value, bool skipsCallback)
+void Entity_SetModelValue(Entity* entity, uint8_t index, uint8_t value, bool skipsCallback)
 {
     if (!skipsCallback && entity->onModelValue)
         entity->onModelValue(entity, index, value, skipsCallback);
     if (auto* const instance = reinterpret_cast<ModelInstance*>(entity->model))
     {
-        Common_util_helper_82529928(entity, index, value, skipsCallback);
-        Common_util_822E8258(&instance->objectValues, index, value);
+        LevelScript_RecordModelValue(entity, index, value, skipsCallback);
+        ModelObjectValues_Set(&instance->objectValues, index, value);
     }
     if (entity->secondModel)
-        Common_util_822E8258(&entity->secondModel->objectValues, index, value);
+        ModelObjectValues_Set(&entity->secondModel->objectValues, index, value);
 }
 
 // 0x82529928. Before a tracked type 0 handle's value changes: its kind's vf15, then event 86 to recorder.
-void Common_util_helper_82529928(Entity* entity, uint8_t index, uint8_t value, bool skipsCallback)
+void LevelScript_RecordModelValue(Entity* entity, uint8_t index, uint8_t value, bool skipsCallback)
 {
     LevelScript* const script = Level_CurrentScript();
     if (!script || !script->isRecording || script->isReplay)
         return;
     ScriptHandle* const entry = ScriptHandles_Find(&script->handles, entity, 0);
-    if (!entry || Common_util_822B0D58(entity, index) == value)
+    if (!entry || Entity_GetModelValue(entity, index) == value)
         return;
     entry->forcesSend = 1; // the kind's vf15, 0x82271D10 in every kind that has one, only does this when called with 0
-    LevelScriptEvent86 event{entry->id, index, value, skipsCallback};
+    LevelScriptEventSetModelValue event{entry->id, index, value, skipsCallback};
     script->recorder->vf4(script, kLevelScriptEvent86, &event);
 }
 
@@ -376,7 +376,7 @@ LevelScript* EntityScript(Entity* entity)
 
 // 0x82529A80. Tells recorder about the entity's tracked type 0 handle, between two calls of its kind's vf15: event 88
 // while the first player's slot holds it and hiddenCount is clear, else 87.
-void Common_util_82529A80(Entity* entity)
+void LevelScript_RecordVisibility(Entity* entity)
 {
     auto* const object = reinterpret_cast<WorldEntityObject*>(entity);
     if (!object->world || !object->world->level)
@@ -388,7 +388,7 @@ void Common_util_82529A80(Entity* entity)
     ScriptHandle* const entry = ScriptHandles_Find(&script->handles, entity, 0);
     if (!entry)
         return;
-    DataRef_82004B5C(entry->kindId, script, entry, true);
+    ScriptHandleKind_SendCurrentTransform(entry->kindId, script, entry, true);
     uint32_t event[2]; // the second word stays unset for event 88
     event[0] = entry->id;
     int32_t type = kLevelScriptEvent88;
@@ -398,38 +398,38 @@ void Common_util_82529A80(Entity* entity)
         type = kLevelScriptEvent87;
     }
     script->recorder->vf4(script, type, event);
-    DataRef_82004B5C(entry->kindId, script, entry, true);
+    ScriptHandleKind_SendCurrentTransform(entry->kindId, script, entry, true);
 }
 
 // 0x822619F0
-void entityStateDriveBuggy_util(Entity* entity)
+void LevelScript_MarkTransformUnsent(Entity* entity)
 {
     LevelScript* const script = EntityScript(entity);
     if (!script || !script->isRecording || script->isReplay)
         return;
     if (ScriptHandle* const entry = ScriptHandles_Find(&script->handles, entity, 0))
-        DataRef_82004B5C(entry->kindId, script, entry, false);
+        ScriptHandleKind_SendCurrentTransform(entry->kindId, script, entry, false);
 }
 
 // 0x825297B0. Tells recorder of the entity's tracked type 0 handle with event 116.
-void vehicleBlockChameleon_util_helper(Entity* entity, int32_t on, int32_t fades)
+void LevelScript_RecordChameleon(Entity* entity, int32_t on, int32_t fades)
 {
     LevelScript* const script = EntityScript(entity);
     if (!script || !script->isRecording || script->isReplay)
         return;
     if (ScriptHandle* const entry = ScriptHandles_Find(&script->handles, entity, 0))
     {
-        LevelScriptEvent116 event{entry->id, on != 0, fades != 0};
+        LevelScriptEventSetChameleon event{entry->id, on != 0, fades != 0};
         script->recorder->vf4(script, kLevelScriptEvent116, &event);
     }
 }
 
 // 0x825E9FC8. Sets the vehicle block's chameleon state, telling the level script when it changes; off, the
 // entity's pulseStartTime to pulseStrength are reset.
-void vehicleBlockChameleon_util(Entity* vehicle, int32_t on, uint32_t fades)
+void Vehicle_SetChameleon(Entity* vehicle, int32_t on, uint32_t fades)
 {
     if (on != vehicle->isChameleonOn)
-        vehicleBlockChameleon_util_helper(vehicle, on, static_cast<int32_t>(fades));
+        LevelScript_RecordChameleon(vehicle, on, static_cast<int32_t>(fades));
     vehicle->isChameleonOn = on;
     vehicle->isChameleonEnding = on == 0;
     if (fades)
@@ -444,7 +444,7 @@ void vehicleBlockChameleon_util(Entity* vehicle, int32_t on, uint32_t fades)
 }
 
 // 0x82529868. Records the entity's new isFadedFirst state with event 118.
-void Common_util_helper_82529868(Entity* entity, int32_t value)
+void LevelScript_RecordFaded(Entity* entity, int32_t value)
 {
     constexpr int32_t kEvent = 118;
     LevelScript* const script = EntityScript(entity);
@@ -458,17 +458,17 @@ void Common_util_helper_82529868(Entity* entity, int32_t value)
 }
 
 // 0x8229D778. Sets the entity's isFadedFirst and isFadedSecond, recording a change.
-void Common_util_8229D778(Entity* entity, int32_t value)
+void Entity_SetFaded(Entity* entity, int32_t value)
 {
     if (value != entity->isFadedFirst)
-        Common_util_helper_82529868(entity, value);
+        LevelScript_RecordFaded(entity, value);
     entity->isFadedFirst = value;
     entity->isFadedSecond = value;
 }
 
 // 0x82529638. Records the wantsShown of a world object in bucket 24 (a hologram) with event 114, while the current
 // script keeps handles and records.
-void Common_util_82529638(HologramEffect* hologram)
+void LevelScript_RecordHologramShown(HologramEffect* hologram)
 {
     constexpr int32_t kEvent = 114;
     constexpr int32_t kKind = 24;
@@ -487,7 +487,7 @@ void Common_util_82529638(HologramEffect* hologram)
 }
 
 // 0x82517158. The script's replayWasOnline while it ignores handles, else false; null means the current script.
-bool ScriptCommand_util_82517158(const LevelScript* script)
+bool LevelScript_IsOnlineReplay(const LevelScript* script)
 {
     if (!script)
         script = Level_CurrentScript();
@@ -495,13 +495,13 @@ bool ScriptCommand_util_82517158(const LevelScript* script)
 }
 
 // 0x825299F8. Lets the entity's level script send its colour with event 19.
-void Common_util_825299F8(Entity* entity)
+void LevelScript_RecordColour(Entity* entity)
 {
     LevelScript* const script = EntityScript(entity);
     if (!script || !script->isRecording || script->isReplay)
         return;
     if (ScriptHandle* const entry = ScriptHandles_Find(&script->handles, entity, 0))
-        SlaveNetParty_util_82530308(script, entry, false);
+        LevelScript_SendColour(script, entry, false);
 }
 
 // 0x822B0DA0. Tints the entity by the colour at the weight; a weight of 0 clears it to white.
@@ -518,12 +518,12 @@ void avatar_SetTintColor(Entity* entity, const Vec4* color, float weight, int32_
         entity->colourWeight = weight;
     }
     entity->tintFrames = clearsItself ? 2 : 0;
-    Common_util_825299F8(entity);
+    LevelScript_RecordColour(entity);
 }
 
 // 0x8229D7C8. Tints and glows the entity's model with the colour scaled by scale, or clears both when off; sends
 // event 20 at most every three seconds of world time.
-void Common_util_8229D7C8(Entity* entity, int32_t on, uint32_t color, float strength, float seconds, float scale,
+void Entity_SetTintAndGlow(Entity* entity, int32_t on, uint32_t color, float strength, float seconds, float scale,
                           int32_t once, int32_t pulse)
 {
     constexpr int32_t kEvent = 20;
@@ -579,7 +579,7 @@ void Common_util_8229D7C8(Entity* entity, int32_t on, uint32_t color, float stre
 
 // 0x821B1588. Sends event 18 with the handle's entity's scale when forced, or when it changed and two seconds of
 // world time passed since the last; a change still waiting sets the handle's flag.
-void SlaveNetParty_util(LevelScript* script, ScriptHandle* entry, bool force)
+void LevelScript_SendScale(LevelScript* script, ScriptHandle* entry, bool force)
 {
     const Vec4 scale = EntityScale(static_cast<const Entity*>(entry->key));
     const float now = script->world->clock.replayTime;
@@ -596,17 +596,17 @@ void SlaveNetParty_util(LevelScript* script, ScriptHandle* entry, bool force)
             return;
         }
     }
-    LevelScriptEvent18 event{{scale.x, scale.y, scale.z}, entry->id};
+    LevelScriptEventSetScale event{{scale.x, scale.y, scale.z}, entry->id};
     script->recorder->vf4(script, kLevelScriptEvent18, &event);
     entry->entityRecord.scaleSentTime = now;
     entry->entity.sentScale = scale;
     entry->entity.scaleIsWaiting = 0;
 }
 
-// 0x82530308. As SlaveNetParty_util, for the entity's colour with event 19.
-void SlaveNetParty_util_82530308(LevelScript* script, ScriptHandle* entry, bool force)
+// 0x82530308. As LevelScript_SendScale, for the entity's colour with event 19.
+void LevelScript_SendColour(LevelScript* script, ScriptHandle* entry, bool force)
 {
-    const Vec4 colour = Common_util_82219CA0(static_cast<const Entity*>(entry->key));
+    const Vec4 colour = Entity_GetColour(static_cast<const Entity*>(entry->key));
     const float now = script->world->clock.replayTime;
     if (!force)
     {
@@ -619,7 +619,7 @@ void SlaveNetParty_util_82530308(LevelScript* script, ScriptHandle* entry, bool 
             return;
         }
     }
-    LevelScriptEvent19 event{colour, entry->id};
+    LevelScriptEventSetColour event{colour, entry->id};
     script->recorder->vf4(script, kLevelScriptEvent19, &event);
     entry->entity.colourSentTime = now;
     entry->entity.sentColour = colour;
@@ -628,7 +628,7 @@ void SlaveNetParty_util_82530308(LevelScript* script, ScriptHandle* entry, bool 
 
 // 0x821B8AD0. Sets the entity's scale, rebuilding its transform unless keepTransform is set, then lets its level
 // script hear of it.
-void Common_util_821B8AD0(Entity* entity, const Vec4* scale, int32_t keepTransform)
+void Entity_SetScaleVector(Entity* entity, const Vec4* scale, int32_t keepTransform)
 {
     if (!SameXyz(*scale, EntityScale(entity)))
     {
@@ -638,40 +638,40 @@ void Common_util_821B8AD0(Entity* entity, const Vec4* scale, int32_t keepTransfo
         entity->scaleW = scale->w;
         entity->hasTransform = 0;
         if (!keepTransform)
-            Common_util_82217AC8(entity);
+            Entity_UpdateTransform(entity);
     }
     LevelScript* const script = EntityScript(entity);
     if (!script || !script->isRecording || script->isReplay)
         return;
     if (ScriptHandle* const entry = ScriptHandles_Find(&script->handles, entity, 0))
-        SlaveNetParty_util(script, entry, false);
+        LevelScript_SendScale(script, entry, false);
 }
 
 // 0x8252FDE0. A tracked type 0 handle's kind's vf15. Kinds 0, 4, 13 and 21 have no slot 15, so for them the game would
 // call whatever follows their vtable.
-void entityStateDriveVehicle_util_8252FDE0(Entity* entity, bool sendsNow)
+void LevelScript_RecordTransform(Entity* entity, bool sendsNow)
 {
     LevelScript* const script = Level_CurrentScript();
     if (!script || !script->isRecording || script->isReplay)
         return;
     if (ScriptHandle* const entry = ScriptHandles_Find(&script->handles, entity, 0))
-        DataRef_82004B5C(entry->kindId, script, entry, sendsNow);
+        ScriptHandleKind_SendCurrentTransform(entry->kindId, script, entry, sendsNow);
 }
 
 // 0x825295C0. The vf15 above for the entity, then for its first child.
-void Vehicle_util_825295C0(Entity* entity)
+void LevelScript_RecordTransformWithChild(Entity* entity)
 {
     const bool hasChild = entity->node.firstChild != nullptr;
-    entityStateDriveVehicle_util_8252FDE0(entity, true);
+    LevelScript_RecordTransform(entity, true);
     if (hasChild)
     {
         EntityNode* const child = entity->node.firstChild;
-        entityStateDriveVehicle_util_8252FDE0(child ? Entity_FromNode(child) : nullptr, true);
+        LevelScript_RecordTransform(child ? Entity_FromNode(child) : nullptr, true);
     }
 }
 
 // 0x822B0D58. The 4-bit value index of the entity's model instance, 0 without one.
-uint8_t Common_util_822B0D58(const Entity* entity, uint8_t index)
+uint8_t Entity_GetModelValue(const Entity* entity, uint8_t index)
 {
     const auto* const instance = reinterpret_cast<const ModelInstance*>(entity->model);
     if (!instance)
@@ -682,7 +682,7 @@ uint8_t Common_util_822B0D58(const Entity* entity, uint8_t index)
 // 0x822BA9E0. Plays the cue on the entity's sound slot (0 to 8) at the position, keeping the node it follows in the
 // slot; detached it plays without the entity. False while the entity is on the 0x8DC list, or without a cue or slot.
 bool avatar_PlaySlotSound(Entity* entity, int32_t slot, const uint32_t* cue, const Vec4* position,
-                          const EntityAudioPoint10* node, int32_t detached)
+                          const ModelNode* node, int32_t detached)
 {
     auto* const object = reinterpret_cast<WorldEntityObject*>(entity);
     if (entity->removalLink.prev)
@@ -691,14 +691,14 @@ bool avatar_PlaySlotSound(Entity* entity, int32_t slot, const uint32_t* cue, con
     if (!cue || !*cue || slot < 0 || slot >= 9)
         return false;
     EntitySound& sound = object->soundSlots[slot];
-    Common_util_82261608(&world->audioWorkspace, &sound.handle, cue, detached ? nullptr : entity, slot, position, nullptr,
+    AudioEmitter_PlayCue(&world->audioWorkspace, &sound.handle, cue, detached ? nullptr : entity, slot, position, nullptr,
                          object->soundVolume);
     sound.node = node;
     return true;
 }
 
 // 0x822E8258. Sets 4-bit value index in both copies and marks them changed.
-void Common_util_822E8258(ModelInstance_8C* values, uint8_t index, uint8_t value)
+void ModelObjectValues_Set(ModelObjectValues* values, uint8_t index, uint8_t value)
 {
     const int shift = (index & 1) * 4;
     uint8_t* const bytes[2] = {&values->firstSlotValues[index >> 1], &values->secondSlotValues[index >> 1]};
@@ -709,7 +709,7 @@ void Common_util_822E8258(ModelInstance_8C* values, uint8_t index, uint8_t value
 }
 
 // 0x82519A50. The replay object the key maps to in the type 0 map, or null.
-ReplayObject* FnTable821007C8_util_82519A50(LevelScript* script, void* key)
+ReplayObject* ReplayObjects_FindByKey(LevelScript* script, void* key)
 {
     const auto& map = script->objectsByKey[0];
     const auto found = map.find(key);
@@ -747,7 +747,7 @@ void ReplayObjects_InitKeyBuffer(ReplayObject* object)
 }
 
 // 0x82526340. Only a key later in both time and order is added.
-void FnTable821007C8_1_helper_82526340(ReplayObject* object, float time, const Vec4* position,
+void ReplayObject_AddLaterKey(ReplayObject* object, float time, const Vec4* position,
                                        const Vec4* rotation, uint32_t order)
 {
     ReplayKey* const keys = object->keys;
@@ -773,7 +773,7 @@ void FnTable821007C8_1_helper_82526340(ReplayObject* object, float time, const V
 }
 
 // 0x82526468. Only a key earlier in both time and order is added.
-void FnTable821007C8_1_helper_82526468(ReplayObject* object, float time, const Vec4* position,
+void ReplayObject_AddEarlierKey(ReplayObject* object, float time, const Vec4* position,
                                        const Vec4* rotation, uint32_t order)
 {
     ReplayKey* const keys = object->keys;
@@ -819,7 +819,7 @@ void ReplayObjects_Destroy(LevelScript* script, uint32_t id)
 }
 
 // 0x8251B850
-void Mem_Free_wrapper_8251B850(const void*, ReplayObject* object)
+void ReplayObject_FreeWithKeys(const void*, ReplayObject* object)
 {
     if (!object)
         return;
@@ -834,7 +834,7 @@ void ScriptHandleKind_Free(const uint32_t* kind, ReplayObject* object)
     if (word == 0 || word == 4 || word == 13 || word == 21)
         Mem_Free(object);
     else
-        Mem_Free_wrapper_8251B850(kind, object);
+        ReplayObject_FreeWithKeys(kind, object);
 }
 
 // 0x8252BD08. The pool's first entry in use, or null.
@@ -847,10 +847,10 @@ ScriptHandle* ScriptHandles_IterFirstOfType(ScriptHandles* handles, ScriptHandle
     if (entries->arena.first.start && entries->arena.first.start < entries->arena.first.cur)
     {
         cursor->entryCursor.element = entries->arena.first.start - entries->elementSize;
-        entry = reinterpret_cast<ScriptHandle*>(Common_util_822EDC18(entries, &cursor->entryCursor));
+        entry = reinterpret_cast<ScriptHandle*>(FixedPool_NextUsedBlock(entries, &cursor->entryCursor));
     }
     while (entry && !entry->inUse)
-        entry = reinterpret_cast<ScriptHandle*>(Common_util_822EDC18(entries, &cursor->entryCursor));
+        entry = reinterpret_cast<ScriptHandle*>(FixedPool_NextUsedBlock(entries, &cursor->entryCursor));
     return entry;
 }
 
@@ -860,7 +860,7 @@ ScriptHandle* ScriptHandles_IterNextOfType(ScriptHandles* handles, ScriptHandleC
     FixedPool* const entries = &handles->pools[cursor->pool];
     ScriptHandle* entry;
     do
-        entry = reinterpret_cast<ScriptHandle*>(Common_util_822EDC18(entries, &cursor->entryCursor));
+        entry = reinterpret_cast<ScriptHandle*>(FixedPool_NextUsedBlock(entries, &cursor->entryCursor));
     while (entry && !entry->inUse);
     return entry;
 }
@@ -917,7 +917,7 @@ void ScriptHandles_Destroy(ScriptHandles* handles)
     for (auto& map : handles->handlesByKey)
         map.clear();
     for (FixedPool& pool : handles->pools)
-        Common_util_822732D8(&pool.arena);
+        ChunkedArena_Free(&pool.arena);
 }
 
 // 0x8252BB68. Takes an entry from the kind's pool, gives it the next id and maps the key to it.
@@ -946,7 +946,7 @@ void ScriptHandles_Remove(ScriptHandles* handles, ScriptHandle* entry)
 
 // 0x8252E940. Drops the block's tracked type 0 handle, telling recorder with event 33, then every pool 8 handle that
 // poses one of its bones.
-void vehicleBlock_util_8252E940(VehicleBlock* block)
+void LevelScript_ReleaseBlock(VehicleBlock* block)
 {
     LevelScript* const script = Level_CurrentScript();
     if (!TracksHandles(script))
@@ -978,11 +978,11 @@ void vehicleBlock_util_8252E940(VehicleBlock* block)
     if (found.arena.first.start && found.arena.first.start < found.arena.first.cur)
     {
         cursor.element = found.arena.first.start - found.elementSize;
-        slot = reinterpret_cast<ScriptHandle* const*>(Common_util_822EDC18(&found, &cursor));
+        slot = reinterpret_cast<ScriptHandle* const*>(FixedPool_NextUsedBlock(&found, &cursor));
     }
-    for (; slot; slot = reinterpret_cast<ScriptHandle* const*>(Common_util_822EDC18(&found, &cursor)))
+    for (; slot; slot = reinterpret_cast<ScriptHandle* const*>(FixedPool_NextUsedBlock(&found, &cursor)))
         ScriptHandles_Remove(handles, *slot);
-    Common_util_822732D8(&found.arena);
+    ChunkedArena_Free(&found.arena);
 }
 
 ScriptEventNode* ScriptEvents_Find(const ScriptEventList* list, int32_t type)
@@ -1050,7 +1050,7 @@ int32_t Script_FilterEvent(void* list, const int32_t* event)
 }
 
 // 0x824F3128. Drops the node's pair and takes one off its entry's count.
-void ScriptEventHook0(void* world, void* node)
+void LevelFillers_ForgetObject(void* world, void* node)
 {
     InlineArray* const pairs = &static_cast<GameWorld*>(world)->level->fillers.placedFillers;
     for (auto* pair = InlineArray_Begin<PlacedFiller>(*pairs);
@@ -1060,14 +1060,14 @@ void ScriptEventHook0(void* world, void* node)
         {
             if (pair->region)
                 --pair->region->placedCount;
-            InlineArray_Remove_822ED9F0(pairs, pair);
+            InlineArray_RemoveUnordered(pairs, pair);
             return;
         }
     }
 }
 
 // 0x824F3180. Calls each object's kind hook with the arguments swapped.
-void ScriptEventHook1(void* world, uint32_t unk, uint32_t unk2)
+void LevelGame_DrawObjectives(void* world, uint32_t unk, uint32_t unk2)
 {
     WorldLevel* const level = static_cast<GameWorld*>(world)->level;
     for (uint32_t i = 0; i < level->objectiveGroupCount; ++i)

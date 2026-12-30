@@ -28,7 +28,7 @@ public:
     void vf3() override;         // 0x8235E5F8, and with 0
 };
 // The watcher, an ActorNetObj, takes the time 300 ms from now once its state changed; beforeChange is set before that.
-void FnTable82116960_util(MultiplayerObject* net, NetField* field, bool beforeChange); // 0x8227EEC8
+void ActorNetObj_OnStateFieldChanged(MultiplayerObject* net, NetField* field, bool beforeChange); // 0x8227EEC8
 
 // vtable 0x8211699C: the "Enabled" field, whose value goes to its watcher's entity.
 class ActorEnabledField : public NetWatchedField<NetByteField>
@@ -39,7 +39,7 @@ public:
     void vf1() override;           // 0x8235E658, the hook with 1
     void vf3() override;           // 0x8235E638, and with 0
 };
-void FnTable8211699C_shared(MultiplayerObject* net, NetField* field, bool beforeChange); // 0x8227EF48
+void ActorNetObj_OnEnabledFieldChanged(MultiplayerObject* net, NetField* field, bool beforeChange); // 0x8227EF48
 
 // vtable 0x8211694C, 1232 bytes in the game: an actor's fields.
 class ActorNetFields : public AvatarNetFields

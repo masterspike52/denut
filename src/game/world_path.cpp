@@ -211,7 +211,7 @@ float WorldPathFlyingSegment::vf5(const Vec4& a, const Vec4& b) const
 }
 
 // 0x822CFF10. A new empty path at the end of the world's list.
-WorldPath* entityMindHuman_util_822CFF10(GameWorld* world)
+WorldPath* WorldPath_Create(GameWorld* world)
 {
     auto* const path = static_cast<WorldPath*>(Mem_AllocZeroed(sizeof(WorldPath)));
     WorldPath* last = world->paths;
@@ -236,7 +236,7 @@ WorldPath* entityMindHuman_util_822CFF10(GameWorld* world)
 }
 
 // 0x822D0940. Adds a segment between the points, its class picked by the second point's type.
-void entityMindHuman_util_helper_822D0940(WorldPath* path, WorldPathPoint* from, WorldPathPoint* to)
+void WorldPath_AddSegment(WorldPath* path, WorldPathPoint* from, WorldPathPoint* to)
 {
     auto** const slot = static_cast<WorldPathSegment**>(InlineArray_Push(&path->segments));
     WorldPathSegment* segment;
@@ -261,14 +261,14 @@ void entityMindHuman_util_helper_822D0940(WorldPath* path, WorldPathPoint* from,
 }
 
 // 0x822D0110. Joins each point to the next, the last to the first on a closed path, and links the segments.
-void entityMindHuman_util_822D0110(WorldPath* path)
+void WorldPath_BuildSegments(WorldPath* path)
 {
     WorldPathPoint** const points = InlineArray_Begin<WorldPathPoint*>(path->points);
     WorldPathPoint** it = points + 1;
     for (; it < InlineArray_End<WorldPathPoint*>(path->points); ++it)
-        entityMindHuman_util_helper_822D0940(path, it[-1], it[0]);
+        WorldPath_AddSegment(path, it[-1], it[0]);
     if (path->isLoop)
-        entityMindHuman_util_helper_822D0940(path, it[-1], points[0]);
+        WorldPath_AddSegment(path, it[-1], points[0]);
 
     WorldPathSegment** const segments = InlineArray_Begin<WorldPathSegment*>(path->segments);
     WorldPathSegment** const end = InlineArray_End<WorldPathSegment*>(path->segments);
@@ -291,7 +291,7 @@ void entityMindHuman_util_822D0110(WorldPath* path)
 }
 
 // 0x822D0B90. The spline lengths through the points' innerPoint and outerPoint, summed over steps of 0.05.
-void entityMindHuman_util_helper_822D0B90(WorldPathSegment* segment)
+void WorldPathSegment_MeasureSplineLengths(WorldPathSegment* segment)
 {
     constexpr float kStep = 0.05f; // flt_82108A2C
     const WorldPathPoint* const from = segment->startPoint;
@@ -316,7 +316,7 @@ void entityMindHuman_util_helper_822D0B90(WorldPathSegment* segment)
 }
 
 // 0x822D01F0. Each segment's length, planes, spline lengths, direction and halfway yaw; the path's total length.
-void entityMindHuman_util_822D01F0(WorldPath* path)
+void WorldPath_MeasureSegments(WorldPath* path)
 {
     WorldPathSegment** const segments = InlineArray_Begin<WorldPathSegment*>(path->segments);
     WorldPathSegment** const end = InlineArray_End<WorldPathSegment*>(path->segments);
@@ -334,7 +334,7 @@ void entityMindHuman_util_822D01F0(WorldPath* path)
         segment->length = Length3(Sub(segment->startPoint->position, segment->endPoint->position));
         segment->startDistance = length;
         segment->vf1();
-        entityMindHuman_util_helper_822D0B90(segment);
+        WorldPathSegment_MeasureSplineLengths(segment);
         segment->direction = Vec3_Normalize(Sub(segment->endPoint->innerPoint, segment->startPoint->innerPoint));
         float yaw;
         Vector3_ToYaw(&yaw, segment->direction);
@@ -352,7 +352,7 @@ void entityMindHuman_util_822D01F0(WorldPath* path)
 }
 
 // 0x82545CE0. A point for each type 22 element from the start on, until the chain ends or comes back to the start.
-bool World_util_helper_82545CE0(WorldPath* path, GameWorld* world, uint32_t mask, uint16_t start)
+bool WorldPath_AddCheckpointPoints(WorldPath* path, GameWorld* world, uint32_t mask, uint16_t start)
 {
     constexpr float kPi = 3.14159274f; // flt_82109804
     constexpr float kInset = 4.0f;     // flt_821089D8
@@ -360,10 +360,10 @@ bool World_util_helper_82545CE0(WorldPath* path, GameWorld* world, uint32_t mask
     Vec4 previous{};
     for (uint16_t id = start; id;)
     {
-        const auto* const element = static_cast<const LevelElement22*>(LevelElements_FindById(lists, id));
+        const auto* const element = static_cast<const LevelElementCheckpoint*>(LevelElements_FindById(lists, id));
         if (id == start)
             previous = Position(element);
-        const uint16_t nextId = FnTable82100A40_util_82549730(lists, id, mask);
+        const uint16_t nextId = LevelElements_FindNextCheckpoint(lists, id, mask);
         const Vec4 next = Position(nextId ? LevelElements_FindById(lists, nextId) : element);
 
         // A type of 3 or more leaves the slot unset, and it's written through all the same.
@@ -388,7 +388,7 @@ bool World_util_helper_82545CE0(WorldPath* path, GameWorld* world, uint32_t mask
         point->usesAngles = element->usesAngles;
 
         const Vec4 unitX{kVecUnitX.x, kVecUnitX.y, kVecUnitX.z, kVecUnitX.w};
-        const Vec4 facing = Common_util_82234CA8(element->anglesAndScale, unitX);
+        const Vec4 facing = Vector3_RotateByEulerXYZ(element->anglesAndScale, unitX);
         point->backEdge = AddScaled(point->position, facing, -element->halfWidth);
         point->frontEdge = AddScaled(point->position, facing, element->halfWidth);
         point->sideDirection = Vec3_Normalize(Sub(point->frontEdge, point->position));
@@ -412,16 +412,16 @@ bool World_util_helper_82545CE0(WorldPath* path, GameWorld* world, uint32_t mask
 }
 
 // 0x82549610. Whether the element's chain goes on and no group of its mask leads into its group.
-bool World_util_helper_82549610(const LevelElementLists* lists, uint16_t id)
+bool LevelElements_IsPathStartCheckpoint(const LevelElementLists* lists, uint16_t id)
 {
-    const auto* const element = static_cast<const LevelElement22*>(LevelElements_FindById(lists, id));
+    const auto* const element = static_cast<const LevelElementCheckpoint*>(LevelElements_FindById(lists, id));
     const uint32_t mask = element->gameRef;
     uint16_t other = LevelElements_FindIdByType(lists, kElementType22, true, mask, false);
-    if (!FnTable82100A40_util_82549730(lists, id, mask))
+    if (!LevelElements_FindNextCheckpoint(lists, id, mask))
         return false;
     for (; other; other = LevelElements_FindNextIdByType(lists, other, kElementType22, true, mask))
     {
-        if (static_cast<const LevelElement22*>(LevelElements_FindById(lists, other))->nextGroup == element->group)
+        if (static_cast<const LevelElementCheckpoint*>(LevelElements_FindById(lists, other))->nextGroup == element->group)
             return false;
     }
     return true;
@@ -429,7 +429,7 @@ bool World_util_helper_82549610(const LevelElementLists* lists, uint16_t id)
 
 // 0x82384DB8. A path for each group of type 22 elements in the mask, numbered from 1 while one is found.
 // A rejected group leaves its new path empty on the world's list; the last one made is freed.
-void World_util_82384DB8(GameWorld* world, uint32_t groups)
+void World_CreateCheckpointPaths(GameWorld* world, uint32_t groups)
 {
     WorldPath* path;
     int32_t group = 0;
@@ -438,18 +438,18 @@ void World_util_82384DB8(GameWorld* world, uint32_t groups)
         for (;;)
         {
             ++group;
-            path = entityMindHuman_util_822CFF10(world);
+            path = WorldPath_Create(world);
             const LevelElementLists* const lists = world->elementLists;
-            const uint16_t id = FnTable82100A40_util_825496C0(lists, groups, group);
-            if (!id || !World_util_helper_82549610(lists, id) || !World_util_helper_82545CE0(path, world, groups, id))
+            const uint16_t id = LevelElements_FindFirstCheckpoint(lists, groups, group);
+            if (!id || !LevelElements_IsPathStartCheckpoint(lists, id) || !WorldPath_AddCheckpointPoints(path, world, groups, id))
                 break;
-            entityMindHuman_util_822D0110(path);
-            entityMindHuman_util_822D01F0(path);
+            WorldPath_BuildSegments(path);
+            WorldPath_MeasureSegments(path);
             path->groupMask = groups;
             path->group = group;
         }
-    } while (FnTable82100A40_util_825496C0(world->elementLists, groups, group));
-    Common_util_822CFFC0(path);
+    } while (LevelElements_FindFirstCheckpoint(world->elementLists, groups, group));
+    WorldPath_Destroy(path);
 }
 
 namespace
@@ -486,9 +486,9 @@ Vec4 AlongSegment(const WorldPathSegment* segment, float distance)
 } // namespace
 
 // 0x822CFC98. Steps the blocks, then ranks the counted ones from the furthest along.
-void World_StepState_helper_822CFC98(WorldPath* path)
+void WorldPath_Step(WorldPath* path)
 {
-    World_StepState_helper_822D06F8(path);
+    WorldPath_StepFollowers(path);
     if (!path->followerCount)
         return;
     WorldPathFollower** const begin = InlineArray_Begin<WorldPathFollower*>(path->followers);
@@ -521,21 +521,21 @@ void World_StepState_helper_822CFC98(WorldPath* path)
 }
 
 // 0x822D06F8. Each block follows its entity, or the entity's parent, and moves its point ahead.
-void World_StepState_helper_822D06F8(WorldPath* path)
+void WorldPath_StepFollowers(WorldPath* path)
 {
     for (WorldPathFollower** it = InlineArray_Begin<WorldPathFollower*>(path->followers);
          it < InlineArray_End<WorldPathFollower*>(path->followers); ++it)
     {
         WorldPathFollower* const block = *it;
-        Entity* entity = Common_util_822179F0(block->entity);
+        Entity* entity = Entity_GetParent(block->entity);
         if (!entity)
             entity = block->entity;
         const Vec4 position = entity->position;
-        World_StepState_helper_82235F88(path, block, position);
+        WorldPathFollower_UpdateProgress(path, block, position);
         if (!block->aimsByDistance)
         {
             const float distance = entity->frameTime * Dot3(entity->velocity, block->segment->direction);
-            World_StepState_helper_821E41F0(path, block, distance, block->aimDistance, position);
+            WorldPathFollower_AdvanceAimPoint(path, block, distance, block->aimDistance, position);
         }
         else
         {
@@ -584,7 +584,7 @@ void SplinePath_GetPointAtDistance(WorldPathSegment* segment, int32_t smooth, Ve
 }
 
 // 0x82235F88. Until it crosses the first point a block only measures how far it has to go.
-void World_StepState_helper_82235F88(WorldPath* path, WorldPathFollower* block, const Vec4& position)
+void WorldPathFollower_UpdateProgress(WorldPath* path, WorldPathFollower* block, const Vec4& position)
 {
     WorldPathSegment* const first = FirstSegment(path);
     if (block->hasStarted)
@@ -594,8 +594,8 @@ void World_StepState_helper_82235F88(WorldPath* path, WorldPathFollower* block, 
             block->distance = 0.0f;
             block->hasStarted = 0;
         }
-        World_StepState_helper_821D8730(block, path, position);
-        block->isOnPath = World_StepState_helper_822D0820(path, &block->segment, Common_util_82206CB0(block->entity), position);
+        WorldPathFollower_CountLap(block, path, position);
+        block->isOnPath = WorldPath_UpdateCurrentSegment(path, &block->segment, Entity_IsLocalHumanPlayer(block->entity), position);
         if (block->isOnPath)
             block->lastFoundSegment = block->segment;
     }
@@ -614,13 +614,13 @@ void World_StepState_helper_82235F88(WorldPath* path, WorldPathFollower* block, 
     block->distance = static_cast<float>(block->lapCount) * path->length + segment->length * t + segment->startDistance;
     block->aimHeight = block->aimSegment->vf4(block->aimFraction);
     if (block->keepsLevelWithPlayers)
-        block->levelPathBlend = World_StepState_helper_822CFDB0(path, block);
+        block->levelPathBlend = WorldPathFollower_GetLevelPathBlend(path, block);
     if (!(block->distance >= 0.0f))
         block->distance = 0.0f;
 }
 
 // 0x821D8730. Counts a lap as the last segment's end is crossed; past the target the block finishes once close.
-void World_StepState_helper_821D8730(WorldPathFollower* block, WorldPath* path, const Vec4& position)
+void WorldPathFollower_CountLap(WorldPathFollower* block, WorldPath* path, const Vec4& position)
 {
     const WorldPathSegment* const segment = block->segment;
     const WorldPathPoint* const end = segment->endPoint;
@@ -635,12 +635,12 @@ void World_StepState_helper_821D8730(WorldPathFollower* block, WorldPath* path, 
 }
 
 // 0x822D0820. Finds the segment the position is on near the current one; under it by too much doesn't count.
-int32_t World_StepState_helper_822D0820(WorldPath* path, WorldPathSegment** segment, int32_t widen,
+int32_t WorldPath_UpdateCurrentSegment(WorldPath* path, WorldPathSegment** segment, int32_t widen,
                                         const Vec4& position)
 {
-    WorldPathSegment* found = World_util_822D05E8(path, *segment, 9, position);
+    WorldPathSegment* found = WorldPath_FindSegmentNear(path, *segment, 9, position);
     if (!found && widen)
-        found = World_util_822D05E8(path, *segment, 0, position);
+        found = WorldPath_FindSegmentNear(path, *segment, 0, position);
     if (!found)
     {
         WorldPathSegment* const current = *segment;
@@ -657,7 +657,7 @@ int32_t World_StepState_helper_822D0820(WorldPath* path, WorldPathSegment** segm
 }
 
 // 0x822D05E8. The segment, or the nearest of the steps around it (all the path's for 0), the position is on.
-WorldPathSegment* World_util_822D05E8(const WorldPath* path, WorldPathSegment* segment, int32_t steps,
+WorldPathSegment* WorldPath_FindSegmentNear(const WorldPath* path, WorldPathSegment* segment, int32_t steps,
                                    const Vec4& position)
 {
     if (segment->vf3(position, 0.0f))
@@ -686,7 +686,7 @@ WorldPathSegment* World_util_822D05E8(const WorldPath* path, WorldPathSegment* s
 }
 
 // 0x822CFDB0. The blend across the path that keeps the block level with the others, by how far ahead it is.
-float World_StepState_helper_822CFDB0(const WorldPath* path, const WorldPathFollower* block)
+float WorldPathFollower_GetLevelPathBlend(const WorldPath* path, const WorldPathFollower* block)
 {
     if (path->followerCount < 2)
         return 0.5f;
@@ -695,7 +695,7 @@ float World_StepState_helper_822CFDB0(const WorldPath* path, const WorldPathFoll
     for (WorldPathFollower** it = InlineArray_Begin<WorldPathFollower*>(path->followers);
          it < InlineArray_End<WorldPathFollower*>(path->followers); ++it)
     {
-        if (Common_util_82206CB0((*it)->entity))
+        if (Entity_IsLocalHumanPlayer((*it)->entity))
         {
             ++count;
             sum += block->distance - (*it)->distance;
@@ -720,7 +720,7 @@ float World_StepState_helper_822CFDB0(const WorldPath* path, const WorldPathFoll
 }
 
 // 0x821E41F0. Moves the block's point ahead by the distance along the spline, onto later segments as it runs out.
-void World_StepState_helper_821E41F0(WorldPath* path, WorldPathFollower* block, float distance, float lead,
+void WorldPathFollower_AdvanceAimPoint(WorldPath* path, WorldPathFollower* block, float distance, float lead,
                                      const Vec4& position)
 {
     for (;;)
@@ -766,11 +766,11 @@ void World_StepState_helper_821E41F0(WorldPath* path, WorldPathFollower* block, 
         block->aimSegment = segment->next;
         lead = 0.0f;
     }
-    World_StepState_helper_821E40F8(path, block, position);
+    WorldPathFollower_KeepAimPointAhead(path, block, position);
 }
 
 // 0x821E40F8. Pulls the point back to half its lead ahead of the block once the block catches up with it.
-void World_StepState_helper_821E40F8(const WorldPath* path, WorldPathFollower* block, const Vec4& position)
+void WorldPathFollower_KeepAimPointAhead(const WorldPath* path, WorldPathFollower* block, const Vec4& position)
 {
     WorldPathSegment* const segment = block->aimSegment;
     float along = static_cast<float>(block->lapCount) * path->length + segment->startDistance +
@@ -780,11 +780,11 @@ void World_StepState_helper_821E40F8(const WorldPath* path, WorldPathFollower* b
         along += path->length;
     const float half = block->aimDistance * 0.5f;
     if (block->distance + half > along)
-        World_StepState_helper_82273708(block, half, position);
+        WorldPathFollower_PlaceAimPointAhead(block, half, position);
 }
 
 // 0x82273708. Puts the point the distance ahead of the position along the path, straight between the points.
-void World_StepState_helper_82273708(WorldPathFollower* block, float distance, const Vec4& position)
+void WorldPathFollower_PlaceAimPointAhead(WorldPathFollower* block, float distance, const Vec4& position)
 {
     WorldPathSegment* segment = block->segment;
     float length = segment->length;

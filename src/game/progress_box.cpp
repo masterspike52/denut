@@ -56,12 +56,12 @@ int32_t ProgressBox::OnInit(const void* data)
     XuiElementGetChildById(object, u"titleText", &titleText);
     XuiElementGetChildById(object, u"progressSlider", &progressSlider);
     usesSceneStacks = 1;
-    Common_util_82A25780(titleText, params->title);
+    XuiTextElement_SetText(titleText, params->title);
     onCancel = params->onCancel;
     context = params->context;
-    buttonBarScene = Common_util_825553C8(owner, kButtonBarButtons, 0);
-    Common_util_82555650(buttonBarScene, "", "", "", "", "", "", "");
-    Class8214D060_util_82555500(buttonBarScene, params->cancelLabel);
+    buttonBarScene = ButtonBar_Open(owner, kButtonBarButtons, 0);
+    ButtonBar_SetAllLabels(buttonBarScene, "", "", "", "", "", "", "");
+    ButtonBar_SetBLabel(buttonBarScene, params->cancelLabel);
     isCancelled = 0;
     return 1;
 }
@@ -79,7 +79,7 @@ void ProgressBox::vf6(float)
         return;
     isCancelled = 0;
     CloseButtonBar(this);
-    Common_util_823B36D0(this);
+    UIScene_Close(this);
 }
 
 // 0x825990A8. The cancel button calls back, which closes the box unless it says no.

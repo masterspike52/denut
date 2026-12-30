@@ -63,18 +63,18 @@ FWNetObjSpamMessage_Var::FWNetObjSpamMessage_Var(const NetObjKey& key, uint32_t 
                                                  uint32_t bits)
     : key(key), fieldIndex(index), bitCount(bits)
 {
-    Class82116C18_CopyCtor(&fieldValue, value);
+    NetFieldValue_InitCopy(&fieldValue, value);
 }
 
 FWNetObjSpamMessage_Var::FWNetObjSpamMessage_Var(const FWNetObjSpamMessage_Var& other)
     : key(other.key), fieldIndex(other.fieldIndex), bitCount(other.bitCount)
 {
-    Class82116C18_CopyCtor(&fieldValue, &other.fieldValue);
+    NetFieldValue_InitCopy(&fieldValue, &other.fieldValue);
 }
 
 FWNetObjSpamMessage_Var::~FWNetObjSpamMessage_Var()
 {
-    Class82116C18_Dtor(&fieldValue);
+    NetFieldValue_Destroy(&fieldValue);
 }
 
 // 0x826AEB40. n is one when 5n^2 - 4 or 5n^2 + 4 is a square, taken through a float root.
@@ -130,7 +130,7 @@ std::string FWNetObjSpamMessage_c::vf24(int32_t asHtml)
     std::ostringstream text;
     std::vector<FWNetObjSpamMessage_Var> vars;
     PartyNetObjects* const objects = party->netObjects;
-    FWNetObjSpamMessage_shared(this, &vars);
+    FWNetObjSpamMessage_ReadVars(this, &vars);
     text << "FWNetObjSpamMessage_c - size {" << static_cast<unsigned long>(byteCount) << " bytes}, var updates {"
          << static_cast<unsigned long>(vars.size()) << "}, ";
     for (const FWNetObjSpamMessage_Var& var : vars)
@@ -150,22 +150,22 @@ std::string FWNetObjSpamMessage_c::vf24(int32_t asHtml)
 bool FWNetObjSpamMessage_c::vf27()
 {
     std::vector<FWNetObjSpamMessage_Var> vars;
-    if (NetMachine* const machine = Common_util_8268C338(party, peer))
+    if (NetMachine* const machine = MultiplayerSession_FindMachineByPeer(party, peer))
     {
-        FWNetObjSpamMessage_shared(this, &vars);
-        FWNetObjSpamMessage_c_vf27_helper(&vars, machine);
+        FWNetObjSpamMessage_ReadVars(this, &vars);
+        FWNetObjSpamMessage_ApplyVars(&vars, machine);
     }
     return true;
 }
 
 // 0x826BF250
-NetMessage* Class82163930_Create()
+NetMessage* FWNetObjSpamMessage_c_Create()
 {
     return new FWNetObjSpamMessage_c;
 }
 
 // 0x8267DF00. Each object's class and machine slot only follow a set bit once one was read.
-void FWNetObjSpamMessage_shared(FWNetObjSpamMessage_c* message, std::vector<FWNetObjSpamMessage_Var>* out)
+void FWNetObjSpamMessage_ReadVars(FWNetObjSpamMessage_c* message, std::vector<FWNetObjSpamMessage_Var>* out)
 {
     MultiplayerSession* const party = message->party;
     BitStream* const stream = &message->stream;
@@ -177,7 +177,7 @@ void FWNetObjSpamMessage_shared(FWNetObjSpamMessage_c* message, std::vector<FWNe
     do
     {
         if (!index || BitStream_ReadBitsOrZero(stream, 1))
-            classId = Common_util_helper_8268EFB8(stream);
+            classId = NetClassId_Read(stream);
         if (!index || BitStream_ReadBitsOrZero(stream, 1))
             machine = BitStream_ReadBitsOrZero(stream, 4);
         const NetObjectClass& objectClass = party->netObjects->classes.at(classId);
@@ -195,7 +195,7 @@ void FWNetObjSpamMessage_shared(FWNetObjSpamMessage_c* message, std::vector<FWNe
                 const uint32_t start = BitPosition(stream);
                 desc->vf2(party, stream, &value);
                 out->emplace_back(key, desc->index, &value, BitPosition(stream) - start);
-                Class82116C18_Dtor(&value);
+                NetFieldValue_Destroy(&value);
             }
         }
         ++index;
@@ -205,21 +205,21 @@ void FWNetObjSpamMessage_shared(FWNetObjSpamMessage_c* message, std::vector<FWNe
 }
 
 // 0x8267ECF8
-void FWNetObjSpamMessage_c_vf27_helper(const std::vector<FWNetObjSpamMessage_Var>* vars, NetMachine* machine)
+void FWNetObjSpamMessage_ApplyVars(const std::vector<FWNetObjSpamMessage_Var>* vars, NetMachine* machine)
 {
     for (const FWNetObjSpamMessage_Var& var : *vars)
     {
-        MultiplayerObject* const object = Class821638AC_FindNetObj(machine->party->netObjects, &var.key);
+        MultiplayerObject* const object = PartyNetObjects_Find(machine->party->netObjects, &var.key);
         if (!object)
             continue;
         const auto* const block = reinterpret_cast<NetFieldBlock*>(object->vf2());
         if (block)
-            FWNetObjSpamMessage_util_82679CF8(FieldAt(block, var.fieldIndex), machine, false, 0, &var.fieldValue);
+            NetField_ReceiveValue(FieldAt(block, var.fieldIndex), machine, false, 0, &var.fieldValue);
     }
 }
 
 // 0x8267CD50. The Xbox reads the field's owner without checking there is a field.
-bool SharedVf1_util_8267CD50(MultiplayerObject* object, NetField* field, NetMachine* link)
+bool NetObj_CanSendFieldToLink(MultiplayerObject* object, NetField* field, NetMachine* link)
 {
     if (!NetObj_IsLocal(object))
     {
@@ -232,7 +232,7 @@ bool SharedVf1_util_8267CD50(MultiplayerObject* object, NetField* field, NetMach
 
 // 0x8267E328. A root field goes when the count of its updates for the peer, with the ones skipped, is a Fibonacci
 // number or a multiple of its period; the peer then skips updates until the nearest next one.
-bool SharedVf0_util_helper_8267E328(FWNetObjSpamMessage_c* message, MultiplayerSession* party, MultiplayerObject* object)
+bool FWNetObjSpamMessage_WriteObject(FWNetObjSpamMessage_c* message, MultiplayerSession* party, MultiplayerObject* object)
 {
     auto* const block = reinterpret_cast<NetFieldBlock*>(object->vf2());
     const NetFieldBlockDesc* const descs = block->descs;
@@ -253,11 +253,11 @@ bool SharedVf0_util_helper_8267E328(FWNetObjSpamMessage_c* message, MultiplayerS
         const bool changed = classId != message->lastClass;
         BitStream_WriteBits(stream, changed, 1);
         if (changed)
-            JoinReplyMsg_util_8268EF30(classId, stream);
+            NetClassId_Write(classId, stream);
     }
     else
     {
-        JoinReplyMsg_util_8268EF30(classId, stream);
+        NetClassId_Write(classId, stream);
     }
     message->lastClass = classId;
     const uint32_t machine = object->key.machineSlot;
@@ -323,7 +323,7 @@ bool SharedVf0_util_helper_8267E328(FWNetObjSpamMessage_c* message, MultiplayerS
 }
 
 // 0x8269F678
-bool SharedVf0_util_helper_8269F678(NetPriorityTable* table, MultiplayerObject* object, NetMachine* link)
+bool NetPriorityTable_IsChosenToSend(NetPriorityTable* table, MultiplayerObject* object, NetMachine* link)
 {
     const auto entry = table->links.find(link);
     if (entry == table->links.end())
@@ -337,7 +337,7 @@ bool SharedVf0_util_helper_8269F678(NetPriorityTable* table, MultiplayerObject* 
 }
 
 // 0x8269F8A0. The Xbox traps when the entry lacks the object.
-void SharedVf0_util_helper_8269F8A0(NetPriorityTable* table, MultiplayerObject* object, NetMachine* link, bool sent)
+void NetPriorityTable_ResetObjectPriority(NetPriorityTable* table, MultiplayerObject* object, NetMachine* link, bool sent)
 {
     const auto entry = table->links.find(link);
     if (entry == table->links.end())
@@ -349,7 +349,7 @@ void SharedVf0_util_helper_8269F8A0(NetPriorityTable* table, MultiplayerObject* 
 }
 
 // 0x8267DCB8
-void SharedVf0_util_helper_8267DCB8(NetMachine* link)
+void NetMachine_SendStateUpdates(NetMachine* link)
 {
     MultiplayerSession* const party = link->party;
     PartyNetObjects* const objects = party->netObjects;
@@ -360,25 +360,25 @@ void SharedVf0_util_helper_8267DCB8(NetMachine* link)
     for (const auto& [key, object] : objects->stateSenders)
     {
         if (!object->vf13(link) ||
-            !SharedVf0_util_helper_8269F678(SlaveNetParty_util_821CF4F8(), object, owner))
+            !NetPriorityTable_IsChosenToSend(NetPriorityTable_GetInstance(), object, owner))
             continue;
         if (!message)
             message = new FWNetObjSpamMessage_c(link);
-        if (SharedVf1_util_8267CD50(object, nullptr, link))
+        if (NetObj_CanSendFieldToLink(object, nullptr, link))
         {
-            const bool sent = SharedVf0_util_helper_8267E328(message, party, object);
-            SharedVf0_util_helper_8269F8A0(SlaveNetParty_util_821CF4F8(), object, owner, sent);
+            const bool sent = FWNetObjSpamMessage_WriteObject(message, party, object);
+            NetPriorityTable_ResetObjectPriority(NetPriorityTable_GetInstance(), object, owner, sent);
         }
         if ((message->stream.bitOffset != 0) + message->stream.byteOffset > kSpamSendBytes)
         {
-            Common_util_8269B890(party, message, Common_util_8268C608(link));
+            MultiplayerSession_SendMessage(party, message, NetMachine_GetPeer(link));
             message = nullptr;
         }
     }
     if (!message)
         return;
     if (message->hasUpdates)
-        Common_util_8269B890(party, message, Common_util_8268C608(link));
+        MultiplayerSession_SendMessage(party, message, NetMachine_GetPeer(link));
     else
         delete message;
 }

@@ -120,28 +120,28 @@ void SetPeriod(float& period, float& inverseSquared, float& inverse, float delta
 } // namespace
 
 // 0x82256130
-void Common_util_82256130(void* body, float deltaTime, const Vec4* force)
+void HavokRigidBody_ApplyForce(void* body, float deltaTime, const Vec4* force)
 {
     hkpEntity_Activate(body);
-    HavokMotion_Vf22(HavokEntity_Motion(body), deltaTime, force);
+    HavokMotion_ApplyForce(HavokEntity_Motion(body), deltaTime, force);
 }
 
 // 0x82257300
-void Common_util_82257300(void* body, float deltaTime, const Vec4* torque)
+void HavokRigidBody_ApplyTorque(void* body, float deltaTime, const Vec4* torque)
 {
     hkpEntity_Activate(body);
-    HavokMotion_Vf23(HavokEntity_Motion(body), deltaTime, torque);
+    HavokMotion_ApplyTorque(HavokEntity_Motion(body), deltaTime, torque);
 }
 
 // 0x82335580
-void Common_util_82335580(void* body, const Vec4* impulse)
+void HavokRigidBody_ApplyAngularImpulse(void* body, const Vec4* impulse)
 {
     hkpEntity_Activate(body);
-    HavokMotion_Vf20(HavokEntity_Motion(body), impulse);
+    HavokMotion_ApplyAngularImpulse(HavokEntity_Motion(body), impulse);
 }
 
 // 0x823343C8
-void VehicleBlockContainer_util(const Matrix44* transform, const Vec4* halfExtents, float tolerance, Vec4* out)
+void Matrix44_GetBoxAabb(const Matrix44* transform, const Vec4* halfExtents, float tolerance, Vec4* out)
 {
     const Vec4 a = Abs(Scale(transform->r[0], halfExtents->x));
     const Vec4 b = Abs(Scale(transform->r[1], halfExtents->y));
@@ -152,7 +152,7 @@ void VehicleBlockContainer_util(const Matrix44* transform, const Vec4* halfExten
 }
 
 // 0x82335100. The turn is target times current's conjugate, current first flipped to target's side.
-Vec4 Class82115548_vf3_helper_82335100(const Vec4& current, const Vec4& target, const HavokStepInfo* step)
+Vec4 Actuator_GetLimitedTurn(const Vec4& current, const Vec4& target, const HavokStepInfo* step)
 {
     constexpr float kSame = 1.0e-5f; // 0x82109B08
     const Vec4 q = Dot4(target, current) >= 0.0f ? current : Neg(current);
@@ -281,7 +281,7 @@ void Actuator::Activate()
 }
 
 // 0x82334750. Wakes the body and springs it from its own velocities to the new targets.
-void Vehicle_util_82334750(Actuator* actuator, const Vec4& position, const Vec4& rotation)
+void Actuator_SetTargets(Actuator* actuator, const Vec4& position, const Vec4& rotation)
 {
     void* const body = actuator->entity;
     hkpEntity_Activate(body);
@@ -303,21 +303,21 @@ bool Actuator::UpdatePhantom()
     hkRotation_setFromQuaternion(&transform, &targetRotation);
     transform.r[3] = targetPosition;
     Vec4 aabb[2];
-    VehicleBlockContainer_util(&transform, &halfExtents, 0.001f, aabb); // flt_820FEFEC
+    Matrix44_GetBoxAabb(&transform, &halfExtents, 0.001f, aabb); // flt_820FEFEC
     hkpAabbPhantom_SetAabb(phantom, aabb);
     const int32_t overlaps = HavokPhantom_OverlapCount(phantom);
     if (movesLinear && !movesAngular)
     {
         const Vec4 position = targetPosition;
-        Common_util_8296B078(entity, &position);
+        hkpRigidBody_setPosition(entity, &position);
     }
     else if (!movesLinear && movesAngular)
     {
-        Common_util_8296B0C0(entity, &targetRotation);
+        hkpRigidBody_setRotation(entity, &targetRotation);
     }
     else
     {
-        Class82115548_util(entity, &transform);
+        hkpRigidBody_setTransform(entity, &transform);
     }
     if (g_isOnline && matchesTargetVelocity)
     {
@@ -351,7 +351,7 @@ void Actuator::ApplyLinear(const HavokStepInfo* step)
     }
     const Vec4 gravity = Scale(HavokWorld_Gravity(HavokEntity_World(body)), mass);
     const Vec4 applied = Mul(Sub(force, gravity), forceScale);
-    Common_util_82256130(body, step->deltaTime, &applied);
+    HavokRigidBody_ApplyForce(body, step->deltaTime, &applied);
     this->velocity = HavokRigidBody_LinearVelocity(body);
     weight = gravity;
     lastForce = applied;
@@ -364,9 +364,9 @@ void Actuator::ApplyAngular(const HavokStepInfo* step)
     const Vec4 rotation = HavokRigidBody_Rotation(body);
     const Vec4 angular = HavokRigidBody_AngularVelocity(body);
     Matrix44 inertia{};
-    HavokMotion_Vf6(HavokEntity_Motion(body), &inertia);
+    HavokMotion_GetInertiaWorld(HavokEntity_Motion(body), &inertia);
     const float rate = inverseAngularPeriod * 2.0f;
-    const Vec4 turn = Class82115548_vf3_helper_82335100(Normalize4(rotation), Normalize4(targetRotation), step);
+    const Vec4 turn = Actuator_GetLimitedTurn(Normalize4(rotation), Normalize4(targetRotation), step);
     Vec4 acceleration = Scale(turn, inverseAngularPeriod * rate);
     if (matchesTargetVelocity)
         acceleration = Add(Scale(Sub(targetAngularVelocity, angular), angularDamping * rate), acceleration);
@@ -374,9 +374,9 @@ void Actuator::ApplyAngular(const HavokStepInfo* step)
         acceleration = Add(Scale(angular, -(angularDamping * rate * 0.70710677f)), acceleration);
 
     Vec4 torque;
-    hkVector4_setRotatedDir_8291BCF0(&torque, &inertia, &acceleration);
+    hkVector4_setMulMatrix3(&torque, &inertia, &acceleration);
     Vec4 momentum;
-    hkVector4_setRotatedDir_8291BCF0(&momentum, &inertia, &angular);
+    hkVector4_setMulMatrix3(&momentum, &inertia, &angular);
     const Vec4 gyroscopic = Cross(angular, momentum);
     torque = Sub(torque, gyroscopic);
     if (!neverHolds && Length3(torque) > g_maxActuatorTorque)
@@ -387,13 +387,13 @@ void Actuator::ApplyAngular(const HavokStepInfo* step)
 
     const Vec4 change = Scale(Sub(angular, angularVelocity), step->inverseDeltaTime);
     Vec4 had;
-    hkVector4_setRotatedDir_8291BCF0(&had, &inertia, &change);
+    hkVector4_setMulMatrix3(&had, &inertia, &change);
     Vec4 smoothed = Add(Scale(smoothedTorque, 1.0f - torqueSmoothing), Scale(Add(had, gyroscopic), torqueSmoothing));
     const float length = Length3(smoothed);
     if (length > g_maxActuatorTorque)
         smoothed = Scale(Scale(smoothed, 1.0f / length), g_maxActuatorTorque);
     const Vec4 applied = Sub(torque, smoothed);
-    Common_util_82257300(body, step->deltaTime, &applied);
+    HavokRigidBody_ApplyTorque(body, step->deltaTime, &applied);
     angularVelocity = HavokRigidBody_AngularVelocity(body);
     smoothedTorque = smoothed;
     lastTorque = applied;
@@ -415,7 +415,7 @@ void Actuator::ApplyAction(const HavokStepInfo* step)
         {
             const float mass = hkpRigidBody_getMass(HavokEntity_Motion(body));
             const Vec4 force = Scale(HavokWorld_Gravity(HavokEntity_World(body)), -mass);
-            Common_util_82256130(body, step->deltaTime, &force);
+            HavokRigidBody_ApplyForce(body, step->deltaTime, &force);
         }
         return;
     }
@@ -453,7 +453,7 @@ HavokActionRigidBodyPhysics::HavokActionRigidBodyPhysics(RigidBodyProbe* probe, 
     name = "RigidBodyPhysics (ACTIVE)";
     probeFlags = -1;
     isRunning = 1;
-    RigidBodyPhysics_util(this, body);
+    hkpUnaryAction_SetEntity(this, body);
 }
 
 // 0x823390B8
@@ -476,7 +476,7 @@ void HavokActionRigidBodyPhysics::ApplyAction(const HavokStepInfo* step)
     void* const body = entity;
     const float deltaTime = step->deltaTime;
     Matrix44 transform{};
-    Common_util_82967110(HavokEntity_Motion(body), Common_util_8295F158(HavokEntity_World(body)), &transform);
+    hkpMotion_approxTransformAt(HavokEntity_Motion(body), hkpWorld_GetCurrentTime(HavokEntity_World(body)), &transform);
     const Vec4 gravity = HavokWorld_Gravity(HavokEntity_World(body));
     ProbeForceLists lists{};
     probe->vf1(body, &transform, &gravity, deltaTime, static_cast<uint8_t>(probeFlags), &lists);
@@ -488,7 +488,7 @@ void HavokActionRigidBodyPhysics::ApplyAction(const HavokStepInfo* step)
         {
             if (impulse->flags & 2)
             {
-                Common_util_82335580(body, &impulse->impulse);
+                HavokRigidBody_ApplyAngularImpulse(body, &impulse->impulse);
                 continue;
             }
             const Vec4 scaled = Scale(impulse->impulse, deltaTime);
@@ -499,7 +499,7 @@ void HavokActionRigidBodyPhysics::ApplyAction(const HavokStepInfo* step)
             else
             {
                 hkpEntity_Activate(body);
-                HavokMotion_Vf19(HavokEntity_Motion(body), &scaled, &impulse->point);
+                HavokMotion_ApplyPointImpulse(HavokEntity_Motion(body), &scaled, &impulse->point);
             }
         }
     }
@@ -518,7 +518,7 @@ void HavokActionRigidBodyPhysics::ApplyAction(const HavokStepInfo* step)
     probe->vf2(body, deltaTime);
 }
 
-// 0x822AD790. The game hands it the block of these that an entity and an Entity_758 both have.
+// 0x822AD790. The game hands it the block of these that an entity and an MovingPart both have.
 static void StartProbe(RigidBodyProbe* probe, HavokReferencedObject** out, float* size, void* body,
                        GameWorld* world)
 {
@@ -535,19 +535,19 @@ static void StartProbe(RigidBodyProbe* probe, HavokReferencedObject** out, float
     AddAction(&world->physics, action);
 }
 
-void RigidBodyPhysics_822AD790(Entity* entity, void* body)
+void Entity_StartProbe(Entity* entity, void* body)
 {
     StartProbe(entity->probe, &entity->probeAction, &entity->totalVolume, body,
                reinterpret_cast<GameWorld*>(entity->world));
 }
 
-void RigidBodyPhysics_822AD790(Entity_758* entry, void* body)
+void Entity_StartProbe(MovingPart* entry, void* body)
 {
     StartProbe(entry->probe.probe, &entry->probe.probeAction, &entry->totalVolume, body, entry->entity->world);
 }
 
 // 0x821C1CC8
-void avatar_util_821C1CC8(void* body, Vec4* min, Vec4* max)
+void HavokRigidBody_GetShapeBox(void* body, Vec4* min, Vec4* max)
 {
     // unk_82DA49C0, Havok's identity transform.
     const Matrix44 identity{{{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}, {}}};
@@ -566,10 +566,10 @@ static void MakeProbe(RigidBodyProbe** probe, void* body, bool unk, uint32_t dra
     if (hkpRigidBody_getMass(motion) == 0.0f)
         return;
     Matrix44 inertia{};
-    HavokMotion_Vf5(motion, &inertia);
+    HavokMotion_GetInertiaLocal(motion, &inertia);
     Vec4 min;
     Vec4 max;
-    avatar_util_821C1CC8(body, &min, &max);
+    HavokRigidBody_GetShapeBox(body, &min, &max);
     const Vec4 size = Sub(max, min);
     const Vec4 centre = Scale(Add(max, min), 0.5f);
     int32_t level = static_cast<int32_t>(dragLevel) < 0 ? 0 : static_cast<int32_t>(dragLevel);
@@ -620,18 +620,18 @@ static void MakeProbe(RigidBodyProbe** probe, void* body, bool unk, uint32_t dra
     (*probe)->vf5(); // the game passes a 1, but both classes' vf5 just return 1
 }
 
-void avatar_util_822AD410(Entity* entity, void* body, bool unk, uint32_t dragLevel)
+void Entity_MakeProbe(Entity* entity, void* body, bool unk, uint32_t dragLevel)
 {
     MakeProbe(&entity->probe, body, unk, dragLevel);
 }
 
-void avatar_util_822AD410(Entity_758* entry, void* body, bool unk, uint32_t dragLevel)
+void Entity_MakeProbe(MovingPart* entry, void* body, bool unk, uint32_t dragLevel)
 {
     MakeProbe(&entry->probe.probe, body, unk, dragLevel);
 }
 
 // 0x822ACEB0
-void Vehicle_util_822ACEB0(Entity* entity, float scale)
+void Entity_SetProbeVolumeShare(Entity* entity, float scale)
 {
     auto* const action = static_cast<HavokActionRigidBodyPhysics*>(entity->probeAction);
     if (!action)

@@ -17,7 +17,7 @@ class MultiplayerObject;
 struct MultiplayerSession;
 
 // A network message type, 28 bytes in the game: the 26 built in at kNetMessageTypes, and the game's from the settings'
-// vf5. Network_InitSessions_helper_826BE6E8 registers them.
+// vf5. Network_RegisterMessageTypes registers them.
 struct NetMessageType
 {
     int32_t type;                  // 0x00, its type
@@ -25,7 +25,7 @@ struct NetMessageType
     int32_t sequenceBits;          // 0x08, the bits of its sequence numbers, for g_messageSequenceBits
     uint8_t allowsBroadcast;       // 0x0C, set when the broadcast peer may send it, for g_messageAllowsBroadcast
     const char* name;              // 0x10, its name, such as "Join Req"
-    uint32_t partyStates;          // 0x14, the party states it may be sent in, by Common_util_helper_8269B9B0's bits
+    uint32_t partyStates;          // 0x14, the party states it may be sent in, by MultiplayerSession_CheckSentMessage's bits
     uint32_t unk18;                // 0x18
 };
 extern const NetMessageType kNetMessageTypes[26]; // 0x82DA2578
@@ -85,19 +85,19 @@ public:
     IntrusiveList* list = nullptr;  // 0x20, the list it's on
     NetMessage* next = nullptr;     // 0x24, the next on it
     NetMessage* previous = nullptr; // 0x28, the previous
-    NetMessageResendRecord* resendRecord = nullptr; // 0x2C, made by Common_util_823DF0A0
+    NetMessageResendRecord* resendRecord = nullptr; // 0x2C, made by NetMessage_SetResendInterval
     uint64_t lastSentTime = 0;    // 0x30, when it last went out
     uint64_t firstQueuedTime = 0; // 0x38, when it was first queued
 };
 
 // The message type's code from g_currentNetworkSettings's messageTypeCode. Type 25 ends a packet: its escape code is
 // cut at the next byte boundary, and a reader running out of bits gets 25 back.
-void ForwardNetObjMsg_util(int32_t type, BitStream* stream); // 0x8269A408
-int32_t Network_util_8269A3A0(BitStream* stream);            // 0x8269A3A0
+void NetMessageType_Write(int32_t type, BitStream* stream); // 0x8269A408
+int32_t NetMessageType_Read(BitStream* stream);            // 0x8269A3A0
 
 // Sets the record's resend time from its interval, at least 1.25 round trips (250 ms to 3 s) to a remote peer.
 // A record with a time limit and no give-up time gets one too.
-void MultiplayerPrompts_shared_826751C8(NetMessage* message, uint64_t now); // 0x826751C8
+void NetMessage_ScheduleResend(NetMessage* message, uint64_t now); // 0x826751C8
 
 // 8 bytes in the game: the key of g_netObjects.
 struct NetObjKey
@@ -145,17 +145,17 @@ public:
 };
 
 // Queues the message for the peer, or frees it when the peer is -1 or the party's state refuses its type.
-void Common_util_8269B890(MultiplayerSession* party, PartyMessage* message, int32_t target); // 0x8269B890
+void MultiplayerSession_SendMessage(MultiplayerSession* party, PartyMessage* message, int32_t target); // 0x8269B890
 // The same, to the peer of the machine with that key.
-void SharedVf0_util_helper_8269B798(MultiplayerSession* party, PartyMessage* message, int32_t key); // 0x8269B798
+void MultiplayerSession_SendToMachine(MultiplayerSession* party, PartyMessage* message, int32_t key); // 0x8269B798
 // 1 when the party's state lets the message go to the peer, 2 when it doesn't.
-int32_t Common_util_helper_8269B9B0(MultiplayerSession* party, PartyMessage* message, int32_t target); // 0x8269B9B0
+int32_t MultiplayerSession_CheckSentMessage(MultiplayerSession* party, PartyMessage* message, int32_t target); // 0x8269B9B0
 // The same check for one that arrived from the peer: 0 drops it, 2 refuses it.
-int32_t DataRef_helper_8269B570(MultiplayerSession* party, PartyMessage* message, int32_t peer); // 0x8269B570
+int32_t MultiplayerSession_CheckReceivedMessage(MultiplayerSession* party, PartyMessage* message, int32_t peer); // 0x8269B570
 // Hands a message of a game type to its net object, forwarding it to the object's owner when that's remote.
-bool DataRef_helper_8269BB80(MultiplayerSession* party, PartyMessage* message); // 0x8269BB80
+bool MultiplayerSession_DispatchGameMessage(MultiplayerSession* party, PartyMessage* message); // 0x8269BB80
 // Sends the message to the machine that owns the net object, keyed to it.
-void SlaveNetParty_util_8269B7F0(MultiplayerSession* party, PartyMessage* message, MultiplayerObject* object); // 0x8269B7F0
+void MultiplayerSession_SendToObjectOwner(MultiplayerSession* party, PartyMessage* message, MultiplayerObject* object); // 0x8269B7F0
 
 // vtable 0x82122488: BanjoactorFinishChallengeRoundMessage, type 28.
 class BanjoactorFinishChallengeRoundMessage : public PartyMessage
@@ -251,7 +251,7 @@ public:
     uint8_t isCreate;                        // 0x75, set to create, clear to delete
     uint8_t netObjSyncNum = 0;               // 0x76, the object's sync number
 };
-NetMessage* Class821638B0_Create(); // 0x826BF208
+NetMessage* CreateNetObjMsg_c_Create(); // 0x826BF208
 
 // vtable 0x82165218, type 22 "Party QoS message", 152 bytes in the game: a match for a machine to probe, or what its
 // probe found.
@@ -299,7 +299,7 @@ class NetObjOwnershipRequest_c : public PartyMessage
 {
 public:
     NetObjOwnershipRequest_c() = default;
-    explicit NetObjOwnershipRequest_c(MultiplayerObject* object); // inlined in Common_util_8267F188
+    explicit NetObjOwnershipRequest_c(MultiplayerObject* object); // inlined in NetObj_RequestOwnership
     ~NetObjOwnershipRequest_c() override;    // 0x826AF538, the deleting destructor
     int32_t vf1() override;                  // 0x82A57B08
     void vf20(BitStream* stream) override;   // 0x826AF5A0
@@ -402,7 +402,7 @@ public:
 };
 // Handles one from the peer. A host drops a machine that asks to leave and tells the others; the others go when
 // the host leaves, or drop the machine they're told of.
-void LeaveGameMsg_c_vf27_helper(MultiplayerSession* party, int32_t peer, uint32_t type, int32_t uid,
+void MultiplayerSession_HandleLeaveMessage(MultiplayerSession* party, int32_t peer, uint32_t type, int32_t uid,
                                 int32_t context); // 0x826AE4C0
 
 // vtable 0x821666D8, type 24 "Arbitration::Msg_c", 104 bytes in the game: the host asks a machine to register for
@@ -424,7 +424,7 @@ public:
     uint64_t nonce = 0;      // 0x58, the nonce to register with
     uint8_t didRegister = 0; // 0x60, the answer: set when it registered
 };
-NetMessage* Class821666D8_Create(); // 0x826BF9D0
+NetMessage* Arbitration_Msg_c_Create(); // 0x826BF9D0
 
 // vtable 0x82166B40, type 0 "SL Find>", 104 bytes in the game: a system link search, broadcast to the hosts. Nothing
 // in this build sends one.
@@ -442,10 +442,10 @@ public:
     uint32_t hostPartyIndex = 0;     // 0x5C, the host's, 8 bits
     uint8_t versionMatched = 0;      // 0x60, set when its protocol version matched
 };
-NetMessage* Class82166B40_Create(); // 0x826BE918
+NetMessage* SysLinkFindMsg_c_Create(); // 0x826BE918
 // A system link host answers a search it hasn't lately with its session's details, its first local player's name
 // and its slots.
-void SysLinkFindMsg_c_vf27_helper(MultiplayerSession* party, uint64_t check, uint32_t searcher); // 0x826C3460
+void MultiplayerSession_AnswerSysLinkSearch(MultiplayerSession* party, uint64_t check, uint32_t searcher); // 0x826C3460
 
 // vtable 0x82166C80, type 1 "SL Find<", 472 bytes in the game: a system link host's answer to a SysLinkFindMsg_c.
 class SysLinkFindResponseMsg_c : public PartyMessage
@@ -475,12 +475,12 @@ public:
 };
 NetMessage* SysLinkFindResponseMsg_c_Create(); // 0x826BE9D0
 // Hands the answer to the party's system link search with the check value; this build makes no such search.
-void SysLinkFindResponseMsg_c_vf27_helper(MultiplayerSession* party, uint64_t check, const XnKid* id, const XnKey* key,
+void MultiplayerSession_HandleSysLinkAnswer(MultiplayerSession* party, uint64_t check, const XnKid* id, const XnKey* key,
                                           const XnAddr* address, const char* name,
                                           const std::map<uint32_t, uint32_t>* contexts,
                                           const MatchSlots* slots); // 0x826C4150
 // Four 5-bit counts: the public and private slots taken, then the slots; hasSlots is set when they add up.
-void SysLinkFindResponseMsg_c_vf21_helper(MatchSlots* slots, BitStream* stream); // 0x826A4518
+void MatchSlots_ReadBits(MatchSlots* slots, BitStream* stream); // 0x826A4518
 
 // vtable 0x82163E90, type 2 "Auto-Req", 80 bytes in the game ("CAutoRequestMsg_c"): asks the peer for a receipt with
 // the id in packetNumber.
@@ -521,32 +521,32 @@ public:
 NetMessage* TerminatorMsg_Create(); // 0x826BFA88
 
 // The Create functions of the types whose classes live elsewhere.
-NetMessage* Class82163CB0_Create();  // 0x826BEB78, JoinMsg_c
-NetMessage* Class821665A0_Create();  // 0x826BEC40, JoinReplyMsg_c
-NetMessage* Class82164620_Create();  // 0x826BEC88, PingMsg_c
-NetMessage* Class82166488_Create();  // 0x826BED38, ConnectionErrorMsg_c
+NetMessage* JoinMsg_c_Create();  // 0x826BEB78, JoinMsg_c
+NetMessage* JoinReplyMsg_c_Create();  // 0x826BEC40, JoinReplyMsg_c
+NetMessage* PingMsg_c_Create();  // 0x826BEC88, PingMsg_c
+NetMessage* ConnectionErrorMsg_c_Create();  // 0x826BED38, ConnectionErrorMsg_c
 NetMessage* MachineKeysMsg_Create(); // 0x826BEEB0
-NetMessage* Class821658D8_Create();  // 0x826BEF80, LeaveGameMsg_c
-NetMessage* Class821663D8_Create();  // 0x826BF030, ConnectionQueryMsg_c
-NetMessage* Class82163458_Create();  // 0x826BF100, NetVarMsg_c
-NetMessage* Class82165B30_Create();  // 0x826BF338, NetObjOwnershipRequest_c
-NetMessage* Class82165C48_Create();  // 0x826BF400, NetObjOwnershipTransfer_c
-NetMessage* Unreferenced_826BF4E0(); // 0x826BF4E0, NetObjNewOwner_c
-NetMessage* Class82165A68_Create();  // 0x826BF528, NetObjOwnerVarStateSync_c
+NetMessage* LeaveGameMsg_c_Create();  // 0x826BEF80, LeaveGameMsg_c
+NetMessage* ConnectionQueryMsg_c_Create();  // 0x826BF030, ConnectionQueryMsg_c
+NetMessage* NetVarMsg_c_Create();  // 0x826BF100, NetVarMsg_c
+NetMessage* NetObjOwnershipRequest_c_Create();  // 0x826BF338, NetObjOwnershipRequest_c
+NetMessage* NetObjOwnershipTransfer_c_Create();  // 0x826BF400, NetObjOwnershipTransfer_c
+NetMessage* NetObjNewOwner_c_Create(); // 0x826BF4E0, NetObjNewOwner_c
+NetMessage* NetObjOwnerVarStateSync_c_Create();  // 0x826BF528, NetObjOwnerVarStateSync_c
 
 // Fills the per type tables from kNetMessageTypes and the settings' game types; false when a built-in type has no
 // Create.
-bool Network_InitSessions_helper_826BE6E8(); // 0x826BE6E8
+bool Network_RegisterMessageTypes(); // 0x826BE6E8
 // Makes the per type tables, registers the types, starts the network and installs the handlers.
-void Network_InitSessions_helper_82699F20(); // 0x82699F20
+void Network_InitMessaging(); // 0x82699F20
 // g_acceptsNewPeer: a packet from an unknown sender is let in when it's a JoinMsg_c of this protocol version for a
 // party hosting a connected session here.
-bool Network_InitSessions_callback_82687D90(int32_t peer, BitStream* stream, const XnKid* session); // 0x82687D90
+bool Network_CanAcceptNewPeer(int32_t peer, BitStream* stream, const XnKid* session); // 0x82687D90
 // g_handleReceivedMessages: each peer's received messages are handed on, freeing the ones that were handled.
-void Network_InitSessions_callback(); // 0x82258D70
-NetMessage* Network_InitSessions_callback_82687F28(int32_t receipt); // 0x82687F28, g_createAckRequest
-NetMessage* Network_InitSessions_callback_82687FE8(int32_t receipt); // 0x82687FE8, g_createAck
-void Network_InitSessions_callback_826880A8(int32_t peer); // 0x826880A8, g_onPeerRelayChanged: reconnects to the peer
+void Network_HandleDeliveredMessages(); // 0x82258D70
+NetMessage* Network_CreateAckRequest(int32_t receipt); // 0x82687F28, g_createAckRequest
+NetMessage* Network_CreateAck(int32_t receipt); // 0x82687FE8, g_createAck
+void Network_ReconnectRelayedPeer(int32_t peer); // 0x826880A8, g_onPeerRelayChanged: reconnects to the peer
 // g_onPacketSent and g_onPacketReceived: hand the packet's news to the peer's party.
-void Network_InitSessions_callback_82688108(int32_t peer, BitStream* stream, bool acked); // 0x82688108
-void Network_InitSessions_callback_82688168(int32_t from, int32_t origin, BitStream* stream); // 0x82688168
+void Network_NotifyPacketSent(int32_t peer, BitStream* stream, bool acked); // 0x82688108
+void Network_NotifyPacketReceived(int32_t from, int32_t origin, BitStream* stream); // 0x82688168

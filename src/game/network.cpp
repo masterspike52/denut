@@ -53,17 +53,17 @@ void OpenVdpSocket()
 {
     if (g_secureSocket != -1)
         return;
-    g_secureSocket = static_cast<int32_t>(NetDll_socket_thunk(kAfInet, kSockDgram, kIpprotoVdp));
+    g_secureSocket = static_cast<int32_t>(Socket_Open(kAfInet, kSockDgram, kIpprotoVdp));
     if (g_secureSocket == -1)
-        j_NetDll_WSAGetLastError();
+        Socket_GetLastError();
     uint32_t nonBlocking = 1;
-    if (NetDll_ioctlsocket_thunk(g_secureSocket, kFionbio, &nonBlocking) == -1)
-        j_NetDll_WSAGetLastError();
+    if (Socket_Ioctl(g_secureSocket, kFionbio, &nonBlocking) == -1)
+        Socket_GetLastError();
     SockAddrIn address{};
     address.family = kAfInet;
     address.port = kVdpPort;
-    if (NetDll_bind_thunk(g_secureSocket, &address, sizeof(address)) == -1)
-        j_NetDll_WSAGetLastError();
+    if (Socket_Bind(g_secureSocket, &address, sizeof(address)) == -1)
+        Socket_GetLastError();
 }
 
 int32_t BitsLeft(const BitStream* stream)
@@ -87,7 +87,7 @@ int32_t FindPeerByHash(const NetPeer* via, uint64_t hash)
 NetMessage* ReadMessageType(BitStream* stream, uint32_t start, uint32_t headerEnd, int32_t origin)
 {
     BitStream header{start & 7, start >> 3, stream->buffer, headerEnd >> 3, stream->buffer, headerEnd >> 3};
-    NetMessage* const message = MultiplayerPrompts_util_helper_82675350(&header, origin);
+    NetMessage* const message = NetMessage_CreateFromStream(&header, origin);
     const uint32_t position = 8 * header.byteOffset + header.bitOffset;
     stream->byteOffset = position >> 3;
     stream->bitOffset = position & 7;
@@ -103,15 +103,15 @@ void AckMessages(NetPeer* peer, IntrusiveList* list, int32_t packet, int32_t ori
     {
         next = message->next;
         const NetMessageResendRecord* const record = message->resendRecord;
-        if (!record || !record->sendCount || !MultiplayerPrompts_util_826752E8(message, packet))
+        if (!record || !record->sendCount || !NetMessage_WasSentInPacket(message, packet))
             continue;
         if (!message->vf11() && !message->vf10() && !message->vf12())
         {
             const int32_t waited = static_cast<int32_t>(now) - static_cast<int32_t>(message->firstQueuedTime);
-            MultiplayerPrompts_util_82675C90(origin, kind, 46, record->sendCount, 1);
-            MultiplayerPrompts_util_82675DB0(message->vf1(), 46, record->sendCount, 1);
-            MultiplayerPrompts_util_82675C90(origin, kind, 47, waited, 1);
-            MultiplayerPrompts_util_82675DB0(message->vf1(), 47, waited, 1);
+            NetworkStats_AddForPeer(origin, kind, 46, record->sendCount, 1);
+            NetworkStats_AddForMessageType(message->vf1(), 46, record->sendCount, 1);
+            NetworkStats_AddForPeer(origin, kind, 47, waited, 1);
+            NetworkStats_AddForMessageType(message->vf1(), 47, waited, 1);
         }
         if (g_messageSequenceBits[message->vf1()] <= 0)
         {
@@ -140,7 +140,7 @@ void CopyBits(BitStream* to, BitStream* from, uint32_t bits)
 {
     const uint32_t bytes = bits >> 3;
     const auto rest = static_cast<int32_t>(bits & 7);
-    MultiplayerPrompts_util_826C4A08(to, from->buffer, static_cast<int32_t>(bytes));
+    BitStream_WriteAlignedBytes(to, from->buffer, static_cast<int32_t>(bytes));
     if (!rest)
         return;
     from->byteOffset = bytes;
@@ -269,7 +269,7 @@ void IntrusiveList_Remove(IntrusiveList* list, NetMessage* message)
 }
 
 // 0x8266A1E8
-bool SyncMachinesMsg_util_8266A1E8(const NetPeer* peer, const XnKid* session)
+bool NetPeer_IsInSession(const NetPeer* peer, const XnKid* session)
 {
     for (const XnKid& entry : peer->sessionIds)
     {
@@ -291,7 +291,7 @@ void LoopbackPacketQueue::operator delete(void* block)
 }
 
 // 0x8266A2F0. The Xbox doesn't check for an empty queue.
-bool MultiplayerPrompts_util_helper_8266A2F0(LoopbackPacketQueue* queue, uint8_t* out, uint32_t size, uint32_t* length)
+bool LoopbackPacketQueue_Pop(LoopbackPacketQueue* queue, uint8_t* out, uint32_t size, uint32_t* length)
 {
     const std::vector<uint8_t>& packet = queue->packets.front();
     if (size < packet.size())
@@ -304,7 +304,7 @@ bool MultiplayerPrompts_util_helper_8266A2F0(LoopbackPacketQueue* queue, uint8_t
 }
 
 // 0x8266A3E8
-void MultiplayerPrompts_util_8266A3E8(LoopbackPacketQueue* queue, const uint8_t* data, uint32_t size)
+void LoopbackPacketQueue_Push(LoopbackPacketQueue* queue, const uint8_t* data, uint32_t size)
 {
     queue->packets.emplace_back();
     std::vector<uint8_t>& packet = queue->packets.back();
@@ -331,20 +331,20 @@ void Network_CreateVdpSocket()
 {
     if (g_secureSocket == -1)
     {
-        g_secureSocket = static_cast<int32_t>(NetDll_socket_thunk(kAfInet, kSockDgram, kIpprotoVdp));
+        g_secureSocket = static_cast<int32_t>(Socket_Open(kAfInet, kSockDgram, kIpprotoVdp));
         if (g_secureSocket == -1)
         {
-            j_NetDll_WSAGetLastError();
+            Socket_GetLastError();
             return;
         }
         uint32_t nonBlocking = 1;
-        if (NetDll_ioctlsocket_thunk(g_secureSocket, kFionbio, &nonBlocking) == -1)
-            j_NetDll_WSAGetLastError();
+        if (Socket_Ioctl(g_secureSocket, kFionbio, &nonBlocking) == -1)
+            Socket_GetLastError();
         SockAddrIn address{};
         address.family = kAfInet;
         address.port = kVdpPort;
-        if (NetDll_bind_thunk(g_secureSocket, &address, sizeof(address)) == -1)
-            j_NetDll_WSAGetLastError();
+        if (Socket_Bind(g_secureSocket, &address, sizeof(address)) == -1)
+            Socket_GetLastError();
     }
     g_isNetworkUp = 1;
 }
@@ -364,15 +364,15 @@ void Network_AddOrUpdatePeer(const NetPeerAddress* address, uint32_t id)
         g_netPeers[id] = created;
     }
     NetPeer* const peer = g_netPeers[id];
-    peer->sequenceStates = SharedVf0_util_helper_826753E0();
+    peer->sequenceStates = PeerSequenceStates_Create();
     peer->socketAddress = address->socketAddress;
     peer->xnAddress = address->xnAddress;
 
     XeCryptShaState state;
     uint32_t words[5];
-    j_XeCryptShaInit(&state);
-    j_XeCryptShaUpdate(&state, peer->xnAddress.bytes, sizeof(peer->xnAddress.bytes));
-    XeCryptShaFinal_thunk(&state, reinterpret_cast<uint8_t*>(words));
+    Sha1_Init(&state);
+    Sha1_Update(&state, peer->xnAddress.bytes, sizeof(peer->xnAddress.bytes));
+    Sha1_Final(&state, reinterpret_cast<uint8_t*>(words));
     const uint32_t high = words[0] ^ words[1];
     peer->xnAddressHash = (uint64_t{high} << 32) | (high ^ words[2] ^ words[3] ^ words[4]);
 
@@ -396,17 +396,17 @@ void Network_AddOrUpdatePeer(const NetPeerAddress* address, uint32_t id)
         for (int32_t& value : stats->stats[row])
             value = 0;
     }
-    MultiplayerPrompts_util_82675C90(static_cast<int32_t>(id), kStatPeer, 31, 1, 0);
+    NetworkStats_AddForPeer(static_cast<int32_t>(id), kStatPeer, 31, 1, 0);
     if (!added)
         return;
-    NetLinkStatsTable* const links = WorldHook4_util();
+    NetLinkStatsTable* const links = NetLinkStatsTable_Get();
     if (Network_FindPeer(id)->isLoopback || Network_FindPeer(id)->isBroadcast)
         return;
     NetLinkStats& link = links->links[id];
-    SharedVf0_util_82672F20(&link, 0, id);
-    SharedVf0_util_821B67D8(links, &link, SystemClock_GetInstance()->GetMilliseconds());
+    NetLinkStats_Reset(&link, 0, id);
+    NetLinkStats_Roll(links, &link, SystemClock_GetInstance()->GetMilliseconds());
     links->sendRate += link.sendRate;
-    MultiplayerPrompts_util_82257F50(links);
+    NetLinkStatsTable_Update(links);
 }
 
 void* NetPeer::operator new(size_t size) noexcept
@@ -423,7 +423,7 @@ void NetPeer::operator delete(void* block)
 NetPeer::NetPeer() = default;
 
 // 0x8266ABA0
-void SharedVf0_util_8266ABA0(NetPeerAddress* address, int32_t kind)
+void NetPeerAddress_Init(NetPeerAddress* address, int32_t kind)
 {
     *address = {};
     address->kind = kind;
@@ -434,7 +434,7 @@ int32_t Network_GetOrAddPeerByInAddr(const uint32_t* address)
 {
     XnAddr xnAddr;
     XnKid session;
-    if (NetDll_XNetInAddrToXnAddr_thunk(*address, &xnAddr, &session))
+    if (XNetInAddrToXnAddr(*address, &xnAddr, &session))
         return -1;
     const int32_t found = Network_FindPeerIdByXnAddr(address, &xnAddr, &session);
     if (found >= 0)
@@ -459,7 +459,7 @@ int32_t Network_GetOrAddPeerByInAddr(const uint32_t* address)
 }
 
 // 0x8266ADB8
-int32_t Common_util_helper_8266ADB8(int32_t peer)
+int32_t Network_CountPeersRelayedBy(int32_t peer)
 {
     int32_t count = 0;
     if (peer < 0)
@@ -473,7 +473,7 @@ int32_t Common_util_helper_8266ADB8(int32_t peer)
 }
 
 // 0x8266AEA8
-int32_t Common_util_helper_8266AEA8(int32_t peer)
+int32_t Network_CountPeersRelayedTo(int32_t peer)
 {
     int32_t count = 0;
     if (peer < 0 || !Network_HasPeer(static_cast<uint32_t>(peer)))
@@ -494,33 +494,33 @@ int32_t Common_util_helper_8266AEA8(int32_t peer)
 }
 
 // 0x8266B0E0. Opens the broadcast socket on port 1001, then adds the peer sending to 255.255.255.255 there.
-int32_t SharedVf0_helper_8266B0E0()
+int32_t Network_GetOrAddBroadcastPeer()
 {
     if (g_broadcastSocket == -1)
     {
-        g_broadcastSocket = static_cast<int32_t>(NetDll_socket_thunk(kAfInet, kSockDgram, kIpprotoUdp));
+        g_broadcastSocket = static_cast<int32_t>(Socket_Open(kAfInet, kSockDgram, kIpprotoUdp));
         if (g_broadcastSocket == -1)
-            j_NetDll_WSAGetLastError();
+            Socket_GetLastError();
         uint32_t nonBlocking = 1;
-        if (NetDll_ioctlsocket_thunk(g_broadcastSocket, kFionbio, &nonBlocking) == -1)
-            j_NetDll_WSAGetLastError();
+        if (Socket_Ioctl(g_broadcastSocket, kFionbio, &nonBlocking) == -1)
+            Socket_GetLastError();
         const int32_t broadcast = 1;
         if (setsockopt(g_broadcastSocket, kSolSocket, kSoBroadcast, &broadcast, sizeof(broadcast)) == -1)
-            j_NetDll_WSAGetLastError();
+            Socket_GetLastError();
         SockAddrIn address{};
         address.family = kAfInet;
         address.port = kBroadcastPort;
-        if (NetDll_bind_thunk(g_broadcastSocket, &address, sizeof(address)) == -1)
-            j_NetDll_WSAGetLastError();
+        if (Socket_Bind(g_broadcastSocket, &address, sizeof(address)) == -1)
+            Socket_GetLastError();
     }
-    const int32_t found = SharedVf0_util_8226BDB0();
+    const int32_t found = Network_FindBroadcastPeer();
     if (found >= 0 || g_netPeers.size() >= g_maxNetPeers)
         return found;
     const int32_t id = static_cast<int32_t>(Network_AllocPeerId());
     if (id >= 0)
     {
         NetPeerAddress address;
-        SharedVf0_util_8266ABA0(&address, 2);
+        NetPeerAddress_Init(&address, 2);
         address.socketAddress.family = kAfInet;
         address.socketAddress.address = 0xFFFFFFFF;
         address.socketAddress.port = kBroadcastPort;
@@ -530,7 +530,7 @@ int32_t SharedVf0_helper_8266B0E0()
 }
 
 // 0x8266B210
-int32_t JoinReplyMsg_util()
+int32_t Network_AddLoopbackPeer()
 {
     if (g_netPeers.size() >= g_maxNetPeers)
         return -1;
@@ -538,7 +538,7 @@ int32_t JoinReplyMsg_util()
     if (id >= 0)
     {
         NetPeerAddress address;
-        SharedVf0_util_8266ABA0(&address, 1);
+        NetPeerAddress_Init(&address, 1);
         Network_AddOrUpdatePeer(&address, static_cast<uint32_t>(id));
     }
     return id;
@@ -557,7 +557,7 @@ void Network_RemovePeer(uint32_t id)
     const auto it = g_netPeers.find(id);
     if (it == g_netPeers.end())
         return;
-    SharedVf0_util_helper_82672AB0(WorldHook4_util(), id);
+    NetLinkStatsTable_RemovePeer(NetLinkStatsTable_Get(), id);
     NetPeer* const peer = it->second;
     if (peer->sequenceStates)
     {
@@ -571,12 +571,12 @@ void Network_RemovePeer(uint32_t id)
     for (const auto& [packet, ack] : peer->ackRequests)
         delete ack;
     peer->ackRequests.clear();
-    MultiplayerPrompts_util_82675C90(static_cast<int32_t>(id), kStatPeer, 32, 1, 0);
+    NetworkStats_AddForPeer(static_cast<int32_t>(id), kStatPeer, 32, 1, 0);
     peer->relayPeer = -1;
     if (NetPeer* const found = Network_FindPeer(id))
         found->relayAnswerTimes.clear();
-    if (peer->socketAddress.address && NetDll_XNetGetConnectStatus_thunk(peer->socketAddress.address) != 3)
-        NetDll_XNetUnregisterInAddr_thunk(peer->socketAddress.address);
+    if (peer->socketAddress.address && XNetGetConnectStatus(peer->socketAddress.address) != 3)
+        XNetUnregisterInAddr(peer->socketAddress.address);
     if (peer->isLoopback)
     {
         delete peer->loopbackQueue;
@@ -601,7 +601,7 @@ int32_t Network_FindPeerIdByXnAddr(const uint32_t* address, const XnAddr* xnAddr
     for (const auto& [id, peer] : g_netPeers)
     {
         if (std::memcmp(xnAddr->bytes, peer->xnAddress.bytes, sizeof(xnAddr->bytes)) == 0 &&
-            SyncMachinesMsg_util_8266A1E8(peer, session))
+            NetPeer_IsInSession(peer, session))
         {
             if (static_cast<int32_t>(id) != -1)
                 return static_cast<int32_t>(id);
@@ -620,7 +620,7 @@ int32_t Network_FindPeerIdByXnAddr(const uint32_t* address, const XnAddr* xnAddr
 }
 
 // 0x8266BB88. Moves the resends that are due back onto the send queue, dropping those whose record gave up.
-void MultiplayerPrompts_util_helper_8266BB88(NetPeer* peer, uint64_t now)
+void NetPeer_RequeueDueResends(NetPeer* peer, uint64_t now)
 {
     const int64_t time = static_cast<int64_t>(now);
     NetMessage* next;
@@ -647,7 +647,7 @@ void MultiplayerPrompts_util_helper_8266BB88(NetPeer* peer, uint64_t now)
 }
 
 // 0x8266BC98. A number fits within a quarter past the newest acked and half past the oldest still out.
-bool MultiplayerPrompts_util_helper_8266BC98(NetPeer* peer, uint32_t id, uint64_t now, NetMessage* message,
+bool NetPeer_WriteMessageToPacket(NetPeer* peer, uint32_t id, uint64_t now, NetMessage* message,
                                              OutgoingPacket* packet)
 {
     const auto peerId = static_cast<int32_t>(id);
@@ -670,8 +670,8 @@ bool MultiplayerPrompts_util_helper_8266BC98(NetPeer* peer, uint32_t id, uint64_
                 if (state[type])
                     state[type]->oldestQueued = state[type]->nextToSend;
             }
-            MultiplayerPrompts_util_826757B0(state, &peer->sendQueue);
-            MultiplayerPrompts_util_826757B0(state, &peer->resendQueue);
+            PeerSequenceStates_LowerOldestQueued(state, &peer->sendQueue);
+            PeerSequenceStates_LowerOldestQueued(state, &peer->resendQueue);
             packet->oldestNumbersFound = 1;
         }
         uint32_t sequence;
@@ -698,8 +698,8 @@ bool MultiplayerPrompts_util_helper_8266BC98(NetPeer* peer, uint32_t id, uint64_
             }
             if (!fits)
             {
-                MultiplayerPrompts_util_82675C90(peerId, kind, 36, 1, 0);
-                MultiplayerPrompts_util_82675DB0(message->vf1(), 36, 1, 0);
+                NetworkStats_AddForPeer(peerId, kind, 36, 1, 0);
+                NetworkStats_AddForMessageType(message->vf1(), 36, 1, 0);
                 IntrusiveList_Remove(&peer->sendQueue, message);
                 if (!message->resendRecord)
                 {
@@ -708,7 +708,7 @@ bool MultiplayerPrompts_util_helper_8266BC98(NetPeer* peer, uint32_t id, uint64_
                     g_deletingPeerMessages = 0;
                     return true;
                 }
-                MultiplayerPrompts_shared_826751C8(message, now);
+                NetMessage_ScheduleResend(message, now);
                 NetMessage* after = peer->resendQueue.last;
                 while (after && after->resendRecord->nextSendTime > message->resendRecord->nextSendTime)
                     after = after->previous;
@@ -747,9 +747,9 @@ bool MultiplayerPrompts_util_helper_8266BC98(NetPeer* peer, uint32_t id, uint64_
     int32_t lastRestBits;
     if (!message->resendRecord || packet->ackRequest)
     {
-        MultiplayerPrompts_util_82675C90(peerId, kind, 16, 1, 0);
-        MultiplayerPrompts_util_82675DB0(message->vf1(), 16, 1, 0);
-        MultiplayerPrompts_util_82675DB0(message->vf1(), 3, static_cast<int32_t>(headerBits - packet->headerBits), 0);
+        NetworkStats_AddForPeer(peerId, kind, 16, 1, 0);
+        NetworkStats_AddForMessageType(message->vf1(), 16, 1, 0);
+        NetworkStats_AddForMessageType(message->vf1(), 3, static_cast<int32_t>(headerBits - packet->headerBits), 0);
         lastRestBits = static_cast<int32_t>(restBits - packet->restBits);
         lastType = message->vf1();
     }
@@ -777,42 +777,42 @@ bool MultiplayerPrompts_util_helper_8266BC98(NetPeer* peer, uint32_t id, uint64_
             packet->ackRequest = nullptr;
             return false;
         }
-        MultiplayerPrompts_util_82675C90(peerId, kind, 16, 1, 0);
-        MultiplayerPrompts_util_82675DB0(message->vf1(), 16, 1, 0);
-        MultiplayerPrompts_util_82675DB0(message->vf1(), 3, static_cast<int32_t>(headerBits - packet->headerBits), 0);
-        MultiplayerPrompts_util_82675DB0(message->vf1(), 4, static_cast<int32_t>(restBits - packet->restBits), 0);
-        MultiplayerPrompts_util_82675C90(peerId, kind, 16, 1, 0);
-        MultiplayerPrompts_util_82675DB0(packet->ackRequest->vf1(), 16, 1, 0);
-        MultiplayerPrompts_util_82675DB0(packet->ackRequest->vf1(), 3, static_cast<int32_t>(askHeaderBits - headerBits), 0);
+        NetworkStats_AddForPeer(peerId, kind, 16, 1, 0);
+        NetworkStats_AddForMessageType(message->vf1(), 16, 1, 0);
+        NetworkStats_AddForMessageType(message->vf1(), 3, static_cast<int32_t>(headerBits - packet->headerBits), 0);
+        NetworkStats_AddForMessageType(message->vf1(), 4, static_cast<int32_t>(restBits - packet->restBits), 0);
+        NetworkStats_AddForPeer(peerId, kind, 16, 1, 0);
+        NetworkStats_AddForMessageType(packet->ackRequest->vf1(), 16, 1, 0);
+        NetworkStats_AddForMessageType(packet->ackRequest->vf1(), 3, static_cast<int32_t>(askHeaderBits - headerBits), 0);
         lastType = packet->ackRequest->vf1();
         lastRestBits = static_cast<int32_t>(askRestBits - restBits);
     }
-    MultiplayerPrompts_util_82675DB0(lastType, 4, lastRestBits, 0);
+    NetworkStats_AddForMessageType(lastType, 4, lastRestBits, 0);
     IntrusiveList_Remove(&peer->sendQueue, message);
     IntrusiveList_InsertAfter(&packet->messages, message, packet->messages.last);
     if (message->resendRecord && message->resendRecord->sendCount)
     {
         const auto resentHeader = static_cast<int32_t>(headerBits - packet->headerBits);
         const auto resentRest = static_cast<int32_t>(restBits - packet->restBits);
-        MultiplayerPrompts_util_82675C90(peerId, kind, 17, 1, 0);
-        MultiplayerPrompts_util_82675DB0(message->vf1(), 17, 1, 0);
-        MultiplayerPrompts_util_82675C90(peerId, kind, 18, resentHeader, 0);
-        MultiplayerPrompts_util_82675DB0(message->vf1(), 18, resentHeader, 0);
-        MultiplayerPrompts_util_82675C90(peerId, kind, 19, resentRest, 0);
-        MultiplayerPrompts_util_82675DB0(message->vf1(), 19, resentRest, 0);
+        NetworkStats_AddForPeer(peerId, kind, 17, 1, 0);
+        NetworkStats_AddForMessageType(message->vf1(), 17, 1, 0);
+        NetworkStats_AddForPeer(peerId, kind, 18, resentHeader, 0);
+        NetworkStats_AddForMessageType(message->vf1(), 18, resentHeader, 0);
+        NetworkStats_AddForPeer(peerId, kind, 19, resentRest, 0);
+        NetworkStats_AddForMessageType(message->vf1(), 19, resentRest, 0);
     }
     if (g_messageSequenceBits[message->vf1()] > 0)
     {
-        MultiplayerPrompts_util_82675C90(peerId, kind, 37, 1, 0);
-        MultiplayerPrompts_util_82675DB0(message->vf1(), 37, 1, 0);
-        MultiplayerPrompts_util_82675C90(peerId, kind, 38, g_messageSequenceBits[message->vf1()], 0);
-        MultiplayerPrompts_util_82675DB0(message->vf1(), 38, g_messageSequenceBits[message->vf1()], 0);
+        NetworkStats_AddForPeer(peerId, kind, 37, 1, 0);
+        NetworkStats_AddForMessageType(message->vf1(), 37, 1, 0);
+        NetworkStats_AddForPeer(peerId, kind, 38, g_messageSequenceBits[message->vf1()], 0);
+        NetworkStats_AddForMessageType(message->vf1(), 38, g_messageSequenceBits[message->vf1()], 0);
         if (message->resendRecord && message->resendRecord->sendCount)
         {
-            MultiplayerPrompts_util_82675C90(peerId, kind, 39, 1, 0);
-            MultiplayerPrompts_util_82675DB0(message->vf1(), 39, 1, 0);
-            MultiplayerPrompts_util_82675C90(peerId, kind, 40, g_messageSequenceBits[message->vf1()], 0);
-            MultiplayerPrompts_util_82675DB0(message->vf1(), 40, g_messageSequenceBits[message->vf1()], 0);
+            NetworkStats_AddForPeer(peerId, kind, 39, 1, 0);
+            NetworkStats_AddForMessageType(message->vf1(), 39, 1, 0);
+            NetworkStats_AddForPeer(peerId, kind, 40, g_messageSequenceBits[message->vf1()], 0);
+            NetworkStats_AddForMessageType(message->vf1(), 40, g_messageSequenceBits[message->vf1()], 0);
         }
     }
     if (numbered)
@@ -833,7 +833,7 @@ bool MultiplayerPrompts_util_helper_8266BC98(NetPeer* peer, uint32_t id, uint64_
 
 // 0x8266C680. Lays out the header's length, the header, a pad to the byte, then the rest; reliable messages go to
 // wait for their ack and the others are freed.
-bool MultiplayerPrompts_util_helper_8266C680(NetPeer* peer, uint32_t id, uint64_t now, OutgoingPacket* packet)
+bool NetPeer_SendPacket(NetPeer* peer, uint32_t id, uint64_t now, OutgoingPacket* packet)
 {
     const auto peerId = static_cast<int32_t>(id);
     const int32_t kind = peer->relayPeer < 0 ? kStatPeer : 0;
@@ -841,7 +841,7 @@ bool MultiplayerPrompts_util_helper_8266C680(NetPeer* peer, uint32_t id, uint64_
     BitStream* const stream = packet->stream;
     uint16_t headerBytes = static_cast<uint16_t>((packet->headerBits + 7) >> 3);
     if (split)
-        MultiplayerPrompts_util_826C4A08(stream, &headerBytes, 2);
+        BitStream_WriteAlignedBytes(stream, &headerBytes, 2);
     CopyBits(stream, &g_headerStream, packet->headerBits);
     if (g_createTerminator && (stream->bitOffset & 7))
     {
@@ -865,8 +865,8 @@ bool MultiplayerPrompts_util_helper_8266C680(NetPeer* peer, uint32_t id, uint64_
         if ((!message->resendRecord || !message->resendRecord->sendCount) && !message->vf11() && !message->vf10() && !message->vf12())
         {
             const int32_t waited = static_cast<int32_t>(now) - static_cast<int32_t>(message->firstQueuedTime);
-            MultiplayerPrompts_util_82675C90(peerId, kind, 45, waited, 1);
-            MultiplayerPrompts_util_82675DB0(message->vf1(), 45, waited, 1);
+            NetworkStats_AddForPeer(peerId, kind, 45, waited, 1);
+            NetworkStats_AddForMessageType(message->vf1(), 45, waited, 1);
         }
         IntrusiveList_Remove(&packet->messages, message);
         NetMessageResendRecord* const record = message->resendRecord;
@@ -884,7 +884,7 @@ bool MultiplayerPrompts_util_helper_8266C680(NetPeer* peer, uint32_t id, uint64_
         }
         record->packetNumbers[record->newestPacket] = packet->packetNumber;
         ++record->sendCount;
-        MultiplayerPrompts_shared_826751C8(message, now);
+        NetMessage_ScheduleResend(message, now);
         NetMessage* after = peer->resendQueue.last;
         while (after && after->resendRecord->nextSendTime > record->nextSendTime)
             after = after->previous;
@@ -892,7 +892,7 @@ bool MultiplayerPrompts_util_helper_8266C680(NetPeer* peer, uint32_t id, uint64_
         reliable = true;
     }
 
-    if (MultiplayerPrompts_util_82675A00(peerId, kind))
+    if (NetworkStats_CountsPeer(peerId, kind))
     {
         int32_t relay = peer->relayPeer;
         int32_t target = peerId;
@@ -901,7 +901,7 @@ bool MultiplayerPrompts_util_helper_8266C680(NetPeer* peer, uint32_t id, uint64_
             target = -1;
             relay = peerId;
         }
-        MultiplayerPrompts_shared_82675FF8(MultiplayerPrompts_shared_82675F70(), stream, relay, target, kind, true,
+        PacketCapture_AddPacket(PacketCapture_Get(), stream, relay, target, kind, true,
                                            split, now);
     }
     if (g_onPacketSent)
@@ -912,7 +912,7 @@ bool MultiplayerPrompts_util_helper_8266C680(NetPeer* peer, uint32_t id, uint64_
     uint32_t sent = 0;
     if (peer->isLoopback)
     {
-        MultiplayerPrompts_util_8266A3E8(peer->loopbackQueue, stream->buffer, static_cast<uint32_t>(size));
+        LoopbackPacketQueue_Push(peer->loopbackQueue, stream->buffer, static_cast<uint32_t>(size));
     }
     else
     {
@@ -924,49 +924,49 @@ bool MultiplayerPrompts_util_helper_8266C680(NetPeer* peer, uint32_t id, uint64_
                       nullptr) != 0)
         {
             int32_t last;
-            if (j_NetDll_WSAGetLastError() == kWsaeHostUnreach)
+            if (Socket_GetLastError() == kWsaeHostUnreach)
             {
-                MultiplayerPrompts_util_82675C90(peerId, kind, 6, 1, 0);
-                MultiplayerPrompts_util_82675C90(peerId, kind, 7, padding + payload, 0);
-                MultiplayerPrompts_util_82675C90(peerId, kind, 8, static_cast<int32_t>(packet->headerBits), 0);
-                MultiplayerPrompts_util_82675C90(peerId, kind, 9, static_cast<int32_t>(packet->restBits), 0);
+                NetworkStats_AddForPeer(peerId, kind, 6, 1, 0);
+                NetworkStats_AddForPeer(peerId, kind, 7, padding + payload, 0);
+                NetworkStats_AddForPeer(peerId, kind, 8, static_cast<int32_t>(packet->headerBits), 0);
+                NetworkStats_AddForPeer(peerId, kind, 9, static_cast<int32_t>(packet->restBits), 0);
                 last = 10;
             }
             else
             {
-                MultiplayerPrompts_util_82675C90(peerId, kind, 11, 1, 0);
-                MultiplayerPrompts_util_82675C90(peerId, kind, 12, padding + payload, 0);
-                MultiplayerPrompts_util_82675C90(peerId, kind, 13, static_cast<int32_t>(packet->headerBits), 0);
-                MultiplayerPrompts_util_82675C90(peerId, kind, 14, static_cast<int32_t>(packet->restBits), 0);
+                NetworkStats_AddForPeer(peerId, kind, 11, 1, 0);
+                NetworkStats_AddForPeer(peerId, kind, 12, padding + payload, 0);
+                NetworkStats_AddForPeer(peerId, kind, 13, static_cast<int32_t>(packet->headerBits), 0);
+                NetworkStats_AddForPeer(peerId, kind, 14, static_cast<int32_t>(packet->restBits), 0);
                 last = 15;
             }
-            MultiplayerPrompts_util_82675C90(peerId, kind, last, 8 * padding + padBits, 0);
+            NetworkStats_AddForPeer(peerId, kind, last, 8 * padding + padBits, 0);
             return false;
         }
     }
-    MultiplayerPrompts_util_82672C90(WorldHook4_util(), id, static_cast<int32_t>(sent), reliable);
-    MultiplayerPrompts_util_82675C90(peerId, kind, 0, 1, 0);
-    MultiplayerPrompts_util_82675C90(peerId, kind, 1, padding + payload, 0);
-    MultiplayerPrompts_util_82675C90(peerId, kind, 3, static_cast<int32_t>(packet->headerBits), 0);
-    MultiplayerPrompts_util_82675C90(peerId, kind, 4, static_cast<int32_t>(packet->restBits), 0);
-    MultiplayerPrompts_util_82675C90(peerId, kind, 5, 8 * padding + padBits, 0);
-    MultiplayerPrompts_shared_82675E70(peerId, kind, payload);
-    MultiplayerPrompts_util_82675C90(peerId, kind, 44, payload, 1);
+    NetLinkStatsTable_CountPacket(NetLinkStatsTable_Get(), id, static_cast<int32_t>(sent), reliable);
+    NetworkStats_AddForPeer(peerId, kind, 0, 1, 0);
+    NetworkStats_AddForPeer(peerId, kind, 1, padding + payload, 0);
+    NetworkStats_AddForPeer(peerId, kind, 3, static_cast<int32_t>(packet->headerBits), 0);
+    NetworkStats_AddForPeer(peerId, kind, 4, static_cast<int32_t>(packet->restBits), 0);
+    NetworkStats_AddForPeer(peerId, kind, 5, 8 * padding + padBits, 0);
+    NetworkStats_KeepPeakPacketSize(peerId, kind, payload);
+    NetworkStats_AddForPeer(peerId, kind, 44, payload, 1);
     return true;
 }
 
 // 0x8266CE80. Sends packets while the oldest queued message is due, up to the link's budget for a remote peer.
 // Each starts with a relay header: a bit, then for a relayed peer 0, whether it's new, and its hash.
-void MultiplayerPrompts_util_helper_8266CE80(uint32_t id)
+void Network_SendDueToPeer(uint32_t id)
 {
     NetPeer* const peer = g_netPeers[id];
     const uint64_t now = SystemClock_GetInstance()->GetMilliseconds();
-    MultiplayerPrompts_util_helper_8266BB88(peer, now);
+    NetPeer_RequeueDueResends(peer, now);
     uint32_t budget = 0;
     const bool loopback = Network_FindPeer(id)->isLoopback;
     const bool broadcast = Network_FindPeer(id)->isBroadcast;
     if (!loopback && !broadcast)
-        budget = MultiplayerPrompts_util_helper_82672E08(WorldHook4_util(), id);
+        budget = NetLinkStatsTable_GetSendsAllowed(NetLinkStatsTable_Get(), id);
     uint32_t sent = 0;
     bool due;
     do
@@ -1007,7 +1007,7 @@ void MultiplayerPrompts_util_helper_8266CE80(uint32_t id)
                 continue;
             }
             NetMessage* const next = message->next;
-            if (!MultiplayerPrompts_util_helper_8266BC98(peer, id, now, message, &packet))
+            if (!NetPeer_WriteMessageToPacket(peer, id, now, message, &packet))
                 break;
             message = next;
         }
@@ -1019,7 +1019,7 @@ void MultiplayerPrompts_util_helper_8266CE80(uint32_t id)
             ++peer->nextPacketNumber;
         }
         if (packet.messages.first)
-            sent += MultiplayerPrompts_util_helper_8266C680(peer, id, now, &packet) ? 1 : 0;
+            sent += NetPeer_SendPacket(peer, id, now, &packet) ? 1 : 0;
         else
             due = false;
     } while (due);
@@ -1035,24 +1035,24 @@ void MultiplayerPrompts_util_helper_8266CE80(uint32_t id)
 }
 
 // 0x8266D1A8
-void MultiplayerPrompts_util_helper_8266D1A8()
+void Network_SendToAllPeers()
 {
     for (const auto& [id, peer] : g_netPeers)
     {
-        MultiplayerPrompts_util_helper_8266CE80(id);
-        MultiplayerPrompts_util_helper_8266F338(peer);
+        Network_SendDueToPeer(id);
+        NetPeer_DropLostAckRequests(peer);
     }
 }
 
 // 0x8266D278. An unknown sender becomes a secure peer while the network is up, if g_acceptsNewPeer accepts the
 // packet; either way its bits are read again from the start.
-int32_t MultiplayerPrompts_util_helper_8266D278(const SockAddrIn* from, BitStream* stream)
+int32_t Network_GetOrAcceptSender(const SockAddrIn* from, BitStream* stream)
 {
     XnAddr xnAddr;
     XnKid session;
-    if (NetDll_XNetInAddrToXnAddr_thunk(from->address, &xnAddr, &session))
+    if (XNetInAddrToXnAddr(from->address, &xnAddr, &session))
     {
-        MultiplayerPrompts_util_82675C90(0, kStatPeer, 27, 1, 0);
+        NetworkStats_AddForPeer(0, kStatPeer, 27, 1, 0);
         return -1;
     }
     const int32_t found = Network_FindPeerIdByXnAddr(&from->address, &xnAddr, &session);
@@ -1060,13 +1060,13 @@ int32_t MultiplayerPrompts_util_helper_8266D278(const SockAddrIn* from, BitStrea
         return found;
     if (!g_isNetworkUp)
     {
-        MultiplayerPrompts_util_82675C90(0, kStatPeer, 27, 1, 0);
+        NetworkStats_AddForPeer(0, kStatPeer, 27, 1, 0);
         return found;
     }
     const auto id = static_cast<int32_t>(Network_AllocPeerId());
     if (id < 0)
     {
-        MultiplayerPrompts_util_82675C90(0, kStatPeer, 28, 1, 0);
+        NetworkStats_AddForPeer(0, kStatPeer, 28, 1, 0);
         return id;
     }
     OpenVdpSocket();
@@ -1077,7 +1077,7 @@ int32_t MultiplayerPrompts_util_helper_8266D278(const SockAddrIn* from, BitStrea
     Network_AddOrUpdatePeer(&address, static_cast<uint32_t>(id));
     if (!g_acceptsNewPeer)
     {
-        MultiplayerPrompts_util_82675C90(id, kStatPeer, 30, 1, 0);
+        NetworkStats_AddForPeer(id, kStatPeer, 30, 1, 0);
         return id;
     }
     if (BitsLeft(stream) >= 16)
@@ -1085,13 +1085,13 @@ int32_t MultiplayerPrompts_util_helper_8266D278(const SockAddrIn* from, BitStrea
     const bool relayed = BitsLeft(stream) >= 1 && BitStream_ReadBits(stream, 1);
     if (relayed || !g_acceptsNewPeer(id, stream, &session))
     {
-        MultiplayerPrompts_util_82675C90(id, kStatPeer, 29, 1, 0);
+        NetworkStats_AddForPeer(id, kStatPeer, 29, 1, 0);
         Network_RemovePeer(static_cast<uint32_t>(id));
         stream->bitOffset = 0;
         stream->byteOffset = 0;
         return -1;
     }
-    MultiplayerPrompts_util_82675C90(id, kStatPeer, 30, 1, 0);
+    NetworkStats_AddForPeer(id, kStatPeer, 30, 1, 0);
     stream->bitOffset = 0;
     stream->byteOffset = 0;
     return id;
@@ -1100,7 +1100,7 @@ int32_t MultiplayerPrompts_util_helper_8266D278(const SockAddrIn* from, BitStrea
 // 0x8266D550. A relayed packet names a peer by its hash. Direction 0 asks this machine to pass it on, marked as
 // from the sender; direction 1 brings one from that peer, which then talks through the sender. Returns the
 // peer it's from, or -1 when it's not for this machine.
-int32_t MultiplayerPrompts_util_helper_8266D550(NetPeer* peer, int32_t id, uint64_t now, int32_t direction,
+int32_t Network_HandleRelayedPacket(NetPeer* peer, int32_t id, uint64_t now, int32_t direction,
                                                 int32_t unnamed, BitStream* stream, int32_t size)
 {
     const bool split = !peer->isBroadcast;
@@ -1109,8 +1109,8 @@ int32_t MultiplayerPrompts_util_helper_8266D550(NetPeer* peer, int32_t id, uint6
         uint64_t hash = 0;
         BitStream_ReadBytes(stream, &hash, 8);
         const int32_t origin = FindPeerByHash(peer, hash);
-        if (MultiplayerPrompts_util_82675A00(origin, 1))
-            MultiplayerPrompts_shared_82675FF8(MultiplayerPrompts_shared_82675F70(), stream, id, origin, 1, false,
+        if (NetworkStats_CountsPeer(origin, 1))
+            PacketCapture_AddPacket(PacketCapture_Get(), stream, id, origin, 1, false,
                                                split, now);
         if (unnamed || origin == -1)
             return origin;
@@ -1129,11 +1129,11 @@ int32_t MultiplayerPrompts_util_helper_8266D550(NetPeer* peer, int32_t id, uint6
     uint64_t hash = 0;
     BitStream_ReadBytes(stream, &hash, 8);
     const int32_t target = FindPeerByHash(peer, hash);
-    MultiplayerPrompts_util_82675C90(id, 0, 20, 1, 0);
-    MultiplayerPrompts_util_82675C90(id, 0, 21, size, 0);
-    MultiplayerPrompts_util_82675C90(id, 0, 22, size, 0);
-    if (MultiplayerPrompts_util_82675A00(id, 0))
-        MultiplayerPrompts_shared_82675FF8(MultiplayerPrompts_shared_82675F70(), stream, id, target, 0, false, split,
+    NetworkStats_AddForPeer(id, 0, 20, 1, 0);
+    NetworkStats_AddForPeer(id, 0, 21, size, 0);
+    NetworkStats_AddForPeer(id, 0, 22, size, 0);
+    if (NetworkStats_CountsPeer(id, 0))
+        PacketCapture_AddPacket(PacketCapture_Get(), stream, id, target, 0, false, split,
                                            now);
     if (target < 0)
         return -1;
@@ -1150,27 +1150,27 @@ int32_t MultiplayerPrompts_util_helper_8266D550(NetPeer* peer, int32_t id, uint6
     if (BitsLeft(&rewrite) >= 1)
         BitStream_ReadBits(&rewrite, 1);
     BitStream_WriteBytes(&rewrite, &peer->xnAddressHash, 8);
-    MultiplayerPrompts_util_82675C90(target, 1, 0, 1, 0);
-    MultiplayerPrompts_util_82675C90(target, 1, 1, size, 0);
-    MultiplayerPrompts_util_82675C90(target, 1, 2, size, 0);
-    MultiplayerPrompts_shared_82675E70(target, 1, size);
-    MultiplayerPrompts_util_82675C90(target, 1, 44, size, 1);
-    if (MultiplayerPrompts_util_82675A00(target, 1))
-        MultiplayerPrompts_shared_82675FF8(MultiplayerPrompts_shared_82675F70(), stream, target, id, 1, true, split,
+    NetworkStats_AddForPeer(target, 1, 0, 1, 0);
+    NetworkStats_AddForPeer(target, 1, 1, size, 0);
+    NetworkStats_AddForPeer(target, 1, 2, size, 0);
+    NetworkStats_KeepPeakPacketSize(target, 1, size);
+    NetworkStats_AddForPeer(target, 1, 44, size, 1);
+    if (NetworkStats_CountsPeer(target, 1))
+        PacketCapture_AddPacket(PacketCapture_Get(), stream, target, id, 1, true, split,
                                            now);
     const int32_t socket = peer->isBroadcast ? g_broadcastSocket : g_secureSocket;
     WsaBuf buffer{stream->size, stream->buffer};
     uint32_t sent = stream->size;
     if (WSASendTo(static_cast<uint32_t>(socket), &buffer, 1, &sent, 0, &to->socketAddress, sizeof(SockAddrIn), nullptr,
                   nullptr) != 0)
-        j_NetDll_WSAGetLastError();
+        Socket_GetLastError();
     peer->relayAnswerTimes[static_cast<uint32_t>(target)] = SystemClock_GetInstance()->GetMilliseconds();
     return -1;
 }
 
 // 0x8266DCA8. Answers a message wanting an ack, frees what an ack covers, then queues the message for the game
 // unless it's a repeat or out of its sequence window.
-void MultiplayerPrompts_util_helper_8266DCA8(NetPeer* peer, int32_t from, int32_t origin, NetMessage* message,
+void NetPeer_ReceiveMessage(NetPeer* peer, int32_t from, int32_t origin, NetMessage* message,
                                              uint64_t now, int32_t kind)
 {
     if (message->vf10())
@@ -1190,19 +1190,19 @@ void MultiplayerPrompts_util_helper_8266DCA8(NetPeer* peer, int32_t from, int32_
         if (it != peer->ackRequests.end())
         {
             NetMessage* const asked = it->second;
-            MultiplayerPrompts_util_82672BB0(WorldHook4_util(), asked);
+            NetLinkStatsTable_CountRoundTrip(NetLinkStatsTable_Get(), asked);
             delete asked;
             peer->ackRequests.erase(it);
         }
     }
-    MultiplayerPrompts_util_82675C90(origin, kind, 26, 1, 0);
-    MultiplayerPrompts_util_82675DB0(message->vf1(), 26, 1, 0);
+    NetworkStats_AddForPeer(origin, kind, 26, 1, 0);
+    NetworkStats_AddForMessageType(message->vf1(), 26, 1, 0);
     bool keep = true;
     if (g_messageSequenceBits[message->vf1()] > 0)
     {
         g_readingPeer = static_cast<uint32_t>(origin);
         const uint32_t sequence = message->sequence;
-        keep = MultiplayerPrompts_util_82675890(peer->sequenceStates, message->vf1(), sequence);
+        keep = PeerSequenceStates_MarkReceived(peer->sequenceStates, message->vf1(), sequence);
     }
     if (keep && !message->vf8())
         IntrusiveList_InsertAfter(&peer->receivedMessages, message, peer->receivedMessages.last);
@@ -1212,7 +1212,7 @@ void MultiplayerPrompts_util_helper_8266DCA8(NetPeer* peer, int32_t from, int32_
 
 // 0x8266E470. Reads one packet from the socket, or from the loopback peer's queue; false once there's none.
 // Message types come from the header part, and each message reads its own fields after them.
-bool MultiplayerPrompts_util_helper_8266E470(int32_t socket, int32_t id)
+bool Network_ReceivePacket(int32_t socket, int32_t id)
 {
     const uint64_t now = SystemClock_GetInstance()->GetMilliseconds();
     uint8_t buffer[1152];
@@ -1232,13 +1232,13 @@ bool MultiplayerPrompts_util_helper_8266E470(int32_t socket, int32_t id)
     {
         LoopbackPacketQueue* const queue = g_netPeers[static_cast<uint32_t>(id)]->loopbackQueue;
         failed = !queue->packets.empty() &&
-                 !MultiplayerPrompts_util_helper_8266A2F0(queue, stream.buffer, stream.size, &received);
+                 !LoopbackPacketQueue_Pop(queue, stream.buffer, stream.size, &received);
     }
     if (failed)
     {
-        if (j_NetDll_WSAGetLastError() == kWsaeMsgSize)
+        if (Socket_GetLastError() == kWsaeMsgSize)
         {
-            MultiplayerPrompts_util_82675C90(0, kStatPeer, 27, 1, 0);
+            NetworkStats_AddForPeer(0, kStatPeer, 27, 1, 0);
             if (g_onUnreadablePacket)
                 g_onUnreadablePacket(id, -1);
         }
@@ -1249,7 +1249,7 @@ bool MultiplayerPrompts_util_helper_8266E470(int32_t socket, int32_t id)
     stream.size = received;
     if (id < 0)
     {
-        id = MultiplayerPrompts_util_helper_8266D278(&from, &stream);
+        id = Network_GetOrAcceptSender(&from, &stream);
         if (id < 0)
             return true;
     }
@@ -1279,11 +1279,11 @@ bool MultiplayerPrompts_util_helper_8266E470(int32_t socket, int32_t id)
             unnamed = BitsLeft(&stream) >= 1 ? static_cast<int32_t>(BitStream_ReadBits(&stream, 1)) : 0;
         }
     }
-    if (MultiplayerPrompts_util_82675A00(id, kStatPeer) && !relayed)
-        MultiplayerPrompts_shared_82675FF8(MultiplayerPrompts_shared_82675F70(), &stream, id, -1, kStatPeer, false,
+    if (NetworkStats_CountsPeer(id, kStatPeer) && !relayed)
+        PacketCapture_AddPacket(PacketCapture_Get(), &stream, id, -1, kStatPeer, false,
                                            split, now);
     const int32_t origin =
-        relayed ? MultiplayerPrompts_util_helper_8266D550(peer, id, now, kind, unnamed, &stream,
+        relayed ? Network_HandleRelayedPacket(peer, id, now, kind, unnamed, &stream,
                                                           static_cast<int32_t>(received))
                 : id;
     if (g_onPacketReceived)
@@ -1316,13 +1316,13 @@ bool MultiplayerPrompts_util_helper_8266E470(int32_t socket, int32_t id)
             message->sequence =
                 static_cast<uint16_t>(bits > BitsLeft(&stream) ? 0 : BitStream_ReadBits(&stream, bits));
             message->hasSequence = 1;
-            MultiplayerPrompts_util_82675C90(origin, kind, 41, 1, 0);
-            MultiplayerPrompts_util_82675DB0(message->vf1(), 41, 1, 0);
-            MultiplayerPrompts_util_82675C90(origin, kind, 42, g_messageSequenceBits[message->vf1()], 0);
-            MultiplayerPrompts_util_82675DB0(message->vf1(), 42, g_messageSequenceBits[message->vf1()], 0);
+            NetworkStats_AddForPeer(origin, kind, 41, 1, 0);
+            NetworkStats_AddForMessageType(message->vf1(), 41, 1, 0);
+            NetworkStats_AddForPeer(origin, kind, 42, g_messageSequenceBits[message->vf1()], 0);
+            NetworkStats_AddForMessageType(message->vf1(), 42, g_messageSequenceBits[message->vf1()], 0);
         }
         const uint32_t end = 8 * stream.byteOffset + stream.bitOffset;
-        MultiplayerPrompts_util_82675DB0(message->vf1(), 23, static_cast<int32_t>(end - start), 0);
+        NetworkStats_AddForMessageType(message->vf1(), 23, static_cast<int32_t>(end - start), 0);
         if (message->vf12())
         {
             delete message;
@@ -1349,42 +1349,42 @@ bool MultiplayerPrompts_util_helper_8266E470(int32_t socket, int32_t id)
             const uint32_t before = 8 * stream.byteOffset + stream.bitOffset;
             read->vf6(&stream);
             const uint32_t after = 8 * stream.byteOffset + stream.bitOffset;
-            MultiplayerPrompts_util_82675DB0(read->vf1(), 24, static_cast<int32_t>(after - before), 0);
+            NetworkStats_AddForMessageType(read->vf1(), 24, static_cast<int32_t>(after - before), 0);
         }
     }
     const int32_t payload = static_cast<int32_t>(received) - (split ? 2 : 0);
     const int32_t padding = payload % 8 == 0 ? 0 : 8 - payload % 8;
-    MultiplayerPrompts_util_82675C90(origin, kind, 20, 1, 0);
-    MultiplayerPrompts_util_82675C90(origin, kind, 21, padding + payload, 0);
-    MultiplayerPrompts_util_82675C90(origin, kind, 23, static_cast<int32_t>(headerEnd - (split ? 16 : 0)) - padBits, 0);
-    MultiplayerPrompts_util_82675C90(origin, kind, 24, static_cast<int32_t>(8 * stream.byteOffset - headerEnd + stream.bitOffset),
+    NetworkStats_AddForPeer(origin, kind, 20, 1, 0);
+    NetworkStats_AddForPeer(origin, kind, 21, padding + payload, 0);
+    NetworkStats_AddForPeer(origin, kind, 23, static_cast<int32_t>(headerEnd - (split ? 16 : 0)) - padBits, 0);
+    NetworkStats_AddForPeer(origin, kind, 24, static_cast<int32_t>(8 * stream.byteOffset - headerEnd + stream.bitOffset),
                                      0);
-    MultiplayerPrompts_util_82675C90(origin, kind, 25, 8 * padding + padBits, 0);
+    NetworkStats_AddForPeer(origin, kind, 25, 8 * padding + padBits, 0);
     while (NetMessage* const read = messages.first)
     {
         IntrusiveList_Remove(&messages, read);
-        MultiplayerPrompts_util_helper_8266DCA8(target, id, origin, read, now, kind);
+        NetPeer_ReceiveMessage(target, id, origin, read, now, kind);
     }
     return true;
 }
 
 // 0x8266EE08. Reads the secure socket, then the broadcast socket for its peer, then every loopback queue, until
 // each runs dry.
-void MultiplayerPrompts_util_helper_8266EE08()
+void Network_ReceiveAllPackets()
 {
     SystemClock_GetInstance()->GetMilliseconds();
     if (g_secureSocket != -1)
     {
-        while (MultiplayerPrompts_util_helper_8266E470(g_secureSocket, -1))
+        while (Network_ReceivePacket(g_secureSocket, -1))
         {
         }
     }
     if (g_broadcastSocket != -1)
     {
-        const int32_t broadcast = SharedVf0_util_8226BDB0();
+        const int32_t broadcast = Network_FindBroadcastPeer();
         if (broadcast >= 0)
         {
-            while (MultiplayerPrompts_util_helper_8266E470(g_broadcastSocket, broadcast))
+            while (Network_ReceivePacket(g_broadcastSocket, broadcast))
             {
             }
         }
@@ -1393,7 +1393,7 @@ void MultiplayerPrompts_util_helper_8266EE08()
     {
         if (!Network_FindPeer(id)->isLoopback)
             continue;
-        while (MultiplayerPrompts_util_helper_8266E470(0, static_cast<int32_t>(id)))
+        while (Network_ReceivePacket(0, static_cast<int32_t>(id)))
         {
         }
     }
@@ -1401,7 +1401,7 @@ void MultiplayerPrompts_util_helper_8266EE08()
 
 // 0x8266EF68. Moves each peer's receivedMessages onto the end of its deliveredMessages, then calls
 // g_handleReceivedMessages.
-void MultiplayerPrompts_util_helper_8266EF68()
+void Network_DeliverReceivedMessages()
 {
     for (const auto& [id, peer] : g_netPeers)
     {
@@ -1464,7 +1464,7 @@ NetPeer* Network_FindPeer(uint32_t id)
 }
 
 // 0x8226BDB0
-int32_t SharedVf0_util_8226BDB0()
+int32_t Network_FindBroadcastPeer()
 {
     for (const auto& [id, peer] : g_netPeers)
     {
@@ -1475,7 +1475,7 @@ int32_t SharedVf0_util_8226BDB0()
 }
 
 // 0x8266F338. Frees the acks that went out over 2 s ago; one to a remote peer counts as lost on its link.
-void MultiplayerPrompts_util_helper_8266F338(NetPeer* peer)
+void NetPeer_DropLostAckRequests(NetPeer* peer)
 {
     const uint32_t now = NowMilliseconds();
     for (auto it = peer->ackRequests.begin(); it != peer->ackRequests.end();)
@@ -1486,7 +1486,7 @@ void MultiplayerPrompts_util_helper_8266F338(NetPeer* peer)
             ++it;
             continue;
         }
-        NetLinkStatsTable* const links = WorldHook4_util();
+        NetLinkStatsTable* const links = NetLinkStatsTable_Get();
         const int32_t target = ack->peer;
         if (!Network_FindPeer(target)->isLoopback && !Network_FindPeer(target)->isBroadcast)
         {
@@ -1500,11 +1500,11 @@ void MultiplayerPrompts_util_helper_8266F338(NetPeer* peer)
 }
 
 // 0x8266F4F8. Adds the session to every peer already in the first one.
-void SharedVf0_shared_8266F4F8(const XnKid* session, const XnKid* added)
+void Network_AddSessionToPeers(const XnKid* session, const XnKid* added)
 {
     for (const auto& [id, peer] : g_netPeers)
     {
-        if (peer && SyncMachinesMsg_util_8266A1E8(peer, session))
+        if (peer && NetPeer_IsInSession(peer, session))
             peer->sessionIds.push_back(*added);
     }
 }

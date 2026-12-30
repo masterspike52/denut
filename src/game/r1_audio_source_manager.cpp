@@ -42,9 +42,9 @@ bool StopFarthestCandidate(std::vector<AudioSoundSource_c*>* candidates)
 // 0x82B58318
 AudioSoundSourceManager_c::AudioSoundSourceManager_c(AudioWorkspace_c* workspace)
 {
-    system = R1_Audio_util_82222610();
+    system = AudioSystem_GetInstance();
     ownerWorkspace = workspace;
-    R1_Audio_shared_helper_82B531D0(this, workspace);
+    AudioSoundSourceManager_CreateSpeakerSources(this, workspace);
 }
 
 // 0x82B57478. The Xbox leaves the priority lists and the listener infos allocated.
@@ -63,7 +63,7 @@ AudioSoundSourceManager_c::~AudioSoundSourceManager_c()
 }
 
 // 0x82B531D0. The speaker sources every workspace has, on the workspace's second chain.
-void R1_Audio_shared_helper_82B531D0(AudioSoundSourceManager_c* manager, AudioWorkspace_c* workspace)
+void AudioSoundSourceManager_CreateSpeakerSources(AudioSoundSourceManager_c* manager, AudioWorkspace_c* workspace)
 {
     const int32_t chain2 = workspace->secondEffectChain;
     manager->centreSource = manager->CreateSoundSource(3);
@@ -160,7 +160,7 @@ void AudioSoundSourceManager_c::DestroyAllSoundSources()
     for (auto it = sources.begin(); it != sources.end();)
     {
         AudioSoundSource_c* source = it->second;
-        if (R1_Audio_AudioSoundSourceManager_c_CanDestroySoundSource(this, it->first) && GetU8_154(source))
+        if (R1_Audio_AudioSoundSourceManager_c_CanDestroySoundSource(this, it->first) && AudioSoundSource_AllowsDestroyAll(source))
         {
             source->StopAllSounds(false);
             stoppingSources.push_back(source);
@@ -210,24 +210,24 @@ AudioSoundSource_c* R1_Audio_AudioSoundSourceManager_c_FindSoundSource(AudioSoun
 }
 
 // 0x82B55A00. Holds the cues of every playing source; true while some still had to stop.
-bool Class82003DF8_vf19_helper_82B55A00(AudioSoundSourceManager_c* manager)
+bool AudioSoundSourceManager_SuspendSounds(AudioSoundSourceManager_c* manager)
 {
     bool stopping = false;
     for (const auto& [id, source] : manager->sources)
     {
-        if (source && !Class82003DF8_vf19_helper_82B5E7C8(source))
+        if (source && !AudioSoundSource_SuspendCues(source))
             stopping = true;
     }
     return stopping;
 }
 
 // 0x82B55AC8. Releases the cues of every playing source.
-void Class82003DF8_vf20_helper_82B55AC8(AudioSoundSourceManager_c* manager)
+void AudioSoundSourceManager_ResumeSounds(AudioSoundSourceManager_c* manager)
 {
     for (const auto& [id, source] : manager->sources)
     {
         if (source)
-            Class82003DF8_vf20_helper_82B5E570(source);
+            AudioSoundSource_ResumeCues(source);
     }
 }
 
@@ -239,7 +239,7 @@ AudioSoundSource_c* R1_Audio_AudioSoundSourceManager_c_FindMultiSoundSource(Audi
     for (const int32_t id : sources)
     {
         const auto it = manager->sources.find(id);
-        if (it != manager->sources.end() && R1_Audio_shared_82B5D290(it->second, handle))
+        if (it != manager->sources.end() && AudioSoundSource_IsSoundPlaying(it->second, handle))
             return it->second;
     }
     return nullptr;
@@ -293,7 +293,7 @@ void AudioSoundSourceManager_c::vf13(int32_t source, const float* position, uint
     AudioPath_c* audioPath = nullptr;
     if (path != -1)
         audioPath = R1_Audio_AudioPathManager_c_GetAudioPath(
-            static_cast<AudioPathManager_c*>(AudioPathManager_GetField74(ownerWorkspace)), path);
+            static_cast<AudioPathManager_c*>(AudioWorkspace_GetPathManager(ownerWorkspace)), path);
     found->vf9(position, flags, audioPath, chain, chain2);
 }
 
@@ -353,7 +353,7 @@ void AudioSoundSourceManager_c::SetSoundSourceVolume(int32_t source, float volum
     AudioSoundSource_c* found = R1_Audio_AudioSoundSourceManager_c_FindSoundSource(this, source);
     if (!found)
         return;
-    SetF32_140(found, volume);
+    AudioSoundSource_SetVolume(found, volume);
     R1_Audio_AudioSoundSource_c_UpdateAllSoundVolumes(found);
 }
 
@@ -361,7 +361,7 @@ void AudioSoundSourceManager_c::SetSoundSourceVolume(int32_t source, float volum
 float AudioSoundSourceManager_c::GetSoundSourceVolume(int32_t source)
 {
     AudioSoundSource_c* found = R1_Audio_AudioSoundSourceManager_c_FindSoundSource(this, source);
-    return found ? GetF32_140(found) : 0.0f;
+    return found ? AudioSoundSource_GetVolume(found) : 0.0f;
 }
 
 // 0x82B53378
@@ -393,7 +393,7 @@ void* AudioSoundSourceManager_c::PrepareSound(int32_t source, uint32_t cue, uint
         {
             priority = static_cast<int32_t>(info->priority);
             const bool steal = info->unkDC == -1;
-            room = R1_Audio_util_82B57ED0(this, found, priority, steal);
+            room = AudioSoundSourceManager_MakeRoomForSound(this, found, priority, steal);
             listed = room && !steal;
         }
     }
@@ -404,7 +404,7 @@ void* AudioSoundSourceManager_c::PrepareSound(int32_t source, uint32_t cue, uint
     void* handle = found->PrepareSound(cue, flags, delay, angle, &created);
     if (handle != kNoSound && created)
     {
-        R1_Audio_util_82B58240(this, cue);
+        AudioSoundSourceManager_RegisterSoundID(this, cue);
         handleSources[handle] = source;
     }
     if (listed)
@@ -428,7 +428,7 @@ void AudioSoundSourceManager_c::vf22(uint32_t cue, const float* position, int32_
     }
     const int32_t id = R1_Audio_AudioSoundSourceManager_c_GetNextHandleID(this);
     R1_Audio_AudioSoundSource_c_SetOwnHandle(source, id);
-    Set8_17C(source, 1);
+    AudioSoundSource_SetDeletesWhenSilent(source, 1);
     source->vf9(position, sourceFlags, nullptr, chain, chain2);
 
     AudioCueInfo_c* info = R1_Audio_AudioSystem_c_GetCueInfo(system, cue);
@@ -436,7 +436,7 @@ void AudioSoundSourceManager_c::vf22(uint32_t cue, const float* position, int32_
         return;
     const int32_t priority = static_cast<int32_t>(info->priority);
     const bool steal = info->unkDC == -1;
-    const bool room = R1_Audio_util_82B57ED0(this, source, priority, steal);
+    const bool room = AudioSoundSourceManager_MakeRoomForSound(this, source, priority, steal);
     if (!room)
     {
         delete source;
@@ -450,7 +450,7 @@ void AudioSoundSourceManager_c::vf22(uint32_t cue, const float* position, int32_
         R1_Audio_AudioSoundSource_c_PlayPreparedSound(source, &handle);
         if (handle != kNoSound && created)
         {
-            R1_Audio_util_82B58240(this, cue);
+            AudioSoundSourceManager_RegisterSoundID(this, cue);
             handleSources[handle] = id;
         }
     }
@@ -503,7 +503,7 @@ void* R1_Audio_AudioSoundSourceManager_c_PrepareSoundMultiDispatcher(AudioSoundS
 }
 
 // 0x82B562C0
-void* Class82005D28_shared(AudioSoundSourceManager_c* manager, uint32_t cue, uint16_t flags, float delay,
+void* AudioSoundSourceManager_PlaySoundMultiDispatcher(AudioSoundSourceManager_c* manager, uint32_t cue, uint16_t flags, float delay,
                            int32_t angle, int32_t kind)
 {
     void* handle = R1_Audio_AudioSoundSourceManager_c_PrepareSoundMultiDispatcher(manager, cue, flags, delay, angle,
@@ -517,7 +517,7 @@ void* Class82005D28_shared(AudioSoundSourceManager_c* manager, uint32_t cue, uin
 // 0x82B566D0
 void* AudioSoundSourceManager_c::vf23(uint32_t cue, uint16_t flags, float delay, int32_t angle)
 {
-    return Class82005D28_shared(this, cue, flags, delay, angle, 9);
+    return AudioSoundSourceManager_PlaySoundMultiDispatcher(this, cue, flags, delay, angle, 9);
 }
 
 // 0x82B53620
@@ -529,7 +529,7 @@ void* AudioSoundSourceManager_c::vf24(uint32_t cue, uint16_t flags, float delay,
 // 0x82B566D8
 void* AudioSoundSourceManager_c::vf25(uint32_t cue, uint16_t flags, float delay, int32_t angle)
 {
-    return Class82005D28_shared(this, cue, flags, delay, angle, 3);
+    return AudioSoundSourceManager_PlaySoundMultiDispatcher(this, cue, flags, delay, angle, 3);
 }
 
 // 0x82B53628
@@ -541,7 +541,7 @@ void* AudioSoundSourceManager_c::vf26(uint32_t cue, uint16_t flags, float delay,
 // 0x82B566E0
 void* AudioSoundSourceManager_c::vf27(uint32_t cue, uint16_t flags, float delay, int32_t angle)
 {
-    return Class82005D28_shared(this, cue, flags, delay, angle, 6);
+    return AudioSoundSourceManager_PlaySoundMultiDispatcher(this, cue, flags, delay, angle, 6);
 }
 
 // 0x82B53630
@@ -653,18 +653,18 @@ int32_t AudioSoundSourceManager_c::GetSoundInstancesNum(const std::vector<int32_
 bool AudioSoundSourceManager_c::IsSoundPlaying(int32_t source, void* handle)
 {
     AudioSoundSource_c* found = FindSource(this, source, handle);
-    return found ? R1_Audio_shared_82B5D290(found, handle) : false;
+    return found ? AudioSoundSource_IsSoundPlaying(found, handle) : false;
 }
 
 // 0x821E1738. The Xbox warns on a missing source.
 void AudioSoundSourceManager_c::SetSoundVolume(int32_t source, void* handle, float volume)
 {
     if (AudioSoundSource_c* found = FindSource(this, source, handle))
-        R1_Audio_AudioSoundSourceManager_c_SetSoundVolume_helper(found, handle, volume);
+        AudioSoundSource_SetSoundVolume(found, handle, volume);
 }
 
 // 0x821E16A0. The cue's volume, scaled by its source's and its workspace's, following loud sources to the cue.
-void R1_Audio_AudioSoundSourceManager_c_SetSoundVolume_helper(AudioSoundSource_c* source, void* handle, float volume)
+void AudioSoundSource_SetSoundVolume(AudioSoundSource_c* source, void* handle, float volume)
 {
     AudioCueInstance_c* cue;
     while (!(cue = R1_Audio_AudioSoundSource_c_FindCueInstance(source, handle)))
@@ -675,8 +675,8 @@ void R1_Audio_AudioSoundSourceManager_c_SetSoundVolume_helper(AudioSoundSource_c
     }
     float workspace = 1.0f;
     if (source->workspaceId != kNoWorkspace)
-        workspace = R1_Audio_util_82222D18()->GetVolume(source->workspaceId);
-    AudioSoundSource_SetVolume28(cue, source->volume * workspace * volume);
+        workspace = AudioWorkspaceManager_GetInstance()->GetVolume(source->workspaceId);
+    AudioCueInstance_SetVolume(cue, source->volume * workspace * volume);
 }
 
 // 0x82B55358. The Xbox warns on a missing source.
@@ -690,11 +690,11 @@ float AudioSoundSourceManager_c::GetSoundVolume(int32_t source, void* handle)
 void AudioSoundSourceManager_c::SetSliderValue(int32_t source, void* handle, const char* name, float value)
 {
     if (AudioSoundSource_c* found = FindSource(this, source, handle))
-        R1_Audio_AudioSoundSourceManager_c_SetSliderValue_helper(found, handle, name, value);
+        AudioSoundSource_SetSliderValue(found, handle, name, value);
 }
 
 // 0x82223168. Follows loud sources to the cue.
-void R1_Audio_AudioSoundSourceManager_c_SetSliderValue_helper(AudioSoundSource_c* source, void* handle,
+void AudioSoundSource_SetSliderValue(AudioSoundSource_c* source, void* handle,
                                                               const char* name, float value)
 {
     AudioCueInstance_c* cue;
@@ -739,61 +739,61 @@ float AudioSoundSourceManager_c::GetSoundDuration(int32_t source, void* handle)
 void AudioSoundSourceManager_c::vf44(int32_t source, void* handle, AudioCueCallback callback, void* context)
 {
     if (AudioSoundSource_c* found = FindSource(this, source, handle))
-        Class82005D28_vf44_helper(found, handle, callback, context);
+        AudioSoundSource_SetOnStopped(found, handle, callback, context);
 }
 
 // 0x82B55900
 void AudioSoundSourceManager_c::vf45(int32_t source, void* handle, AudioCueCallback callback, void* context)
 {
     if (AudioSoundSource_c* found = FindSource(this, source, handle))
-        Class82005D28_vf45_helper(found, handle, callback, context);
+        AudioSoundSource_SetOnPrepared(found, handle, callback, context);
 }
 
 // 0x82B55950
 void AudioSoundSourceManager_c::vf46(int32_t source, void* handle, AudioCueMarkerCallback callback, void* context)
 {
     if (AudioSoundSource_c* found = FindSource(this, source, handle))
-        Class82005D28_vf46_helper(found, handle, callback, context);
+        AudioSoundSource_SetOnMarker(found, handle, callback, context);
 }
 
 // 0x82B5D2E8
-void Class82005D28_vf44_helper(AudioSoundSource_c* source, void* handle, AudioCueCallback callback, void* context)
+void AudioSoundSource_SetOnStopped(AudioSoundSource_c* source, void* handle, AudioCueCallback callback, void* context)
 {
     if (AudioCueInstance_c* cue = R1_Audio_AudioSoundSource_c_FindCueInstance(source, handle))
-        Class82005D28_vf44_helper_82B5A1E0(cue, callback, context);
+        AudioCueInstance_SetOnStopped(cue, callback, context);
 }
 
 // 0x82B5D338
-void Class82005D28_vf45_helper(AudioSoundSource_c* source, void* handle, AudioCueCallback callback, void* context)
+void AudioSoundSource_SetOnPrepared(AudioSoundSource_c* source, void* handle, AudioCueCallback callback, void* context)
 {
     if (AudioCueInstance_c* cue = R1_Audio_AudioSoundSource_c_FindCueInstance(source, handle))
-        Class82005D28_vf45_helper_82B5A1D0(cue, callback, context);
+        AudioCueInstance_SetOnPrepared(cue, callback, context);
 }
 
 // 0x82B5D388
-void Class82005D28_vf46_helper(AudioSoundSource_c* source, void* handle, AudioCueMarkerCallback callback,
+void AudioSoundSource_SetOnMarker(AudioSoundSource_c* source, void* handle, AudioCueMarkerCallback callback,
                                void* context)
 {
     if (AudioCueInstance_c* cue = R1_Audio_AudioSoundSource_c_FindCueInstance(source, handle))
-        Class82005D28_vf46_helper_82B5A1F0(cue, callback, context);
+        AudioCueInstance_SetOnMarker(cue, callback, context);
 }
 
 // 0x82B5A1E0
-void Class82005D28_vf44_helper_82B5A1E0(AudioCueInstance_c* cue, AudioCueCallback callback, void* context)
+void AudioCueInstance_SetOnStopped(AudioCueInstance_c* cue, AudioCueCallback callback, void* context)
 {
     cue->onStopped = callback;
     cue->onStoppedContext = context;
 }
 
 // 0x82B5A1D0
-void Class82005D28_vf45_helper_82B5A1D0(AudioCueInstance_c* cue, AudioCueCallback callback, void* context)
+void AudioCueInstance_SetOnPrepared(AudioCueInstance_c* cue, AudioCueCallback callback, void* context)
 {
     cue->onPrepared = callback;
     cue->onPreparedContext = context;
 }
 
 // 0x82B5A1F0
-void Class82005D28_vf46_helper_82B5A1F0(AudioCueInstance_c* cue, AudioCueMarkerCallback callback, void* context)
+void AudioCueInstance_SetOnMarker(AudioCueInstance_c* cue, AudioCueMarkerCallback callback, void* context)
 {
     cue->onMarker = callback;
     cue->onMarkerContext = context;
@@ -828,10 +828,10 @@ int32_t AudioSoundSourceManager_c::GetListenerSoundSource(int32_t listener)
 void AudioSoundSourceManager_c::TransferSound(void* handle, int32_t source, int32_t target)
 {
     AudioSoundSource_c* from = FindSource(this, source, handle);
-    if (!from || !R1_Audio_shared_82B5D290(from, handle) || target == kMultiSoundSource)
+    if (!from || !AudioSoundSource_IsSoundPlaying(from, handle) || target == kMultiSoundSource)
         return;
     if (AudioSoundSource_c* to = R1_Audio_AudioSoundSourceManager_c_FindSoundSource(this, target))
-        R1_Audio_shared_82B5E770(from, handle, to);
+        AudioSoundSource_TransferSound(from, handle, to);
 }
 
 // 0x82B57BD8. A new priority and its empty sound list; the Xbox warns when it exists.
@@ -858,11 +858,11 @@ void AudioSoundSourceManager_c::AddPriority(int32_t priority)
 int32_t AudioSoundSourceManager_c::vf51(int32_t source, void* handle)
 {
     AudioSoundSource_c* found = FindSource(this, source, handle);
-    return found ? Class82005D28_vf51_helper(found, handle) : 0;
+    return found ? AudioSoundSource_GetSoundState(found, handle) : 0;
 }
 
 // 0x8222D630. The cue's state, following loud sources to it; 0 when none has it.
-int32_t Class82005D28_vf51_helper(AudioSoundSource_c* source, void* handle)
+int32_t AudioSoundSource_GetSoundState(AudioSoundSource_c* source, void* handle)
 {
     while (source)
     {
@@ -926,7 +926,7 @@ void R1_Audio_AudioSoundSourceManager_c_FindStopCandidates(AudioSoundSourceManag
 
 // 0x82B57ED0. Room for one more 3d sound: stops the farthest sound of each higher priority, from the highest down,
 // then with steal one of the same priority. The Xbox's checked iterator traps if every priority is higher.
-bool R1_Audio_util_82B57ED0(AudioSoundSourceManager_c* manager, AudioSoundSource_c* source, int32_t priority,
+bool AudioSoundSourceManager_MakeRoomForSound(AudioSoundSourceManager_c* manager, AudioSoundSource_c* source, int32_t priority,
                             bool steal)
 {
     (void)source;
@@ -958,7 +958,7 @@ bool R1_Audio_util_82B57ED0(AudioSoundSourceManager_c* manager, AudioSoundSource
 }
 
 // 0x82B58240
-void R1_Audio_util_82B58240(AudioSoundSourceManager_c* manager, uint32_t cue)
+void AudioSoundSourceManager_RegisterSoundID(AudioSoundSourceManager_c* manager, uint32_t cue)
 {
     ++manager->cueCounts[cue];
     ++manager->soundCount;
@@ -997,7 +997,7 @@ void R1_Audio_AudioSoundSourceManager_c_UnregisterSoundID(AudioSoundSourceManage
 }
 
 // 0x821CAA40
-void R1_Audio_util_helper_821CAA40(AudioSoundSourceManager_c* manager, const void* handle)
+void AudioSoundSourceManager_ForgetSoundHandle(AudioSoundSourceManager_c* manager, const void* handle)
 {
     const auto it = manager->handleSources.find(handle);
     if (it != manager->handleSources.end())
@@ -1014,7 +1014,7 @@ void R1_Audio_AudioSoundSourceManager_c_UpdatePlayingSoundSources(AudioSoundSour
         if (source)
         {
             source->vf5();
-            done = AudioSoundSource_GetByte17C(source) && !source->vf7();
+            done = AudioSoundSource_DeletesWhenSilent(source) && !source->vf7();
         }
         if (done)
         {
@@ -1072,7 +1072,7 @@ void R1_Audio_AudioSoundSourceManager_c_EnableLowPassFiltering(AudioSoundSourceM
 }
 
 // 0x82B54890
-void Class82003DF8_vf12_helper_82B54890(AudioSoundSourceManager_c* manager, bool text, bool draw)
+void AudioSoundSourceManager_DebugPrintCues(AudioSoundSourceManager_c* manager, bool text, bool draw)
 {
     for (const auto& [id, source] : manager->sources)
         source->DebugPrintCues(text, draw);
@@ -1127,15 +1127,15 @@ void R1_Audio_AudioSoundSourceManager_c_SetSoundSourceListener(AudioSoundSourceM
 }
 
 // 0x82B55858. -1 when the source is unknown.
-int32_t Class82005280_vf18_helper(AudioSoundSourceManager_c* manager, int32_t source, const void* handle)
+int32_t AudioSoundSourceManager_GetSoundCueId(AudioSoundSourceManager_c* manager, int32_t source, const void* handle)
 {
     void* sound = const_cast<void*>(handle);
     AudioSoundSource_c* found = FindSource(manager, source, sound);
-    return found ? Class82005280_vf18_helper_82B5DC10(found, sound) : -1;
+    return found ? AudioSoundSource_GetSoundCueId(found, sound) : -1;
 }
 
 // 0x82B5DC10. -1 when the source has no such cue.
-int32_t Class82005280_vf18_helper_82B5DC10(AudioSoundSource_c* source, void* handle)
+int32_t AudioSoundSource_GetSoundCueId(AudioSoundSource_c* source, void* handle)
 {
     AudioCueInstance_c* cue = R1_Audio_AudioSoundSource_c_FindCueInstance(source, handle);
     return cue ? static_cast<int32_t>(cue->cueId) : -1; // Class820058E8_vf16 (0x82A69490) reads cueId
@@ -1168,14 +1168,14 @@ int32_t R1_Audio_AudioSubmixVoiceManager_c_CreateCluster(AudioSubmixVoiceManager
 }
 
 // 0x821EEFC0. The cluster's position, null when it is unknown.
-const float* AudioSoundSource_FindCluster(AudioSubmixVoiceManager_c* manager, int32_t cluster)
+const float* AudioCluster_GetPositionById(AudioSubmixVoiceManager_c* manager, int32_t cluster)
 {
     AudioCluster_c* found = R1_Audio_AudioSubmixVoiceManager_c_FindCluster(manager, cluster);
     return found ? found->position : nullptr;
 }
 
 // 0x82230950. A sound's position joins the sum; a cluster of several sounds has no velocity.
-void R1_Audio_shared_82230950(AudioCluster_c* cluster, const float* position)
+void AudioCluster_AddSound(AudioCluster_c* cluster, const float* position)
 {
     cluster->positionSum[0] += position[0];
     cluster->positionSum[1] += position[1];
@@ -1187,19 +1187,19 @@ void R1_Audio_shared_82230950(AudioCluster_c* cluster, const float* position)
 }
 
 // 0x822308E0
-void R1_Audio_AudioSoundSource3DPoint_c_AssignCluster_helper(AudioSubmixVoiceManager_c* manager, int32_t cluster,
+void AudioSubmixVoiceManager_AddSoundToCluster(AudioSubmixVoiceManager_c* manager, int32_t cluster,
                                                              const float* position, float distance, int32_t listener)
 {
     AudioCluster_c* found = R1_Audio_AudioSubmixVoiceManager_c_FindCluster(manager, cluster);
     if (!found)
         return;
-    R1_Audio_shared_82230950(found, position);
+    AudioCluster_AddSound(found, position);
     found->vf15(distance);
     found->vf17(listener);
 }
 
 // 0x82256858
-void R1_Audio_AudioSoundSource3DPoint_c_AssignCluster_helper_82256858(AudioSubmixVoiceManager_c* manager,
+void AudioSubmixVoiceManager_AddSoundToNewCluster(AudioSubmixVoiceManager_c* manager,
                                                                       int32_t cluster, const float* position,
                                                                       float distance, int32_t listener,
                                                                       uint32_t workspace)
@@ -1207,14 +1207,14 @@ void R1_Audio_AudioSoundSource3DPoint_c_AssignCluster_helper_82256858(AudioSubmi
     AudioCluster_c* found = R1_Audio_AudioSubmixVoiceManager_c_FindCluster(manager, cluster);
     if (!found)
         return;
-    R1_Audio_shared_82230950(found, position);
+    AudioCluster_AddSound(found, position);
     found->vf15(distance);
     found->vf17(listener);
     found->workspaceId = static_cast<int32_t>(workspace);
 }
 
 // 0x82251E20. A lone sound's emitter.
-void R1_Audio_AudioSoundSource3DPoint_c_AssignCluster_helper_82251E20(AudioSubmixVoiceManager_c* manager,
+void AudioSubmixVoiceManager_SetClusterEmitter(AudioSubmixVoiceManager_c* manager,
                                                                       int32_t cluster, const float* velocity,
                                                                       const float* front, const float* top,
                                                                       const X3DAudioCone* cone, float radius)
@@ -1230,22 +1230,22 @@ void R1_Audio_AudioSoundSource3DPoint_c_AssignCluster_helper_82251E20(AudioSubmi
 }
 
 // 0x82B60AB8. The cluster's sounds at the last reset, 0 when it is unknown.
-int32_t R1_Audio_AudioSoundSource3DPoint_c_AssignCluster_helper_82B60AB8(AudioSubmixVoiceManager_c* manager,
+int32_t AudioSubmixVoiceManager_GetClusterSoundCount(AudioSubmixVoiceManager_c* manager,
                                                                          int32_t cluster)
 {
     AudioCluster_c* found = R1_Audio_AudioSubmixVoiceManager_c_FindCluster(manager, cluster);
-    return found ? Get32_6C0(found) : 0;
+    return found ? AudioCluster_GetLastSoundCount(found) : 0;
 }
 
 // 0x82236A48
-float AudioDebug_util_82236A48(AudioSubmixVoiceManager_c* manager, int32_t cluster)
+float AudioSubmixVoiceManager_GetClusterMergeDistanceSq(AudioSubmixVoiceManager_c* manager, int32_t cluster)
 {
     AudioCluster_c* found = R1_Audio_AudioSubmixVoiceManager_c_FindCluster(manager, cluster);
     return found ? found->mergeDistanceSq : 0.0f;
 }
 
 // 0x822014F8. 0, 0 and 1 when the cluster is unknown.
-void AudioDebug_util(AudioSubmixVoiceManager_c* manager, int32_t cluster, float* occlusion, uint8_t* flag,
+void AudioSubmixVoiceManager_GetClusterOcclusion(AudioSubmixVoiceManager_c* manager, int32_t cluster, float* occlusion, uint8_t* flag,
                      float* volume)
 {
     if (AudioCluster_c* found = R1_Audio_AudioSubmixVoiceManager_c_FindCluster(manager, cluster))

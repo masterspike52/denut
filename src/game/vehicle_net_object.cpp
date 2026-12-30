@@ -109,7 +109,7 @@ bool VehicleNetObj::vf3()
     const bool ready = ObjNetObj::vf3();
     if (pendingBlocks.empty())
         return ready;
-    VehicleNetObj_shared(this);
+    VehicleNetObj_LinkPendingBlocks(this);
     return ready && pendingBlocks.empty();
 }
 
@@ -129,9 +129,9 @@ bool VehicleNetObj::vf7()
 }
 
 // 0x825F1330
-MultiplayerObject_vf8 VehicleNetObj::vf8()
+NetObjOwnershipPermission VehicleNetObj::vf8()
 {
-    const MultiplayerObject_vf8 allowed = AvatarNetObj::vf8();
+    const NetObjOwnershipPermission allowed = AvatarNetObj::vf8();
     if (!allowed.isAllowed)
         return allowed;
     if (Online())
@@ -152,7 +152,7 @@ MultiplayerObject_vf8 VehicleNetObj::vf8()
             return {0, 26};
         if (!block->vf8().isAllowed)
             return {0, 13};
-        if (!Common_util_8267BBF0(block))
+        if (!NetObj_IsCreatedOnAllLinks(block))
             return {0, 14};
     }
     if (const Entity* const vehicle = VehicleOf(this))
@@ -198,7 +198,7 @@ void VehicleNetObj::vf9(NetMachine* oldOwner)
             const MultiplayerObject* const owner = entry.link.Owner();
             const Object* const block = owner ? owner->linkedObject : nullptr;
             if (block->netObject)
-                Common_util_8267F340(block->netObject, machine, false);
+                NetObj_HandOver(block->netObject, machine, false);
         }
     }
     if (const auto* const action = static_cast<const HavokActionRigidBodyPhysics*>(vehicle->probeAction))
@@ -208,7 +208,7 @@ void VehicleNetObj::vf9(NetMachine* oldOwner)
             action->probe->isEnabled = local ? 1 : 0;
     }
     const int32_t local = NetObj_IsLocal(this) ? 1 : 0;
-    for (const Entity_1498* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
+    for (const VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
     {
         if (!entry->block->netObject)
             entry->block->isLocal = local;
@@ -216,11 +216,11 @@ void VehicleNetObj::vf9(NetMachine* oldOwner)
 }
 
 // 0x825F1BE8
-MultiplayerObject_vf11 VehicleNetObj::vf11()
+NetObjHandoverPriority VehicleNetObj::vf11()
 {
     constexpr int32_t kPartKind = 2;
     const Entity* const vehicle = VehicleOf(this);
-    if (vehicle && Common_util_8223EBF0(vehicle, kPartKind) > 0)
+    if (vehicle && Vehicle_CountRiders(vehicle, kPartKind) > 0)
         return {0.0f};
     return AvatarNetObj::vf11();
 }
@@ -276,7 +276,7 @@ bool VehicleNetObj::vf17()
     bare.blueprintId = 0;
     bare.staysAfterGame = static_cast<uint8_t>(fields->isGlobal.vf14());
     bare.gameRef = fields->gameRef.vf14();
-    Entity* const vehicle = UsesStr_vehicle_params_8254D498(&bare);
+    Entity* const vehicle = NetVehicleSpawner_Spawn(&bare);
     vehicle->isHeldPlaceNew = 1;
     vehicle->heldPosition = position;
     vehicle->heldRotation = rotation;
@@ -297,11 +297,11 @@ bool VehicleNetObj::vf17()
         VehicleBlock* const block = VehicleBlock_CreateFromAsset(&id, &colour, world, 0, 1);
         block->turn = entry.orientation;
         block->cell = (entry.x << 10 | (entry.y & 0x3FF)) << 11 | (entry.z & 0x7FF);
-        VehicleNetObj_PushBlock(this, static_cast<Entity_C40*>(block));
+        VehicleNetObj_PushBlock(this, static_cast<VehicleSeat*>(block));
         block->setting = entry.netEnum;
         *static_cast<VehicleBlock**>(Array_Push(&blocks)) = block;
         if (g_networkEnumHasNetObj[entry.networkEnumIndex])
-            VehicleNetObj_shared_825F3088(this, &entry.netObjKey, i);
+            VehicleNetObj_AddPendingBlock(this, &entry.netObjKey, i);
     }
     hasBlocks = 1;
 
@@ -309,10 +309,10 @@ bool VehicleNetObj::vf17()
     SplitVehicleSpawner holder(world, &origin, nullptr);
     holder.blocks = blocks;
     holder.unk58 = 1;
-    Entity* const other = VehicleNetObj_util_8254CCE8(&holder);
+    Entity* const other = SplitVehicleSpawner_Spawn(&holder);
     Mem_Free(blocks);
     const uint32_t offset = 0;
-    FnTable821007C8_util_825ECD28(vehicle, other, &offset, 0, nullptr, 0, 0);
+    Vehicle_MergeFrom(vehicle, other, &offset, 0, nullptr, 0, 0);
     return true;
 }
 
@@ -337,7 +337,7 @@ void VehicleNetObj::vf22()
     auto* const list = new VehicleBlockList;
     std::vector<Sent> sent;
     uint32_t index = 0;
-    for (const Entity_1498* it = vehicle->blocks; it < vehicle->blocksEnd; ++it, ++index)
+    for (const VehicleBlockEntry* it = vehicle->blocks; it < vehicle->blocksEnd; ++it, ++index)
     {
         VehicleBlock* const block = it->block;
         const auto packed = static_cast<int32_t>(block->cell);
@@ -355,11 +355,11 @@ void VehicleNetObj::vf22()
         if (entry.hasNetObj)
         {
             entry.netObjKey = block->netObject->key;
-            VehicleNetObj_shared_825F3088(this, &entry.netObjKey, index);
+            VehicleNetObj_AddPendingBlock(this, &entry.netObjKey, index);
         }
         sent.push_back(next);
     }
-    VehicleNetObj_shared(this);
+    VehicleNetObj_LinkPendingBlocks(this);
 
     // 0x825F4370
     std::sort(sent.begin(), sent.end(), [](const Sent& a, const Sent& b) {
@@ -369,7 +369,7 @@ void VehicleNetObj::vf22()
     for (const Sent& each : sent)
     {
         list->blocks.push_back(each.entry);
-        VehicleNetObj_PushBlock(this, static_cast<Entity_C40*>(each.block));
+        VehicleNetObj_PushBlock(this, static_cast<VehicleSeat*>(each.block));
     }
     hasBlocks = 1;
     NetField_SetRefPtr(&VehicleFields(this)->blockList, list);
@@ -382,7 +382,7 @@ bool VehicleNetObj::vf27()
 }
 
 // 0x825F26C8
-bool VehicleNetObj_vf21(const VehicleNetObj* net)
+bool VehicleNetObj_HasAllParts(const VehicleNetObj* net)
 {
     return net->pendingBlocks.empty();
 }
@@ -424,12 +424,12 @@ void VehicleNetObj_ResetState(VehicleNetObj* net)
 }
 
 // 0x825F2B08. Writes through null for an index past blocks.
-void VehicleNetObj_shared(VehicleNetObj* net)
+void VehicleNetObj_LinkPendingBlocks(VehicleNetObj* net)
 {
     auto it = net->pendingBlocks.begin();
     while (it != net->pendingBlocks.end())
     {
-        MultiplayerObject* const found = Class821638AC_FindNetObj(net->party->netObjects, &it->key);
+        MultiplayerObject* const found = PartyNetObjects_Find(net->party->netObjects, &it->key);
         if (!found)
         {
             ++it;
@@ -439,7 +439,7 @@ void VehicleNetObj_shared(VehicleNetObj* net)
         const uint32_t index = it->blockIndex;
         net->foundBlocks.emplace_back(it->key, &object->links);
         object->vehicleKey = net->key;
-        VehicleNetObj_util_824DB620(&object->vehicleLink, &net->links);
+        NetObjLink_SetList(&object->vehicleLink, &net->links);
         if (!NetObj_IsLocal(object))
         {
             Object* const block = index < net->blocks.size() ? net->blocks[index] : nullptr;
@@ -454,13 +454,13 @@ void VehicleNetObj_shared(VehicleNetObj* net)
 }
 
 // 0x825F3088
-void VehicleNetObj_shared_825F3088(VehicleNetObj* net, const NetObjKey* key, uint32_t index)
+void VehicleNetObj_AddPendingBlock(VehicleNetObj* net, const NetObjKey* key, uint32_t index)
 {
     net->pendingBlocks.push_back({*key, index});
 }
 
 // 0x825F3168
-void VehicleNetObj_PushBlock(VehicleNetObj* net, Entity_C40* block)
+void VehicleNetObj_PushBlock(VehicleNetObj* net, VehicleSeat* block)
 {
     net->blocks.push_back(block);
 }

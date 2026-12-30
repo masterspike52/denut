@@ -157,7 +157,7 @@ public:
     uint32_t startRank = 0; // 0x60
 };
 
-void ReplaySaving_Update_helper_826C4B20(StatsReadTask* task, uint32_t capacity); // 0x826C4B20
-const XUserStatsView* MultiplayerPrompts_util_826C4F60(const StatsReadTask* task, uint32_t viewId); // 0x826C4F60
-const XUserData* MultiplayerPrompts_util_826C4EB0(const StatsReadTask* task, uint32_t viewId, uint32_t row,
+void StatsReadTask_AllocateSpecs(StatsReadTask* task, uint32_t capacity); // 0x826C4B20
+const XUserStatsView* StatsReadTask_FindView(const StatsReadTask* task, uint32_t viewId); // 0x826C4F60
+const XUserData* StatsReadTask_FindColumnValue(const StatsReadTask* task, uint32_t viewId, uint32_t row,
                                                   uint16_t columnId); // 0x826C4EB0

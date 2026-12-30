@@ -103,7 +103,7 @@ void DebugConsole_PrintError(const char* format, ...)
 }
 
 // 0x82222348
-void meFileReadNow_util(const char* format, ...)
+void DebugConsole_PrintWarning(const char* format, ...)
 {
     va_list args;
     va_start(args, format);

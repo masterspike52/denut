@@ -21,7 +21,7 @@
 
 int32_t g_impactEffectCount;        // the impact effects alive
 int32_t g_scrapeEffectCount;        // the scrape effects alive
-int32_t g_removingCollisionEffects; // set while avatar_util_822A26A0 removes effects
+int32_t g_removingCollisionEffects; // set while CollisionEffects_RemoveAll removes effects
 int32_t g_impactSoundCount;         // 0x82E18270, the impact sounds playing
 int32_t g_scrapeSoundCount;         // 0x82E18274, the scrape sounds playing
 
@@ -61,7 +61,7 @@ void ResetHandle(AudioEmitterHandle* handle)
 
 void StopSound(AudioEmitterHandle* handle)
 {
-    Common_util_8239F790(handle, true, 0);
+    AudioEmitter_Release(handle, true, 0);
 }
 
 // Empties an inline array without freeing it.
@@ -75,8 +75,8 @@ void Clear(InlineArray* array)
 void RemoveContact(CollisionInfo* info, CollisionContact* contact)
 {
     const ptrdiff_t index = (reinterpret_cast<uint8_t*>(contact) - info->contacts.data) / info->contacts.elementSize;
-    InlineArray_Remove_822ED9F0(&info->records, info->records.data + index * info->records.elementSize);
-    InlineArray_Remove_822ED9F0(&info->contacts, contact);
+    InlineArray_RemoveUnordered(&info->records, info->records.data + index * info->records.elementSize);
+    InlineArray_RemoveUnordered(&info->contacts, contact);
 }
 
 // Removes the records whose otherBody is the body.
@@ -88,7 +88,7 @@ void RemoveRecordsWith(InlineArray* array, const void* body)
     {
         if (record->otherBody == body)
         {
-            InlineArray_Remove_822ED9F0(array, record);
+            InlineArray_RemoveUnordered(array, record);
             --record;
             --end;
         }
@@ -99,7 +99,7 @@ void RemoveEffect(GameWorld* world, Effect*& effect, int32_t& alive)
 {
     if (!effect)
         return;
-    Common_util_821ED860(world->effectManager, effect);
+    EffectManager_RemoveEffect(world->effectManager, effect);
     --alive;
     effect = nullptr;
 }
@@ -144,7 +144,7 @@ float DistanceToLine(const Vec4& start, const Vec4& edge, float length, const Ve
 }
 
 // A splash and a ripple at the point, both scaled by the strength; the splashes point away from below the origin.
-void Splash(CollisionEffects20* target, GameWorld* world, const CollisionSplashPoint& point, const Vec4& edge,
+void Splash(CollisionSplashState* target, GameWorld* world, const CollisionSplashPoint& point, const Vec4& edge,
             float strength, const Vec4& force, const Vec4& origin)
 {
     constexpr float kRise = 4.0f;         // flt_821089D8
@@ -155,9 +155,9 @@ void Splash(CollisionEffects20* target, GameWorld* world, const CollisionSplashP
     const float scale = 1.0f / Length3(away);
     away = Vec4{away.x * scale, away.y * scale, away.z * scale, away.w * scale};
     const float splash = RandomUnit() * 2.5f + 3.5f;
-    entityAvatarBuggy_util_helper_822A4FD8(world, point.radius, splash * strength, point.position, edge, force, away);
+    World_SpawnEdgeSplash(world, point.radius, splash * strength, point.position, edge, force, away);
     const float ripple = RandomUnit() * 0.5f + 1.5f;
-    entityAvatarBuggy_util_helper_822A5238(target, world, point.radius * kRippleRadius, ripple * strength,
+    CollisionSplashState_AddRipple(target, world, point.radius * kRippleRadius, ripple * strength,
                                            point.position);
 }
 } // namespace
@@ -196,7 +196,7 @@ void CollisionInfo_Init(CollisionInfo* info, const char* sound, const char* effe
             CollisionSounds& sounds = info->sounds;
             info->flags |= 1 | 2;
             sounds.soundEntry = index;
-            sounds.secondSoundEntry = index <= -1 ? -1 : UsesStr_findbymsg_helper(index);
+            sounds.secondSoundEntry = index <= -1 ? -1 : PhysicsSound_FindBoxSound(index);
             ResetHandle(&sounds.constantEmitter);
             ResetHandle(&sounds.objectImpactEmitter);
             sounds.timeOutOfWater = 0.0f;
@@ -213,7 +213,7 @@ void CollisionInfo_Init(CollisionInfo* info, const char* sound, const char* effe
         if (!String_CompareNoCase(effect, "findbymsg"))
             info->effectRow = kCollisionEffectFindByMessage;
         else
-            info->effectRow = Common_util_82384E78(&world->collisionEffects, effect);
+            info->effectRow = CollisionDamageTable_FindRow(&world->collisionEffects, effect);
     }
     if (info->effectRow == -1)
         info->effectRow = 0;
@@ -267,9 +267,9 @@ void CollisionInfo_DetachFromBody(CollisionInfo* info, void* body, GameWorld* wo
     Clear(&info->contacts);
     Clear(&info->records);
     if (info->flags & 1)
-        Common_util_82211560(&info->sounds);
+        CollisionSounds_Reset(&info->sounds);
     if (info->flags & 2)
-        avatar_util_822A26A0(&info->effects, world);
+        CollisionEffects_RemoveAll(&info->effects, world);
 }
 
 // 0x822A1108
@@ -281,7 +281,7 @@ void CollisionInfo_RemoveContactsWith(CollisionInfo* info, void* other, void* bo
         Clear(&info->records);
     }
     if (info->listener)
-        CollisionInfoListener_RemoveRecordsForEntity(info->listener, other);
+        CollisionInfoListener_RemoveRecordsForBody(info->listener, other);
     CollisionContact* end = InlineArray_End<CollisionContact>(info->contacts);
     for (CollisionContact* contact = InlineArray_Begin<CollisionContact>(info->contacts); contact < end; ++contact)
     {
@@ -295,7 +295,7 @@ void CollisionInfo_RemoveContactsWith(CollisionInfo* info, void* other, void* bo
 }
 
 // 0x822A2038. Forgets the body's records, or every record without one.
-void CollisionInfoListener_RemoveRecordsForEntity(CollisionInfoListener* listener, void* body)
+void CollisionInfoListener_RemoveRecordsForBody(CollisionInfoListener* listener, void* body)
 {
     if (!body)
     {
@@ -319,14 +319,14 @@ void CollisionInfoListener_RemoveRecordsForEntity(CollisionInfoListener* listene
         listener->isMainPendingConfirmed = 0;
         listener->mainPending.otherBody = nullptr;
     }
-    RemoveRecordsWith<ListenerRecord96>(&listener->workerImpacts, body);
-    RemoveRecordsWith<ListenerRecord96>(&listener->mainImpacts, body);
-    RemoveRecordsWith<ListenerRecord80>(&listener->workerContacts, body);
-    RemoveRecordsWith<ListenerRecord80>(&listener->mainContacts, body);
+    RemoveRecordsWith<ListenerImpactRecord>(&listener->workerImpacts, body);
+    RemoveRecordsWith<ListenerImpactRecord>(&listener->mainImpacts, body);
+    RemoveRecordsWith<ListenerContactRecord>(&listener->workerContacts, body);
+    RemoveRecordsWith<ListenerContactRecord>(&listener->mainContacts, body);
 }
 
 // 0x82211560. Stops every sound and frees its slots for reuse.
-void Common_util_82211560(CollisionSounds* sounds)
+void CollisionSounds_Reset(CollisionSounds* sounds)
 {
     sounds->scrapeCount = 0;
     StopSound(&sounds->objectSlideEmitter);
@@ -405,7 +405,7 @@ void Common_util_82211560(CollisionSounds* sounds)
 }
 
 // 0x822A26A0. Removes every impact, scrape and roll effect from the world's effect manager.
-void avatar_util_822A26A0(CollisionEffects* effects, GameWorld* world)
+void CollisionEffects_RemoveAll(CollisionEffects* effects, GameWorld* world)
 {
     g_removingCollisionEffects = 1;
     if (effects->impacts)
@@ -432,7 +432,7 @@ void avatar_util_822A26A0(CollisionEffects* effects, GameWorld* world)
     {
         if (roll->effect)
         {
-            Common_util_821ED860(world->effectManager, roll->effect);
+            EffectManager_RemoveEffect(world->effectManager, roll->effect);
             roll->effect = nullptr;
         }
         roll->isUsed = 0;
@@ -447,7 +447,7 @@ int32_t vehicleBlock_FindIndexByName(const char* name)
 }
 
 // 0x82350A20. The entry the indexed entry's boxSoundName names, when its hasBoxSound is set.
-int32_t UsesStr_findbymsg_helper(int32_t index)
+int32_t PhysicsSound_FindBoxSound(int32_t index)
 {
     const PhysicsSound& entry = PhysicsSounds()[index];
     if (!entry.hasBoxSound)
@@ -456,7 +456,7 @@ int32_t UsesStr_findbymsg_helper(int32_t index)
 }
 
 // 0x82384E78. The table's header counts its rows and names; the names follow the rows.
-int32_t Common_util_82384E78(const void* const* table, const char* name)
+int32_t CollisionDamageTable_FindRow(const void* const* table, const char* name)
 {
     constexpr uint32_t kNameSize = 64;
     const auto* const header = static_cast<const uint32_t*>(*table);
@@ -473,7 +473,7 @@ int32_t Common_util_82384E78(const void* const* table, const char* name)
 
 // 0x822A4320. The box runs from low to high, turned by the rotation about the origin. Points near its bottom edges
 // along x splash by how far x lies across the force; within half that of the ones along z, by z's.
-void entityAvatarBuggy_util_822A4320(CollisionEffects20* target, const CollisionSplashPoint* points, int32_t count,
+void CollisionSplashState_SplashAlongBoxEdges(CollisionSplashState* target, const CollisionSplashPoint* points, int32_t count,
                                      GameWorld* world, float scale, const Vec4& origin, const Vec4& rotation,
                                      const Vec4& force, const Vec4& low, const Vec4& high)
 {
@@ -518,7 +518,7 @@ void entityAvatarBuggy_util_822A4320(CollisionEffects20* target, const Collision
 
 // 0x822A4FD8. With a chance of the strength squared, two splash effects at a random place along the edge within the
 // radius, a tenth either way across, pointing along the direction; each is handed the force.
-void entityAvatarBuggy_util_helper_822A4FD8(GameWorld* world, float radius, float strength,
+void World_SpawnEdgeSplash(GameWorld* world, float radius, float strength,
                                             const Vec4& point, const Vec4& edge, const Vec4& force,
                                             const Vec4& direction)
 {
@@ -548,7 +548,7 @@ void entityAvatarBuggy_util_helper_822A4FD8(GameWorld* world, float radius, floa
 
 // 0x822A5238. With a chance of five times the strength squared, a ripple decal within the radius of the point, half
 // to one and a half across, starting up to a fifth of a second late.
-void entityAvatarBuggy_util_helper_822A5238(CollisionEffects20* target, GameWorld* world, float radius,
+void CollisionSplashState_AddRipple(CollisionSplashState* target, GameWorld* world, float radius,
                                             float strength, const Vec4& point)
 {
     constexpr float kChance = 5.0f;         // flt_82104B08
@@ -558,7 +558,7 @@ void entityAvatarBuggy_util_helper_822A5238(CollisionEffects20* target, GameWorl
         return;
     const float now = world->clock.time;
     if (!target->rippleDecals)
-        target->rippleDecals = FnTable821007C8_80_helper(world, kRippleType);
+        target->rippleDecals = VolumetricDecals_GetOrCreateSet(world, kRippleType);
     if (!target->rippleDecals)
         return;
     const float size = RandomUnit() + 0.5f;
@@ -569,14 +569,14 @@ void entityAvatarBuggy_util_helper_822A5238(CollisionEffects20* target, GameWorl
     SetScriptFlag(1, 0);
     const float unk64 = RandomUnit() + 1.5f;
     const float start = RandomUnit() * 0.2f + now;
-    FnTable821007C8_util_821CE068(target->rippleDecals, &placement.r[0].x, size, 1.0f, size, kRippleStrength, start,
+    VolumetricDecalSet_AddDecal(target->rippleDecals, &placement.r[0].x, size, 1.0f, size, kRippleStrength, start,
                                   unk64, 0.0f, 0.0f, 1);
     SetScriptFlag(1, 1);
 }
 
 // 0x821EC8D0. Splashes from a box scale either way of the point, tested against the point itself, at a fiftieth of
 // the force's flat speed up to 0.08; nothing online.
-void entityAvatarBuggy_util(Entity* entity, float scale, const Vec4& point, const Vec4& force)
+void Entity_SplashAtPoint(Entity* entity, float scale, const Vec4& point, const Vec4& force)
 {
     constexpr float kOffset = 0.001f;   // flt_820FEFEC
     constexpr float kMaxScale = 0.08f;  // flt_820F6DDC
@@ -595,38 +595,38 @@ void entityAvatarBuggy_util(Entity* entity, float scale, const Vec4& point, cons
     const Vec4 low{-scale, -scale, -scale, 0.0f};
     const Vec4 high{scale, scale, scale, 0.0f};
     const Vec4 rotation{0.0f, 0.0f, 0.0f, 1.0f}; // kDefaultRotation
-    entityAvatarBuggy_util_822A4320(&entity->collisionInfo.effects.splashes, &record, 1,
+    CollisionSplashState_SplashAlongBoxEdges(&entity->collisionInfo.effects.splashes, &record, 1,
                                     reinterpret_cast<GameWorld*>(entity->world), strength, point, rotation,
                                     force, low, high);
 }
 
 namespace
 {
-constexpr uint32_t kPropertyBodyEntry = 0x201E; // a body's property holding its Entity_758 entry
+constexpr uint32_t kPropertyBodyEntry = 0x201E; // a body's property holding its MovingPart entry
 constexpr uint32_t kPropertyBreakable = 0x2016; // a body parts break off where it's touched
 constexpr uint32_t kContactKept = 0x40;         // a contact with an id, whose record isn't reused
 constexpr int32_t kMaxContacts = 32;
 constexpr int32_t kNoContactId = -2;
 } // namespace
 
-// 0x82226410. The collision info of the body's Entity_758 entry, or the entity's own without one.
-CollisionInfo* avatar_util_82226410(Entity* entity, void* body)
+// 0x82226410. The collision info of the body's MovingPart entry, or the entity's own without one.
+CollisionInfo* Entity_GetBodyCollisionInfo(Entity* entity, void* body)
 {
     if (body)
     {
-        if (auto* const entry = static_cast<Entity_758*>(HavokEntity_PropertyPointer(body, kPropertyBodyEntry)))
+        if (auto* const entry = static_cast<MovingPart*>(HavokEntity_PropertyPointer(body, kPropertyBodyEntry)))
             return &entry->collisionInfo;
     }
     return &entity->collisionInfo;
 }
 
 // 0x822A0A30. The info's own entry; for the entity's, objMsgId_Avatar_FindDamageType asks it when that's "findbymsg".
-int32_t Common_util_822A0A30(Entity* entity, void* body, void* part, const CollisionInfo* info)
+int32_t Entity_GetDamageRow(Entity* entity, void* body, void* part, const CollisionInfo* info)
 {
     if (!info)
     {
         info = &entity->collisionInfo;
-        for (const Entity_758* entry = entity->movingParts; body && entry < entity->movingPartsEnd; ++entry)
+        for (const MovingPart* entry = entity->movingParts; body && entry < entity->movingPartsEnd; ++entry)
         {
             if (entry->body == body)
             {
@@ -646,11 +646,11 @@ int32_t Common_util_822A0A30(Entity* entity, void* body, void* part, const Colli
     return message.damageType;
 }
 
-// 0x822A0910. A cleared contact, and its record, in the collision info avatar_util_82226410 picks: a new one below
+// 0x822A0910. A cleared contact, and its record, in the collision info Entity_GetBodyCollisionInfo picks: a new one below
 // 32 contacts, else the first whose record isn't kept, or null when every one is.
-CollisionContact* actor_util_helper(Entity* entity, void* body, CollisionContactRecord** record)
+CollisionContact* Entity_AddContact(Entity* entity, void* body, CollisionContactRecord** record)
 {
-    CollisionInfo* const info = avatar_util_82226410(entity, body);
+    CollisionInfo* const info = Entity_GetBodyCollisionInfo(entity, body);
     if (info->contacts.count >= kMaxContacts)
     {
         CollisionContactRecord* const records = InlineArray_Begin<CollisionContactRecord>(info->records);
@@ -676,7 +676,7 @@ CollisionContact* actor_util_helper(Entity* entity, void* body, CollisionContact
 
 // 0x823A8A30. The part is what breaks off the body at the key when the entity lets its bodies break (bodyFlags bit
 // 0x40). Without collisionFlags bit 1 the entity is told instead and the part is the body.
-CollisionContact* actor_util_823A8A30(Entity* entity, void* body, uint32_t shapeEntry, Entity* other,
+CollisionContact* Entity_RecordContact(Entity* entity, void* body, uint32_t shapeEntry, Entity* other,
                                       void* otherBody, const Vec4* point, const Vec4* normal, int32_t key,
                                       const Vec4* impulse, int32_t contactId, uint32_t flags, void** part,
                                       float damageScale)
@@ -685,7 +685,7 @@ CollisionContact* actor_util_823A8A30(Entity* entity, void* body, uint32_t shape
     {
         void* found = nullptr;
         if ((entity->bodyFlags & 0x40) && HavokEntity_HasProperty(body, kPropertyBreakable) && key != -1)
-            found = actor_util_helper_8233D498(entity->world->physics.breakOffParts, body, key);
+            found = BreakOffPartsRegistry_BreakOffPart(entity->world->physics.breakOffParts, body, key);
         *part = found;
     }
     if (!(entity->collisionFlags & 1))
@@ -701,7 +701,7 @@ CollisionContact* actor_util_823A8A30(Entity* entity, void* body, uint32_t shape
     }
 
     CollisionContactRecord* record = nullptr;
-    CollisionContact* const contact = actor_util_helper(entity, body, &record);
+    CollisionContact* const contact = Entity_AddContact(entity, body, &record);
     if (!contact)
         return nullptr;
     contact->body = body;
@@ -719,7 +719,7 @@ CollisionContact* actor_util_823A8A30(Entity* entity, void* body, uint32_t shape
     contact->approachSpeed = along;
     contact->impulse = along;
     contact->damageScale = damageScale;
-    contact->otherInfo = avatar_util_82226410(other, otherBody);
+    contact->otherInfo = Entity_GetBodyCollisionInfo(other, otherBody);
     contact->otherSurfaceFlags = 0;
     contact->otherSurface = 4;
     contact->damageRow = contactId;
@@ -732,13 +732,13 @@ CollisionContact* actor_util_823A8A30(Entity* entity, void* body, uint32_t shape
     return contact;
 }
 
-// 0x823A89A0. actor_util_823A8A30 with the body's shape table entry for the key and damageScale 1; whether it recorded
-// a contact. The Xbox loads the 1 before avatar_util_8221EF50, which leaves it.
-bool Common_util_823A89A0(Entity* entity, void* body, Entity* other, void* otherBody, const Vec4* point,
+// 0x823A89A0. Entity_RecordContact with the body's shape table entry for the key and damageScale 1; whether it recorded
+// a contact. The Xbox loads the 1 before HavokEntity_GetPartForShapeKey, which leaves it.
+bool Entity_RecordContactAtShapeKey(Entity* entity, void* body, Entity* other, void* otherBody, const Vec4* point,
                           const Vec4* normal, const Vec4* impulse, int32_t key, int32_t contactId, uint32_t flags,
                           void** part)
 {
-    const uint32_t entry = avatar_util_8221EF50(body, key);
-    return actor_util_823A8A30(entity, body, entry, other, otherBody, point, normal, key, impulse, contactId, flags,
+    const uint32_t entry = HavokEntity_GetPartForShapeKey(body, key);
+    return Entity_RecordContact(entity, body, entry, other, otherBody, point, normal, key, impulse, contactId, flags,
                                part, 1.0f) != nullptr;
 }

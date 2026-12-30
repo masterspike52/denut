@@ -52,7 +52,7 @@ constexpr int32_t kSceneArcadeLevelMenu = 40;
 constexpr int32_t kSceneArcadeLevelWon = 42;
 constexpr int32_t kSceneArcadeGamePaused = 43;
 
-// The player's states (KlungosArcade_104::state).
+// The player's states (KlungosArcadePlayer::state).
 enum : int32_t
 {
     kPlayerFalling = 0,
@@ -66,7 +66,7 @@ enum : int32_t
     kPlayerCrashed = 8,
 };
 
-// The last level's sprite's states (KlungosArcade_108::state).
+// The last level's sprite's states (KlungosArcadeBoss::state).
 enum : int32_t
 {
     kBossThrowing = 0,
@@ -149,14 +149,14 @@ Matrix44 Multiply(const Matrix44& a, const Matrix44& b)
 Matrix44 Translation(float x, float y, float z)
 {
     Matrix44 out;
-    Class82121B88_util_826FE130(&out, x, y, z);
+    D3DXMatrixTranslation(&out, x, y, z);
     return out;
 }
 
 Matrix44 Scaling(float x, float y, float z)
 {
     Matrix44 out;
-    Common_util_826FE018(&out, x, y, z);
+    D3DXMatrixScaling(&out, x, y, z);
     return out;
 }
 
@@ -195,7 +195,7 @@ void SetRect(KlungosArcadeSprite* sprite, const EntitySceneControlBanjoXKlungosA
     KlungosArcadeSprite_SetTextureRect(sprite, sprite->texture, arcade->spriteRects[rect]);
 }
 
-KlungosArcade_CC* CurrentLevel(const EntitySceneControlBanjoXKlungosArcade* arcade)
+KlungosArcadeLevel* CurrentLevel(const EntitySceneControlBanjoXKlungosArcade* arcade)
 {
     return arcade->levels[arcade->currentLevel];
 }
@@ -210,14 +210,14 @@ void SwitchMusic(EntitySceneControlBanjoXKlungosArcade* arcade, const uint32_t* 
 {
     if (!arcade->world)
         return;
-    Common_util_8239F790(&arcade->musicEmitter, true, 1);
+    AudioEmitter_Release(&arcade->musicEmitter, true, 1);
     arcade->currentMusic = music;
 }
 
 void PlayOn(EntitySceneControlBanjoXKlungosArcade* arcade, AudioEmitterHandle* sound, const uint32_t* cue)
 {
     sound->source = -1;
-    Common_util_82261608(&arcade->world->audioWorkspace, sound, cue, nullptr, 0, nullptr, nullptr, 1.0f);
+    AudioEmitter_PlayCue(&arcade->world->audioWorkspace, sound, cue, nullptr, 0, nullptr, nullptr, 1.0f);
 }
 
 void ShowScene(EntitySceneControlBanjoXKlungosArcade* arcade, int32_t scene)
@@ -233,7 +233,7 @@ uint32_t PadPressed(const EntitySceneControlBanjoXKlungosArcade* arcade)
 }
 
 // A jumps, once the player has landed.
-void TryJump(KlungosArcade_104* player)
+void TryJump(KlungosArcadePlayer* player)
 {
     if (!(PadPressed(player->arcadeGame) & kButtonA) || !player->canJump)
         return;
@@ -243,7 +243,7 @@ void TryJump(KlungosArcade_104* player)
 }
 
 // One tick in the arcade's crashOdds crashes the machine, once.
-bool TryCrash(KlungosArcade_104* player)
+bool TryCrash(KlungosArcadePlayer* player)
 {
     EntitySceneControlBanjoXKlungosArcade* const arcade = player->arcadeGame;
     if (!player->canCrash || std::rand() % arcade->crashOdds)
@@ -308,22 +308,22 @@ void KlungosArcadeEnemy::Update(float)
 }
 
 // The arcade's constructor makes it in place.
-KlungosArcade_108::KlungosArcade_108(EntitySceneControlBanjoXKlungosArcade* arcade)
+KlungosArcadeBoss::KlungosArcadeBoss(EntitySceneControlBanjoXKlungosArcade* arcade)
     : KlungosArcadeSprite(arcade->spriteSheet, arcade->spriteRects[kRectBoss], nullptr)
 {
     arcadeGame = arcade;
     projectile = new KlungosArcadeSprite(arcade->spriteSheet, arcade->spriteRects[kRectThrown], nullptr);
-    Group82448B98(this);
+    KlungosArcadeBoss_Reset(this);
 }
 
-// 0x82448B18 is KlungosArcade_108's deleting dtor: the body below, then Mem_Free.
-KlungosArcade_108::~KlungosArcade_108()
+// 0x82448B18 is KlungosArcadeBoss's deleting dtor: the body below, then Mem_Free.
+KlungosArcadeBoss::~KlungosArcadeBoss()
 {
     delete projectile;
 }
 
 // 0x82448D80
-void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82448D80(KlungosArcade_108* sprite)
+void KlungosArcadeBoss_UpdateThrowing(KlungosArcadeBoss* sprite)
 {
     EntitySceneControlBanjoXKlungosArcade* const arcade = sprite->arcadeGame;
     if (++sprite->bossFrameTicks >= sprite->ticksPerBossFrame)
@@ -352,7 +352,7 @@ void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82448D80(Klu
         }
         return;
     }
-    KlungosArcade_104* const player = arcade->player;
+    KlungosArcadePlayer* const player = arcade->player;
     if (player->state == kPlayerDying)
         return;
     const float scale = std::min(own->scaleX + 0.1f, 1.0f);
@@ -368,12 +368,12 @@ void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82448D80(Klu
         own->y < halfHeight + player->y && own->y > player->y - halfHeight)
     {
         EntitySceneControlBanjoXKlungosArcade_PlaySound(arcade, &arcade->projectileHitCue);
-        EntitySceneControlBanjoXKlungosArcade_util(player, kPlayerDying);
+        KlungosArcadePlayer_SetState(player, kPlayerDying);
     }
 }
 
 // 0x82449010. The falling frames sit side by side on the sheet.
-void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82449010(KlungosArcade_108* sprite)
+void KlungosArcadeBoss_UpdateFalling(KlungosArcadeBoss* sprite)
 {
     ++sprite->fallTicks;
     if (sprite->fallTicks >= sprite->fallFramesStartTick)
@@ -403,7 +403,7 @@ void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82449010(Klu
 }
 
 // 0x82449158
-KlungosArcade_104::KlungosArcade_104(EntitySceneControlBanjoXKlungosArcade* arcade, float speed)
+KlungosArcadePlayer::KlungosArcadePlayer(EntitySceneControlBanjoXKlungosArcade* arcade, float speed)
     : KlungosArcadeSprite(arcade->spriteSheet, arcade->spriteRects[kRectRun], nullptr)
 {
     arcadeGame = arcade;
@@ -429,13 +429,13 @@ KlungosArcade_104::KlungosArcade_104(EntitySceneControlBanjoXKlungosArcade* arca
     SetScale(this, 1.0f, 1.0f);
     halfWidth = Width(this) * 0.25f;
     halfHeight = static_cast<float>(textureRect.y2 - textureRect.y1 - 2) * 0.5f;
-    EntitySceneControlBanjoXKlungosArcade_util(this, kPlayerFalling);
+    KlungosArcadePlayer_SetState(this, kPlayerFalling);
 }
 
-// 0x824492E0 is KlungosArcade_104's deleting dtor: KlungosArcadeSprite's body, then Mem_Free.
+// 0x824492E0 is KlungosArcadePlayer's deleting dtor: KlungosArcadeSprite's body, then Mem_Free.
 
 // 0x824494A8
-void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_824494A8(KlungosArcade_104* player)
+void KlungosArcadePlayer_UpdateCreditsWalk(KlungosArcadePlayer* player)
 {
     if (++player->walkFrameTicks > player->ticksPerWalkFrame)
     {
@@ -451,7 +451,7 @@ void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_824494A8(Klu
 }
 
 // 0x824495A0. Touching an enemy, falling behind the scroll or down a gap ends it; the level's end wins it.
-void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_824495A0(KlungosArcade_104* player)
+void KlungosArcadePlayer_UpdateRunning(KlungosArcadePlayer* player)
 {
     EntitySceneControlBanjoXKlungosArcade* const arcade = player->arcadeGame;
     player->speedX = player->runSpeed;
@@ -465,7 +465,7 @@ void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_824495A0(Klu
             player->x + player->halfWidth > enemy->x - enemy->halfWidth &&
             player->y + player->halfHeight > enemy->y - enemy->halfHeight)
         {
-            EntitySceneControlBanjoXKlungosArcade_util(player, kPlayerDying);
+            KlungosArcadePlayer_SetState(player, kPlayerDying);
         }
     }
     if (TryCrash(player))
@@ -473,7 +473,7 @@ void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_824495A0(Klu
     const float left = player->x - player->pivotX;
     if (left < arcade->scrollX - arcade->scrollSpeed || player->y + player->halfHeight > static_cast<float>(arcade->screenHeight))
     {
-        EntitySceneControlBanjoXKlungosArcade_util(player, kPlayerDying);
+        KlungosArcadePlayer_SetState(player, kPlayerDying);
     }
     else if (left >= static_cast<float>(CurrentLevel(arcade)->width - arcade->screenWidth))
     {
@@ -484,14 +484,14 @@ void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_824495A0(Klu
 }
 
 // 0x824499D0
-void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_824499D0(KlungosArcade_104* player)
+void KlungosArcadePlayer_UpdateLastLevel(KlungosArcadePlayer* player)
 {
     TryJump(player);
     TryCrash(player);
 }
 
 // 0x82449AC8
-void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82449AC8(KlungosArcade_104* player)
+void KlungosArcadePlayer_Move(KlungosArcadePlayer* player)
 {
     const EntitySceneControlBanjoXKlungosArcade* const arcade = player->arcadeGame;
     const D3DXVector2 position = {player->x, player->y};
@@ -544,13 +544,13 @@ void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82449AC8(Klu
 }
 
 // 0x82449C70. Dying and winning last until their sound is over.
-void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82449C70(KlungosArcade_104* player)
+void KlungosArcadePlayer_Update(KlungosArcadePlayer* player)
 {
     EntitySceneControlBanjoXKlungosArcade* const arcade = player->arcadeGame;
     switch (player->state)
     {
     case kPlayerRunning:
-        EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_824495A0(player);
+        KlungosArcadePlayer_UpdateRunning(player);
         break;
     case kPlayerDying:
         if (player->y - player->halfHeight > static_cast<float>(arcade->screenHeight) && !AudioEmitter_IsPlaying(&arcade->jingleEmitter))
@@ -566,17 +566,17 @@ void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82449C70(Klu
         }
         break;
     case kPlayerLastLevel:
-        EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_824499D0(player);
+        KlungosArcadePlayer_UpdateLastLevel(player);
         break;
     case kPlayerCredits:
-        EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_824494A8(player);
+        KlungosArcadePlayer_UpdateCreditsWalk(player);
         return;
     case kPlayerCrashed:
         return;
     default:
         break;
     }
-    EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82449AC8(player);
+    KlungosArcadePlayer_Move(player);
 }
 
 // 0x82449E98
@@ -624,9 +624,9 @@ EntitySceneControlBanjoXKlungosArcade* EntitySceneControlBanjoXKlungosArcade_Con
     arcade->spriteRects = kArcadeSpriteRects;
     arcade->canSkipCredits = arcade->lastWonLevel == kLevels - 1;
     arcade->musicEmitter = {nullptr, 0xFFFFFFFF, -1};
-    Common_util_821ED008(arcade->musicEmitter.emitter, 1.0f);
+    Audio_SetSoundVolume(arcade->musicEmitter.emitter, 1.0f);
     arcade->jingleEmitter = {nullptr, 0xFFFFFFFF, -1};
-    Common_util_821ED008(arcade->jingleEmitter.emitter, 1.0f);
+    Audio_SetSoundVolume(arcade->jingleEmitter.emitter, 1.0f);
 
     const D3DSurfaceDesc desc = FrontBufferDesc(arcade->renderDevice);
     arcade->screenWidth = 320;
@@ -634,9 +634,9 @@ EntitySceneControlBanjoXKlungosArcade* EntitySceneControlBanjoXKlungosArcade_Con
     arcade->displayWidth = static_cast<int32_t>(desc.width);
     arcade->displayHeight = static_cast<int32_t>(desc.height);
     arcade->isWidescreen = g_isWidescreen != 0;
-    Group82700178(arcade->renderDevice, kRenderWidth, kRenderHeight, 1, 1, kRenderFormat, 0, &arcade->gameTexture);
+    D3DXCreateTexture(arcade->renderDevice, kRenderWidth, kRenderHeight, 1, 1, kRenderFormat, 0, &arcade->gameTexture);
     arcade->gameTarget = D3DDevice_CreateSurface(kRenderWidth, kRenderHeight, kRenderFormat, 0, nullptr);
-    arcade->renderer = new KlungosArcade_C8(arcade->renderDevice);
+    arcade->renderer = new KlungosArcadeRenderer(arcade->renderDevice);
 
     const float stretch = arcade->isWidescreen ? 1.0f : 1.3333334f;
     const float width = static_cast<float>(arcade->displayWidth);
@@ -678,7 +678,7 @@ EntitySceneControlBanjoXKlungosArcade* EntitySceneControlBanjoXKlungosArcade_Con
 
     for (int32_t i = 0; i < kLevels; ++i)
     {
-        KlungosArcade_CC* const level = new KlungosArcade_CC{};
+        KlungosArcadeLevel* const level = new KlungosArcadeLevel{};
         level->arcadeGame = arcade;
         level->tileWidth = kTileSize;
         level->tileHeight = kTileSize;
@@ -686,15 +686,15 @@ EntitySceneControlBanjoXKlungosArcade* EntitySceneControlBanjoXKlungosArcade_Con
         EntitySceneControlBanjoXKlungosArcade_ParseLevelLayout(level, kArcadeLevelLayouts[i]);
         arcade->levels[i] = level;
     }
-    arcade->player = new KlungosArcade_104(arcade, arcade->scrollSpeed);
-    arcade->levelBoss = new KlungosArcade_108(arcade);
+    arcade->player = new KlungosArcadePlayer(arcade, arcade->scrollSpeed);
+    arcade->levelBoss = new KlungosArcadeBoss(arcade);
     arcade->requestedScreen = kToSplash;
     g_klungosArcade = arcade;
     return arcade;
 }
 
 // 0x8244A800
-void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244A800(
+void KlungosArcade_UpdateMusic(
     EntitySceneControlBanjoXKlungosArcade* arcade)
 {
     const uint32_t* const music = arcade->currentMusic;
@@ -703,7 +703,7 @@ void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244A800(
     {
         PlayOn(arcade, &arcade->musicEmitter, music);
     }
-    else if (EntitySceneControlBanjoXKlungosArcade_util_82B48A08(arcade->musicEmitter.emitter))
+    else if (Audio_IsSoundPaused(arcade->musicEmitter.emitter))
     {
         Audio_PauseSound(arcade->musicEmitter.emitter, false);
     }
@@ -712,13 +712,13 @@ void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244A800(
 // 0x8244A8B8. The game is drawn at 320 by 240, then shown on the cabinet's screen.
 void EntitySceneControlBanjoXKlungosArcade_RenderGame(EntitySceneControlBanjoXKlungosArcade* arcade)
 {
-    KlungosArcade_C8* const renderer = arcade->renderer;
-    KlungosArcade_104* const player = arcade->player;
+    KlungosArcadeRenderer* const renderer = arcade->renderer;
+    KlungosArcadePlayer* const player = arcade->player;
     D3DSurface* const savedTarget = arcade->renderDevice->renderTarget;
     if (savedTarget)
         D3DResource_AddRef(savedTarget);
     D3DDevice_SetRenderTarget(arcade->renderDevice, 0, arcade->gameTarget);
-    EntitySceneControlBanjoXKlungosArcade_util_8244CCF8(renderer, kRenderWidth, kRenderHeight);
+    KlungosArcadeRenderer_SetScreenSize(renderer, kRenderWidth, kRenderHeight);
     const Matrix44 view = Translation(-Rounded(arcade->scrollX), 0.0f, 0.0f);
     const Matrix44 farView =
         Translation(-static_cast<float>(static_cast<int32_t>(arcade->backgroundScroll + 0.5f) % kBackgroundWidth), 0.0f, 0.0f);
@@ -737,13 +737,13 @@ void EntitySceneControlBanjoXKlungosArcade_RenderGame(EntitySceneControlBanjoXKl
         if (IsLastLevel(arcade))
             EntitySceneControlBanjoXKlungosArcade_DrawSprite(renderer, arcade->levelBoss->projectile, view);
         if (player->state == kPlayerCrashed)
-            EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244D5C0(renderer, arcade->crashSprite);
+            KlungosArcadeRenderer_DrawScreenSprite(renderer, arcade->crashSprite);
         EntitySceneControlBanjoXKlungosArcade_EndSpriteRender(renderer);
     }
     else if (arcade->currentScreen == kToCredits)
     {
         EntitySceneControlBanjoXKlungosArcade_BeginSpriteRender(renderer);
-        EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244D5C0(renderer, player);
+        KlungosArcadeRenderer_DrawScreenSprite(renderer, player);
         EntitySceneControlBanjoXKlungosArcade_EndSpriteRender(renderer);
     }
     else
@@ -752,12 +752,12 @@ void EntitySceneControlBanjoXKlungosArcade_RenderGame(EntitySceneControlBanjoXKl
     }
     D3DDevice_Resolve(arcade->renderDevice, 0, nullptr, arcade->gameTexture, nullptr, 0, 0, nullptr, 0.0f, 0, nullptr);
     D3DDevice_SetRenderTarget(arcade->renderDevice, 0, savedTarget);
-    EntitySceneControlBanjoXKlungosArcade_util_8244CCF8(renderer, arcade->displayWidth, arcade->displayHeight);
+    KlungosArcadeRenderer_SetScreenSize(renderer, arcade->displayWidth, arcade->displayHeight);
     EntitySceneControlBanjoXKlungosArcade_BeginSpriteRender(renderer);
-    EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244D5C0(renderer, arcade->gameSprite);
+    KlungosArcadeRenderer_DrawScreenSprite(renderer, arcade->gameSprite);
     if (arcade->currentScreen == kToPlay && player->state == kPlayerCrashed)
-        EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244D5C0(renderer, arcade->crashOverlay);
-    EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244D5C0(renderer, arcade->cabinet);
+        KlungosArcadeRenderer_DrawScreenSprite(renderer, arcade->crashOverlay);
+    KlungosArcadeRenderer_DrawScreenSprite(renderer, arcade->cabinet);
     EntitySceneControlBanjoXKlungosArcade_EndSpriteRender(renderer);
 }
 
@@ -775,37 +775,37 @@ void EntitySceneControlBanjoXKlungosArcade_OnDialogDone(void*)
 }
 
 // 0x8244B178
-void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244B178(
+void KlungosArcade_ShowCrashDialog(
     EntitySceneControlBanjoXKlungosArcade* arcade)
 {
     Profile* const player = arcade->playerSlot == kSharedSlot ? g_session.players[0] : Profile_FindLocal(arcade->playerSlot);
     arcade->isDialogOpen = 1;
     arcade->timeSinceCrash = 0.0f;
-    Common_util_823F0890(g_uiWorld->level->dialogQueue, &arcade->crashDialog, nullptr, player, "", 1,
+    Dialog_QueueAsset(g_uiWorld->level->dialogQueue, &arcade->crashDialog, nullptr, player, "", 1,
                          EntitySceneControlBanjoXKlungosArcade_OnDialogDone, 0, nullptr, 0, 0, 0, 0);
 }
 
 // 0x8244B238
 void EntitySceneControlBanjoXKlungosArcade_UpdateGame(EntitySceneControlBanjoXKlungosArcade* arcade, float frameTime)
 {
-    KlungosArcade_104* const player = arcade->player;
+    KlungosArcadePlayer* const player = arcade->player;
     if (!arcade->isPaused && arcade->currentScreen == kToPlay && !arcade->isDialogOpen && player->state != kPlayerWon &&
         player->state != kPlayerCrashed && player->state != kPlayerWinning &&
         ((PadPressed(arcade) & kButtonStart) || !(g_connectedPads & (1u << arcade->playerSlot))))
     {
         arcade->isPaused = 1;
         EntitySceneControlBanjoXKlungosArcade_PlaySound(arcade, &arcade->pressCue);
-        if (arcade->currentMusic && !EntitySceneControlBanjoXKlungosArcade_util_82B48A08(arcade->musicEmitter.emitter))
+        if (arcade->currentMusic && !Audio_IsSoundPaused(arcade->musicEmitter.emitter))
             Audio_PauseSound(arcade->musicEmitter.emitter, true);
         ShowScene(arcade, kSceneArcadeGamePaused);
     }
     if (arcade->isPaused)
         return;
-    EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244A800(arcade);
+    KlungosArcade_UpdateMusic(arcade);
     if (arcade->requestedScreen != arcade->currentScreen)
-        Common_util_8244AD20(arcade, arcade->requestedScreen);
+        KlungosArcade_ShowScreen(arcade, arcade->requestedScreen);
     if (arcade->currentScreen == kToCredits && player->state == kPlayerCredits)
-        EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82449C70(player);
+        KlungosArcadePlayer_Update(player);
     if (arcade->currentScreen != kToPlay)
         return;
     if (player->state == kPlayerCrashed)
@@ -814,11 +814,11 @@ void EntitySceneControlBanjoXKlungosArcade_UpdateGame(EntitySceneControlBanjoXKl
             return;
         arcade->timeSinceCrash += frameTime;
         if (arcade->timeSinceCrash >= arcade->crashDialogDelay)
-            EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244B178(arcade);
+            KlungosArcade_ShowCrashDialog(arcade);
         return;
     }
-    KlungosArcade_CC* const level = CurrentLevel(arcade);
-    EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244BD48(level, frameTime);
+    KlungosArcadeLevel* const level = CurrentLevel(arcade);
+    KlungosArcadeLevel_UpdateEnemies(level, frameTime);
     if (player->state == kPlayerRunning)
     {
         arcade->backgroundScroll += arcade->backgroundScrollSpeed;
@@ -828,12 +828,12 @@ void EntitySceneControlBanjoXKlungosArcade_UpdateGame(EntitySceneControlBanjoXKl
     if (IsLastLevel(arcade))
     {
         if (arcade->levelBoss->state == kBossThrowing)
-            EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82448D80(arcade->levelBoss);
+            KlungosArcadeBoss_UpdateThrowing(arcade->levelBoss);
         else if (arcade->levelBoss->state == kBossFalling)
-            EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82449010(arcade->levelBoss);
+            KlungosArcadeBoss_UpdateFalling(arcade->levelBoss);
     }
     const int32_t before = player->state;
-    EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_82449C70(player);
+    KlungosArcadePlayer_Update(player);
     if (player->state == before)
         return;
     if (player->state == kPlayerWinning)
@@ -854,7 +854,7 @@ void EntitySceneControlBanjoXKlungosArcade_DestroyGame(EntitySceneControlBanjoXK
 {
     Delete(arcade->levelBoss);
     Delete(arcade->player);
-    for (KlungosArcade_CC*& level : arcade->levels)
+    for (KlungosArcadeLevel*& level : arcade->levels)
     {
         if (!level)
             continue;
@@ -880,13 +880,13 @@ void EntitySceneControlBanjoXKlungosArcade_DestroyGame(EntitySceneControlBanjoXK
         D3DResource_Release(arcade->gameTexture);
         arcade->gameTexture = nullptr;
     }
-    Common_util_8239F790(&arcade->musicEmitter, true, 0);
-    Common_util_8239F790(&arcade->jingleEmitter, true, 0);
+    AudioEmitter_Release(&arcade->musicEmitter, true, 0);
+    AudioEmitter_Release(&arcade->jingleEmitter, true, 0);
     g_klungosArcade = nullptr;
 }
 
 // 0x8244B748
-int32_t EntitySceneControlBanjoXKlungosArcade_ParseLevelLayout(KlungosArcade_CC* level, const char* layout)
+int32_t EntitySceneControlBanjoXKlungosArcade_ParseLevelLayout(KlungosArcadeLevel* level, const char* layout)
 {
     int32_t columns = 0;
     int32_t rows = 1;
@@ -954,7 +954,7 @@ int32_t EntitySceneControlBanjoXKlungosArcade_ParseLevelLayout(KlungosArcade_CC*
 }
 
 // 0x8244BA80
-void EntitySceneControlBanjoXKlungosArcade_DrawLevelTiles(KlungosArcade_CC* level, KlungosArcade_C8* renderer,
+void EntitySceneControlBanjoXKlungosArcade_DrawLevelTiles(KlungosArcadeLevel* level, KlungosArcadeRenderer* renderer,
                                                           Matrix44 view)
 {
     for (int32_t row = 0; row < level->rowCount; ++row)
@@ -974,14 +974,14 @@ void EntitySceneControlBanjoXKlungosArcade_DrawLevelTiles(KlungosArcade_CC* leve
 }
 
 // 0x8244BD48
-void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244BD48(KlungosArcade_CC* level, float frameTime)
+void KlungosArcadeLevel_UpdateEnemies(KlungosArcadeLevel* level, float frameTime)
 {
     for (KlungosArcadeSprite* const enemy : level->enemyRoot->children)
         KlungosArcadeSprite_UpdateTree(enemy, frameTime);
 }
 
 // 0x8244BE28. Each tile overlapped pushes the box out by the shortest of the moves against its velocity.
-void EntitySceneControlBanjoXKlungosArcade_CollideWithTiles(const KlungosArcade_CC* level, D3DXVector2 position,
+void EntitySceneControlBanjoXKlungosArcade_CollideWithTiles(const KlungosArcadeLevel* level, D3DXVector2 position,
                                                             D3DXVector2 half, D3DXVector2 velocity,
                                                             D3DXVector2* moved, bool* floor, bool* ceiling)
 {
@@ -1095,7 +1095,7 @@ const Matrix44* KlungosArcadeSprite_GetLocalMatrix(KlungosArcadeSprite* sprite)
     if (sprite->transformChanged)
     {
         Matrix44 rotation;
-        Common_util_82209868(&rotation, sprite->rotationAngle);
+        Matrix44_RotationZ(&rotation, sprite->rotationAngle);
         const Matrix44 scale = Scaling(sprite->scaleX, sprite->scaleY, 1.0f);
         const Matrix44 translation = Translation(sprite->x, sprite->y, 0.0f);
         sprite->transform = Multiply(Multiply(scale, rotation), translation);
@@ -1128,17 +1128,17 @@ KlungosArcadeSprite::~KlungosArcadeSprite()
 }
 
 // The arcade's constructor makes it in place; the screen size follows the front buffer.
-KlungosArcade_C8::KlungosArcade_C8(D3DDevice* device)
+KlungosArcadeRenderer::KlungosArcadeRenderer(D3DDevice* device)
     : renderDevice(device), savedBlendEnable(0), savedSrcBlend(0), savedDestBlend(0), savedCullMode(0), savedHalfPixelOffset(0), savedMagFilter(0), savedVertexShader(nullptr), savedPixelShader(nullptr),
       savedDeclaration(nullptr)
 {
     const D3DSurfaceDesc desc = FrontBufferDesc(device);
-    EntitySceneControlBanjoXKlungosArcade_util_8244CCF8(this, static_cast<int32_t>(desc.width),
+    KlungosArcadeRenderer_SetScreenSize(this, static_cast<int32_t>(desc.width),
                                                         static_cast<int32_t>(desc.height));
 }
 
 // 0x8244CCF8. Pixel centres, then pixels to clip space with y down.
-void EntitySceneControlBanjoXKlungosArcade_util_8244CCF8(KlungosArcade_C8* renderer, int32_t width, int32_t height)
+void KlungosArcadeRenderer_SetScreenSize(KlungosArcadeRenderer* renderer, int32_t width, int32_t height)
 {
     const Matrix44 centre = Translation(-0.5f, -0.5f, 0.0f);
     const Matrix44 scale = Scaling(2.0f / static_cast<float>(width), 2.0f / static_cast<float>(height), 0.0f);
@@ -1148,7 +1148,7 @@ void EntitySceneControlBanjoXKlungosArcade_util_8244CCF8(KlungosArcade_C8* rende
 }
 
 // 0x8244CFF0. Saves the device state it changes, then sets its shaders, blending and point filtering.
-void EntitySceneControlBanjoXKlungosArcade_BeginSpriteRender(KlungosArcade_C8* renderer)
+void EntitySceneControlBanjoXKlungosArcade_BeginSpriteRender(KlungosArcadeRenderer* renderer)
 {
     D3DDevice* const device = renderer->renderDevice;
     D3DVertexDeclaration* const declaration = device->vertexDeclaration;
@@ -1173,9 +1173,9 @@ void EntitySceneControlBanjoXKlungosArcade_BeginSpriteRender(KlungosArcade_C8* r
     renderer->savedCullMode = device->rasterMode & 7;
     renderer->savedHalfPixelOffset = device->halfPixelOffset & 1;
     renderer->savedMagFilter = (device->fetchConstants[0][4] >> 10) & 1 ? 4 : (device->fetchConstants[0][3] >> 19) & 3;
-    D3DDevice_SetStateBit31(device, 1);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
     device->halfPixelOffset &= ~1u;
@@ -1184,7 +1184,7 @@ void EntitySceneControlBanjoXKlungosArcade_BeginSpriteRender(KlungosArcade_C8* r
 }
 
 // 0x8244D1A8. The sprite, then its children under it.
-void EntitySceneControlBanjoXKlungosArcade_DrawSpriteTree(KlungosArcade_C8* renderer, KlungosArcadeSprite* sprite,
+void EntitySceneControlBanjoXKlungosArcade_DrawSpriteTree(KlungosArcadeRenderer* renderer, KlungosArcadeSprite* sprite,
                                                           Matrix44 parent)
 {
     if (!sprite->isVisible)
@@ -1209,21 +1209,21 @@ void EntitySceneControlBanjoXKlungosArcade_DrawSpriteTree(KlungosArcade_C8* rend
 }
 
 // 0x8244D540
-void EntitySceneControlBanjoXKlungosArcade_DrawSprite(KlungosArcade_C8* renderer, KlungosArcadeSprite* sprite,
+void EntitySceneControlBanjoXKlungosArcade_DrawSprite(KlungosArcadeRenderer* renderer, KlungosArcadeSprite* sprite,
                                                       Matrix44 parent)
 {
     EntitySceneControlBanjoXKlungosArcade_DrawSpriteTree(renderer, sprite, parent);
 }
 
 // 0x8244D5C0
-void EntitySceneControlBanjoXKlungosArcade_GetClass_callback_helper_8244D5C0(KlungosArcade_C8* renderer,
+void KlungosArcadeRenderer_DrawScreenSprite(KlungosArcadeRenderer* renderer,
                                                                              KlungosArcadeSprite* sprite)
 {
     EntitySceneControlBanjoXKlungosArcade_DrawSpriteTree(renderer, sprite, g_identityMatrix);
 }
 
 // 0x8244D618. Puts back what EntitySceneControlBanjoXKlungosArcade_BeginSpriteRender saved.
-void EntitySceneControlBanjoXKlungosArcade_EndSpriteRender(KlungosArcade_C8* renderer)
+void EntitySceneControlBanjoXKlungosArcade_EndSpriteRender(KlungosArcadeRenderer* renderer)
 {
     D3DDevice* const device = renderer->renderDevice;
     device->vertexDeclaration = renderer->savedDeclaration;
@@ -1245,9 +1245,9 @@ void EntitySceneControlBanjoXKlungosArcade_EndSpriteRender(KlungosArcade_C8* ren
         D3DResource_Release(renderer->savedDeclaration);
         renderer->savedDeclaration = nullptr;
     }
-    D3DDevice_SetStateBit31(device, renderer->savedBlendEnable);
-    D3DDevice_SetStateBits0(device, renderer->savedSrcBlend);
-    D3DDevice_SetStateBits8(device, renderer->savedDestBlend);
+    D3DDevice_SetAlphaBlendEnable(device, renderer->savedBlendEnable);
+    D3DDevice_SetSrcBlend(device, renderer->savedSrcBlend);
+    D3DDevice_SetDestBlend(device, renderer->savedDestBlend);
     device->rasterMode = (device->rasterMode & ~7u) | (renderer->savedCullMode & 7);
     device->dirtyStates |= 0x40;
     device->halfPixelOffset = (device->halfPixelOffset & ~1u) | (renderer->savedHalfPixelOffset & 1);

@@ -29,7 +29,7 @@ public:
     void vf11() override;         // 0x8235E6E0
 };
 // The player object whose key the field holds takes the field's place as its player value.
-void LobbyUserIdField_vf3_helper(MultiplayerObject* lobby, NetField* field); // 0x823576F0
+void LobbyNetObject_OnUserIdChanged(MultiplayerObject* lobby, NetField* field); // 0x823576F0
 
 // vtable 0x821169D8, 892 bytes in the game: a lobby's fields. Its LobbyNetObject watches the first eight.
 class LobbyNetFields : public NetObjectFields
@@ -72,7 +72,7 @@ public:
     void vf3() override;           // 0x824BEA00, the hook with 0
     void vf11() override;          // 0x824BEA20, and with 1
 };
-void FnTable82142E80_shared(MultiplayerObject* lobby, NetField* field, bool setLocally); // 0x824B18E0
+void MatchLobby_OnGameEntryChanged(MultiplayerObject* lobby, NetField* field, bool setLocally); // 0x824B18E0
 
 // vtable 0x82142E6C, 1184 bytes in the game: the match's lobby's fields.
 class MatchLobbyNetFields : public LobbyNetFields
@@ -103,7 +103,7 @@ struct LevelGameNetFieldDescs : LiveNetFieldDescs
 
     NetDefU32_c targetLoadState;     // 0x34, "Target load state", 0 to 6
     NetDefU32_c currentLoadState{2}; // 0x9C, "Current load state": each machine's own
-    // 0x104, "Player {i} result", as WorldHook4_util_823D7138 reads them.
+    // 0x104, "Player {i} result", as LevelGameObject_ReadPlayerResult reads them.
     NetDefPackedBitsOneToAll_c<1, 3, 16, 16, 16, 24, 1, 1> playerResults[8]; // 0x104
     NetDefPackedBitsOneToAll_c<1, 16> teamResults[2];     // 0x3C4, "Team {i} result"
     NetDefU32_c startSyncTime;                              // 0x474, "Start Sync Time", 0 to 0x3FFFFFFF
@@ -131,7 +131,7 @@ public:
     void vf3() override;         // 0x824BE9D8
     void vf11() override;        // 0x824BE9D8
 };
-void TeamScorerField_vf3_helper(MultiplayerObject* game, NetField* field); // 0x823D7090
+void LevelGameObject_OnTeamScorerChanged(MultiplayerObject* game, NetField* field); // 0x823D7090
 
 // vtable 0x82142BFC, 1156 bytes in the game: a level's multiplayer game's fields.
 class LevelGameNetFields : public NetObjectFields

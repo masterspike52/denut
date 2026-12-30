@@ -23,7 +23,7 @@ using namespace avatars_misc;
 
 namespace
 {
-Entity_AC0Spinbad& Fields(Entity* entity)
+EntityAvatarSpinbadState& Fields(Entity* entity)
 {
     return entity->spinbad;
 }
@@ -33,7 +33,7 @@ HavokReferencedObject* NewSphere(float radius)
     constexpr int32_t kSphereSize = 32;
     constexpr int32_t kShapeMemoryClass = 39;
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kSphereSize, kShapeMemoryClass);
-    hkpSphereShape_ctor_8292ACF0(static_cast<HavokSphereShape*>(memory), radius);
+    hkpSphereShape_ctor(static_cast<HavokSphereShape*>(memory), radius);
     auto* const shape = static_cast<HavokReferencedObject*>(memory);
     shape->memSizeAndFlags = kSphereSize;
     return shape;
@@ -47,7 +47,7 @@ HavokMassProperties AssetMass(HavokAsset* asset, float mass)
     HavokMassProperties properties{};
     if (asset->loaderKind == kLoadedShapes || asset->loaderKind == kLoadedShapesAlso)
     {
-        Common_util_822D6C98(Common_util_82257208(asset), &properties, mass);
+        HavokShapesChunk_GetMassProperties(HavokAsset_FindShapesChunk(asset), &properties, mass);
         return properties;
     }
     const HavokMeshChunk* const chunk = HavokAsset_FindMeshChunk(asset);
@@ -93,12 +93,12 @@ const ObjectClass* EntityAvatarSpinbad_GetClass()
     static const AvatarClass objectClass = [] {
         AvatarClass table{};
         avatar_InitClass(&table);
-        table.getSize = MultiRef_callback_82443B20;
+        table.getSize = avatarSubclass_GetSize;
         table.init = EntityAvatarSpinbad_Init;
         table.destroy = EntityAvatarSpinbad_Destroy;
         table.handleMessage = EntityAvatarSpinbad_HandleMessage;
-        table.step = EntityAvatarSpinbad_Slot5;
-        table.stepAfterPhysics = EntityAvatarSpinbad_Slot6;
+        table.step = EntityAvatarSpinbad_Step;
+        table.stepAfterPhysics = EntityAvatarSpinbad_StepAfterPhysics;
         return table;
     }();
     return &objectClass;
@@ -109,12 +109,12 @@ int32_t EntityAvatarSpinbad_Init(Object* object, const ObjCreateParams* params)
 {
     constexpr float kRadius = 1.0f;
     Entity* const entity = AsEntity(object);
-    Entity_AC0Spinbad& own = Fields(entity);
+    EntityAvatarSpinbadState& own = Fields(entity);
     const auto& avatar = *static_cast<const AvatarParams*>(params);
     if (avatar.modelId)
     {
         AssetId id = avatar.modelId;
-        Common_util_82BF3C38(&id, AssetType_Havok);
+        AssetId_SetType(&id, AssetType_Havok);
         const AssetKey key(id);
         if (FileManager_Contains(&key, kAssetDatabaseAny))
             own.bodyAsset = static_cast<HavokAsset*>(Asset_Get(&id, 0));
@@ -130,7 +130,7 @@ int32_t EntityAvatarSpinbad_Init(Object* object, const ObjCreateParams* params)
     else
     {
         shape = NewSphere(kRadius);
-        Common_util_829D40F0(kRadius, avatar.mass, &mass);
+        hkpInertiaTensorComputer_computeSphere(kRadius, avatar.mass, &mass);
     }
     HavokReferencedObject* const body = NewBody(entity, shape, mass, avatar.friction, avatar.restitution);
     HavokReferencedObject_RemoveReference(shape);
@@ -153,10 +153,10 @@ void EntityAvatarSpinbad_Destroy(Object* object)
 }
 
 // 0x8242B418. Whatever it finds any way off is forgotten again, which keeps it from moving.
-void EntityAvatarSpinbad_Slot5(Entity* entity, GameWorld* world)
+void EntityAvatarSpinbad_Step(Entity* entity, GameWorld* world)
 {
     constexpr int32_t kTargetType = 36;
-    Entity_AC0Spinbad& own = Fields(entity);
+    EntityAvatarSpinbadState& own = Fields(entity);
     Entity* nearest = nullptr;
     float nearestSq = 999999.0f;
     for (const auto* entry = InlineArray_Begin<WorldObjectEntry>(world->objects);
@@ -177,18 +177,18 @@ void EntityAvatarSpinbad_Slot5(Entity* entity, GameWorld* world)
     if (nearest)
         own.targetDistance = std::sqrt(nearestSq);
     own.target = own.targetDistance > 0.0f ? nullptr : nearest;
-    avatar_Slot5(entity, world);
+    avatar_Step(entity, world);
 }
 
 // 0x8242B500
-void EntityAvatarSpinbad_Slot6(Entity* entity, GameWorld* world)
+void EntityAvatarSpinbad_StepAfterPhysics(Entity* entity, GameWorld* world)
 {
     // The cosine is compared with 135 and 225 degrees in radians, so the first pair is always used.
     constexpr float kFrom = 2.3561945f;
     constexpr float kTo = 3.926991f;
     constexpr float kHopChance = 0.99f;
     constexpr float kHop = 200.0f;
-    const Entity_AC0Spinbad& own = Fields(entity);
+    const EntityAvatarSpinbadState& own = Fields(entity);
     if (own.target)
     {
         void* const body = entity->rigidBody;
@@ -200,14 +200,14 @@ void EntityAvatarSpinbad_Slot6(Entity* entity, GameWorld* world)
         const Vec4 push = Vec4_Scaled(to, turnBack ? 40.0f : 10.0f);
         const Vec4 spin = Vec4_Scaled(axis, turnBack ? -10.0f : 10.0f);
         hkpRigidBody_applyLinearImpulse(body, &push);
-        Common_util_82335580(body, &spin);
+        HavokRigidBody_ApplyAngularImpulse(body, &spin);
         if (BlockMath::RandomUnit() > kHopChance)
         {
             const Vec4 hop = Vec4_Scaled(kUnitY, kHop);
             hkpRigidBody_applyLinearImpulse(body, &hop);
         }
     }
-    avatar_Slot6(entity, world);
+    avatar_StepAfterPhysics(entity, world);
 }
 
 // 0x8242B750. The avatars' own handler doesn't get to put its body into the world.

@@ -7,22 +7,22 @@
 #include "core/memory.h"
 
 class VehicleFlightListener;
-class VehicleFlight1064;
+class VehicleFlight;
 
 // A flight surface (vtable 0x82160ACC); the flight steps its surfaces through these each step.
-class VehicleSurface82160ACC
+class VehicleFlightSurface
 {
 public:
     static void* operator new(size_t size) noexcept { return Mem_Alloc(static_cast<uint32_t>(size)); }
-    explicit VehicleSurface82160ACC(int32_t id);
+    explicit VehicleFlightSurface(int32_t id);
     virtual void vf0(const Vec4* position, const Vec4* centred); // 0x825DF768
     virtual void vf1(float a, float b, float c, float d, float e); // 0x825DF788
     virtual int32_t vf2() = 0;
-    virtual int32_t vf3(const VehicleFlight1064* flight) = 0;
-    virtual int32_t vf4(const VehicleFlight1064* flight, void* body, const Matrix44* transform, Vec4* out,
+    virtual int32_t vf3(const VehicleFlight* flight) = 0;
+    virtual int32_t vf4(const VehicleFlight* flight, void* body, const Matrix44* transform, Vec4* out,
                         Vec4* out2, float* most) = 0;
     // direction is the flight's gravityDirection; best is set to how well the surface faces it.
-    virtual void vf5(const VehicleFlight1064* flight, void* body, const Matrix44* transform, const Vec4* direction,
+    virtual void vf5(const VehicleFlight* flight, void* body, const Matrix44* transform, const Vec4* direction,
                      Vec4* out, Vec4* out2, float* best) = 0;
     virtual int32_t vf6() = 0;
     virtual void vf7(void* body, const VehicleFlightListener* controller, const Matrix44* transform, float* a, float* b,
@@ -59,15 +59,15 @@ public:
 };
 
 // A wing's surface (vtable 0x82003DA0, 176 bytes on the Xbox).
-class VehicleSurface82003DA0 final : public VehicleSurface82160ACC
+class VehicleThrustSurface final : public VehicleFlightSurface
 {
 public:
-    explicit VehicleSurface82003DA0(int32_t id);
+    explicit VehicleThrustSurface(int32_t id);
     int32_t vf2() override { return 1; } // 0x826B9BD0
-    int32_t vf3(const VehicleFlight1064* flight) override; // 0x825E4580
-    int32_t vf4(const VehicleFlight1064* flight, void* body, const Matrix44* transform, Vec4* out, Vec4* out2,
+    int32_t vf3(const VehicleFlight* flight) override; // 0x825E4580
+    int32_t vf4(const VehicleFlight* flight, void* body, const Matrix44* transform, Vec4* out, Vec4* out2,
                 float* most) override; // 0x825E45C0
-    void vf5(const VehicleFlight1064* flight, void* body, const Matrix44* transform, const Vec4* direction,
+    void vf5(const VehicleFlight* flight, void* body, const Matrix44* transform, const Vec4* direction,
              Vec4* out, Vec4* out2, float* best) override; // 0x825E4670
     int32_t vf6() override { return unkA8; } // 0x825E4738
     void vf7(void* body, const VehicleFlightListener* controller, const Matrix44* transform, float* a, float* b, float* c,
@@ -83,15 +83,15 @@ public:
 };
 
 // A block's flight surface (vtable 0x82003CF8, 272 bytes on the Xbox).
-class VehicleSurface82003CF8 final : public VehicleSurface82160ACC
+class VehicleWingSurface final : public VehicleFlightSurface
 {
 public:
-    explicit VehicleSurface82003CF8(int32_t id);
+    explicit VehicleWingSurface(int32_t id);
     int32_t vf2() override { return 0; } // ReturnZero on the Xbox
-    int32_t vf3(const VehicleFlight1064* flight) override; // 0x825E5D18
-    int32_t vf4(const VehicleFlight1064* flight, void* body, const Matrix44* transform, Vec4* out, Vec4* out2,
+    int32_t vf3(const VehicleFlight* flight) override; // 0x825E5D18
+    int32_t vf4(const VehicleFlight* flight, void* body, const Matrix44* transform, Vec4* out, Vec4* out2,
                 float* most) override; // 0x825E5D68
-    void vf5(const VehicleFlight1064* flight, void* body, const Matrix44* transform, const Vec4* direction,
+    void vf5(const VehicleFlight* flight, void* body, const Matrix44* transform, const Vec4* direction,
              Vec4* out, Vec4* out2, float* best) override; // 0x825E5F48
     int32_t vf6() override { return hasFlaps; } // 0x82C57788
     void vf7(void* body, const VehicleFlightListener* controller, const Matrix44* transform, float* a, float* b, float* c,
@@ -120,4 +120,4 @@ public:
 };
 
 // A new wing surface for the block id, added to the flight's surfaces.
-VehicleSurface82003DA0* Vehicle_util_825DF368(VehicleFlight1064* flight, int32_t id); // 0x825DF368
+VehicleThrustSurface* VehicleFlight_AddThrustSurface(VehicleFlight* flight, int32_t id); // 0x825DF368

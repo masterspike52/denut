@@ -176,7 +176,7 @@ GpuParticleBuffer* GpuParticleBuffer_Create(ParticleSystem* system, uint32_t kin
                                             float wobbleSecondB, float wobbleSecondC, float wobbleSecondD, int32_t hasRamp, int32_t rampsBeforeSplit,
                                             float rampSplit); // 0x8231FB38
 void GpuParticleBuffer_Destroy(GpuParticleBuffer* buffer); // 0x823202C0
-void World_OnActivated_helper_823210C8(GpuParticleBuffer* buffer); // 0x823210C8
+void GpuParticleBuffer_Restart(GpuParticleBuffer* buffer); // 0x823210C8
 // The second texture is kept unless one is given.
 void GpuParticleBuffer_SetTextures(GpuParticleBuffer* buffer, const AssetId* texture,
                                    const AssetId* texture2); // 0x823203C0
@@ -200,7 +200,7 @@ int32_t GpuParticleBuffer_EmitThetaColouredRing(GpuParticleBuffer* buffer, const
                                                 float alpha, uint32_t colour, const Vec4* axis, float axisSpeed,
                                                 float axisAcceleration, float time, float prev); // 0x82320CF8
 // Once a frame (drawnThisFrame), until the last particle dies; tiled splits the draws by the screen's tiles.
-void Common_util_821F9DC8(GpuParticleBuffer* buffer, float time, uint32_t viewport, bool tiled); // 0x821F9DC8
+void GpuParticleBuffer_Draw(GpuParticleBuffer* buffer, float time, uint32_t viewport, bool tiled); // 0x821F9DC8
 
 // An entry of a world's 0xBB8 list.
 struct WorldParticleBuffer
@@ -234,7 +234,7 @@ void GpuParticleIndependent_Destroy(GpuParticleIndependent* particles); // 0x822
 int32_t GpuParticleIndependent_AddParticle(GpuParticleIndependent* particles, const Vec4* position,
                                            const Vec4* velocity, float spin, float width, float height,
                                            uint32_t colour, float time, float life); // 0x822F8E20
-void ExplosionEffectInstance_vf0_helper(GpuParticleIndependent* particles, float time, uint32_t viewport); // 0x822FA068
+void GpuParticleIndependent_Draw(GpuParticleIndependent* particles, float time, uint32_t viewport); // 0x822FA068
 
 // A kind 2 effect's asset: four emitters, each with a rate, a duration and a life, then the quads' textures.
 struct ExplosionEffectAsset
@@ -433,7 +433,7 @@ int32_t GpuParticleAsset_AddParticle(GpuParticleAsset* particles, const Vec4* po
                                      uint32_t colour); // 0x822F97D8
 // Whether an effect with the asset can draw into the particles.
 bool EffectHandlerKind3_CanShareAsset(const QuadParticleDef* asset, const GpuParticleAsset* particles); // 0x822F7108
-void QuadParticleSystem_vf7_helper(GpuParticleAsset* particles, float time, uint32_t viewport); // 0x8223E138
+void GpuParticleAsset_Draw(GpuParticleAsset* particles, float time, uint32_t viewport); // 0x8223E138
 
 // A kind 3 effect's instance: it emits into a GpuParticleAsset while the effect is placed and on. 208 bytes on the
 // Xbox.
@@ -475,9 +475,9 @@ public:
 };
 
 // Emits the particles due since the clock, spread along the effect's path, then keeps its sound with it.
-void QuadParticleSystem_vf3_helper(QuadParticleInstance* instance, float time); // 0x822F7798
+void QuadParticleInstance_Update(QuadParticleInstance* instance, float time); // 0x822F7798
 // Exports the screen's colour under the effect, then reads it back in the same viewport's next pass to tint by.
-void QuadParticleSystem_vf6_helper(QuadParticleInstance* instance, uint32_t viewport); // 0x822F81D8
+void QuadParticleInstance_SampleScreenColour(QuadParticleInstance* instance, uint32_t viewport); // 0x822F81D8
 
 // The effect manager's system 3 (0x38): kind 3 effects, sharing GpuParticleAssets where they can. 24 bytes on the
 // Xbox.
@@ -694,15 +694,15 @@ public:
 };
 
 // Emits the particles due since the clock: kinds 0 to 2 queue them for the GPU when they can, the rest are written.
-void ParticleSystem_vf3_helper(GpuParticleInstance* instance, GameWorld* world, float time); // 0x821F5D48
+void GpuParticleInstance_Update(GpuParticleInstance* instance, GameWorld* world, float time); // 0x821F5D48
 // Queues count particles from start, stride apart, for the GPU to generate; 0 when stopped or full.
-int32_t ParticleSystem_vf3_helper_821F5A68(GpuParticleBuffer* buffer, const GpuParticleEmitterDef* def, float alpha,
+int32_t GpuParticleBuffer_QueueParticles(GpuParticleBuffer* buffer, const GpuParticleEmitterDef* def, float alpha,
                                            float time, float step, float count, const Vec4* start,
                                            const Vec4* stride, const Vec4* axis, const Vec4* side, const Vec4* up,
                                            const Vec4* velocity); // 0x821F5A68
 // Generates the queued particles into the buffer's vertices by memory export.
-void ParticleSystem_vf3_helper_821F88B0(GpuParticleBuffer* buffer); // 0x821F88B0
+void GpuParticleBuffer_GenerateQueued(GpuParticleBuffer* buffer); // 0x821F88B0
 // Exports each particle's position and direction into the instance's locator records.
-void ParticleSystem_vf3_helper_8231F898(GpuParticleInstance* instance, float time); // 0x8231F898
-// As QuadParticleSystem_vf6_helper, for a kind 0 instance.
-void ParticleSystem_vf6_helper(GpuParticleInstance* instance, uint32_t viewport); // 0x822574F8
+void GpuParticleInstance_ExportLocators(GpuParticleInstance* instance, float time); // 0x8231F898
+// As QuadParticleInstance_SampleScreenColour, for a kind 0 instance.
+void GpuParticleInstance_SampleScreenColour(GpuParticleInstance* instance, uint32_t viewport); // 0x822574F8

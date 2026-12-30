@@ -12,7 +12,7 @@ struct D3DVertexBuffer;
 struct D3DVertexShader;
 
 // A blob's four corners in FxBlobs' vertex buffer, 28 bytes each.
-struct FxBlobs_8C
+struct FxBlobCorner
 {
     float position[3];  // 0x00, where it is
     float size;         // 0x0C, its size, 0 while hidden
@@ -22,7 +22,7 @@ struct FxBlobs_8C
 };
 
 // A blob, 80 bytes on the Xbox.
-struct FxBlobs_90
+struct FxBlob
 {
     float launchPosition[3]; // 0x00, where it was at launchTime
     float position[3];       // 0x0C, where it is
@@ -61,14 +61,14 @@ struct FxBlobs
     D3DPixelShader* restorePixelShader;   // 0x7C, fxBlobsRestorePixelShader
     D3DVertexShader* combineVertexShader; // 0x80, fxBlobsCombineVertexShader
     D3DPixelShader* combinePixelShader;   // 0x84, fxBlobsCombinePixelShader
-    D3DVertexBuffer* vertexBuffer;        // 0x88, four FxBlobs_8C per slot
-    FxBlobs_8C* corners;                  // 0x8C, vertexBuffer's data, as locked
-    FxBlobs_90* blobs;                    // 0x90, a blob per slot
+    D3DVertexBuffer* vertexBuffer;        // 0x88, four FxBlobCorner per slot
+    FxBlobCorner* corners;                  // 0x8C, vertexBuffer's data, as locked
+    FxBlob* blobs;                    // 0x90, a blob per slot
     uint8_t* isTrailHead;                 // 0x94, per slot: set for a trail's head, which moves itself
 };
 
 // A trail of blobs: a head that moves and six that follow it. 64 bytes on the Xbox.
-struct FxBlobsInstance_04
+struct FxBlobTrail
 {
     Vec4 lastHeadPosition;    // 0x00, where the head was last update
     float spawnTime;          // 0x10, when it was spawned
@@ -76,29 +76,29 @@ struct FxBlobsInstance_04
     float headSize;           // 0x18, the head's size
     int32_t slots[7];         // 0x1C, the slots of the head and its followers, -1 for none
     uint32_t updateCount;     // 0x38, how many updates it has followed
-    FxBlobsInstance_04* next; // 0x3C, the next
+    FxBlobTrail* next; // 0x3C, the next
 };
 
 // An instance of a blob set, 8 bytes on the Xbox.
 struct FxBlobsInstance
 {
     FxBlobs* blobSet;               // 0x00
-    FxBlobsInstance_04* firstTrail; // 0x04, its trails, newest first
+    FxBlobTrail* firstTrail; // 0x04, its trails, newest first
 };
 
 // A blob set and its type, 12 bytes on the Xbox.
-struct FxBlobsManager_00
+struct FxBlobSetEntry
 {
     FxBlobs* blobSet;        // 0x00
     uint32_t type;           // 0x04, the type
-    FxBlobsManager_00* next; // 0x08, the next
+    FxBlobSetEntry* next; // 0x08, the next
 };
 
 // An entry of the instance list, 8 bytes on the Xbox.
-struct FxBlobsManager_04
+struct FxBlobsInstanceEntry
 {
     FxBlobsInstance* instance; // 0x00
-    FxBlobsManager_04* next;   // 0x04, the next
+    FxBlobsInstanceEntry* next;   // 0x04, the next
 };
 
 // A kind 1 effect's asset.
@@ -183,7 +183,7 @@ public:
 FxBlobs* FxBlobs_Create(uint32_t colour, uint32_t count); // 0x822FD930
 void FxBlobs_Destroy(FxBlobs* blobs);                       // 0x822FDE28
 // Moves each live blob for the time, bouncing those that collide off the world.
-void FxBlobsSystem_vf4_helper_822FE810(FxBlobs* blobs, GameWorld* world, float time); // 0x822FE810
+void FxBlobs_MoveBlobs(FxBlobs* blobs, GameWorld* world, float time); // 0x822FE810
 // Spawns a trail at the position, its head flagged to collide as asked.
 void FxBlobs_SpawnBlob(FxBlobsInstance* instance, const Vec4* position, const Vec4* velocity, float gravity,
                        float bounce, float minSpeed, float size, float time, float duration,
@@ -194,5 +194,5 @@ void FxBlobsInstance_UpdateBlobs(FxBlobsInstance* instance, float time, float st
 FxBlobsInstance* FxBlobsManager_AddInstance(FxBlobsManager* manager, const EffectManager* effects, uint32_t type,
                                             uint32_t count); // 0x822FD6D0
 void FxBlobsManager_RemoveInstance(FxBlobsManager* manager, FxBlobsInstance* instance); // 0x822FD828
-Vec4* Game_RenderFrame_helper_822FECD0(Vec4* out, float time, int32_t viewport);       // 0x822FECD0
+Vec4* FxBlobs_FillVertexConstants(Vec4* out, float time, int32_t viewport);       // 0x822FECD0
 void FxBlobs_Render(FxBlobs* blobs, float time, uint32_t viewport);                    // 0x822FDF48

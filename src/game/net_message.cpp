@@ -85,14 +85,14 @@ void NetMessage::vf19(int32_t peer)
 }
 
 // 0x826751C8. The round trip floor can't leave the interval negative, so the 400 ms fallback never applies.
-void MultiplayerPrompts_shared_826751C8(NetMessage* message, uint64_t now)
+void NetMessage_ScheduleResend(NetMessage* message, uint64_t now)
 {
     int32_t interval = message->vf14();
     const int32_t target = message->peer;
     if (!Network_FindPeer(target)->isLoopback && !Network_FindPeer(target)->isBroadcast)
     {
         const auto roundTrip = static_cast<uint32_t>(
-            static_cast<int64_t>(MultiplayerPrompts_util_82672DA8(WorldHook4_util(), target) * 1.25f));
+            static_cast<int64_t>(NetLinkStatsTable_GetLatency(NetLinkStatsTable_Get(), target) * 1.25f));
         const uint32_t floor = std::clamp(roundTrip, 250u, 3000u);
         if (interval < static_cast<int32_t>(floor))
             interval = static_cast<int32_t>(floor);
@@ -106,16 +106,16 @@ void MultiplayerPrompts_shared_826751C8(NetMessage* message, uint64_t now)
 }
 
 // 0x8269A408
-void ForwardNetObjMsg_util(int32_t type, BitStream* stream)
+void NetMessageType_Write(int32_t type, BitStream* stream)
 {
     HuffmanTree* const tree = &g_currentNetworkSettings->messageTypeCode;
     HuffmanSymbol symbol;
     if (type != 25)
     {
-        HuffmanTree_EncodeSymbol(tree, Common_util_82696E60(&symbol, tree, static_cast<uint32_t>(type)), stream);
+        HuffmanTree_EncodeSymbol(tree, HuffmanTree_MakeSymbol(&symbol, tree, static_cast<uint32_t>(type)), stream);
         return;
     }
-    Common_util_82696E60(&symbol, tree, static_cast<uint32_t>(tree->leaves.size()) - 1);
+    HuffmanTree_MakeSymbol(&symbol, tree, static_cast<uint32_t>(tree->leaves.size()) - 1);
     const uint32_t boundary = (8 * stream->byteOffset + stream->bitOffset + 7) & ~7u;
     HuffmanTree_EncodeSymbol(tree, &symbol, stream);
     if (8 * stream->byteOffset + stream->bitOffset > boundary)
@@ -126,12 +126,12 @@ void ForwardNetObjMsg_util(int32_t type, BitStream* stream)
 }
 
 // 0x8269A3A0
-int32_t Network_util_8269A3A0(BitStream* stream)
+int32_t NetMessageType_Read(BitStream* stream)
 {
     HuffmanTree* const tree = &g_currentNetworkSettings->messageTypeCode;
     const auto* const leaf = static_cast<HuffmanLeaf*>(HuffmanTree_DecodeSymbol(tree, tree->root, stream));
     HuffmanSymbol symbol;
-    Common_util_82696E60(&symbol, tree, leaf->symbol);
+    HuffmanTree_MakeSymbol(&symbol, tree, leaf->symbol);
     return symbol.isEscape ? 25 : static_cast<int32_t>(symbol.symbol);
 }
 
@@ -152,7 +152,7 @@ std::string PartyMessage::vf2(int32_t html)
 // 0x8269B208. The type, then the object's key when it's about one, then its own fields.
 void PartyMessage::vf3(BitStream* stream)
 {
-    ForwardNetObjMsg_util(vf1(), stream);
+    NetMessageType_Write(vf1(), stream);
     if (vf28())
     {
         const NetObjKey key = objectKey;
@@ -190,7 +190,7 @@ void PartyMessage::vf6(BitStream* stream)
 bool PartyMessage::vf9()
 {
     vf1();
-    const int32_t check = party ? DataRef_helper_8269B570(party, this, peer) : 1;
+    const int32_t check = party ? MultiplayerSession_CheckReceivedMessage(party, this, peer) : 1;
     if (!check)
         return false;
     if (check != 1)
@@ -198,7 +198,7 @@ bool PartyMessage::vf9()
     if (wasForwarded)
         return forwardDone;
     if (vf1() >= 26)
-        return DataRef_helper_8269BB80(party, this);
+        return MultiplayerSession_DispatchGameMessage(party, this);
     return vf27();
 }
 
@@ -233,7 +233,7 @@ void PartyMessage::vf31(MultiplayerSession* party)
 }
 
 // 0x8269B570
-int32_t DataRef_helper_8269B570(MultiplayerSession* party, PartyMessage* message, int32_t peer)
+int32_t MultiplayerSession_CheckReceivedMessage(MultiplayerSession* party, PartyMessage* message, int32_t peer)
 {
     const int32_t type = message->vf1();
     const int32_t state = party->state;
@@ -241,7 +241,7 @@ int32_t DataRef_helper_8269B570(MultiplayerSession* party, PartyMessage* message
         return IsTaken(type, 1) ? 1 : 2;
     if (state == 7 || state == 6)
         return IsTaken(type, 4) ? 1 : 2;
-    NetMachine* const member = Common_util_8268C338(party, peer);
+    NetMachine* const member = MultiplayerSession_FindMachineByPeer(party, peer);
     const NetMachine* const info = member ? member->vf3() : nullptr;
     if (info && info->linkState == 2)
         return IsTaken(type, 0x10) ? 1 : 2;
@@ -253,14 +253,14 @@ int32_t DataRef_helper_8269B570(MultiplayerSession* party, PartyMessage* message
 }
 
 // 0x8269B7F0
-void SlaveNetParty_util_8269B7F0(MultiplayerSession* party, PartyMessage* message, MultiplayerObject* object)
+void MultiplayerSession_SendToObjectOwner(MultiplayerSession* party, PartyMessage* message, MultiplayerObject* object)
 {
     message->objectKey = object->key;
-    Common_util_8269B890(party, message, reinterpret_cast<NetFieldBlock*>(object->vf1())->ownerPeer);
+    MultiplayerSession_SendMessage(party, message, reinterpret_cast<NetFieldBlock*>(object->vf1())->ownerPeer);
 }
 
 // 0x8269B890
-void Common_util_8269B890(MultiplayerSession* party, PartyMessage* message, int32_t target)
+void MultiplayerSession_SendMessage(MultiplayerSession* party, PartyMessage* message, int32_t target)
 {
     if (target == -1)
     {
@@ -269,7 +269,7 @@ void Common_util_8269B890(MultiplayerSession* party, PartyMessage* message, int3
     }
     message->vf1();
     message->vf31(party);
-    if (Common_util_helper_8269B9B0(party, message, target) != 1)
+    if (MultiplayerSession_CheckSentMessage(party, message, target) != 1)
     {
         delete message;
         return;
@@ -286,7 +286,7 @@ void Common_util_8269B890(MultiplayerSession* party, PartyMessage* message, int3
 }
 
 // 0x8269B9B0
-int32_t Common_util_helper_8269B9B0(MultiplayerSession* party, PartyMessage* message, int32_t target)
+int32_t MultiplayerSession_CheckSentMessage(MultiplayerSession* party, PartyMessage* message, int32_t target)
 {
     const int32_t type = message->vf1();
     const int32_t state = party->state;
@@ -296,7 +296,7 @@ int32_t Common_util_helper_8269B9B0(MultiplayerSession* party, PartyMessage* mes
         return Allowed(type, 4) ? 1 : 2;
     if (target)
     {
-        const NetMachine* const info = Common_util_8268C338(party, target)->vf3();
+        const NetMachine* const info = MultiplayerSession_FindMachineByPeer(party, target)->vf3();
         if (info && info->linkState == 2)
             return Allowed(type, 0x10) ? 1 : 2;
     }
@@ -306,19 +306,19 @@ int32_t Common_util_helper_8269B9B0(MultiplayerSession* party, PartyMessage* mes
 }
 
 // 0x8269BB80
-bool DataRef_helper_8269BB80(MultiplayerSession* party, PartyMessage* message)
+bool MultiplayerSession_DispatchGameMessage(MultiplayerSession* party, PartyMessage* message)
 {
-    NetMachine* const member = Common_util_8268C338(party, message->peer);
+    NetMachine* const member = MultiplayerSession_FindMachineByPeer(party, message->peer);
     if (!message->vf28())
         return message->vf25(member->key);
-    MultiplayerObject* const object = Class821638AC_FindNetObj(party->netObjects, &message->objectKey);
+    MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, &message->objectKey);
     if (!object)
         return true;
     if (NetObj_IsLocal(object))
         return message->vf26(member->key, object);
     auto* const forward = new ForwardNetObjMsg_c(message, object, member->key);
-    Common_util_823DF0A0(forward, -1);
-    SlaveNetParty_util_8269B7F0(party, forward, object);
+    NetMessage_SetResendInterval(forward, -1);
+    MultiplayerSession_SendToObjectOwner(party, forward, object);
     return false;
 }
 
@@ -373,8 +373,8 @@ bool BanjoactorFinishChallengeRoundMessage::vf25(int32_t)
     const uint32_t value = Session_LookupPlayerValue(rider);
     if (static_cast<uint32_t>(level->roundIndex) != static_cast<uint32_t>(round) || !level->playersInRound[value])
         return true;
-    WorldHook4_util_825015F0(level, level->currentGroupId)->results[value] = 1;
-    FnTable82122488_util(level, value);
+    LevelGame_FindObjectiveGroup(level, level->currentGroupId)->results[value] = 1;
+    LevelGame_ReportPlayerFinished(level, value);
     return true;
 }
 
@@ -484,7 +484,7 @@ std::string FreezeMessage::vf24(int32_t)
 // 0x82415038
 bool FreezeMessage::vf25(int32_t)
 {
-    MultiplayerObject* const object = Class821638AC_FindNetObj(party->netObjects, &targetKey);
+    MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, &targetKey);
     if (!object)
         return true;
     if (freezesBlock)
@@ -537,7 +537,7 @@ int32_t ForwardNetObjMsg_c::vf1()
 void ForwardNetObjMsg_c::vf20(BitStream* stream)
 {
     message->vf1();
-    ForwardNetObjMsg_util(message->vf1(), stream);
+    NetMessageType_Write(message->vf1(), stream);
     NetObjID_WriteBits(&forwardedKey, party, stream);
     BitStream_WriteBits(stream, static_cast<uint32_t>(fromPeer), 16);
     message->vf20(stream);
@@ -546,7 +546,7 @@ void ForwardNetObjMsg_c::vf20(BitStream* stream)
 // 0x826C0BB0. The Xbox doesn't check that the type makes a message.
 void ForwardNetObjMsg_c::vf21(BitStream* stream)
 {
-    const int32_t type = Network_util_8269A3A0(stream);
+    const int32_t type = NetMessageType_Read(stream);
     NetObjID_ReadBits(&forwardedKey, party, stream);
     fromPeer = static_cast<int32_t>(BitStream_ReadBitsOrZero(stream, 16));
     NetMessage* (*const make)() = g_messageCreators[type];
@@ -565,14 +565,14 @@ std::string ForwardNetObjMsg_c::vf24(int32_t)
 // 0x826C0CD8. Hands the message to the object when it's local, else forwards it on to the object's owner.
 bool ForwardNetObjMsg_c::vf27()
 {
-    MultiplayerObject* const object = Class821638AC_FindNetObj(party->netObjects, &forwardedKey);
+    MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, &forwardedKey);
     if (!object)
         return true;
     if (NetObj_IsLocal(object))
         return message->vf26(fromPeer, object);
     auto* const forward = new ForwardNetObjMsg_c(message, object, fromPeer);
-    Common_util_823DF0A0(forward, -1);
-    SlaveNetParty_util_8269B7F0(party, forward, object);
+    NetMessage_SetResendInterval(forward, -1);
+    MultiplayerSession_SendToObjectOwner(party, forward, object);
     return true;
 }
 
@@ -588,13 +588,13 @@ CreateNetObjMsg_c::CreateNetObjMsg_c(MultiplayerObject* object, uint32_t peer, b
 {
     if (!create)
         return;
-    NetMachine* const machine = Common_util_8268C3F0(object->party, peer);
+    NetMachine* const machine = MultiplayerSession_FindMachineByKey(object->party, peer);
     auto* const block = reinterpret_cast<NetFieldBlock*>(object->vf2());
     const uint32_t count = block->descs->fieldCount;
     for (uint32_t i = 0; i < count; ++i)
     {
         NetField* const field = i < block->descs->fieldCount ? block->fields[i] : nullptr;
-        fieldValues.push_back(SharedVf0_util_82678D40(field, machine, true, true));
+        fieldValues.push_back(NetField_SendOrTakeState(field, machine, true, true));
     }
 }
 
@@ -605,10 +605,10 @@ CreateNetObjMsg_c::~CreateNetObjMsg_c()
     // The Xbox also builds the text "Create net obj msg destruct" here and drops it.
     if (madeHere)
     {
-        MultiplayerObject* const object = Class821638AC_FindNetObj(party->netObjects, &netObjId);
+        MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, &netObjId);
         if (object)
         {
-            NetMachine* const machine = Common_util_8268C3F0(object->party, peerKey);
+            NetMachine* const machine = MultiplayerSession_FindMachineByKey(object->party, peerKey);
             if (machine)
                 object->createAcked[machine->peerSlot] = true;
         }
@@ -697,18 +697,18 @@ bool CreateNetObjMsg_c::vf27()
         if (netObjId.classId)
             return false;
     }
-    MultiplayerObject* const object = Class821638AC_FindNetObj(party->netObjects, &netObjId);
+    MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, &netObjId);
     if (!object)
     {
         if (!isCreate)
         {
-            CreateNetObjMsg_c_vf27_helper(party, netObjId);
+            MultiplayerSession_RememberDeletedObject(party, netObjId);
             return true;
         }
-        if (CreateNetObjMsg_shared(party, netObjId))
+        if (MultiplayerSession_WasObjectDeleted(party, netObjId))
             return true;
         PartyNetObjects* const objects = party->netObjects;
-        NetMachine* const machine = Common_util_8268C338(party, peer)->vf3();
+        NetMachine* const machine = MultiplayerSession_FindMachineByPeer(party, peer)->vf3();
         if (static_cast<uint32_t>(machine->linkState) < 2)
         {
             RemoteObjectParams params{netObjId, machine, &fieldValues};
@@ -733,7 +733,7 @@ bool CreateNetObjMsg_c::vf27()
 
 // 0x826BF208
 // 0x826BFB38, the default constructor it calls
-NetMessage* Class821638B0_Create()
+NetMessage* CreateNetObjMsg_c_Create()
 {
     return new CreateNetObjMsg_c;
 }
@@ -792,13 +792,13 @@ std::string PartyQosMessage::vf24(int32_t)
 // 0x826C1148
 bool PartyQosMessage::vf27()
 {
-    NetMachine* const machine = Common_util_8268C338(party, peer);
+    NetMachine* const machine = MultiplayerSession_FindMachineByPeer(party, peer);
     if (!machine || machine->linkState != 1)
         return true;
     PartyMatchProbes* const block = party->vf12();
     if (!block)
         return true;
-    return FnTable82165218_27_helper(block, machine->key, kind, matchId, quality, &hostAddress, &sessionId, &sessionKey);
+    return PartyMatchProbes_HandleMessage(block, machine->key, kind, matchId, quality, &hostAddress, &sessionId, &sessionKey);
 }
 
 // 0x826BF850
@@ -876,29 +876,29 @@ bool Arbitration_Msg_c::vf27()
         session->registrationNonce = nonce;
         session->wantsRegistration = 1;
         session->vf1();
-        Arbitration_util(arbitration, 1);
+        SessionArbitration_SetState(arbitration, 1);
     }
     else if (kind == kArbitrationAnswer)
     {
         if (!arbitration)
             return true;
-        NetMachine* const machine = Common_util_8268C338(this->party, peer);
+        NetMachine* const machine = MultiplayerSession_FindMachineByPeer(this->party, peer);
         if (machine && machine->vf5())
-            Arbitration_Msg_c_vf27_helper(arbitration, machine->vf3(), didRegister != 0);
+            SessionArbitration_NoteAnswer(arbitration, machine->vf3(), didRegister != 0);
     }
     else if (kind == kArbitrationDone && arbitration)
     {
         const int32_t state = arbitration->state;
         if (state == 2 && arbitration->party->state == 5 && !IsLocalHost(arbitration->party))
-            Arbitration_util(arbitration, 9);
+            SessionArbitration_SetState(arbitration, 9);
         else if (state != 9)
-            Arbitration_util(arbitration, 10);
+            SessionArbitration_SetState(arbitration, 10);
     }
     return true;
 }
 
 // 0x826BF9D0
-NetMessage* Class821666D8_Create()
+NetMessage* Arbitration_Msg_c_Create()
 {
     return new Arbitration_Msg_c;
 }
@@ -940,14 +940,14 @@ std::string TalkerMuteMessage::vf24(int32_t html)
 // 0x826C2A00. The local talker of the object's player notes the XUID muted or unmuted it.
 bool TalkerMuteMessage::vf27()
 {
-    MultiplayerObject* const object = Class821638AC_FindNetObj(party->netObjects, &objectKey);
+    MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, &objectKey);
     if (!object || !NetObj_IsLocal(object))
         return true;
-    VoiceTalker* const talker = FnTable82166A18_util(Common_util_8226C170(), object);
+    VoiceTalker* const talker = VoiceChat_FindTalker(VoiceChat_GetInstance(), object);
     if (!talker)
         return true;
     if (VoiceTalker* const local = talker->vf1())
-        FnTable82166A18_util_826B8358(local, mutes != 0, &muterXuid);
+        VoiceTalker_SetMutedBy(local, mutes != 0, &muterXuid);
     return true;
 }
 
@@ -1004,7 +1004,7 @@ std::string LeaveGameMsg_c::vf24(int32_t)
 // 0x826AE470
 bool LeaveGameMsg_c::vf27()
 {
-    LeaveGameMsg_c_vf27_helper(party, peer, static_cast<uint32_t>(leaveType), machineKey, leaveContext);
+    MultiplayerSession_HandleLeaveMessage(party, peer, static_cast<uint32_t>(leaveType), machineKey, leaveContext);
     return true;
 }
 

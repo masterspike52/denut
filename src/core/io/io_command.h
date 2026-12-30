@@ -37,7 +37,7 @@ struct IoResult
 
 // Stores the result in *out when given; otherwise *ownedByCommand is set and the command frees it.
 IoResult* IoResult_Create(IoResult** out, uint32_t* ownedByCommand, void* buffer); // 0x821B24B0
-void IoResult_Free_82294618(IoResult* result);                                    // 0x82294618
+void IoResult_Delete(IoResult* result);                                    // 0x82294618
 
 using IoCallback = void (*)(IoResult* result, void* userData);
 
@@ -71,6 +71,6 @@ public:
 };
 
 void IoCommand_Complete(IoCommand* command, uint32_t status); // 0x826D3818
-void AsyncCore_util_826D3770(IoCommand* command);              // 0x826D3770, completes with status 0
+void IoCommand_CompleteWithSuccess(IoCommand* command);              // 0x826D3770, completes with status 0
 uint32_t AsyncIo_RejectCommand(AsyncCore* core, IoCommand* command, IoResult** callerResult,
                                IoResult* result); // 0x826CDCC8

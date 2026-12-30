@@ -101,10 +101,10 @@ int32_t HealthIndicator::OnInit(const void*)
     return 1;
 }
 
-// The vtable holds Mem_Alloc_wrapper_825C9488 itself.
+// The vtable holds UIScene_SaveSceneIndex itself.
 void* HealthIndicator::vf21()
 {
-    return Mem_Alloc_wrapper_825C9488(this);
+    return UIScene_SaveSceneIndex(this);
 }
 
 // 0x825BDF60. A health bar on healthIndicator and a texture on healthIdIndicator, each centred and scaled to its width.
@@ -120,13 +120,13 @@ int32_t HealthIndicator_c_Render(HealthIndicator* scene, int32_t* handled)
         float height = 0.0f;
         XuiElement_GetAbsolutePosition(scene->healthIndicator, position);
         XuiSend_XM_GET_BOUNDS(scene->healthIndicator, &width, &height);
-        AssetStreamerHook_util_82556A50(width * kHalf + position[0], height * kHalf + position[1],
-                                        width / static_cast<float>(GetU16_24(texture)), 255, 0.0f, texture);
+        Render_DrawHealthIcon(width * kHalf + position[0], height * kHalf + position[1],
+                                        width / static_cast<float>(TextureRecord_GetWidth(texture)), 255, 0.0f, texture);
 
         XuiElement_GetAbsolutePosition(scene->healthIdIndicator, position);
         XuiSend_XM_GET_BOUNDS(scene->healthIdIndicator, &width, &height);
         Render_DrawTextureScaledAt(width * kHalf + position[0], height * kHalf + position[1],
-                                   width / static_cast<float>(GetU16_24(texture)), texture);
+                                   width / static_cast<float>(TextureRecord_GetWidth(texture)), texture);
     }
     *handled = 1;
     return 0;
@@ -149,7 +149,7 @@ int32_t BanjoHealthIndicator::ProcessMessage(XuiMessage* message)
 {
     if (message->id)
         return UIScene::ProcessMessage(message);
-    return BanjoHealthIndicator_c_vf1_helper(this, &message->isHandled);
+    return BanjoHealthIndicator_c_Render(this, &message->isHandled);
 }
 
 // 0x825A5948
@@ -190,11 +190,11 @@ void BanjoHealthIndicator::vf6(float)
             }
         }
     }
-    BanjoHealthIndicator_Update_helper(this);
+    BanjoHealthIndicator_c_UpdateHealth(this);
     if (!framesFound)
         return;
     XuiTimeline* timeline = nullptr;
-    if (Common_util_821CC990(object, &timeline) < 0 || timeline->reachedFrame < 0)
+    if (XuiElementGetTimeline(object, &timeline) < 0 || timeline->reachedFrame < 0)
         return;
     const char16_t* const frame = timeline->namedFrames[timeline->reachedFrame].name;
     if (state == kShowing)
@@ -209,14 +209,14 @@ void BanjoHealthIndicator::vf6(float)
     }
 }
 
-// The vtable holds Mem_Alloc_wrapper_825C9488 itself.
+// The vtable holds UIScene_SaveSceneIndex itself.
 void* BanjoHealthIndicator::vf21()
 {
-    return Mem_Alloc_wrapper_825C9488(this);
+    return UIScene_SaveSceneIndex(this);
 }
 
 // 0x8225A7E8. The gauge over the element, at the element's opacity, while the HUD shows and the scene isn't hidden.
-int32_t BanjoHealthIndicator_c_vf1_helper(BanjoHealthIndicator* scene, int32_t* handled)
+int32_t BanjoHealthIndicator_c_Render(BanjoHealthIndicator* scene, int32_t* handled)
 {
     const GameWorld* const world = g_app->activeWorld;
     if (world && HudShown(world) && !scene->hideCount)
@@ -227,10 +227,10 @@ int32_t BanjoHealthIndicator_c_vf1_helper(BanjoHealthIndicator* scene, int32_t* 
         float opacity = 0.0f;
         XuiElement_GetAbsolutePosition(scene->healthIndicator, position);
         XuiSend_XM_GET_BOUNDS(scene->healthIndicator, &width, &height);
-        if (BanjoHealthIndicator_util(scene->healthIndicator, &opacity) >= 0 && opacity > 0.0f)
+        if (XuiElementGetOpacity(scene->healthIndicator, &opacity) >= 0 && opacity > 0.0f)
         {
             const auto alpha = static_cast<uint8_t>(static_cast<int64_t>(opacity * kAlphaScale));
-            BanjoHealthIndicator_util_825570B8(static_cast<int32_t>(position[0]), static_cast<int32_t>(position[1]),
+            BanjoHealthIndicator_DrawGauge(static_cast<int32_t>(position[0]), static_cast<int32_t>(position[1]),
                                                static_cast<int32_t>(width), alpha, scene->health, scene->containerBack,
                                                scene->containerFront, scene->fluidColour, scene->fluidSurface, scene->bubble,
                                                scene->pulses, world->clock.time);
@@ -241,7 +241,7 @@ int32_t BanjoHealthIndicator_c_vf1_helper(BanjoHealthIndicator* scene, int32_t* 
 }
 
 // 0x821C5388
-void BanjoHealthIndicator_Update_helper(BanjoHealthIndicator* scene)
+void BanjoHealthIndicator_c_UpdateHealth(BanjoHealthIndicator* scene)
 {
     GameWorld* const world = g_app->activeWorld;
     Profile* const player =

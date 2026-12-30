@@ -8,7 +8,7 @@
 #include "game/entity.h"
 #include "game/water_query.h"
 
-struct Entity_18E8_08;
+struct VehicleDriverPad;
 
 // The engine's listener (vtable 0x82160B84, 64 bytes on the Xbox): in the air it turns the vehicle as its driver
 // steers, and slows its fall.
@@ -28,7 +28,7 @@ public:
     int32_t isOffGround = 0;    // 0x10, set while the vehicle is off the ground
     uint8_t unk14[4]{};
     int32_t dampsTurn = 0;     // 0x18, set for it to slow the turn
-    int32_t controlsWork = 0;  // 0x1C, Common_util_825DC4F0's
+    int32_t controlsWork = 0;  // 0x1C, Vehicle_CanUseControls's
     int32_t isLocal = 1;       // 0x20, set offline or while the vehicle is local
     int32_t cushionCount = 0;  // 0x24, the vehicle's hoverCushionCount unless it's held
     int32_t balloonCount = 0;  // 0x28, and its balloonCount
@@ -38,20 +38,20 @@ public:
     float cameraSteerX = 0.0f; // 0x38
     float cameraSteerZ = 0.0f; // 0x3C
 };
-void UsesStr_fff_fff_fff_helper(VehicleEngineListener* listener, void* body, const Matrix44* transform, RigidBodyProbe* probe,
+void VehicleEngineListener_SteerWithBalloons(VehicleEngineListener* listener, void* body, const Matrix44* transform, RigidBodyProbe* probe,
                                 float deltaTime); // 0x825E6FA8, steers it in the air
-void UsesStr_fff_fff_fff_helper_825E7308(VehicleEngineListener* listener, void* body, const Matrix44* transform,
+void VehicleEngineListener_TurnWithHoverCushions(VehicleEngineListener* listener, void* body, const Matrix44* transform,
                                          RigidBodyProbe* probe, float deltaTime); // 0x825E7308, turns it about its up
 
 // A vehicle's engine (vtable 0x820036DC, 112 bytes on the Xbox), its controllers[0].
-class VehicleEngine1060 final : public Entity_1060
+class VehicleEngine final : public VehicleController
 {
 public:
     static void* operator new(size_t size) noexcept { return Mem_Alloc(static_cast<uint32_t>(size)); }
     static void operator delete(void* block) { Mem_Free(block); }
 
-    explicit VehicleEngine1060(Entity* vehicle) { this->vehicle = vehicle; } // inlined in 0x825DC068
-    ~VehicleEngine1060() override = default;                                 // 0x825E6628
+    explicit VehicleEngine(Entity* vehicle) { this->vehicle = vehicle; } // inlined in 0x825DC068
+    ~VehicleEngine() override = default;                                 // 0x825E6628
     void vf1() override;                                                     // 0x825E6670
     void vf2(bool on) override;                                              // 0x825E6720
     void vf3() override;                                                     // 0x825E6738
@@ -73,4 +73,4 @@ public:
     VehicleEngineListener* listener = nullptr; // 0x60, its listener, which vf1 makes
 };
 // Takes the steering of its driver, null for none.
-void HeapAllocator_vf6_helper(VehicleEngine1060* engine, const Entity_18E8_08* driver); // 0x821DB9D0
+void VehicleEngine_UpdateSteering(VehicleEngine* engine, const VehicleDriverPad* driver); // 0x821DB9D0

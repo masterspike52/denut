@@ -28,10 +28,10 @@ public:
     bool vf5() override;                           // 0x826B9BC8
     float vf6() override;                          // 0x8227F418, 2
     bool vf7() override;                           // 0x826B9BD0
-    MultiplayerObject_vf8 vf8() override;          // 0x82357AB8, {0, 1}
+    NetObjOwnershipPermission vf8() override;          // 0x82357AB8, {0, 1}
     void vf9(NetMachine* oldOwner) override;       // 0x824E3AD0
     void vf10(NetPriorityOrigin* origin) override; // 0x824E3AD0
-    MultiplayerObject_vf11 vf11() override;        // 0x82357AA8, {0}
+    NetObjHandoverPriority vf11() override;        // 0x82357AA8, {0}
     bool vf12() override;                          // 0x826B9BC8
     bool vf13(NetMachine* link) override;          // 0x826B9BD0
     uint16_t vf14() override;                      // 0x826BBF00, 6
@@ -61,7 +61,7 @@ public:
 
     void vf0(int32_t flags) override;     // 0x82616558
     bool vf5() override;                  // 0x82616C80, its vehicle's net object's
-    MultiplayerObject_vf8 vf8() override; // 0x824B1228, {1, 0}
+    NetObjOwnershipPermission vf8() override; // 0x824B1228, {1, 0}
     uint16_t vf14() override;             // 0x82616550, 10
     bool vf16() override;                 // 0x826167A8, whether its vehicle is out of every garage
     bool vf17() override;                 // 0x826B9BD0
@@ -119,7 +119,7 @@ public:
 
     void vf0(int32_t flags) override;     // 0x82628500
     bool vf5() override;                  // 0x826B9BD0
-    MultiplayerObject_vf8 vf8() override; // 0x82628BB0, whether it may change owner, and why not
+    NetObjOwnershipPermission vf8() override; // 0x82628BB0, whether it may change owner, and why not
     uint16_t vf14() override;             // 0x828B0D90, 16
 
     VehicleBlockNetObject* blockNetObject = nullptr; // 0x68, over MultiplayerObject's profile
@@ -128,5 +128,5 @@ public:
 
 MultiplayerObject* VehicleBlockNetObject_New(MultiplayerSession* party); // a new one, inlined in 0x826078D8
 MultiplayerObject* WeaponBlockNetObject_New(MultiplayerSession* party);  // likewise, inlined in 0x82625130
-void VehicleBlockNetObject_vf19_helper(VehicleBlockNetObject* object);   // 0x82616D88, makes its aimNetObject
-void VehicleBlockNetObject_util_82616E88(VehicleBlockNetObject* object); // 0x82616E88, looks for its aimNetObject
+void VehicleBlockNetObject_CreateAimNetObject(VehicleBlockNetObject* object);   // 0x82616D88, makes its aimNetObject
+void VehicleBlockNetObject_FindAimNetObject(VehicleBlockNetObject* object); // 0x82616E88, looks for its aimNetObject

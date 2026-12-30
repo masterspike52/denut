@@ -28,7 +28,7 @@ struct ComponentInfoDisplay_ListCategories : XuiClassList
 {
     ComponentInfoDisplay_ListCategories();
     ~ComponentInfoDisplay_ListCategories() override;     // 0x825B1960, its deleting form 0x825B1910
-    int32_t HandleMessage(XuiMessage* message) override; // XuiClassList_vf1_wrapper
+    int32_t HandleMessage(XuiMessage* message) override; // XuiClassList_HandleMessageAndCount
     int32_t vf10(int32_t index, GameListItem* item) override; // 0x825B19B0
     int32_t vf12() override;                                       // Get32_1C
 
@@ -40,7 +40,7 @@ struct ComponentInfoDisplay_ListCategories : XuiClassList
 struct ComponentInfoDisplay_ListSettings : XuiClassList
 {
     ~ComponentInfoDisplay_ListSettings() override;       // 0x825B1CA0, its deleting form
-    int32_t HandleMessage(XuiMessage* message) override; // XuiClassList_vf1_wrapper
+    int32_t HandleMessage(XuiMessage* message) override; // XuiClassList_HandleMessageAndCount
     int32_t vf10(int32_t index, GameListItem* item) override; // 0x825B1D00
     int32_t vf12() override;                                       // Get32_1C
 
@@ -52,7 +52,7 @@ struct ComponentInfoDisplay_ListSettings : XuiClassList
 struct ComponentInfoDisplay_ListComponents : XuiClassList
 {
     ~ComponentInfoDisplay_ListComponents() override;     // 0x825B1E50, its deleting form
-    int32_t HandleMessage(XuiMessage* message) override; // XuiClassList_vf1_wrapper
+    int32_t HandleMessage(XuiMessage* message) override; // XuiClassList_HandleMessageAndCount
     int32_t vf10(int32_t index, GameListItem* item) override; // 0x825B1EC0
     int32_t vf12() override;                                       // Get32_1C
 
@@ -128,7 +128,7 @@ int32_t ComponentInfoDisplay_ListSettings_c_CreateInstance(void* object, void** 
 ComponentInfoDisplay_ListComponents* ComponentInfoDisplay_ListComponents_c_FromHandle(void* object); // 0x825B07A0
 int32_t ComponentInfoDisplay_ListComponents_c_CreateInstance(void* object, void** instance); // 0x825B0818
 // The lists' focus notify: a setting gives the model its colour, a component is shown.
-int32_t ComponentInfoDisplay_util_825B1118(ComponentInfoDisplay* scene, void* source); // 0x825B1118
+int32_t ComponentInfoDisplay_c_OnItemFocused(ComponentInfoDisplay* scene, void* source); // 0x825B1118
 // Drops the component and relists the rest; whether any are left.
 int32_t ComponentInfoDisplay_RemoveComponentAndRefresh(ComponentInfoDisplay* scene,
                                                        ComponentInfoEntry* component); // 0x825B1228

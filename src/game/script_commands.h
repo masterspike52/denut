@@ -35,7 +35,7 @@ void Script_RegisterCameraFunctions(); // 0x822BB6A8, registers the base handler
 
 int32_t ScriptCommand_Nop(void* command, void* script, bool unk, bool unk2);              // 0x822BB800
 int32_t ScriptCommand_Player(void* command, void* script, bool unk, bool unk2);           // 0x8239A0D8
-int32_t ScriptCommand_Rumble(void* command, void* script, bool sceneHasBegun, bool unk2); // 0x8239A1C8
+int32_t ScriptCommand_SetBackgroundModelValue(void* command, void* script, bool sceneHasBegun, bool unk2); // 0x8239A1C8
 int32_t ScriptCommand_Marker(void* command, void* script, bool unk, bool unk2);           // 0x8239A6D0
 int32_t ScriptCommand_Flow(void* command, void* script, bool sceneHasBegun, bool unk2);   // 0x8239A6F8
 int32_t ScriptCommand_Progress(void* command, void* script, bool unk, bool unk2);         // 0x8239A898
@@ -46,10 +46,10 @@ int32_t ScriptCommand_Ui(void* command, void* script, bool sceneHasBegun, bool u
 int32_t ScriptCommand_Actors(void* command, void* script, bool unk, bool unk2);           // 0x8239B768
 int32_t ScriptCommand_Movement(void* command, void* script, bool unk, bool unk2);         // 0x8239AA58
 int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, bool unk2);  // 0x8239C318
-int32_t Array_Push_wrapper(void* entry, void* context); // 0x8239B5D0, an object grid callback
+int32_t ScriptCommand_CollectObjectOfType(void* entry, void* context); // 0x8239B5D0, an object grid callback
 
 struct GameWorld;
-int32_t UsesStr_movieskip(GameWorld* world, const AssetId* id, float fadeInTime, float skipAfter,
+int32_t ScriptCommand_RunMovie(GameWorld* world, const AssetId* id, float fadeInTime, float skipAfter,
                           float decibels, int32_t flag, int32_t intro); // 0x8239BDD8
 int32_t ScriptCommand_FrontendE(void* command, void* script, bool unk, bool unk2); // 0x824FBEF0
 int32_t ScriptCommand_FrontendC(void* command, void* script, bool unk, bool unk2); // 0x824FB9A0
@@ -57,8 +57,8 @@ int32_t ScriptCommand_FrontendD(void* command, void* script, bool unk, bool unk2
 int32_t ScriptCommand_FrontendA(void* command, void* script, bool unk, bool unk2); // 0x824FB8C0
 int32_t ScriptCommand_FrontendB(void* command, void* script, bool unk, bool unk2); // 0x824FBB90
 int32_t ScriptCommand_FrontendF(void* command, void* script, bool unk, bool unk2); // 0x824FBF38
-ScriptCommandData* ScriptCommand_shared(ScriptCommandData* command);              // 0x822D8380
+ScriptCommandData* ScriptCommand_FindElseOrEnd(ScriptCommandData* command);              // 0x822D8380
 
 struct WorldObjectHolder;
-void ScriptCommand_util_8238B130(WorldObjectHolder* objects, const AssetId* ids); // 0x8238B130, ten ids
-ScriptCommandData* ScriptCommand_shared_822D8400(ScriptCommandData* command);     // 0x822D8400
+void WorldObjectHolder_CreateDigitModels(WorldObjectHolder* objects, const AssetId* ids); // 0x8238B130, ten ids
+ScriptCommandData* ScriptCommand_FindConditionBlockEnd(ScriptCommandData* command);     // 0x822D8400

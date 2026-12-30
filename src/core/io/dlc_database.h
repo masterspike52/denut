@@ -116,7 +116,7 @@ public:
     const AssetKey* key;
 };
 
-void Class8210F1C4_vf1_helper(DlcDatabase* database, const AssetId* id); // 0x82293298, a load's release
-void* Class8210F1D4_vf1_helper(DlcDatabase* database, const AssetId* id, void* data,
+void DlcDatabase_ReleaseLoad(DlcDatabase* database, const AssetId* id); // 0x82293298, a load's release
+void* DlcDatabase_AddAsset(DlcDatabase* database, const AssetId* id, void* data,
                                uint32_t size);                        // 0x82293868, adds an entry
-void Class8210F1D4_util(DlcDatabase* database, const AssetId* id);     // 0x82293938, removes its entries
+void DlcDatabase_RemoveAsset(DlcDatabase* database, const AssetId* id);     // 0x82293938, removes its entries

@@ -34,9 +34,9 @@ constexpr uint32_t kJobPhysicsWorldStep = 9;
 constexpr uint32_t kJobPhysicsSync = 10;
 constexpr uint32_t kJobClearPhysicsWorld = 11;
 constexpr uint32_t kJobReply = 12;
-constexpr uint32_t kJobUnknown15 = 15;
-constexpr uint32_t kJobSetFlag4C = 16;
-constexpr uint32_t kJobSetFlag50 = 17;
+constexpr uint32_t kJobRunPathQueries = 15;
+constexpr uint32_t kJobSetQueriesDone = 16;
+constexpr uint32_t kJobRequestStop = 17;
 constexpr uint32_t kJobAsyncLoad = 18;
 constexpr uint32_t kJobAsyncLoadDone = 19;
 constexpr uint32_t kJobAsyncLoad2 = 20;
@@ -44,7 +44,7 @@ constexpr uint32_t kJobPumpFileManager = 21;
 
 // The PathEngine objects, in libraries/path_engine.h: the mesh, an agent shape, a collision context, an obstacle set,
 // an agent.
-struct Entity_9B0;
+struct Navigation;
 struct GameWorld;
 class PathEngineMesh;
 class PathEngineShape;
@@ -113,7 +113,7 @@ struct PathQueryBase
     PathEngineObstacleSet** obstacleSets;  // 0x14, 5 obstacle sets
     uint32_t ignoredSets;            // 0x18, which of obstacleSets leave the context while it runs
     uint32_t enabledLinkKinds;            // 0x1C, the links the context gets vf16(ignoredNavigations, 0) for meanwhile
-    Entity_9B0** ignoredNavigations;        // 0x20, the navigations whose agents leave the context while it runs
+    Navigation** ignoredNavigations;        // 0x20, the navigations whose agents leave the context while it runs
     int32_t ignoredCount;             // 0x24, ignoredNavigations's count
     PathEngineAgent* agent;   // 0x28, the agent
 };
@@ -174,7 +174,7 @@ struct NavigationLink
 // The object a type-15 job works on; it posts a type-16 job back when done, and type 17 stops it early.
 struct WorldNavigation
 {
-    WorldNavigation* meshOwner; // 0x00, the job whose mesh (setup) and isPreprocessed LevelElement50_Run_helper uses
+    WorldNavigation* meshOwner; // 0x00, the job whose mesh (setup) and isPreprocessed WorldNavigation_AddLink uses
     InlineArray links;          // 0x04, NavigationLink entries: the off-mesh connections type 50 elements made
     GameWorld* world; // 0x18, the world, which PathMesh_Init sets
     uint32_t meshAsset; // 0x1C, the mesh asset, loaded as text; script command 1 sets it to preprocessedMeshAsset
@@ -214,15 +214,15 @@ uint32_t JobWorkerThread(void* param); // 0x823ADD80
 bool Job_Execute(JobMessage* message); // 0x821C85C0, false for types it doesn't handle
 void Jobs_RunPending();                // 0x823811C8
 void Jobs_WaitForAcks();               // 0x821CF2F8
-void Job_Unknown15(WorldNavigation* job, PathStepQuery* items, uint32_t itemCount, PathFindQuery* items2,
+void WorldNavigation_RunQueries(WorldNavigation* job, PathStepQuery* items, uint32_t itemCount, PathFindQuery* items2,
                    uint32_t itemCount2); // 0x823963C8
-void Job_Unknown15_helper(PathQueryBase* item);          // 0x8236DB68
-void Job_Unknown15_helper_8236DCE8(PathFindQuery* item); // 0x8236DCE8
-void Job_Unknown15_helper_8236DE50(PathFindQuery* item); // 0x8236DE50
+void PathQuery_Run(PathQueryBase* item);          // 0x8236DB68
+void PathFindQuery_FindPathToTarget(PathFindQuery* item); // 0x8236DCE8
+void PathFindQuery_FindFleePath(PathFindQuery* item); // 0x8236DE50
 struct Array;
-Array* Job_util(PathEngineContext* context, PathEngineObstacleSet** sets, uint32_t mask, Entity_9B0* const* objects,
+Array* PathEngineContext_TakeOutIgnored(PathEngineContext* context, PathEngineObstacleSet** sets, uint32_t mask, Navigation* const* objects,
                 int32_t count);                                  // 0x8236E0B0
-void Job_util_8236E2C8(PathEngineContext* context, Array** removed); // 0x8236E2C8
+void PathEngineContext_PutBackIgnored(PathEngineContext* context, Array** removed); // 0x8236E2C8
 
 // Inlined wherever a job is posted: a zeroed message from the current thread to a queue.
 JobMessage* Job_Post(uint32_t type, uint32_t queueIndex, uintptr_t object = 0);

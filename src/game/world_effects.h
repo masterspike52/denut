@@ -101,20 +101,20 @@ public:
 
 // Fills a strand's targets along a curve: the bolt's from start to end, bowed out for the first two of several;
 // with a beam, the beam's from its start to its end. The game returns the effect.
-void GravityGunBeam_util(GravityGunBeam* effect, int32_t bolt, GravityGunBeam::Beam* beam); // 0x82308640
+void GravityGunBeam_SetStrandTargets(GravityGunBeam* effect, int32_t bolt, GravityGunBeam::Beam* beam); // 0x82308640
 // Finds the ends, or with fixedEnds points leaveDirection from the start to the end; then center and radius.
 void GravityGunBeam_UpdateLocators(GravityGunBeam* effect, bool fixedEnds); // 0x823083A8
-void vehicleBlockTowbar_util(GravityGunBeam* effect); // 0x82308D78, lays the bolts' points on their targets
+void GravityGunBeam_SnapBoltsToTargets(GravityGunBeam* effect); // 0x82308D78, lays the bolts' points on their targets
 // Steps a strand's points towards their targets and its side strands' wobbles, writing what's drawn.
-void GravityGunBeam_shared(GravityGunBeam* effect, GravityGunBeam::Strand* strand, GravityGunBeam::Drawn* drawn,
+void GravityGunBeam_StepStrand(GravityGunBeam* effect, GravityGunBeam::Strand* strand, GravityGunBeam::Drawn* drawn,
                           float frameTime, float wobble); // 0x82308E10
-void GravityGunBeam_vf1_helper(GravityGunBeam* effect, GravityGunBeam::Beam* beam, GravityGunBeam::Drawn* drawn,
+void GravityGunBeam_StepBeam(GravityGunBeam* effect, GravityGunBeam::Beam* beam, GravityGunBeam::Drawn* drawn,
                               const GravityGunBeam::Drawn* other, float frameTime); // 0x82307C78
 // Writes one half of a strand's ribbon, 64 vertices; colour picks the kind's colours.
-void GravityGunBeam_vf4_helper(GravityGunBeam* effect, void** vertices, const Vec4* points, bool side, int32_t slot,
+void GravityGunBeam_PutRibbonHalf(GravityGunBeam* effect, void** vertices, const Vec4* points, bool side, int32_t slot,
                               int32_t colour, uint8_t alpha, float width, const Vec4& eye); // 0x82308878
 // Draws the two side strands as ribbons of 22 vertices each.
-void GravityGunBeam_vf4_helper_82308B38(GravityGunBeam* effect, D3DDevice* device, const Vec4* points, int32_t slot,
+void GravityGunBeam_DrawSideStrands(GravityGunBeam* effect, D3DDevice* device, const Vec4* points, int32_t slot,
                                        int32_t colour, uint8_t alpha, float width,
                                        const Vec4& eye); // 0x82308B38
 
@@ -256,7 +256,7 @@ public:
     Values slotValues[2];        // 0x70, per viewport slot
 };
 
-// LevelElement40_Run_helper's tube (vtable 0x820017DC), 0x210 bytes on the Xbox: an eight-sided textured ring swept
+// LevelTubes_Add's tube (vtable 0x820017DC), 0x210 bytes on the Xbox: an eight-sided textured ring swept
 // from ropeStart to ropeEnd through four joints, whose heights swing while swayLevel pulses.
 class TightropeEffect final : public LinkedWorldObject
 {
@@ -536,10 +536,10 @@ public:
     float waitMax;                // 0x8C, the most wait
     int32_t isDrawn[2];           // 0x90, per viewport slot, set to draw them
 };
-void ButterfliesEffect_vf1_helper(ButterfliesEffect::Particle* particle, float frameTime); // 0x822049A0
-void ButterfliesEffect_vf1_helper_8249A428(ButterfliesEffect* effect, const Vec4& start); // 0x8249A428
-void ButterfliesEffect_vf1_helper_8249A648(Vec4* point);                                  // 0x8249A648
-bool ButterfliesEffect_vf5_helper(const WorldBounds* box, Vec4* point); // 0x8225A048
+void ButterfliesEffect_StepButterfly(ButterfliesEffect::Particle* particle, float frameTime); // 0x822049A0
+void ButterfliesEffect_PlaceButterflies(ButterfliesEffect* effect, const Vec4& start); // 0x8249A428
+void ButterfliesEffect_PickPointAhead(Vec4* point);                                  // 0x8249A648
+bool WorldBounds_DropPointToGround(const WorldBounds* box, Vec4* point); // 0x8225A048
 
 // Effect type 16's world object (vtable 0x82113DA4), 0x3EA0 bytes on the Xbox: four "windsucktexture" funnels of 110
 // streaks each from center along axis, widening from one radius to another and turning in or out.
@@ -685,13 +685,13 @@ public:
 // The two passes vf4 draws per shown viewport slot: the walls, then the rim per screen tile and the top.
 struct DrawContext;
 struct D3DDevice;
-void RegionWalls_vf4_helper(const RegionWalls* effect, DrawContext* context, int32_t slot); // 0x8230B6F0
-void RegionWalls_vf4_helper_8230BA60(const RegionWalls* effect, D3DDevice* device,
+void RegionWalls_DrawWallsAndRim(const RegionWalls* effect, DrawContext* context, int32_t slot); // 0x8230B6F0
+void RegionWalls_DrawWalls(const RegionWalls* effect, D3DDevice* device,
                                        int32_t slot); // 0x8230BA60, the walls
-void RegionWalls_vf4_helper_8230BE50(const RegionWalls* effect, D3DDevice* device, int32_t slot, float bottom,
+void RegionWalls_DrawRimBand(const RegionWalls* effect, D3DDevice* device, int32_t slot, float bottom,
                                        float top); // 0x8230BE50, a band of the rim
 
-// A model Common_util_824A0910 draws, 96 bytes on the Xbox.
+// A model ModelDrawEntries_Draw draws, 96 bytes on the Xbox.
 struct ModelDrawEntry
 {
     Matrix44 transform;      // 0x00, where it's drawn
@@ -705,13 +705,13 @@ struct ModelDrawEntry
 struct D3DVertexBuffer;
 // Draws each entry's model at its matrix; with a buffer, an entry with a bone only draws through that bone's matrix.
 // Flags: 1 draws modes 1 and 128, 2 modes 16 and 8, else 4 and 8; 8 starts the levels at 6.
-void Common_util_824A0910(ModelDrawEntry* entries, int32_t count, const RenderFrameMessage* message,
+void ModelDrawEntries_Draw(ModelDrawEntry* entries, int32_t count, const RenderFrameMessage* message,
                           const Matrix44& view, uint32_t flags, D3DVertexBuffer* buffer, uint32_t size,
                           int32_t unk); // 0x824A0910
-void Common_shared_824A14C8(ModelInstance* model, const RenderFrameMessage* message, const Matrix44& view,
+void ModelInstance_DrawInTwoModes(ModelInstance* model, const RenderFrameMessage* message, const Matrix44& view,
                             const Matrix44& world, uint32_t flags, float value, int32_t unk, int32_t index,
                             int32_t indexValue); // 0x824A14C8
-void Common_util_helper_824A16F0(const ModelDrawEntry* entry, const RenderFrameMessage* message,
+void ModelDrawEntry_DrawSingleBone(const ModelDrawEntry* entry, const RenderFrameMessage* message,
                                  D3DVertexBuffer* buffer, uint32_t size, const Matrix44& view, uint32_t flags,
                                  int32_t unk); // 0x824A16F0
 
@@ -773,17 +773,17 @@ public:
 // Gives each square its time to go from the entity's size, rows further up later by spread.
 void EntityGenerateEffect_InitParticleDelays(EntityGenerateEffect* effect, Entity* entity, float spread); // 0x82307138
 // The entity's middle and radius: its sphereCentre through its first bone's scale, or its own when it has none.
-void EntityGenerateEffect_util(Entity* entity, Vec4* middle, float* radius);           // 0x82219D80
+void Entity_GetDrawSphere(Entity* entity, Vec4* middle, float* radius);           // 0x82219D80
 // Likewise, but centred on its first bone's origin.
-void EntityGenerateEffect_util_8229E238(Entity* entity, Vec4* middle, float* radius);  // 0x8229E238
-// EntityGenerateEffect_util's for an entity with bit 0x200000 of drawFlags: sphereCentre turned by its first bone;
+void Entity_GetBoneCentredSphere(Entity* entity, Vec4* middle, float* radius);  // 0x8229E238
+// Entity_GetDrawSphere's for an entity with bit 0x200000 of drawFlags: sphereCentre turned by its first bone;
 // no radiusScale.
-void EntityGenerateEffect_util_helper(Entity* entity, Vec4* middle, float* radius);    // 0x8229E380
+void Entity_GetBoneTurnedSphere(Entity* entity, Vec4* middle, float* radius);    // 0x8229E380
 // Fills up to max entries with the vehicle's block models, through the transform when given.
-int32_t Common_util_824A0A38(ModelDrawEntry* entries, Entity* vehicle, int32_t max, float value,
+int32_t ModelDrawEntries_FillFromVehicle(ModelDrawEntry* entries, Entity* vehicle, int32_t max, float value,
                              const Matrix44* transform); // 0x824A0A38
 // The world frame that bounds the sphere on screen: its middle, then its half width and half height.
-void SelectEffect_util_824A1230(float radius, float minRadius, DrawContext* context, Vec4* frame,
+void DrawContext_GetSphereFrame(float radius, float minRadius, DrawContext* context, Vec4* frame,
                                  const Vec4& middle); // 0x824A1230
 // Effect type 3's world object (vtable 0x82113A04), 0x27150 bytes on the Xbox: the entity, drawn into a texture,
 // breaks into a 40 by 40 grid of squares that spin away upwards, or that swirl off towards a target.
@@ -806,7 +806,7 @@ public:
     {
         Vec4 position;      // 0x00, where it is
         float circleRadius; // 0x10, how far it circles from the middle
-        float pitch;        // 0x14, an angle cameraModeGame_util_8221EEB8 takes
+        float pitch;        // 0x14, an angle Vector3_MoveAlongAngles takes
         float yaw;          // 0x18, and its other
         int32_t isAlive;    // 0x1C, set while it's alive
     };
@@ -853,7 +853,7 @@ public:
 void EntityBreakUpEffect_InitParticles(EntityBreakUpEffect* effect); // 0x82303548
 
 // Draws the entries into the texture through the frame's off axis projection, then resolves it.
-int32_t SelectEffect_util(ModelDrawEntry* entries, int32_t count, const Vec4* frame,
+int32_t ModelDrawEntries_DrawToTexture(ModelDrawEntry* entries, int32_t count, const Vec4* frame,
                            const RenderFrameMessage* message, D3DTexture* texture, uint32_t flags,
                            int32_t keepTargets, D3DVertexBuffer* buffer, uint32_t size); // 0x824A0228
 
@@ -937,14 +937,14 @@ public:
     Values slotValues[2];       // 0x160, per viewport slot
 };
 // Draws the digit model at x, y scaled: in black nudged across, down and in by a fiftieth of the scale, then lit.
-void HologramEffect_vf4_helper(ModelInstance* model, const RenderFrameMessage* message, float x, float y,
+void HologramEffect_DrawModelWithShadow(ModelInstance* model, const RenderFrameMessage* message, float x, float y,
                               float scale); // 0x8230AC58
 // Fills the entry from the entity's model and transform with the value; false when the entity has no model.
-bool Common_util_82244D38(ModelDrawEntry* entry, Entity* entity, float value); // 0x82244D38
+bool ModelDrawEntry_FillFromEntity(ModelDrawEntry* entry, Entity* entity, float value); // 0x82244D38
 
 // Sets parameter 5 on each of the model's effects with the name, clearing their isActive; nothing without an effect
 // manager.
-void Common_util_823A8E90(GameWorld* world, ModelInstance* model, const char* name); // 0x823A8E90
+void ModelEffects_StopByName(GameWorld* world, ModelInstance* model, const char* name); // 0x823A8E90
 
 struct Effect;
 
@@ -1001,22 +1001,22 @@ public:
 void FxEffectFrozen_SpawnParticles(FxEffectFrozen* effect); // 0x8249BB80
 // Places the crystals: on a vehicle, one on up to 25 blocks whose freeze properties answer 0, delayed by distance
 // from at; on an entity, five up its height. Then finds the shatter effects.
-void UsesStr_fxEffectFrozenShatter(FxEffectFrozen* effect, const Vec4& at, float duration); // 0x8249B410
+void FxEffectFrozen_PlaceCrystals(FxEffectFrozen* effect, const Vec4& at, float duration); // 0x8249B410
 
 // The region textures: an effect type 10 shaped like the level shape, kind 0 a cylinder, 1 a box, 2 a polygon.
 struct LevelShape;
-void UsesStr_regiontexture_helper_8230C1D8(RegionWalls* effect, const Vec4& centre, const Vec4& halfSize,
+void RegionWalls_SetBox(RegionWalls* effect, const Vec4& centre, const Vec4& halfSize,
                                            float yaw); // 0x8230C1D8, sits a box on the centre's floor
-RegionWalls* UsesStr_regiontexture_helper(GameWorld* world, const LevelShape* region, const AssetId* asset,
+RegionWalls* RegionWalls_CreateCylinder(GameWorld* world, const LevelShape* region, const AssetId* asset,
                                             const Vec4& wallColour, const Vec4& rimColour); // 0x823AC840
-RegionWalls* UsesStr_regiontexture_helper_823AC938(GameWorld* world, const LevelShape* region,
+RegionWalls* RegionWalls_CreateBox(GameWorld* world, const LevelShape* region,
                                                      const AssetId* asset, const Vec4& wallColour,
                                                      const Vec4& rimColour); // 0x823AC938
-RegionWalls* UsesStr_regiontexture_helper_823ACA20(GameWorld* world, const LevelShape* region,
+RegionWalls* RegionWalls_CreatePolygon(GameWorld* world, const LevelShape* region,
                                                      const AssetId* asset, const Vec4& wallColour,
                                                      const Vec4& rimColour); // 0x823ACA20
 // Null without the "regiontexture" named asset.
-RegionWalls* UsesStr_regiontexture_82543450(GameWorld* world, LevelShape* region); // 0x82543450
+RegionWalls* RegionWalls_CreateForShape(GameWorld* world, LevelShape* region); // 0x82543450
 
 // The particle draw state: the textures last bound to samplers 2 and 0, and whether the shaders are set.
 extern const TextureAsset* g_boundPerturbSecondTexture;
@@ -1041,24 +1041,24 @@ static_assert(sizeof(ParticleVertex) == 0x1C);
 extern ParticleVertex g_unitQuadVertices[4]; // a unit quad round the origin, coloured before each draw
 
 uint32_t Color_PackFloat4ToU32(const float* color); // 0x8232BBD8, each value's whole part as a byte, first at the top
-void Common_util_822DFE68(D3DDevice* device, const Matrix44* world, uint32_t slot); // 0x822DFE68
+void ViewportView_SetTransformConstants(D3DDevice* device, const Matrix44* world, uint32_t slot); // 0x822DFE68
 void CalloutSpriteEffect_DrawQuadUP(D3DDevice* device, const ParticleVertex* vertices);  // 0x8230E070
-bool ParticleEmitterObject_vf4_helper_8230D380(D3DDevice* device, uint32_t vertexCount, uint32_t tile,
+bool ParticleEmitter_BeginTileQuads(D3DDevice* device, uint32_t vertexCount, uint32_t tile,
                                        ParticleVertex** cursor); // 0x8230D380
-void CalloutSpriteEffect_util_8230D530(ParticleVertex** cursor, uint32_t color, uint32_t color2, float size, float aspect,
+void ParticleVertex_PutStreakQuad(ParticleVertex** cursor, uint32_t color, uint32_t color2, float size, float aspect,
                                  const Vec4& position, const Vec4& velocity, const Vec4& eye); // 0x8230D530
-void CalloutSpriteEffect_util_8230D770(ParticleVertex** cursor, uint32_t color, uint32_t color2, float size, float aspect,
+void ParticleVertex_PutFacingQuad(ParticleVertex** cursor, uint32_t color, uint32_t color2, float size, float aspect,
                                  const Vec4& position, const Vec4& eye); // 0x8230D770
-void ParticleEmitterObject_vf4_helper_8230DA20(D3DDevice* device, const Vec4& position, const float* angles, uint32_t color,
+void ParticleEmitter_DrawTurnedQuad(D3DDevice* device, const Vec4& position, const float* angles, uint32_t color,
                                        uint32_t color2, uint32_t slot, float size); // 0x8230DA20
-void ParticleEmitterObject_vf4_helper(ParticleEmitter* emitter, D3DDevice* device, uint32_t slot); // 0x82328768
+void ParticleEmitter_DrawPerturb(ParticleEmitter* emitter, D3DDevice* device, uint32_t slot); // 0x82328768
 
 // "perturb" or, on a screen, "perturbscreenspace", with tex on sampler 0 and tex2 on 2; rebinds only what changed.
 void CalloutSpriteEffect_SetTexturesAndShaders(D3DDevice* device, const TextureAsset* texture, const TextureAsset* texture2,
                                          bool screen); // 0x8230E270
-void CalloutSpriteEffect_vf4_helper(D3DDevice* device, uint32_t color, uint32_t color2, float size, float aspect,
+void CalloutSpriteEffect_DrawStreakQuad(D3DDevice* device, uint32_t color, uint32_t color2, float size, float aspect,
                               const Vec4& position, const Vec4& velocity, const Vec4& eye); // 0x8230D728
-void CalloutSpriteEffect_vf4_helper_8230D9D8(D3DDevice* device, uint32_t color, uint32_t color2, float size, float aspect,
+void CalloutSpriteEffect_DrawFacingQuad(D3DDevice* device, uint32_t color, uint32_t color2, float size, float aspect,
                                        const Vec4& position, const Vec4& eye); // 0x8230D9D8
 extern ParticleVertex g_groundQuadVertices[4]; // a unit quad flat on the ground, coloured before each draw
 
@@ -1168,19 +1168,19 @@ struct QuadList
 };
 
 // Writes a quad of four corners into the list's next slot, wrapping; does nothing while isSuspended is set.
-int32_t FnTable821007C8_util_822FFE58(GameWorld* world, QuadList* list, const Vec4* corners,
+int32_t DecalBatch_AddCornerQuad(GameWorld* world, QuadList* list, const Vec4* corners,
                                       const Vec4* values, const float* uvs, float duration); // 0x822FFE58
 // Likewise, with the list's half sizes and value, and index the slot it's in; values is one per corner.
-int32_t vehicleBlockWheel_InitClass_callback_helper_82300900(GameWorld* world, QuadList* list,
+int32_t DecalBatch_AddSizedCornerQuad(GameWorld* world, QuadList* list,
                                                              const Vec4* corners, const float* uvs,
                                                              const float* values, float a, float b, float value,
                                                              uint32_t* index); // 0x82300900
 // A quad about the point facing normal: half size a along direction x normal and b along normal x that.
-int32_t Class82003088_vf4_helper_82300560(GameWorld* world, QuadList* list, const Vec4* normal,
+int32_t DecalBatch_AddFacingQuadWithUvs(GameWorld* world, QuadList* list, const Vec4* normal,
                                           const Vec4* direction, const Vec4* point, const float* uvs, float a,
                                           float b, float value, float duration); // 0x82300560
 // The same without a texture part to pick; only the list's quadLength and quadWidth change with write clear.
-int32_t avatar_util_82300200(GameWorld* world, QuadList* list, bool write, const Vec4* normal,
+int32_t DecalBatch_AddFacingQuad(GameWorld* world, QuadList* list, bool write, const Vec4* normal,
                              const Vec4* direction, const Vec4* point, float a, float b, float duration); // 0x82300200
 QuadList* DecalBatch_Create(int32_t kind, uint32_t slots, const AssetId* vertexShader, const AssetId* pixelShader,
                             const AssetId* texture, const AssetId* texture2, const AssetId* texture3); // 0x82300CD8

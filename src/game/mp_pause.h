@@ -30,4 +30,4 @@ struct MultiPlayerPause : UIScene
 
 int32_t MultiPlayerPause_CreateInstance(void* object, void** instance); // 0x82584FF8
 void MultiPlayerPause_LocalizeTexts(MultiPlayerPause* scene);           // 0x825854F0
-void MultiPlayerPause_vf12_helper(MultiPlayerPause* scene);             // 0x82585658
+void MultiPlayerPause_OpenComponentSelection(MultiPlayerPause* scene);             // 0x82585658

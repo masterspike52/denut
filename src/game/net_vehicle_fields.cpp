@@ -52,28 +52,28 @@ void VehicleNetFieldDescs::vf1()
     constexpr uint8_t kMostResource = 25;
     constexpr uint32_t kMostInvulnerableSignal = 8;
     AvatarNetFieldDescs::vf1();
-    Group8267B128(&pad, this, "Pad");
+    NetDef_AddToBlock(&pad, this, "Pad");
     NetDef_SetRange(&damageLevel, kMostDamage, 0, kMostDamage);
-    Group8267B128(&damageLevel, this, "Damage level");
+    NetDef_AddToBlock(&damageLevel, this, "Damage level");
     for (int i = 0; i < 3; ++i)
     {
         NetDef_SetRange(&resources[i], kMostResource, 0, kMostResource);
-        Group8267B128(&resources[i], this, std::string("Resource {") + kResourceNames[i] + "}");
+        NetDef_AddToBlock(&resources[i], this, std::string("Resource {") + kResourceNames[i] + "}");
     }
     pad.bypassesDirtyList = 1;
     pad.blockDescs->clearsPeerStates = 1;
-    Group8267B198(&pad, &position);
+    NetDef_ChainTo(&pad, &position);
     SetValueByte(&damagedEffect.defaultValue, 0);
-    Group8267B128(&damagedEffect, this, "Damaged Effect");
-    Group8267B128(&blockList, this, "Block List");
+    NetDef_AddToBlock(&damagedEffect, this, "Damaged Effect");
+    NetDef_AddToBlock(&blockList, this, "Block List");
     SetValueByte(&isRewinding.defaultValue, 0);
-    Group8267B128(&isRewinding, this, "Rewinding");
+    NetDef_AddToBlock(&isRewinding, this, "Rewinding");
     SetValueByte(&isBlueprintLocked.defaultValue, 0);
-    Group8267B128(&isBlueprintLocked, this, "Blueprint Is locked");
+    NetDef_AddToBlock(&isBlueprintLocked, this, "Blueprint Is locked");
     SetValueByte(&removesRustballs.defaultValue, 0);
-    Group8267B128(&removesRustballs, this, "Remove rustballs");
+    NetDef_AddToBlock(&removesRustballs, this, "Remove rustballs");
     NetDef_SetRange(&invulnerableSignal, 0, 0, kMostInvulnerableSignal);
-    Group8267B128(&invulnerableSignal, this, "Invulnerable signal");
+    NetDef_AddToBlock(&invulnerableSignal, this, "Invulnerable signal");
 }
 
 // 0x8235EC18, the deleting destructor
@@ -111,17 +111,17 @@ VehicleInvulnerableSignalField::~VehicleInvulnerableSignalField() = default;
 // 0x824BFA60
 void VehicleInvulnerableSignalField::vf3()
 {
-    FnTable82143054_3_helper(this);
+    VehicleInvulnerableSignalField_ShowEffect(this);
 }
 
 // 0x824BFA60
 void VehicleInvulnerableSignalField::vf11()
 {
-    FnTable82143054_3_helper(this);
+    VehicleInvulnerableSignalField_ShowEffect(this);
 }
 
 // 0x824C0000
-void FnTable82143054_3_helper(VehicleInvulnerableSignalField* field)
+void VehicleInvulnerableSignalField_ShowEffect(VehicleInvulnerableSignalField* field)
 {
     const uint32_t delta = NetCounter_Delta(field, &field->lastCount);
     MultiplayerObject* const net = Watcher(field->watcher);
@@ -145,23 +145,23 @@ void VehicleNetFields::vf2()
     for (int i = 0; i < 3; ++i)
     {
         InstallField(this, &resources[i], &descs->resources[i]);
-        Common_util_8227F428(&resources[i].current, &descs->resources[i].defaultValue);
+        NetFieldValue_Assign(&resources[i].current, &descs->resources[i].defaultValue);
     }
     InstallField(this, &pad, &descs->pad);
     InstallField(this, &damageLevel, &descs->damageLevel);
-    Common_util_8227F428(&damageLevel.current, &descs->damageLevel.defaultValue);
+    NetFieldValue_Assign(&damageLevel.current, &descs->damageLevel.defaultValue);
     InstallField(this, &damagedEffect, &descs->damagedEffect);
-    Common_util_8227F428(&damagedEffect.current, &descs->damagedEffect.defaultValue);
+    NetFieldValue_Assign(&damagedEffect.current, &descs->damagedEffect.defaultValue);
     InstallField(this, &blockList, &descs->blockList);
-    Common_util_8227F428(&blockList.current, &descs->blockList.defaultValue);
+    NetFieldValue_Assign(&blockList.current, &descs->blockList.defaultValue);
     InstallField(this, &isRewinding, &descs->isRewinding);
-    Common_util_8227F428(&isRewinding.current, &descs->isRewinding.defaultValue);
+    NetFieldValue_Assign(&isRewinding.current, &descs->isRewinding.defaultValue);
     InstallField(this, &isBlueprintLocked, &descs->isBlueprintLocked);
-    Common_util_8227F428(&isBlueprintLocked.current, &descs->isBlueprintLocked.defaultValue);
+    NetFieldValue_Assign(&isBlueprintLocked.current, &descs->isBlueprintLocked.defaultValue);
     InstallField(this, &removesRustballs, &descs->removesRustballs);
-    Common_util_8227F428(&removesRustballs.current, &descs->removesRustballs.defaultValue);
+    NetFieldValue_Assign(&removesRustballs.current, &descs->removesRustballs.defaultValue);
     InstallField(this, &invulnerableSignal, &descs->invulnerableSignal);
-    Common_util_8227F428(&invulnerableSignal.current, &descs->invulnerableSignal.defaultValue);
+    NetFieldValue_Assign(&invulnerableSignal.current, &descs->invulnerableSignal.defaultValue);
 }
 
 // 0x824BA720, the deleting destructor
@@ -173,11 +173,11 @@ void VehicleBlockNetFieldDescs::vf1()
 {
     ObjNetFieldDescs::vf1();
     NetDef_SetRange(&activation, 0, 0, 15);
-    Group8267B128(&activation, this, "Activation");
+    NetDef_AddToBlock(&activation, this, "Activation");
     NetDef_SetRange(&blockState, 0, 0, 6);
-    Group8267B128(&blockState, this, "Block State");
+    NetDef_AddToBlock(&blockState, this, "Block State");
     NetDef_SetNoKey(&controls);
-    Group8267B128(&controls, this, "Controls");
+    NetDef_AddToBlock(&controls, this, "Controls");
 }
 
 // 0x8235EBC0, the deleting destructor
@@ -186,17 +186,17 @@ BlockActivationField::~BlockActivationField() = default;
 // 0x824BFA68
 void BlockActivationField::vf3()
 {
-    FnTable82143164_3_helper(this);
+    BlockActivationField_PassOnActivations(this);
 }
 
 // 0x824BFA68
 void BlockActivationField::vf11()
 {
-    FnTable82143164_3_helper(this);
+    BlockActivationField_PassOnActivations(this);
 }
 
 // 0x824C00F0
-void FnTable82143164_3_helper(BlockActivationField* field)
+void BlockActivationField_PassOnActivations(BlockActivationField* field)
 {
     const uint32_t delta = NetCounter_Delta(field, &field->lastCount);
     MultiplayerObject* const net = Watcher(field->watcher);
@@ -218,9 +218,9 @@ void VehicleBlockNetFields::vf2()
     ObjNetFields::vf2();
     auto* const descs = static_cast<VehicleBlockNetFieldDescs*>(this->descs);
     InstallField(this, &activation, &descs->activation);
-    Common_util_8227F428(&activation.current, &descs->activation.defaultValue);
+    NetFieldValue_Assign(&activation.current, &descs->activation.defaultValue);
     InstallField(this, &blockState, &descs->blockState);
-    Common_util_8227F428(&blockState.current, &descs->blockState.defaultValue);
+    NetFieldValue_Assign(&blockState.current, &descs->blockState.defaultValue);
     InstallField(this, &controls, &descs->controls);
 }
 
@@ -250,8 +250,8 @@ WeaponControlsNetFieldDescs::~WeaponControlsNetFieldDescs() = default;
 void WeaponControlsNetFieldDescs::vf1()
 {
     NetDef_SetRange(&fireSignal, 0, 0, 31);
-    Group8267B128(&fireSignal, this, "Fire sig");
-    Group8267B128(&turretOrientation, this, "Turret orientation");
+    NetDef_AddToBlock(&fireSignal, this, "Fire sig");
+    NetDef_AddToBlock(&turretOrientation, this, "Turret orientation");
 }
 
 // 0x8235EBC0, the deleting destructor
@@ -260,27 +260,27 @@ WeaponFireSignalField::~WeaponFireSignalField() = default;
 // 0x824BFA70
 void WeaponFireSignalField::vf3()
 {
-    FnTable821431C8_3_helper(this);
+    WeaponFireSignalField_PassOnShots(this);
 }
 
 // 0x824BFA70
 void WeaponFireSignalField::vf11()
 {
-    FnTable821431C8_3_helper(this);
+    WeaponFireSignalField_PassOnShots(this);
 }
 
 // 0x824C01D0
-void FnTable821431C8_3_helper(WeaponFireSignalField* field)
+void WeaponFireSignalField_PassOnShots(WeaponFireSignalField* field)
 {
     const uint32_t delta = NetCounter_Delta(field, &field->lastCount);
     auto* const controls = static_cast<VehicleBlockWeaponNetObjControls*>(Watcher(field->watcher));
     if (controls && controls->blockNetObject)
-        FnTable821431C8_3_helper_82628BF8(controls, delta);
+        VehicleBlockWeaponNetObjControls_FireShots(controls, delta);
     NoteCount(field);
 }
 
 // 0x82628BF8
-void FnTable821431C8_3_helper_82628BF8(VehicleBlockWeaponNetObjControls* controls, uint32_t count)
+void VehicleBlockWeaponNetObjControls_FireShots(VehicleBlockWeaponNetObjControls* controls, uint32_t count)
 {
     auto* const block = static_cast<VehicleBlock*>(controls->blockNetObject->linkedObject);
     if (!block || NetObj_IsLocal(controls))
@@ -311,6 +311,6 @@ void WeaponControlsNetFields::vf2()
 {
     auto* const descs = static_cast<WeaponControlsNetFieldDescs*>(this->descs);
     InstallField(this, &fireSignal, &descs->fireSignal);
-    Common_util_8227F428(&fireSignal.current, &descs->fireSignal.defaultValue);
+    NetFieldValue_Assign(&fireSignal.current, &descs->fireSignal.defaultValue);
     InstallField(this, &turretOrientation, &descs->turretOrientation);
 }

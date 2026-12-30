@@ -276,7 +276,7 @@ void DeleteItems(XuiClassList* list)
 {
     const int32_t count = static_cast<int32_t>(Array_Count(list->listItems));
     if (count > 0)
-        Common_util_823B1758(list->object, 0, count);
+        XuiList_DeleteItems(list->object, 0, count);
 }
 
 // Empties the list, gives it count items, and shows and focuses its control.
@@ -286,7 +286,7 @@ List* Refill(void* control, void*& listClass, void*& baseClass, const char16_t* 
     auto* const list = static_cast<List*>(ListFromHandle(control, listClass, baseClass, name));
     DeleteItems(list);
     list->itemCount = count;
-    Common_util_823B2130(list, list->itemCount);
+    XuiClassList_InsertItemsAtTop(list, list->itemCount);
     return list;
 }
 
@@ -311,13 +311,13 @@ void PopMusic(const StartMenu* menu)
         return;
     WorldMusic* const block = g_uiWorld->music;
     if (block && menu->menuMusic != -1 && block->musicDepth)
-        Common_util_823A0040(block, block->musicStack, &block->musicDepth);
+        WorldMusic_PopTrack(block, block->musicStack, &block->musicDepth);
 }
 
 // Brings the menu back once a photos page box or album is gone.
 void RestoreAfterPhotos(StartMenu* menu)
 {
-    ComponentSelection_util_82555430(menu->buttonBarScene, 1);
+    ButtonBar_SetShown(menu->buttonBarScene, 1);
     menu->isPhotosBoxOpen = 0;
     SetButtons(menu, 1);
     XuiElementSetShow(menu->object, 1);
@@ -340,7 +340,7 @@ void CloseSettingsScene(UIScene* scene)
     const uint32_t child = scene->childSceneId;
     if (child != kNoScene && (child & 0xFFFF0000) < kSceneIdLimit)
     {
-        Common_util_823B37A0(UIScene_FromObject(App_FindScene(scene->app, child)), 1);
+        UIScene_Destroy(UIScene_FromObject(App_FindScene(scene->app, child)), 1);
         scene->childSceneId = kNoScene;
     }
     App_CloseScene(scene->app, &scene->sceneId, 1);
@@ -442,8 +442,8 @@ void StartMenu_SetState(StartMenu* menu, int32_t state)
     case kStateRoot:
         if (menu->buttonBarScene != kNoScene)
         {
-            Class8214D060_util_82555570(menu->buttonBarScene, "");
-            Class8214D060_util_825555E0(menu->buttonBarScene, "");
+            ButtonBar_SetXLabel(menu->buttonBarScene, "");
+            ButtonBar_SetYLabel(menu->buttonBarScene, "");
         }
         break;
     default:
@@ -454,17 +454,17 @@ void StartMenu_SetState(StartMenu* menu, int32_t state)
     {
     case kStateSinglePlayer:
     case kStateControls:
-        Class8214D060_util_82555500(menu->buttonBarScene, "back");
+        ButtonBar_SetBLabel(menu->buttonBarScene, "back");
         break;
     case kStateMultiPlayer:
-        Class8214D060_util_82555500(menu->buttonBarScene, "back");
+        ButtonBar_SetBLabel(menu->buttonBarScene, "back");
         g_isOnlineAwaitingSignIn = 0;
         break;
     case kStateGameInformation:
         menu->gameInformation = nullptr;
         break;
     case kStatePhotos:
-        Class8214D060_util_82555500(menu->buttonBarScene, "back");
+        ButtonBar_SetBLabel(menu->buttonBarScene, "back");
         menu->isIntroMovieListOpen = 0;
         break;
     case kStateDisplay:
@@ -481,12 +481,12 @@ void StartMenu_SetState(StartMenu* menu, int32_t state)
     {
         Profile* const owner = Owner(menu);
         if (menu->buttonBarScene == kNoScene)
-            menu->buttonBarScene = Common_util_825553C8(owner, kButtonBarButtons, 0);
-        Class8214D060_util_82555490(menu->buttonBarScene, "select");
-        Class8214D060_util_82555500(menu->buttonBarScene, "back");
+            menu->buttonBarScene = ButtonBar_Open(owner, kButtonBarButtons, 0);
+        ButtonBar_SetALabel(menu->buttonBarScene, "select");
+        ButtonBar_SetBLabel(menu->buttonBarScene, "back");
         const bool storage = owner && !owner->isSignedOut;
-        Class8214D060_util_82555570(menu->buttonBarScene, storage ? "getthedlc" : "");
-        Class8214D060_util_825555E0(menu->buttonBarScene, storage ? "ChooseStorageDevice" : "");
+        ButtonBar_SetXLabel(menu->buttonBarScene, storage ? "getthedlc" : "");
+        ButtonBar_SetYLabel(menu->buttonBarScene, storage ? "ChooseStorageDevice" : "");
         HideFooter(menu);
         break;
     }
@@ -507,7 +507,7 @@ void StartMenu_SetState(StartMenu* menu, int32_t state)
     else
     {
         CutscenePlayer_Play(player, &camera->pageCutscenes[0], 1, 0, 0);
-        EntityAvatarShowDownTownCraneSmall_util(player->current, 1);
+        Cutscene_SetHeld(player->current, 1);
     }
 }
 
@@ -522,7 +522,7 @@ void StartMenu_CloseConfirmOverwrite(StartMenu* menu)
     IngameView_HideButtonMenu(owner, kAllButtonMenus, 1);
     menu->confirmOverwriteScene = kNoScene;
     if (menu->buttonBarScene != kNoScene)
-        ComponentSelection_util_82555430(menu->buttonBarScene, 1);
+        ButtonBar_SetShown(menu->buttonBarScene, 1);
     XuiSend_XM_CONTROL_SET_ENABLE(menu->aButton, 1);
 }
 
@@ -609,13 +609,13 @@ int32_t StartMenu::OnInit(const void* data)
         ListFromHandle(toolBarListControl, g_startMenuToolBarListClass, g_startMenuToolBarListBaseClass, u"StartMenu_ToolBarList"));
     toolBarList = toolbar;
     toolbar->itemCount = kToolbarCount;
-    Common_util_823B2130(toolbar, kToolbarCount);
+    XuiClassList_InsertItemsAtTop(toolbar, kToolbarCount);
     controlSettings = ControlSettings_FromHandle(controlSettingsControl);
 
-    const int32_t index = XuiSend_XM_2007(toolBarList->object);
+    const int32_t index = XuiList_GetCurrentItem(toolBarList->object);
     char16_t text[kTextSize] = {};
     GameText_GetFrontEnd(kToolbar[index].text, text, kTextSize, 1);
-    Common_util_82A25780(titleText, text);
+    XuiTextElement_SetText(titleText, text);
 
     houseInterior = static_cast<StartMenu_1A8*>(const_cast<void*>(data));
     for (Profile*& player : g_session.releasedPlayers)
@@ -672,7 +672,7 @@ void StartMenu::vf6(float frameTime)
 {
     MultiplayerSession* const party = g_partyParty;
     const bool join = g_session.hasFirstPlayer && InParty(party, g_session.players[0]->xuid) &&
-                      Class82158240_PartyHasMemberInGameSession(party);
+                      MultiplayerSession_HasFriendInGame(party);
     if (join && !hasShownJoinPartyBox && joinPartyBox == kNoScene)
     {
         hasShownJoinPartyBox = 1;
@@ -710,7 +710,7 @@ void StartMenu::vf6(float frameTime)
         isBootedBoxOpen = 1;
     }
 
-    if (Live_HasPendingInvite())
+    if (Storage_IsMessageBoxOpen())
     {
         if (!holdsBarForInvite && buttonBarScene != kNoScene)
         {
@@ -772,7 +772,7 @@ void StartMenu::vf6(float frameTime)
         if (musicDelayFrames)
             --musicDelayFrames;
         if (menuMusic == -1 && !musicDelayFrames)
-            menuMusic = Common_util_8255BF18(g_frontendSounds, g_uiWorld);
+            menuMusic = Audio_PushMusicFromTable(g_frontendSounds, g_uiWorld);
     }
 
     switch (currentState)
@@ -782,11 +782,11 @@ void StartMenu::vf6(float frameTime)
         {
             Profile* const owner = Owner(this);
             if (buttonBarScene == kNoScene)
-                buttonBarScene = Common_util_825553C8(owner, kButtonBarButtons, 0);
+                buttonBarScene = ButtonBar_Open(owner, kButtonBarButtons, 0);
             StartMenu_SetState(this, kStateRoot);
         }
         break;
-    case kStateRoot: Class82158240_vf6_helper(this); break;
+    case kStateRoot: StartMenu_UpdateRoot(this); break;
     case kStateSinglePlayer: StartMenu_UpdateSinglePlayer(this); break;
     case kStateMultiPlayer: StartMenu_UpdateMultiPlayer(this); break;
     case kStateGameInformation:
@@ -820,7 +820,7 @@ void StartMenu::OnTransitionIn()
     if (usesSceneStacks)
         UIScene_RegisterFocus(this);
     if (menuMusic == -1)
-        menuMusic = Common_util_8255BF18(g_frontendSounds, g_uiWorld);
+        menuMusic = Audio_PushMusicFromTable(g_frontendSounds, g_uiWorld);
     StartMenu_SetState(this, kStateUnk);
 }
 
@@ -843,7 +843,7 @@ int32_t StartMenu::vf13(void* source, int32_t, uint8_t user)
     case kStateControls:
         if (source == controlSettingsControl)
         {
-            Class82155C60_util(controlSettings);
+            ControlSettings_ToggleSelected(controlSettings);
             haveSettingsChanged = 1;
             return 0;
         }
@@ -864,11 +864,11 @@ int32_t StartMenu_OnSelectionChanged(StartMenu* menu, void* source, const int32_
 {
     if (source == menu->toolBarListControl && data[0] != data[1])
     {
-        Common_util_823B2178(menu->toolBarList, data);
-        const int32_t index = XuiSend_XM_2007(menu->toolBarList->object);
+        XuiClassList_MoveToEnabledItem(menu->toolBarList, data);
+        const int32_t index = XuiList_GetCurrentItem(menu->toolBarList->object);
         char16_t text[kTextSize] = {};
         GameText_GetFrontEnd(kToolbar[index].text, text, kTextSize, 1);
-        Common_util_82A25780(menu->titleText, text);
+        XuiTextElement_SetText(menu->titleText, text);
         PlaySound(kMoveSound);
         g_hasStartMenuPageMoved = 1;
         StartMenu_1A8* const house = menu->houseInterior;
@@ -898,28 +898,28 @@ int32_t StartMenu_HandleToolbarPress(StartMenu* menu, void* source, uint8_t user
 {
     if (source == menu->aButton)
     {
-        StartMenu_SetState(menu, XuiSend_XM_2007(menu->toolBarListControl));
+        StartMenu_SetState(menu, XuiList_GetCurrentItem(menu->toolBarListControl));
         return 1;
     }
     if (source == menu->yButton)
     {
         Profile* const player = user == kAnyUser ? g_session.players[0] : Profile_FindLocal(user);
         player->canSave = 0;
-        Player_LoadSave(player, 1, Session_OnSaveLoaded, 0, 1);
+        Profile_ChooseSaveDevice(player, 1, Session_OnSaveLoaded, 0, 1);
         return 1;
     }
     if (source == menu->leftButton)
     {
-        const int32_t index = XuiSend_XM_2007(menu->toolBarListControl);
+        const int32_t index = XuiList_GetCurrentItem(menu->toolBarListControl);
         if (index > 0)
-            Common_util_82570CA0(menu->toolBarListControl, index - 1);
+            XuiList_SetCurrentItem(menu->toolBarListControl, index - 1);
         return 1;
     }
     if (source == menu->rightButton)
     {
-        const int32_t index = XuiSend_XM_2007(menu->toolBarListControl);
-        if (index < static_cast<int32_t>(Common_util_823B1660(menu->toolBarListControl)) - 1)
-            Common_util_82570CA0(menu->toolBarListControl, index + 1);
+        const int32_t index = XuiList_GetCurrentItem(menu->toolBarListControl);
+        if (index < static_cast<int32_t>(XuiList_GetItemCount(menu->toolBarListControl)) - 1)
+            XuiList_SetCurrentItem(menu->toolBarListControl, index + 1);
         return 1;
     }
     AssetId id = 0;
@@ -930,7 +930,7 @@ int32_t StartMenu_HandleToolbarPress(StartMenu* menu, void* source, uint8_t user
 
 // 0x825A07F8. X at the root opens the storage device picker; a page waits for the camera cutscene to end.
 // The slot indexes the pads unchecked, even a shared menu's 255.
-void Class82158240_vf6_helper(StartMenu* menu)
+void StartMenu_UpdateRoot(StartMenu* menu)
 {
     const PadState& pad = g_controllerPads[menu->userIndex]->padState;
     if ((pad.samples[pad.latestIndex].pressed & kButtonX) && menu->currentState == kStateRoot && !menu->unk171 &&
@@ -944,7 +944,7 @@ void Class82158240_vf6_helper(StartMenu* menu)
                 SystemUI_SetState(kSystemUIStorage);
         }
     }
-    if (menu->isPagePending && Class82158240_util(menu->houseInterior))
+    if (menu->isPagePending && StartMenu_IsHouseCameraDone(menu->houseInterior))
         menu->isPagePending = 0;
 }
 
@@ -956,11 +956,11 @@ bool StartMenu_OnBootedMessageClosed(void* data, Profile* player)
         return true;
     if (menu->buttonBarScene == kNoScene)
     {
-        menu->buttonBarScene = Common_util_825553C8(player, kButtonBarButtons, 0);
-        Class8214D060_util_82555490(menu->buttonBarScene, "select");
-        Class8214D060_util_82555500(menu->buttonBarScene, "back");
-        Class8214D060_util_82555570(menu->buttonBarScene, !player || player->isSignedOut ? "" : "getthedlc");
-        Class8214D060_util_825555E0(menu->buttonBarScene, "ChooseStorageDevice");
+        menu->buttonBarScene = ButtonBar_Open(player, kButtonBarButtons, 0);
+        ButtonBar_SetALabel(menu->buttonBarScene, "select");
+        ButtonBar_SetBLabel(menu->buttonBarScene, "back");
+        ButtonBar_SetXLabel(menu->buttonBarScene, !player || player->isSignedOut ? "" : "getthedlc");
+        ButtonBar_SetYLabel(menu->buttonBarScene, "ChooseStorageDevice");
     }
     menu->isBootedBoxOpen = 0;
     return true;
@@ -972,8 +972,8 @@ bool StartMenu_OnJoinPartyConfirmed(void*, Profile* player)
     if (!g_session.hasFirstPlayer || player != g_session.players[0])
         return true;
     MultiplayerSession* const party = g_partyParty;
-    if (InParty(party, player->xuid) && Class82158240_PartyHasMemberInGameSession(party))
-        Class82158240_vf6_callback_helper(party, player->padIndex);
+    if (InParty(party, player->xuid) && MultiplayerSession_HasFriendInGame(party))
+        MultiplayerSession_RequestJoinToFriend(party, player->padIndex);
     return true;
 }
 
@@ -983,10 +983,10 @@ StartMenu_ToolBarList::~StartMenu_ToolBarList()
     itemCount = 0;
 }
 
-// The vtable holds XuiClassList_vf1_wrapper itself here.
+// The vtable holds XuiClassList_HandleMessageAndCount itself here.
 int32_t StartMenu_ToolBarList::HandleMessage(XuiMessage* message)
 {
-    return XuiClassList_vf1_wrapper(this, message);
+    return XuiClassList_HandleMessageAndCount(this, message);
 }
 
 // 0x825A0A70. The page's icon.
@@ -1028,7 +1028,7 @@ int32_t StartMenu_HandleAudioSettingsPress(StartMenu* menu, void* source)
             XuiSend_XM_CONTROL_SET_ENABLE(menu->leftButton, 1);
             XuiSend_XM_CONTROL_SET_ENABLE(menu->rightButton, 1);
             if (audio)
-                UsesStr_sfxVolumeSlider(audio, 0);
+                AudioSettings_SetMovingSlider(audio, 0);
         }
         else
         {
@@ -1043,7 +1043,7 @@ int32_t StartMenu_HandleAudioSettingsPress(StartMenu* menu, void* source)
                 XuiSend_XM_CONTROL_SET_ENABLE(audio->movingSlider, 1);
                 XuiElement_SetNavUpDown(audio->movingSlider, u"", u"");
                 PlaySound(kSelectSound);
-                UsesStr_changesfxvolume(audio);
+                AudioSettings_UpdateButtonBar(audio);
             }
         }
         PlaySound(kSelectSound);
@@ -1059,7 +1059,7 @@ int32_t StartMenu_HandleAudioSettingsPress(StartMenu* menu, void* source)
 // Leaves the params' hidesBigFont unset.
 void StartMenu_OpenAudioSettings(StartMenu* menu)
 {
-    if (!Class82158240_util(menu->houseInterior))
+    if (!StartMenu_IsHouseCameraDone(menu->houseInterior))
         return;
     SettingsParams params;
     params.buttonBarScene = menu->buttonBarScene;
@@ -1076,17 +1076,17 @@ void StartMenu_OpenAudioSettings(StartMenu* menu)
 void StartMenu_ShowControlSettings(StartMenu* menu)
 {
     constexpr int32_t kToggleCount = 3;
-    if (!Class82158240_util(menu->houseInterior))
+    if (!StartMenu_IsHouseCameraDone(menu->houseInterior))
         return;
     ControlSettings* const list = ControlSettings_FromHandle(menu->controlSettingsControl);
     list->playerSlot = menu->userIndex;
     DeleteItems(list);
     list->itemCount = kToggleCount;
-    Common_util_823B2130(list, kToggleCount);
-    Common_util_82570CA0(list->object, 1);
-    Common_util_82570CA0(menu->controlSettingsControl, 0);
+    XuiClassList_InsertItemsAtTop(list, kToggleCount);
+    XuiList_SetCurrentItem(list->object, 1);
+    XuiList_SetCurrentItem(menu->controlSettingsControl, 0);
     XuiElementSetShow(menu->controlSettingsControl, 1);
-    j_XuiElementSetUserFocus(menu->controlSettingsControl, kAnyUser);
+    XuiElement_FocusForUser(menu->controlSettingsControl, kAnyUser);
     ShowFooter(menu);
     menu->isPagePending = 0;
 }
@@ -1134,7 +1134,7 @@ int32_t StartMenu_HandleDisplaySettingsPress(StartMenu* menu, void* source)
 // 0x825A10C8. Once the camera is there, the display settings scene goes in "displaySettings".
 void StartMenu_OpenDisplaySettings(StartMenu* menu)
 {
-    if (!Class82158240_util(menu->houseInterior))
+    if (!StartMenu_IsHouseCameraDone(menu->houseInterior))
         return;
     const SettingsParams params{menu->buttonBarScene, "back", 0};
     UIScene_LoadChildScene(menu, u"displaySettings", kDisplaySettingsScene, &menu->displaySettingsScene, menu->userIndex, menu->ownerWorld,
@@ -1148,7 +1148,7 @@ void StartMenu_OpenDisplaySettings(StartMenu* menu)
 // 0x825A11C0. Once the camera is there, the game information scene goes in "gameInformation", credits offered.
 void StartMenu_OpenGameInformation(StartMenu* menu)
 {
-    if (!Class82158240_util(menu->houseInterior))
+    if (!StartMenu_IsHouseCameraDone(menu->houseInterior))
         return;
     const GameInformationParams params{menu->buttonBarScene, "back", menu->toolBarListControl, menu->toolBarBackdrop, menu->titleText, 1};
     UIScene_LoadChildScene(menu, u"gameInformation", kGameInformationScene, &menu->gameInformationScene, menu->userIndex, menu->ownerWorld,
@@ -1164,7 +1164,7 @@ int32_t StartMenu_HandleMultiPlayerPress(StartMenu* menu, void* source)
 {
     if (source == menu->multiPlayerList || source == menu->aButton)
     {
-        const int32_t index = XuiSend_XM_2007(menu->multiPlayerList);
+        const int32_t index = XuiList_GetCurrentItem(menu->multiPlayerList);
         if (index == 0)
         {
             if (!g_session.hasFirstPlayer)
@@ -1200,13 +1200,13 @@ void StartMenu_UpdateMultiPlayer(StartMenu* menu)
         StartMenu_SetState(menu, kStateRoot);
         return;
     }
-    if (menu->isPagePending && Class82158240_util(menu->houseInterior))
+    if (menu->isPagePending && StartMenu_IsHouseCameraDone(menu->houseInterior))
     {
         auto* const list = Refill<StartMenu_MultiPlayer>(menu->multiPlayerList, g_multiplayerListClass, g_multiplayerListBaseClass,
                                                          u"StartMenu_MultiPlayer", 2);
-        Common_util_82570CA0(list->object, 0);
+        XuiList_SetCurrentItem(list->object, 0);
         XuiElementSetShow(menu->multiPlayerList, 1);
-        j_XuiElementSetUserFocus(menu->multiPlayerList, kAnyUser);
+        XuiElement_FocusForUser(menu->multiPlayerList, kAnyUser);
         ShowFooter(menu);
         menu->isPagePending = 0;
     }
@@ -1235,7 +1235,7 @@ void StartMenu_CheckMultiPlayerSave(StartMenu* menu, bool online)
     if (!g_session.hasFirstPlayer)
         return;
     Profile* const player = g_session.players[0];
-    if (player->isSignedOut || player->isGuest || !Profile_FindLocal_wrapper_82287928(player) || !player->isSaveDeviceSettled)
+    if (player->isSignedOut || player->isGuest || !Profile_IsSaveDeviceReady(player) || !player->isSaveDeviceSettled)
     {
         player->canSave = 0;
         StartMenu_LaunchMultiPlayerFrontend(menu, player);
@@ -1295,14 +1295,14 @@ bool StartMenu_LaunchMultiPlayerFrontend(void* data, Profile*)
     AssetId id = 0;
     NamedAssets_Find("multiplayer_frontend", &id);
     g_usesMultiplayerTips = 1;
-    Common_util_82548110(&id, g_uiWorld, 0, nullptr);
+    Level_LeaveForScene(&id, g_uiWorld, 0, nullptr);
     return true;
 }
 
 // 0x825A1958
-bool Class82158240_callback(void* menu, Profile*)
+bool StartMenu_OnNewGameAccepted(void* menu, Profile*)
 {
-    UsesStr_storage_nosavedevice(static_cast<StartMenu*>(menu));
+    StartMenu_RequestNewGame(static_cast<StartMenu*>(menu));
     return true;
 }
 
@@ -1323,10 +1323,10 @@ StartMenu_MultiPlayer::StartMenu_MultiPlayer()
     LocTextReader_Open(&frontendText, &id, "frontend");
 }
 
-// The vtable holds XuiClassList_vf1_wrapper itself here.
+// The vtable holds XuiClassList_HandleMessageAndCount itself here.
 int32_t StartMenu_MultiPlayer::HandleMessage(XuiMessage* message)
 {
-    return XuiClassList_vf1_wrapper(this, message);
+    return XuiClassList_HandleMessageAndCount(this, message);
 }
 
 // 0x825A19F8. The entry's text, and its icon in column 1.
@@ -1376,7 +1376,7 @@ int32_t StartMenu_HandlePhotosAndVideosPress(StartMenu* menu, void* source)
         return 0;
     }
 
-    const uint32_t index = static_cast<uint32_t>(XuiSend_XM_2007(menu->photosAndVideosList));
+    const uint32_t index = static_cast<uint32_t>(XuiList_GetCurrentItem(menu->photosAndVideosList));
     if (index < 3)
     {
         Profile* const player = Owner(menu);
@@ -1427,7 +1427,7 @@ int32_t StartMenu_HandlePhotosAndVideosPress(StartMenu* menu, void* source)
             }
             if (opened)
             {
-                ComponentSelection_util_82555430(menu->buttonBarScene, 0);
+                ButtonBar_SetShown(menu->buttonBarScene, 0);
                 XuiElementSetShow(menu->object, 0);
             }
         }
@@ -1492,13 +1492,13 @@ int32_t StartMenu_GetIntroMovieTitle(void* data, int32_t index, Profile*, char16
 // 0x825A20F0. Once the camera is there; the cinema shows only with downloaded content.
 void StartMenu_ShowPhotosAndVideosMenu(StartMenu* menu)
 {
-    if (!Class82158240_util(menu->houseInterior))
+    if (!StartMenu_IsHouseCameraDone(menu->houseInterior))
         return;
     Refill<StartMenu_PhotosAndVideos_c>(menu->photosAndVideosList, g_startMenuPhotosListClass, g_startMenuPhotosListBaseClass, u"StartMenu_PhotosAndVideos_c",
                                         g_loadedDlcCount > 0 ? 3 : 2);
-    Common_util_82570CA0(menu->photosAndVideosList, 0);
+    XuiList_SetCurrentItem(menu->photosAndVideosList, 0);
     XuiElementSetShow(menu->photosAndVideosList, 1);
-    j_XuiElementSetUserFocus(menu->photosAndVideosList, kAnyUser);
+    XuiElement_FocusForUser(menu->photosAndVideosList, kAnyUser);
     ShowFooter(menu);
     menu->isPagePending = 0;
 }
@@ -1534,10 +1534,10 @@ bool StartMenu_OnErrorMessageClosed(void* data, Profile*)
 // 0x825A2350 is the deleting form: the base's destructor, then Mem_Free.
 StartMenu_PhotosAndVideos_c::~StartMenu_PhotosAndVideos_c() = default;
 
-// The vtable holds XuiClassList_vf1_wrapper itself here.
+// The vtable holds XuiClassList_HandleMessageAndCount itself here.
 int32_t StartMenu_PhotosAndVideos_c::HandleMessage(XuiMessage* message)
 {
-    return XuiClassList_vf1_wrapper(this, message);
+    return XuiClassList_HandleMessageAndCount(this, message);
 }
 
 // 0x825A23A8. The entry's text, and its icon in column 1.
@@ -1576,10 +1576,10 @@ int32_t StartMenu_HandleSinglePlayerPress(StartMenu* menu, void* source)
 {
     if (source == menu->singlePlayerList || source == menu->aButton)
     {
-        const int32_t index = XuiSend_XM_2007(menu->singlePlayerList);
+        const int32_t index = XuiList_GetCurrentItem(menu->singlePlayerList);
         if (index == 0)
         {
-            UsesStr_storage_nosavedevice(menu);
+            StartMenu_RequestNewGame(menu);
         }
         else if (index == 1 && menu->hasSave)
         {
@@ -1589,7 +1589,7 @@ int32_t StartMenu_HandleSinglePlayerPress(StartMenu* menu, void* source)
             {
                 char16_t text[kBoxTextSize] = {};
                 GameText_GetFrontEnd("startmenu_multiplayergamesavecorrupted", text, kBoxTextSize, 1);
-                MessageBox_ShowYesNo(player, SceneWorld(menu), text, "mpfrontend_yes", Class82158240_callback, menu,
+                MessageBox_ShowYesNo(player, SceneWorld(menu), text, "mpfrontend_yes", StartMenu_OnNewGameAccepted, menu,
                                      "mpfrontend_no", nullptr, nullptr, nullptr, nullptr, 0);
             }
         }
@@ -1610,31 +1610,31 @@ void StartMenu_OnContinueSaveLoaded(Profile* profile, uintptr_t context, bool ok
     if (!ok)
     {
         GameText_GetFrontEnd("startmenu_multiplayergamesavecorrupted", text, kBoxTextSize, 1);
-        MessageBox_ShowYesNo(profile, SceneWorld(menu), text, "mpfrontend_yes", Class82158240_callback, menu,
+        MessageBox_ShowYesNo(profile, SceneWorld(menu), text, "mpfrontend_yes", StartMenu_OnNewGameAccepted, menu,
                              "mpfrontend_no", nullptr, nullptr, nullptr, nullptr, 0);
         return;
     }
     if (!TestFlag(profile, kFlagIntroSkip))
     {
-        Class82158240_util_825A2880(true);
+        StartMenu_StartNewGame(true);
         return;
     }
     if (Storage_HasFreeSpace(profile, 2 * Player_GetSaveDataSize(), 1))
     {
         profile->canSave = 1;
-        Class82158240_vf13_callback_helper(menu, profile);
+        StartMenu_EnterGame(menu, profile);
         return;
     }
     LocTextReader_Get(&menu->frontendText, "storage_nospace", text, kBoxTextSize, 1);
     profile->canSave = 0;
-    MessageBox_ShowYesNo(profile, SceneWorld(menu), text, "continue", Class82158240_vf13_callback_helper, menu,
+    MessageBox_ShowYesNo(profile, SceneWorld(menu), text, "continue", StartMenu_EnterGame, menu,
                          "cancel", StartMenu_RestoreButtonBar, menu, nullptr, nullptr, 0);
 }
 
 // 0x825A2768
-bool MultiRef_callback_825A2768(void*, Profile*)
+bool StartMenu_StartUnsavedGame(void*, Profile*)
 {
-    Class82158240_util_825A2880(false);
+    StartMenu_StartNewGame(false);
     return true;
 }
 
@@ -1643,20 +1643,20 @@ bool StartMenu_RestoreButtonBar(void* data, Profile*)
 {
     const auto* const menu = static_cast<const StartMenu*>(data);
     if (menu->buttonBarScene != kNoScene)
-        ComponentSelection_util_82555430(menu->buttonBarScene, 1);
+        ButtonBar_SetShown(menu->buttonBarScene, 1);
     return true;
 }
 
 // 0x825A2880. Starts a new game for the first player, saving it when asked and they have storage.
-bool Class82158240_util_825A2880(bool save)
+bool StartMenu_StartNewGame(bool save)
 {
     Profile* const player = g_session.players[0];
-    Class8214D970_util_824E8B88(player);
+    Player_ResetForNewGame(player);
     player->canSave = save && !player->isGuest && !player->isSignedOut;
     Player_SetFlag(player, 0, kFlagGameStarted, true);
     if (g_savesInFlight.load() <= 0 && player->canSave)
         Player_SaveGame(player);
-    return Class82158240_vf13_callback_helper(nullptr, nullptr);
+    return StartMenu_EnterGame(nullptr, nullptr);
 }
 
 // 0x825A2980. While the camera moves: checks the owner's save, with a box once storage takes over two seconds,
@@ -1687,7 +1687,7 @@ void StartMenu_UpdateSinglePlayer(StartMenu* menu)
             {
                 char16_t text[kBoxTextSize] = {};
                 GameText_GetFrontEnd("storage_waitforstorage", text, kBoxTextSize, 1);
-                menu->storageWaitBox = Common_util_8255AE48(owner, nullptr, text);
+                menu->storageWaitBox = MessageBox_ShowWithoutButtons(owner, nullptr, text);
             }
         }
         else
@@ -1722,18 +1722,18 @@ void StartMenu_UpdateSinglePlayer(StartMenu* menu)
         }
     }
 
-    if (Class82158240_util(menu->houseInterior) && menu->isSaveCheckDone == 1)
+    if (StartMenu_IsHouseCameraDone(menu->houseInterior) && menu->isSaveCheckDone == 1)
     {
         // Doesn't check the owner; a loaded save means there was one.
         if (menu->didSaveLoad == 1 && TestFlag(owner, kFlagGameStarted))
             menu->canContinue = 1;
         auto* const list = Refill<StartMenu_SinglePlayer>(menu->singlePlayerList, g_singlePlayerListClass, g_singlePlayerListBaseClass,
                                                           u"StartMenu_SinglePlayer", menu->canContinue ? 2 : 1);
-        Common_util_82570CA0(list->object, 0);
+        XuiList_SetCurrentItem(list->object, 0);
         XuiElementSetShow(menu->singlePlayerList, 1);
-        j_XuiElementSetUserFocus(menu->singlePlayerList, kAnyUser);
+        XuiElement_FocusForUser(menu->singlePlayerList, kAnyUser);
         if (menu->canContinue)
-            Common_util_82570CA0(menu->singlePlayerList, 1);
+            XuiList_SetCurrentItem(menu->singlePlayerList, 1);
         ShowFooter(menu);
         menu->isPagePending = 0;
         menu->hasStartedSaveCheck = 0;
@@ -1765,10 +1765,10 @@ StartMenu_SinglePlayer::StartMenu_SinglePlayer()
     LocTextReader_Open(&frontendText, &id, "frontend");
 }
 
-// The vtable holds XuiClassList_vf1_wrapper itself here.
+// The vtable holds XuiClassList_HandleMessageAndCount itself here.
 int32_t StartMenu_SinglePlayer::HandleMessage(XuiMessage* message)
 {
-    return XuiClassList_vf1_wrapper(this, message);
+    return XuiClassList_HandleMessageAndCount(this, message);
 }
 
 // 0x82266690. The entry's text, and its icon in column 1.
@@ -1804,67 +1804,67 @@ int32_t StartMenu_SinglePlayer_CreateInstance(void* object, void** instance)
 
 // 0x825A2DB0. New game: without a profile or storage it starts unsaved if confirmed; a save to lose is confirmed
 // first; then it wants room for the save, or asks to go on without it.
-void UsesStr_storage_nosavedevice(StartMenu* menu)
+void StartMenu_RequestNewGame(StartMenu* menu)
 {
     char16_t text[kBoxTextSize] = {};
     Profile* const player = Owner(menu);
     if (menu->buttonBarScene != kNoScene)
-        ComponentSelection_util_82555430(menu->buttonBarScene, 0);
+        ButtonBar_SetShown(menu->buttonBarScene, 0);
     if (player->isSignedOut || player->isGuest)
     {
         LocTextReader_Get(&menu->frontendText, "starting_noprofile", text, kBoxTextSize, 1);
-        MessageBox_ShowYesNo(player, SceneWorld(menu), text, "confirm", MultiRef_callback_825A2768, menu, "cancel",
+        MessageBox_ShowYesNo(player, SceneWorld(menu), text, "confirm", StartMenu_StartUnsavedGame, menu, "cancel",
                              StartMenu_RestoreButtonBar, menu, nullptr, nullptr, 0);
     }
     else if (menu->canContinue || (menu->hasSave && !menu->didSaveLoad))
     {
         LocTextReader_Get(&menu->frontendText, "startmenu_confirmoverwritegame", text, kBoxTextSize, 1);
-        menu->confirmOverwriteScene = Storage_ShowNoSaveDeviceMsgBox(player, text, menu);
+        menu->confirmOverwriteScene = StartMenu_AskOverwriteGame(player, text, menu);
         XuiSend_XM_CONTROL_SET_ENABLE(menu->aButton, 0);
     }
-    else if (Profile_FindLocal_wrapper_82287928(player))
+    else if (Profile_IsSaveDeviceReady(player))
     {
         if (Storage_HasFreeSpace(player, 2 * Player_GetSaveDataSize(), 1))
         {
-            Class82158240_util_825A2880(true);
+            StartMenu_StartNewGame(true);
             return;
         }
         LocTextReader_Get(&menu->frontendText, "storage_nospace", text, kBoxTextSize, 1);
-        MessageBox_ShowYesNo(player, SceneWorld(menu), text, "continue", MultiRef_callback_825A2768, menu, "cancel",
+        MessageBox_ShowYesNo(player, SceneWorld(menu), text, "continue", StartMenu_StartUnsavedGame, menu, "cancel",
                              StartMenu_RestoreButtonBar, menu, nullptr, nullptr, 0);
     }
     else
     {
         LocTextReader_Get(&menu->frontendText, "storage_nosavedevice", text, kBoxTextSize, 1);
-        MessageBox_ShowYesNo(player, SceneWorld(menu), text, "continue", MultiRef_callback_825A2768, menu, "cancel",
+        MessageBox_ShowYesNo(player, SceneWorld(menu), text, "continue", StartMenu_StartUnsavedGame, menu, "cancel",
                              StartMenu_RestoreButtonBar, menu, nullptr, nullptr, 0);
     }
 }
 
 // 0x825A3020. A new game with room for the save starts saved; without, the player may go on unsaved.
-bool Storage_CheckSaveSpaceOrWarn(StartMenu* menu, Profile* player)
+bool StartMenu_StartNewGameIfSpace(StartMenu* menu, Profile* player)
 {
     if (Storage_HasFreeSpace(player, 2 * Player_GetSaveDataSize(), 1))
     {
-        Class82158240_util_825A2880(true);
+        StartMenu_StartNewGame(true);
         return true;
     }
     char16_t text[kBoxTextSize] = {};
     GameText_GetFrontEnd("storage_nospace", text, kBoxTextSize, 1);
-    MessageBox_ShowYesNo(player, World(), text, "continue", MultiRef_callback_825A2768, menu, "cancel",
+    MessageBox_ShowYesNo(player, World(), text, "continue", StartMenu_StartUnsavedGame, menu, "cancel",
                          StartMenu_RestoreButtonBar, menu, nullptr, nullptr, 0);
     return true;
 }
 
 // 0x825A3100
-int32_t UsesStr_storage_nosavedevice_callback(void* data, int32_t button, int32_t index, Profile* player)
+int32_t StartMenu_OnOverwriteChoicePicked(void* data, int32_t button, int32_t index, Profile* player)
 {
     auto* const menu = static_cast<StartMenu*>(data);
     if (button == 0)
     {
         menu->confirmOverwriteScene = kNoScene;
         if (index == 0)
-            Storage_CheckSaveSpaceOrWarn(menu, player);
+            StartMenu_StartNewGameIfSpace(menu, player);
     }
     else if (button == 1)
     {
@@ -1875,28 +1875,28 @@ int32_t UsesStr_storage_nosavedevice_callback(void* data, int32_t button, int32_
         return 0;
     }
     if (menu->buttonBarScene != kNoScene)
-        ComponentSelection_util_82555430(menu->buttonBarScene, 1);
+        ButtonBar_SetShown(menu->buttonBarScene, 1);
     XuiSend_XM_CONTROL_SET_ENABLE(menu->aButton, 1);
     return 1;
 }
 
 // 0x825A3190
-int32_t UsesStr_yescancelgame(void*, int32_t index, Profile*, char16_t* out, int32_t capacity)
+int32_t StartMenu_GetOverwriteChoiceText(void*, int32_t index, Profile*, char16_t* out, int32_t capacity)
 {
     GameText_GetButtonMenu(index ? "nodontcancelgame" : "yescancelgame", out, capacity, 1);
     return 1;
 }
 
 // 0x825A31E0. Into the game: straight to the game past the intro, else the intro first.
-bool Class82158240_vf13_callback_helper(void*, Profile*)
+bool StartMenu_EnterGame(void*, Profile*)
 {
     PlaySound(kSelectSound);
     g_returnsToFrontend = 1;
     const Profile* const player = g_session.players[0];
     if (TestFlag(player, kFlagIntroSkip) || TestFlag(player, kFlagIntroSeen))
-        Class82158240_util_82548080(g_uiWorld);
+        Level_LoadTimeOfDayScene(g_uiWorld);
     else
-        Common_util_82548110(&g_startIntroLevelId, g_uiWorld, 0, nullptr);
+        Level_LeaveForScene(&g_startIntroLevelId, g_uiWorld, 0, nullptr);
     return true;
 }
 
@@ -1972,7 +1972,7 @@ void Multiplayer_RequireOnlineSignIn()
         }
         else
         {
-            XMsgInProcessCall_wrapper(1);
+            XamSetGuestSigninOffered(1);
             XamShowSigninUI(4, 2);
             g_session.onlineSignInShown = 1;
         }
@@ -1989,7 +1989,7 @@ void Multiplayer_RequireOnlineSignIn()
         }
         if (!all)
         {
-            XMsgInProcessCall_wrapper(1);
+            XamSetGuestSigninOffered(1);
             if (noStorage)
                 XamShowSigninUI(4, 2);
             else
@@ -1999,7 +1999,7 @@ void Multiplayer_RequireOnlineSignIn()
 }
 
 // 0x824470C8. The camera cutscene is done when it's over and no dialog holds it, or when something holds it.
-bool Class82158240_util(const StartMenu_1A8* house)
+bool StartMenu_IsHouseCameraDone(const StartMenu_1A8* house)
 {
     const Cutscene* const cutscene = house->world->cutscenePlayer->current;
     if (cutscene && !cutscene->isHeldByDialog && (cutscene->isSkipped || cutscene->time >= cutscene->length))
@@ -2017,7 +2017,7 @@ void EntitySceneControlBanjoXHouseInterior_PlayAttachmentAnim(StartMenu_1A8* hou
     if (house->house->world)
     {
         for (EntitySound& sound : house->house->soundSlots)
-            Common_util_8239F790(&sound.handle, true, 0);
+            AudioEmitter_Release(&sound.handle, true, 0);
     }
     const AssetId& id = on ? house->pickAnims[index] : house->leaveAnims[index];
     if (id)
@@ -2032,7 +2032,7 @@ void EntitySceneControlBanjoXHouseInterior_PlayAttachmentAnim(StartMenu_1A8* hou
 }
 
 // 0x826ADB40
-bool Class82158240_PartyHasMemberInGameSession(const MultiplayerSession* party)
+bool MultiplayerSession_HasFriendInGame(const MultiplayerSession* party)
 {
     const PartyFriends& friends = Friends(party);
     for (uint32_t i = 0; i < friends.friendCount; ++i)
@@ -2044,7 +2044,7 @@ bool Class82158240_PartyHasMemberInGameSession(const MultiplayerSession* party)
 }
 
 // 0x826ADBD0. Once, the first friend in a session of this title becomes the session to join.
-void Class82158240_vf6_callback_helper(MultiplayerSession* party, int32_t pad)
+void MultiplayerSession_RequestJoinToFriend(MultiplayerSession* party, int32_t pad)
 {
     if (party->isJoinPending)
         return;
@@ -2071,7 +2071,7 @@ StartScreen::StartScreen() : UIScene(79)
     if (!NamedAssets_Find(name, &id))
         NamedAssets_Find("startscreenlogo_english", &id);
     logoAsset = Asset_Get(&id, 0);
-    Common_util_8254B058(static_cast<const TextureRecord*>(logoAsset), u"tex://logoTexture", &logoTexture, 0);
+    XuiTextureCache_AddTextureRecord(static_cast<const TextureRecord*>(logoAsset), u"tex://logoTexture", &logoTexture, 0);
     skipsDisabledControls = 1;
     Session_OnHostLeft();
     g_startScreen = this;
@@ -2098,7 +2098,7 @@ int32_t StartScreen_CreateInstance(void* object, void** instance)
 // 0x825A3448
 void StartScreen::vf5()
 {
-    Common_util_82A53258(logoTexture, 1);
+    XuiTextureCache_Release(logoTexture, 1);
     Asset_Release(logoAsset);
 }
 
@@ -2115,18 +2115,18 @@ int32_t StartScreen::OnInit(const void*)
     XuiElementGetChildById(object, u"copyrightText", &copyrightText);
     XuiElementGetChildById(object, u"developedByRareText", &developedByRareText);
     XuiElementGetChildById(object, u"onlineWarningText", &onlineWarningText);
-    Common_util_82A25808(logo, u"tex://logoTexture");
+    XuiImageElement_SetImagePath(logo, u"tex://logoTexture");
 
     char16_t text[kTextSize];
     GameText_GetFrontEnd("startscreen_copyrightnotice", text, kTextSize, 1);
-    Common_util_82A25780(copyrightText, text);
+    XuiTextElement_SetText(copyrightText, text);
     GameText_GetFrontEnd("startscreen_developedbyrare", text, kTextSize, 1);
-    Common_util_82A25780(developedByRareText, text);
+    XuiTextElement_SetText(developedByRareText, text);
     GameText_GetFrontEnd("startscreen_start", text, kTextSize, 1);
-    Common_util_82A25780(aButtonText, text);
+    XuiTextElement_SetText(aButtonText, text);
 
     float rect[4] = {};
-    Class82004560_util(aButtonText, text, rect);
+    XuiTextElement_MeasureText(aButtonText, text, rect);
     float width = 0.0f;
     float height = 0.0f;
     XuiSend_XM_GET_BOUNDS(aButtonIcon, &width, &height);
@@ -2143,7 +2143,7 @@ int32_t StartScreen::OnInit(const void*)
     if (XGetLocale() == kLocaleUnitedStates && static_cast<uint32_t>(g_languageIndex) <= kLastEnglishLanguage)
     {
         GameText_GetFrontEnd("onlinenotice", text, kTextSize, 1);
-        Common_util_82A25780(onlineWarningText, text);
+        XuiTextElement_SetText(onlineWarningText, text);
         XuiElementSetShow(onlineWarningText, 1);
     }
     return 1;
@@ -2167,12 +2167,12 @@ void StartScreen::vf6(float)
     if (!hasNamedFrames)
         return;
     XuiTimeline* timeline = nullptr;
-    if (Common_util_821CC990(object, &timeline) >= 0 && timeline->reachedFrame >= 0)
-        Class82004560_vf6_helper(this, timeline->namedFrames[timeline->reachedFrame].name);
+    if (XuiElementGetTimeline(object, &timeline) >= 0 && timeline->reachedFrame >= 0)
+        StartScreen_OnFrameReached(this, timeline->namedFrames[timeline->reachedFrame].name);
 }
 
 // 0x821B10D0. States 0, 1 and 5 move on once the timeline reaches the frame they wait for.
-void Class82004560_vf6_helper(StartScreen* screen, const char16_t* frame)
+void StartScreen_OnFrameReached(StartScreen* screen, const char16_t* frame)
 {
     int32_t next;
     switch (screen->screenState)

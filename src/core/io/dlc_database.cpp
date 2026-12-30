@@ -207,7 +207,7 @@ void DlcDatabase::vf23(AssetDatabaseTask* task)
 // 0x82294240
 void DlcAssetState::ReleaseData()
 {
-    Class8210F1C4_vf1_helper(database, &assetId);
+    DlcDatabase_ReleaseLoad(database, &assetId);
 }
 
 // 0x826C21E8
@@ -264,9 +264,9 @@ void DlcAddTask::Start(int32_t, void* userData)
     void* data = nullptr;
     uint32_t size = 0;
     if (static_cast<AssetRequestData*>(userData)->fetch(fetchContext, &data, &size))
-        Class8210F1D4_vf1_helper(database, &key->id, data, size);
+        DlcDatabase_AddAsset(database, &key->id, data, size);
     else
-        Class8210F1D4_util(database, &key->id);
+        DlcDatabase_RemoveAsset(database, &key->id);
 }
 
 // 0x826B9BC8
@@ -278,7 +278,7 @@ uint32_t DlcAddTask::Poll()
 // 0x82293FA0
 void DlcRemoveTask::Start(int32_t, void*)
 {
-    Class8210F1D4_util(database, &key->id);
+    DlcDatabase_RemoveAsset(database, &key->id);
 }
 
 // 0x826B9BC8
@@ -289,7 +289,7 @@ uint32_t DlcRemoveTask::Poll()
 
 // 0x82293298. Drops a load's use of the live entry and of every orphan with the id; an orphan is freed at 0.
 // It does both, so a reloaded asset's release also counts against its removed copy.
-void Class8210F1C4_vf1_helper(DlcDatabase* database, const AssetId* id)
+void DlcDatabase_ReleaseLoad(DlcDatabase* database, const AssetId* id)
 {
     if (DlcEntry* entry = FindEntry(database, id))
         --entry->loaders;
@@ -309,9 +309,9 @@ void Class8210F1C4_vf1_helper(DlcDatabase* database, const AssetId* id)
 }
 
 // 0x82293868. Replaces any entry for the id; returns the data.
-void* Class8210F1D4_vf1_helper(DlcDatabase* database, const AssetId* id, void* data, uint32_t size)
+void* DlcDatabase_AddAsset(DlcDatabase* database, const AssetId* id, void* data, uint32_t size)
 {
-    Class8210F1D4_util(database, id);
+    DlcDatabase_RemoveAsset(database, id);
     auto* entry = static_cast<DlcEntry*>(Mem_Alloc(sizeof(DlcEntry)));
     *entry = {*id, data, size, 0, 0};
     database->entries.push_back(entry);
@@ -319,7 +319,7 @@ void* Class8210F1D4_vf1_helper(DlcDatabase* database, const AssetId* id, void* d
 }
 
 // 0x82293938. Entries still being loaded move to the orphans; the rest are freed.
-void Class8210F1D4_util(DlcDatabase* database, const AssetId* id)
+void DlcDatabase_RemoveAsset(DlcDatabase* database, const AssetId* id)
 {
     std::vector<DlcEntry*>& entries = database->entries;
     for (auto it = entries.begin(); it != entries.end();)

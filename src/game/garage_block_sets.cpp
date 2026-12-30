@@ -114,7 +114,7 @@ GarageBlock& Block(int32_t index)
 
 // 0x824FA8F8. Loads the class's groupings and lists its blocks in g_garageClassBlocks and their groupings in
 // g_garageSub1Groups.
-const GarageClassGrouping* GaragePartsDisplay_shared(int32_t index)
+const GarageClassGrouping* GarageBlocks_OpenClass(int32_t index)
 {
     const auto* const grouping = static_cast<const GarageClassGrouping*>(g_garageClassGroupings) +
                                  InlineArray_Begin<GarageBlockGroup>(g_garageClassGroups)[index].grouping;
@@ -141,7 +141,7 @@ const GarageClassGrouping* GaragePartsDisplay_shared(int32_t index)
 
 // 0x824FAAC8. Loads the g_garageSub1Groups grouping's own groupings and lists its blocks in g_garageSub1Blocks and
 // their groupings in g_garageSub2Groups.
-const GarageClassGrouping* GaragePartsDisplay_util_helper_824FAAC8(int32_t index)
+const GarageClassGrouping* GarageBlocks_OpenGrouping(int32_t index)
 {
     const auto* const grouping = static_cast<const GarageClassGrouping*>(g_garageSub1Groupings) +
                                  InlineArray_Begin<GarageBlockGroup>(g_garageSub1Groups)[index].grouping;
@@ -170,7 +170,7 @@ const GarageClassGrouping* GaragePartsDisplay_util_helper_824FAAC8(int32_t index
 }
 
 // 0x824FB1E8. Gives the player the picked block's flag once, counting it off the groupings' locked blocks.
-void GaragePartsDisplay_util_helper_824FB1E8(Profile* player, int32_t classIndex, int32_t sub1, int32_t sub2)
+void GarageBlocks_MarkPickedBlockSeen(Profile* player, int32_t classIndex, int32_t sub1, int32_t sub2)
 {
     const uint8_t* block = nullptr;
     if (sub2 != -1)
@@ -194,7 +194,7 @@ void GaragePartsDisplay_util_helper_824FB1E8(Profile* player, int32_t classIndex
 }
 
 // 0x824FB040. The player's count of the blocks in the class and, when given, the groupings.
-int32_t GaragePartsDisplay_ListEntries_c_vf10_helper(Profile* player, const char* className, const char* sub1,
+int32_t GarageBlocks_CountRemaining(Profile* player, const char* className, const char* sub1,
                                                      const char* sub2)
 {
     int32_t count = 0;
@@ -247,7 +247,7 @@ void IngameView_ShowComponentInfoForBlock(Profile* player, ComponentInfoCallback
 }
 
 // 0x823EA958
-const void* AssetTable_FindEntry40ByName(const void* table, const char* name)
+const void* PaintColours_FindByName(const void* table, const char* name)
 {
     const auto* entry = static_cast<const char*>(table);
     const uint32_t count = Asset_GetSize(const_cast<void*>(table)) / kPaintColourSize;
@@ -260,7 +260,7 @@ const void* AssetTable_FindEntry40ByName(const void* table, const char* name)
 }
 
 // 0x823EA9F0
-const AssetId* Class82158240_util_helper(const void* entries)
+const AssetId* TimeOfDaySettings_PickScene(const void* entries)
 {
     struct Entry
     {
@@ -307,7 +307,7 @@ int32_t GarageBlockSets_FindBlockIndex(const AssetId* block)
 }
 
 // 0x824FB330. A block missing from the list has its asset loaded for its class, which stamps the asset's own id.
-void UsesStr_componentinfo_contentstitle_helper(const AssetId* block, Array** entries, Profile* player)
+void GarageBlocks_ListSameKind(const AssetId* block, Array** entries, Profile* player)
 {
     int32_t blockClass = 0;
     const int32_t index = GarageBlockSets_FindBlockIndex(block);
@@ -350,7 +350,7 @@ void UsesStr_componentinfo_contentstitle_helper(const AssetId* block, Array** en
 }
 
 // 0x824FB688
-int32_t entityMindPlayer_util_helper_824FB688(const AssetId* block, Profile* player, int32_t giveBack, int32_t forCheck)
+int32_t GarageBlocks_ChangeCount(const AssetId* block, Profile* player, int32_t giveBack, int32_t forCheck)
 {
     const int32_t index = GarageBlockSets_FindBlockIndex(block);
     if (index == -1)
@@ -377,7 +377,7 @@ const AssetId kSeatBlocks[4] = {AssetId_FromName("aid_objparams_banjox_vehiclebl
                                    AssetId_FromName("aid_objparams_banjox_vehicleblock_seats_super", 0)};
 
 // 0x824FAF08. A seat is only had when every seat count allows it; failing that the others are put back.
-bool entityMindPlayer_util_824FAF08(const AssetId* block, Profile* player, int32_t giveBack, int32_t forCheck)
+bool GarageBlocks_TakeOrGiveBack(const AssetId* block, Profile* player, int32_t giveBack, int32_t forCheck)
 {
     constexpr int32_t kSeatBlock = 3;
     bool has = true;
@@ -390,13 +390,13 @@ bool entityMindPlayer_util_824FAF08(const AssetId* block, Profile* player, int32
     }
     if (!seat)
     {
-        has = entityMindPlayer_util_helper_824FB688(block, player, giveBack, forCheck) == 1;
+        has = GarageBlocks_ChangeCount(block, player, giveBack, forCheck) == 1;
     }
     else
     {
         for (const AssetId& id : kSeatBlocks)
         {
-            const int32_t result = entityMindPlayer_util_helper_824FB688(&id, player, giveBack, forCheck);
+            const int32_t result = GarageBlocks_ChangeCount(&id, player, giveBack, forCheck);
             if (Movie_SameAsset(block, &id) && result != 1)
                 has = false;
         }
@@ -405,7 +405,7 @@ bool entityMindPlayer_util_824FAF08(const AssetId* block, Profile* player, int32
             for (const AssetId& id : kSeatBlocks)
             {
                 if (!Movie_SameAsset(block, &id))
-                    entityMindPlayer_util_helper_824FB688(&id, player, giveBack == 0, forCheck);
+                    GarageBlocks_ChangeCount(&id, player, giveBack == 0, forCheck);
             }
         }
     }
@@ -414,7 +414,7 @@ bool entityMindPlayer_util_824FAF08(const AssetId* block, Profile* player, int32
 }
 
 // 0x824FACA0
-void UsesStr_Create_New_helper_824FACA0(Profile* player, int32_t reset)
+void GarageBlocks_ResetCheckCounts(Profile* player, int32_t reset)
 {
     const uint32_t slot = Player_SlotFromController(player);
     for (auto* entry = InlineArray_Begin<GarageBlock>(g_garageBlocks);
@@ -426,7 +426,7 @@ void UsesStr_Create_New_helper_824FACA0(Profile* player, int32_t reset)
 }
 
 // 0x824FB520. The ids up to 1000 load from the player's storage; the counts are reset first.
-bool UsesStr_Create_New_helper(const AssetId* blueprint, Profile* player)
+bool GarageBlocks_HasEnoughForBlueprint(const AssetId* blueprint, Profile* player)
 {
     constexpr AssetId kLastStorageId = 1000;
     bool has = true;
@@ -435,10 +435,10 @@ bool UsesStr_Create_New_helper(const AssetId* blueprint, Profile* player)
     if (!data)
         return true;
     const auto* const vehicle = static_cast<const VehicleBlueprint*>(data);
-    UsesStr_Create_New_helper_824FACA0(player, 1);
+    GarageBlocks_ResetCheckCounts(player, 1);
     for (int32_t i = 0; i < vehicle->blockCount; ++i)
     {
-        if (!entityMindPlayer_util_824FAF08(&vehicle->blocks[i].asset, player, 0, 1))
+        if (!GarageBlocks_TakeOrGiveBack(&vehicle->blocks[i].asset, player, 0, 1))
         {
             has = false;
             break;
@@ -563,7 +563,7 @@ void GarageBlockSets_AddBlocksFromAsset(const AssetId* list, int32_t setFlags)
         entry->colour = kDefaultBlockColour;
         if (asset->paintColourName[0])
         {
-            if (const auto* const paint = static_cast<const uint8_t*>(AssetTable_FindEntry40ByName(paints, asset->paintColourName)))
+            if (const auto* const paint = static_cast<const uint8_t*>(PaintColours_FindByName(paints, asset->paintColourName)))
             {
                 uint32_t colour;
                 std::memcpy(&colour, paint + 0x24, sizeof(colour));
@@ -578,7 +578,7 @@ void GarageBlockSets_AddBlocksFromAsset(const AssetId* list, int32_t setFlags)
 
 // 0x82554288. addBlocks adds the entry's blocks to the garage; addSets counts each into sets, adding the ones
 // not there yet.
-void UsesStr_unlockable_blocksets_helper_82554288(Array** sets, const UnlockableBlockSet* entry, int32_t addSets,
+void UnlockableBlockSet_AddBlocks(Array** sets, const UnlockableBlockSet* entry, int32_t addSets,
                                                  int32_t setFlags, int32_t addBlocks)
 {
     if (addBlocks)
@@ -665,7 +665,7 @@ void Unlockables_UnlockBlockSet(Array** sets, uint32_t flag, int32_t addSets)
     {
         if (flag == FlagIndex(entry->flagName))
         {
-            UsesStr_unlockable_blocksets_helper_82554288(sets, entry, addSets, flag == kFlagSetsOwnFlags,
+            UnlockableBlockSet_AddBlocks(sets, entry, addSets, flag == kFlagSetsOwnFlags,
                                                         flag != kFlagAllBlockSets);
             break;
         }
@@ -700,7 +700,7 @@ void Unlockables_UnlockBlueprint(InlineArray* blueprints, uint32_t flag)
 }
 
 // 0x825546E8
-void UsesStr_unlockable_blocksets_825546E8(uint32_t flag, AssetId* block, int32_t* count)
+void Unlockables_GetFirstBlockOfSet(uint32_t flag, AssetId* block, int32_t* count)
 {
     AssetId id = 0;
     NamedAssets_Find("unlockable_blocksets", &id);

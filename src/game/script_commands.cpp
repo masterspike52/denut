@@ -74,7 +74,7 @@ constexpr int32_t kCommandNone = 0;
 constexpr int32_t kCommand12 = 12;
 constexpr int32_t kCommandActivateType = 50;
 constexpr int32_t kCommandExplode = 60;
-constexpr int32_t kCommandRumble = 69;
+constexpr int32_t kCommandBackgroundModelValue = 69;
 constexpr int32_t kCommandMarker37 = 37;
 constexpr int32_t kCommandMarker38 = 38;
 constexpr int32_t kCommandFrontendE = 112;
@@ -212,7 +212,7 @@ const Vec4 kZeroPosition{0.0f, 0.0f, 0.0f, 0.0f};
 constexpr uint8_t kLanguageMovieArg[17] = {3, 4, 11, 11, 5, 15, 14, 13, 10, 6, 0, 7, 0, 8, 0, 0, 9};
 
 // The types with class 2 in the per-type table at 0x82111AF8: each opens a block a 27 closes.
-bool OpensBlock27(int32_t type)
+bool OpensConditionBlock(int32_t type)
 {
     switch (type)
     {
@@ -283,7 +283,7 @@ void SendToType(GameWorld* world, int32_t type, void* message)
 void ClearDroneQueue(Entity* entity)
 {
     while (entity->droneActions)
-        Common_util_8227CE90(entity);
+        Entity_PopDroneAction(entity);
     entity->droneKind = 0;
 }
 
@@ -300,13 +300,13 @@ uint32_t CutsceneGroups(const ScriptCommandData* data)
 }
 
 // The inlined walk over the type 4 elements for the one whose spawnId is the id; null if none.
-LevelElement4* FindElement4(LevelElementLists* lists, int32_t id)
+LevelElementPlayerSpawn* FindPlayerSpawnElement(LevelElementLists* lists, int32_t id)
 {
     constexpr uint16_t kElementType4 = 4;
     for (uint16_t at = LevelElements_FindIdByType(lists, kElementType4, false, 0, false); at;
          at = LevelElements_FindNextIdByType(lists, at, kElementType4, false, 0))
     {
-        auto* const element = static_cast<LevelElement4*>(LevelElements_FindById(lists, at));
+        auto* const element = static_cast<LevelElementPlayerSpawn*>(LevelElements_FindById(lists, at));
         if (element->spawnId == id)
             return element;
     }
@@ -333,13 +333,13 @@ Entity* AsEntity(WorldEntityObject* object)
 }
 
 // A type 12 element, as command 53 reads it.
-struct LevelElement12 : LevelElement
+struct LevelElementCameraPlace : LevelElement
 {
     int32_t cameraPlaceId; // 0x34, the id command 53 matches
 };
 } // namespace
 
-// What Array_Push_wrapper gets: the list it pushes onto, and the object type it takes, 0 for any.
+// What ScriptCommand_CollectObjectOfType gets: the list it pushes onto, and the object type it takes, 0 for any.
 struct ArrayPushQuery
 {
     Array** entities;   // 0x00
@@ -364,7 +364,7 @@ int32_t ScriptCommand_Player(void* command, void* script, bool, bool)
     {
         WorldMessage message;
         WorldMessage_Init(&message, kObjMsgGeneralActivate);
-        Common_util_82395100(world, &message, ObjType_FindByName(reinterpret_cast<const char*>(data->args)));
+        World_SendToObjectsOfType(world, &message, ObjType_FindByName(reinterpret_cast<const char*>(data->args)));
         return kScriptCommandDone;
     }
     if (data->type != kCommandExplode)
@@ -390,13 +390,13 @@ int32_t ScriptCommand_Player(void* command, void* script, bool, bool)
 }
 
 // 0x8239A1C8. Starts the rumble its two arguments describe, only when sceneHasBegun is set.
-int32_t ScriptCommand_Rumble(void* command, void* script, bool sceneHasBegun, bool)
+int32_t ScriptCommand_SetBackgroundModelValue(void* command, void* script, bool sceneHasBegun, bool)
 {
     ScriptCommandData* const data = Command(command);
-    if (data->type != kCommandRumble)
+    if (data->type != kCommandBackgroundModelValue)
         return kScriptCommandNotMine;
     if (sceneHasBegun && World(script)->background)
-        Common_util_822B0CC0(static_cast<Entity*>(World(script)->background), static_cast<uint8_t>(data->args[0]),
+        Entity_SetModelValue(static_cast<Entity*>(World(script)->background), static_cast<uint8_t>(data->args[0]),
                              static_cast<uint8_t>(data->args[1]), false);
     return kScriptCommandDone;
 }
@@ -421,7 +421,7 @@ int32_t ScriptCommand_Flow(void* command, void* script, bool sceneHasBegun, bool
     case kCommandFlow134:
     {
         const auto* const id = reinterpret_cast<const AssetId*>(data->args);
-        Common_util_82548110(id, world, !Common_util_825481D8(id), nullptr);
+        Level_LeaveForScene(id, world, !Level_IsShowdownTown(id), nullptr);
         return kScriptCommandDone;
     }
     case kCommandFlow137:
@@ -518,7 +518,7 @@ int32_t ScriptCommand_Progress(void* command, void* script, bool, bool)
         return kScriptCommandNotMine;
     }
     if (!pass)
-        *cursor = ScriptCommand_shared(data);
+        *cursor = ScriptCommand_FindElseOrEnd(data);
     return kScriptCommandDone;
 }
 
@@ -540,13 +540,13 @@ int32_t ScriptCommand_Movement(void* command, void* script, bool, bool)
         {
             constexpr float kDegreesToRadians = 0.017453292f; // flt_820FF5C0
             float angles[3];
-            Common_util_82217FD0(entity, angles);
+            Entity_GetWorldAngles(entity, angles);
             angles[1] = CommandFloat(data, 0x10) * kDegreesToRadians + angles[1];
             const Vec4 position = entity->position;
-            Common_util_82384028(world, reinterpret_cast<const AssetId*>(&data->args[1]), &position, angles,
+            World_CreateObjectAt(world, reinterpret_cast<const AssetId*>(&data->args[1]), &position, angles,
                                  entity->scaleZ, 0, 0, 0);
         }
-        Common_util_82384340(entity, 0);
+        Entity_RemoveWithChildren(entity, 0);
         return kScriptCommandDone;
     }
     case kCommandMovement42:
@@ -571,7 +571,7 @@ int32_t ScriptCommand_Movement(void* command, void* script, bool, bool)
         for (uint16_t at = LevelElements_FindIdByType(lists, kElementType12, true, 0, false); at;
              at = LevelElements_FindNextIdByType(lists, at, kElementType12, true, 0))
         {
-            auto* const element = static_cast<const LevelElement12*>(LevelElements_FindById(lists, at));
+            auto* const element = static_cast<const LevelElementCameraPlace*>(LevelElements_FindById(lists, at));
             if (element->cameraPlaceId != static_cast<int32_t>(data->args[0]))
                 continue;
             const Vec4 position = ElementPosition(element);
@@ -624,10 +624,10 @@ int32_t ScriptCommand_Movement(void* command, void* script, bool, bool)
     case kCommandMovement98:
         return kScriptCommandDone;
     case kCommandMovement101:
-        World_util_82393060(world, world->elementLists->lowIds, world->elementLists->highIds, data->args[0], 0, 0, false);
+        World_RunElementLists(world, world->elementLists->lowIds, world->elementLists->highIds, data->args[0], 0, 0, false);
         return kScriptCommandDone;
     case kCommandMovement102:
-        ScriptCommand_util_823ACBD0(world, data->args[0], 0, false);
+        World_RemoveMatchingObjects(world, data->args[0], 0, false);
         return kScriptCommandDone;
     case kCommandMovement117:
     {
@@ -643,7 +643,7 @@ int32_t ScriptCommand_Movement(void* command, void* script, bool, bool)
             }
         }
         if (found)
-            ObjectGrid_QueryLevelShape(world, found, 0, Array_Push_wrapper, &query);
+            ObjectGrid_QueryLevelShape(world, found, 0, ScriptCommand_CollectObjectOfType, &query);
         if (world->scriptRequests.foundObjects)
         {
             Mem_Free(world->scriptRequests.foundObjects);
@@ -689,7 +689,7 @@ int32_t ScriptCommand_Movement(void* command, void* script, bool, bool)
         spawn.isRaised = 1;
         if (data->args[1])
             spawn.driver = static_cast<int32_t>(Caff_Address(vehicle));
-        Unreferenced_8254D398(&spawn);
+        BlueprintAssetSpawner_Spawn(&spawn);
         return kScriptCommandDone;
     }
     case kCommandMovement164:
@@ -710,7 +710,7 @@ int32_t ScriptCommand_Movement(void* command, void* script, bool, bool)
 }
 
 // 0x8239B5D0. Pushes the entry's owner onto the query's list when the type is 0 or the owner's tag.
-int32_t Array_Push_wrapper(void* entry, void* context)
+int32_t ScriptCommand_CollectObjectOfType(void* entry, void* context)
 {
     auto* const query = static_cast<ArrayPushQuery*>(context);
     Entity* const owner = static_cast<Entity*>(static_cast<ObjectGridEntry*>(entry)->owner);
@@ -738,29 +738,29 @@ int32_t ScriptCommand_Sound(void* command, void* script, bool, bool)
         if (direct)
         {
             Audio_PlayCueHash(cue, world->audioWorkspace, volume);
-            Common_util_822617F0(nullptr, cue, nullptr, nullptr, world->audioWorkspace, false, nullptr, volume);
+            LevelScript_RecordCue(nullptr, cue, nullptr, nullptr, world->audioWorkspace, false, nullptr, volume);
         }
         else
         {
-            ScriptCommand_util(block, cue, volume, duck);
+            WorldMusic_PushMusic(block, cue, volume, duck);
         }
         break;
     }
     case kCommandSoundPop:
-        Common_util_823A0040(block, block->musicStack, &block->musicDepth);
+        WorldMusic_PopTrack(block, block->musicStack, &block->musicDepth);
         break;
     case kCommandSoundPushA:
-        ScriptCommand_util_8239FF98(block, cue, volume);
+        WorldMusic_PushBackground(block, cue, volume);
         break;
     case kCommandSoundZones:
         for (int32_t i = 0; i < 6 && data->args[2 + i * 2]; ++i)
-            ScriptCommand_Sound_helper(block, &data->args[2 + i * 2], data->args[1 + i * 2], data->args[0]);
+            WorldMusic_AddZoneCue(block, &data->args[2 + i * 2], data->args[1 + i * 2], data->args[0]);
         break;
     case kCommandSound161:
     {
         float value;
         std::memcpy(&value, &data->args[8], sizeof(value));
-        Common_util_822740A0(reinterpret_cast<const char*>(data->args), value);
+        Audio_SetGlobalVariable(reinterpret_cast<const char*>(data->args), value);
         break;
     }
     default:
@@ -782,7 +782,7 @@ int32_t ScriptCommand_Camera(void* command, void* script, bool, bool)
     switch (data->type)
     {
     case kCommandCamera15:
-        Common_util_82383B88(&world->holds, 0xFFFF, data->args[0] != 0);
+        EntityGroupPauses_HoldOrRelease(&world->holds, 0xFFFF, data->args[0] != 0);
         break;
     case kCommandCamera43:
     {
@@ -816,7 +816,7 @@ int32_t ScriptCommand_Camera(void* command, void* script, bool, bool)
         for (WorldActorEntry* it = begin; it < end; ++it)
         {
             if (it->type == type)
-                Common_util_82384340(entity(it), 0);
+                Entity_RemoveWithChildren(entity(it), 0);
         }
         break;
     }
@@ -833,7 +833,7 @@ int32_t ScriptCommand_Camera(void* command, void* script, bool, bool)
             WorldMessage_Init(&message, kObjMsgActorSetDroneAction);
             message.action = static_cast<int32_t>(data->args[16]);
             message.position = target->position;
-            Common_util_82217FD0(target, message.angles);
+            Entity_GetWorldAngles(target, message.angles);
             it->actor->vf3(&message);
         }
         break;
@@ -844,7 +844,7 @@ int32_t ScriptCommand_Camera(void* command, void* script, bool, bool)
         for (WorldActorEntry* it = begin; it < end; ++it)
         {
             if (it->type == type)
-                Common_util_822B0CC0(entity(it), static_cast<uint8_t>(data->args[16]),
+                Entity_SetModelValue(entity(it), static_cast<uint8_t>(data->args[16]),
                                      static_cast<uint8_t>(data->args[17]), false);
         }
         break;
@@ -874,7 +874,7 @@ int32_t ScriptCommand_Camera(void* command, void* script, bool, bool)
             if (it->type != type)
                 continue;
             const Vec4 position = ElementPosition(element);
-            Common_util_821D23E0(entity(it), &position, element->anglesAndScale, 1, 0);
+            Entity_MoveToPosition(entity(it), &position, element->anglesAndScale, 1, 0);
         }
         break;
     }
@@ -914,8 +914,8 @@ int32_t ScriptCommand_Camera(void* command, void* script, bool, bool)
         const auto id = static_cast<uint16_t>(data->args[16]);
         Vec4 position;
         float angles[3];
-        Common_util_823936E0(world->elementLists, id, &position);
-        Common_util_82393740(world->elementLists, id, angles);
+        LevelElements_GetPosition(world->elementLists, id, &position);
+        LevelElements_GetAngles(world->elementLists, id, angles);
         for (WorldActorEntry* it = begin; it < end; ++it)
         {
             if (type > 1 && it->type != type)
@@ -962,7 +962,7 @@ int32_t ScriptCommand_Objects(void* command, void* script, bool, bool)
     const char* const name = reinterpret_cast<const char*>(data->args);
     const char* const name2 = reinterpret_cast<const char*>(&data->args[1]);
     ScriptCondition condition;
-    const auto begin = [&](uint32_t type) { memset__wrapper_823A0BE0(&condition, type, next); };
+    const auto begin = [&](uint32_t type) { ScriptCondition_Init(&condition, type, next); };
     bool queue = true;
     switch (data->type)
     {
@@ -1060,9 +1060,9 @@ int32_t ScriptCommand_Objects(void* command, void* script, bool, bool)
     if (queue)
     {
         WorldScripts& block = World(script)->scripts;
-        ScriptCommand_util_82399A78(&block.stacks[block.stackIndex].conditions, &condition);
+        ScriptConditions_Add(&block.stacks[block.stackIndex].conditions, &condition);
     }
-    *static_cast<ScriptCommandData**>(command) = ScriptCommand_shared_822D8400(data);
+    *static_cast<ScriptCommandData**>(command) = ScriptCommand_FindConditionBlockEnd(data);
     return kScriptCommandDone;
 }
 
@@ -1085,7 +1085,7 @@ int32_t ScriptCommand_Actors(void* command, void* script, bool, bool)
             if (!CommandByte(data, 0x0F))
                 return kScriptCommandDone;
             waiting = 1;
-            Common_util_82383B88(&world->holds, CutsceneGroups(data), 0);
+            EntityGroupPauses_HoldOrRelease(&world->holds, CutsceneGroups(data), 0);
             return 0;
         }
         const Cutscene* const cutscene = player->current;
@@ -1105,7 +1105,7 @@ int32_t ScriptCommand_Actors(void* command, void* script, bool, bool)
                 return 0;
             waiting = 0;
             CutscenePlayer_StopAll(player);
-            Common_util_82383B88(&world->holds, CutsceneGroups(data), 1);
+            EntityGroupPauses_HoldOrRelease(&world->holds, CutsceneGroups(data), 1);
             return kScriptCommandDone;
         }
         // Reads the length without checking for a cutscene.
@@ -1118,7 +1118,7 @@ int32_t ScriptCommand_Actors(void* command, void* script, bool, bool)
         return 0;
     }
     case kCommandActors18:
-        return UsesStr_movieskip(world, id, CommandFloat(data, 0x18), CommandFloat(data, 0x1C),
+        return ScriptCommand_RunMovie(world, id, CommandFloat(data, 0x18), CommandFloat(data, 0x1C),
                                  CommandFloat(data, 0x0C), static_cast<int32_t>(data->args[2]),
                                  static_cast<int32_t>(data->args[3]));
     case kCommandActors19:
@@ -1140,10 +1140,10 @@ int32_t ScriptCommand_Actors(void* command, void* script, bool, bool)
     }
     case kCommandActors70:
         if (Profile* const player = g_session.players[0])
-            avatar_util_821CB3B0(id, &kZeroPosition, 1.0f, static_cast<uint32_t>(player->padIndex));
+            RumbleEffects_Play(id, &kZeroPosition, 1.0f, static_cast<uint32_t>(player->padIndex));
         return kScriptCommandDone;
     case kCommandActors71:
-        ScriptCommand_util_822BD4D0(id, &kZeroPosition);
+        CameraEffects_StartFromAsset(id, &kZeroPosition);
         return kScriptCommandDone;
     case kCommandActors106:
     {
@@ -1176,14 +1176,14 @@ int32_t ScriptCommand_Actors(void* command, void* script, bool, bool)
             if (sub->type == kCommandActors18)
             {
                 if (Movie_SameAsset(&g_startIntroLevelId, &world->assetId))
-                    ScriptCommand_shared_82393940(world, &sub->args[0]);
+                    World_PreopenMovie(world, &sub->args[0]);
             }
             else if (sub->type == kCommandActors16)
             {
                 AssetId cutscene = sub->args[0];
                 if (cutscene)
-                    Common_util_82BF3C38(&cutscene, kCutsceneAssetType);
-                ScriptCommand_Actors_helper(world, &cutscene);
+                    AssetId_SetType(&cutscene, kCutsceneAssetType);
+                Cutscene_PreopenMovies(world, &cutscene);
             }
         }
         return kScriptCommandDone;
@@ -1194,7 +1194,7 @@ int32_t ScriptCommand_Actors(void* command, void* script, bool, bool)
                                                                  : data->args[0];
         if (!movie)
             movie = data->args[0];
-        return UsesStr_movieskip(world, &movie, CommandFloat(data, 0x54), CommandFloat(data, 0x58),
+        return ScriptCommand_RunMovie(world, &movie, CommandFloat(data, 0x54), CommandFloat(data, 0x58),
                                  CommandFloat(data, 0x48), static_cast<int32_t>(data->args[17]),
                                  static_cast<int32_t>(data->args[18]));
     }
@@ -1214,7 +1214,7 @@ int32_t ScriptCommand_Actors(void* command, void* script, bool, bool)
             if (data->args[pick])
                 movie = data->args[pick];
         }
-        return UsesStr_movieskip(world, &movie, CommandFloat(data, 0x2C), CommandFloat(data, 0x30),
+        return ScriptCommand_RunMovie(world, &movie, CommandFloat(data, 0x2C), CommandFloat(data, 0x30),
                                  CommandFloat(data, 0x20), static_cast<int32_t>(data->args[7]),
                                  static_cast<int32_t>(data->args[8]));
     }
@@ -1225,7 +1225,7 @@ int32_t ScriptCommand_Actors(void* command, void* script, bool, bool)
 
 // 0x8239BDD8. Starts the movie, or with one running waits on it: past skipAfter seconds (when positive) it's left
 // running with the pad let go; otherwise it ends at state 5 or the skip button. 3 once done, else 0.
-int32_t UsesStr_movieskip(GameWorld* world, const AssetId* id, float fadeInTime, float skipAfter,
+int32_t ScriptCommand_RunMovie(GameWorld* world, const AssetId* id, float fadeInTime, float skipAfter,
                           float decibels, int32_t flag, int32_t intro)
 {
     WorldMovie& movie = world->movie;
@@ -1234,22 +1234,22 @@ int32_t UsesStr_movieskip(GameWorld* world, const AssetId* id, float fadeInTime,
     if (!running)
     {
         const bool loop = skipAfter > 0.0f;
-        if (!Group82393A10(world, flag, loop))
+        if (!World_PlayPreopenedMovie(world, flag, loop))
             World_PlayMovie(world, id, flag, loop);
-        WorldHook4_util_82393AF0(world, intro, 1);
+        World_StartMoviePlayback(world, intro, 1);
         if (g_transitionModel)
         {
             movie.wantsPause = 1;
             movie.overridesPause = 1;
-            World_util_82393EF0(world);
+            World_PauseMovie(world);
         }
         movie.fadeInTime = fadeInTime;
         const float gain = static_cast<float>(std::pow(10.0, decibels * 0.05));
         if (movie.movie)
         {
             void* voice = nullptr;
-            Class8206C208_vf26(movie.movie->player, &voice);
-            Object_util(voice, gain);
+            XMedia2Player_GetAudioVoice(movie.movie->player, &voice);
+            XAudioSourceVoice_SetVolume(voice, gain);
         }
         World_AttachPad(world, pad, "movieskip", 0, 1);
         return 0;
@@ -1260,7 +1260,7 @@ int32_t UsesStr_movieskip(GameWorld* world, const AssetId* id, float fadeInTime,
         {
             movie.wantsPause = 0;
             movie.overridesPause = 1;
-            World_util_82393F98(world);
+            World_ResumeMovie(world);
         }
         return 0;
     }
@@ -1285,7 +1285,7 @@ int32_t UsesStr_movieskip(GameWorld* world, const AssetId* id, float fadeInTime,
     return kScriptCommandDone;
 }
 
-// 0x8239C048. Commands on the world's local entity (Common_util_821F4D38) and its type 4 elements.
+// 0x8239C048. Commands on the world's local entity (World_GetLocalPlayerActor) and its type 4 elements.
 // Command 59 returns 0, to wait, while there's no entity or its queue's front is set without isDroneDone.
 int32_t ScriptCommand_Ui(void* command, void* script, bool sceneHasBegun, bool)
 {
@@ -1294,15 +1294,15 @@ int32_t ScriptCommand_Ui(void* command, void* script, bool sceneHasBegun, bool)
     switch (data->type)
     {
     case kCommandUi20:
-        if (Entity* const entity = Common_util_821F4D38(world))
-            Common_util_82384340(entity, 0);
+        if (Entity* const entity = World_GetLocalPlayerActor(world))
+            Entity_RemoveWithChildren(entity, 0);
         break;
     case kCommandUi21:
     {
         const uint16_t id = CommandHalf(data, 8);
         if (sceneHasBegun)
         {
-            if (LevelElement4* const element = FindElement4(world->elementLists, id))
+            if (LevelElementPlayerSpawn* const element = FindPlayerSpawnElement(world->elementLists, id))
                 LevelElementType_bool(element, world, 1);
         }
         else if (world->queuedPlayerElementCount < 4)
@@ -1312,7 +1312,7 @@ int32_t ScriptCommand_Ui(void* command, void* script, bool sceneHasBegun, bool)
         break;
     }
     case kCommandUi22:
-        if (Entity* const entity = Common_util_821F4D38(world))
+        if (Entity* const entity = World_GetLocalPlayerActor(world))
         {
             if (TargetBox* const box = entity->targetBox)
                 box->untargetableCount += data->args[0] ? -1 : 1;
@@ -1320,31 +1320,31 @@ int32_t ScriptCommand_Ui(void* command, void* script, bool sceneHasBegun, bool)
         break;
     case kCommandUi59:
     {
-        Entity* const entity = Common_util_821F4D38(world);
-        if (!entity || (Common_util_821E1C48(entity) && !entity->isDroneDone))
+        Entity* const entity = World_GetLocalPlayerActor(world);
+        if (!entity || (Entity_GetDroneActionKind(entity) && !entity->isDroneDone))
             return 0;
         break;
     }
     case kCommandUi63:
-        if (Entity* const entity = Common_util_821F4D38(world))
+        if (Entity* const entity = World_GetLocalPlayerActor(world))
             ++entity->body->noInputCount;
         break;
     case kCommandUi64:
-        if (Entity* const entity = Common_util_821F4D38(world))
+        if (Entity* const entity = World_GetLocalPlayerActor(world))
             --entity->body->noInputCount;
         break;
     case kCommandUi67:
-        if (Entity* const entity = Common_util_821F4D38(world))
+        if (Entity* const entity = World_GetLocalPlayerActor(world))
         {
-            if (LevelElement4* const element = FindElement4(world->elementLists, static_cast<int32_t>(data->args[0])))
+            if (LevelElementPlayerSpawn* const element = FindPlayerSpawnElement(world->elementLists, static_cast<int32_t>(data->args[0])))
             {
                 const Vec4 position = ElementPosition(element);
-                Common_util_821D23E0(entity, &position, element->anglesAndScale, 0, 0);
+                Entity_MoveToPosition(entity, &position, element->anglesAndScale, 0, 0);
             }
         }
         break;
     case kCommandUi74:
-        Common_util_821F4D38(world);
+        World_GetLocalPlayerActor(world);
         break;
     default:
         return kScriptCommandNotMine;
@@ -1459,7 +1459,7 @@ float Lerp(float from, float to, float t)
 // Commands 39 and 126's light direction, from the angles at 0x10 and 0x14.
 Vec4 LightDirection(const ScriptCommandData* data)
 {
-    return cameraModeGame_util_8221EEB8(Vec4{0.0f, 0.0f, 0.0f, 0.0f}, CommandFloat(data, 0x10),
+    return Vector3_MoveAlongAngles(Vec4{0.0f, 0.0f, 0.0f, 0.0f}, CommandFloat(data, 0x10),
                                         CommandFloat(data, 0x14), 1.0f);
 }
 
@@ -1467,7 +1467,7 @@ void PostLightingUpdated(WorldEnvironment* environment)
 {
     WorldMessage message;
     WorldMessage_Init(&message, kObjMsgSceneLightingUpdated);
-    Common_util_8220B828(environment->world, &message);
+    World_SendToObjects(environment->world, &message);
 }
 
 // The inlined level script lookup: the world's, or with none the current slot's world's.
@@ -1538,7 +1538,7 @@ void AddClouds(GameWorld* world, const ScriptCommandData* data)
             const Matrix44 transform = CloudTransform(angle, x, kCloudHeight, z);
             const float t2 = RandomDraw();
             const float t1 = RandomDraw();
-            ScriptCommand_World_helper_8232FCA0(clouds, CommandId(data, 0x70), &transform,
+            VolumeClouds_AddFlatCloud(clouds, CommandId(data, 0x70), &transform,
                                                 Lerp(CommandFloat(data, 0x84), CommandFloat(data, 0x88), t1),
                                                 Lerp(CommandFloat(data, 0x8C), CommandFloat(data, 0x90), t2),
                                                 CommandFloat(data, 0x74), CommandFloat(data, 0x78),
@@ -1611,9 +1611,9 @@ void SetToneMapping(const ScriptCommandData* data)
     g_luminancePower = CommandFloat(data, 0x14);
     g_neutralExposure = CommandFloat(data, 0x18);
     g_exposureStrength = CommandFloat(data, 0x1C);
-    g_secondToneSwitch = static_cast<int32_t>(CommandWord(data, 0x20));
-    flt_82DF087C = CommandFloat(data, 0x24);
-    flt_82DF0880 = CommandFloat(data, 0x28);
+    g_marksGlow = static_cast<int32_t>(CommandWord(data, 0x20));
+    g_glowThreshold = CommandFloat(data, 0x24);
+    g_glowAmount = CommandFloat(data, 0x28);
     g_usesToneShares = static_cast<int32_t>(CommandWord(data, 0x2C));
     for (int i = 0; i < 10; ++i)
         g_toneShares[i] = CommandFloat(data, 0x30 + 4 * i);
@@ -1668,7 +1668,7 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
         }
         else
         {
-            World_util_823849B8(CommandId(data, offset), world);
+            World_CreateObjectFromParams(CommandId(data, offset), world);
         }
         break;
     }
@@ -1687,12 +1687,12 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
             {
                 AssetBundle_Load(owner, CommandId(data, 0xC), true, false, false);
             }
-            ScriptCommand_World_helper_8252EBE0(WorldScript(world), CommandId(data, 0xC));
+            LevelScript_NoteBundle(WorldScript(world), CommandId(data, 0xC));
         }
         if (CommandWord(data, 0x10))
         {
             AssetBundle_LoadStream(owner, CommandId(data, 0x10), true);
-            ScriptCommand_World_helper_8252ED08(WorldScript(world), CommandId(data, 0x10));
+            LevelScript_NoteStreamBundle(WorldScript(world), CommandId(data, 0x10));
         }
         break;
     }
@@ -1772,7 +1772,7 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
         const Vec4 light = CommandColor(data, 0x10);
         // Unit z is v39 | v71, and nothing sets v39; it's taken as zero as elsewhere.
         const Vec4 direction =
-            Common_util_82234CA8(reinterpret_cast<const float*>(CommandBytes(data, 0x14)), Vec4{0.0f, 0.0f, 1.0f, 0.0f});
+            Vector3_RotateByEulerXYZ(reinterpret_cast<const float*>(CommandBytes(data, 0x14)), Vec4{0.0f, 0.0f, 1.0f, 0.0f});
         environment->isApplied = 0;
         environment->records[0].ambientColor = ambient;
         PostLightingUpdated(environment);
@@ -1796,9 +1796,9 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
                     entry.model = nullptr;
                 }
             }
-            ScriptCommand_util_8239FBB0(block, 0, CommandId(data, 8), 1.0f, static_cast<int32_t>(unk2C));
+            SkyModels_SetModel(block, 0, CommandId(data, 8), 1.0f, static_cast<int32_t>(unk2C));
             world->skyModels->models[0].staysAtOrigin = CommandWord(data, 0xC);
-            ScriptCommand_util_8239FC90(world->skyModels, 0, reinterpret_cast<const float*>(CommandBytes(data, 0x10)));
+            SkyModels_SetSpinRates(world->skyModels, 0, reinterpret_cast<const float*>(CommandBytes(data, 0x10)));
         }
         break;
     case kCommandWorld105:
@@ -1816,7 +1816,7 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
     case kCommandWorld125:
         if (LevelWater* const water = world->water)
         {
-            auto* const entry = static_cast<LevelWaterBody54*>(Array_Push(&water->sheets));
+            auto* const entry = static_cast<LevelWaterSheet*>(Array_Push(&water->sheets));
             std::memcpy(&entry->swellScale, CommandBytes(data, 8), kWaterEntryDataSize);
             auto* const built = reinterpret_cast<uint8_t*>(&entry->isBuilt);
             std::memset(built, 0, reinterpret_cast<uint8_t*>(&entry->swellScale) - built);
@@ -1829,14 +1829,14 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
         break;
     case kCommandWorld150:
         if (LevelWater* const water = world->water)
-            World_util_82385200(water, reinterpret_cast<const uint32_t*>(CommandBytes(data, 8)));
+            LevelWater_ApplyLevelRecord(water, reinterpret_cast<const uint32_t*>(CommandBytes(data, 8)));
         break;
     case kCommandWorld160:
         if (LevelWater* const water = world->water)
         {
             if (Array_Count(water->sheets) > 0)
             {
-                auto* const entry = static_cast<LevelWaterBody54*>(Array_At(water->sheets, 0));
+                auto* const entry = static_cast<LevelWaterSheet*>(Array_At(water->sheets, 0));
                 PutWord(entry->unk184, CommandWord(data, 0x08));
                 PutWord(entry->unk18C, CommandWord(data, 0x0C));
                 PutWord(entry->unk1C0, CommandWord(data, 0x10));
@@ -1865,7 +1865,7 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
     {
         const Vec4 low{CommandFloat(data, 0x0C), CommandFloat(data, 0x10), CommandFloat(data, 0x14), 1.0f};
         void* const image = Asset_Get(CommandId(data, 8), 0);
-        ScriptCommand_shared_82701950(g_device, image, Asset_GetSize(image), &world->wind.windTexture);
+        D3DXCreateVolumeTextureFromFileInMemory(g_device, image, Asset_GetSize(image), &world->wind.windTexture);
         Asset_Release(image);
         world->wind.lowCorner = low;
         const Vec4 high{CommandFloat(data, 0x18), CommandFloat(data, 0x1C), CommandFloat(data, 0x20), 1.0f};
@@ -1878,7 +1878,7 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
         break;
     }
     case kCommandWorld122:
-        ScriptCommand_World_helper_82331C88(world, CommandId(data, 8), CommandId(data, 0xC),
+        WorldWind_AddSpriteSet(world, CommandId(data, 8), CommandId(data, 0xC),
                                             static_cast<uint32_t>(CommandWord(data, 0x10)),
                                             CommandFloat(data, 0x14), CommandFloat(data, 0x18));
         break;
@@ -1887,7 +1887,7 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
         const auto state = static_cast<uint32_t>(CommandWord(data, 0xC));
         if (state == 0 || state == 1 || !world)
             break;
-        Entity* const entity = Common_util_821F4D38(world);
+        Entity* const entity = World_GetLocalPlayerActor(world);
         if (!entity || !entity->camera)
             break;
         PlayerCamera* const block = entity->camera;
@@ -1928,7 +1928,7 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
                 static_cast<ScriptStackItem*>(Array_Push(&stack.stacks[stack.stackIndex].scripts));
             item->nextCommand = asset;
             item->script = asset;
-            Common_util_82399828(&world->scriptRequests, asset, CommandId(data, 8));
+            WorldScriptRequests_NoteStartedScript(&world->scriptRequests, asset, CommandId(data, 8));
         }
         return kScriptCommandStackChanged;
     }
@@ -1938,8 +1938,8 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
         *cursor = reinterpret_cast<ScriptCommandData*>(reinterpret_cast<uint8_t*>(data) + data->size);
         if (!asset)
             break;
-        Common_util_823A1658(world, asset, static_cast<int32_t>(CommandWord(data, 0xC)));
-        Common_util_82399828(&world->scriptRequests, asset, CommandId(data, 8));
+        World_PushScriptOnNewStack(world, asset, static_cast<int32_t>(CommandWord(data, 0xC)));
+        WorldScriptRequests_NoteStartedScript(&world->scriptRequests, asset, CommandId(data, 8));
         return kScriptCommandStackChanged;
     }
     case kCommandWorld91:
@@ -2001,11 +2001,11 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
     {
         AssetId ids[10];
         std::memcpy(ids, CommandBytes(data, 8), sizeof(ids));
-        ScriptCommand_util_8238B130(world->objectHolder, ids);
+        WorldObjectHolder_CreateDigitModels(world->objectHolder, ids);
         break;
     }
     case kCommandWorld127:
-        ScriptCommand_World_helper_82397840(&world->turningParts, CommandId(data, 8), CommandFloat(data, 0xC),
+        TurningParts_TurnModel(&world->turningParts, CommandId(data, 8), CommandFloat(data, 0xC),
                                             CommandWord(data, 0x10), CommandWord(data, 0x14), sceneHasBegun);
         break;
     case kCommandWorld152:
@@ -2032,7 +2032,7 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
         for (int i = 0; i < 6; ++i)
             objects->unk68[i] = CommandWord(data, 8 + 4 * i);
         if (objects->unk68[0])
-            World_util_82373BE0(objects->unk68);
+            Render_DrawSharedEnvMapFaces(objects->unk68);
         break;
     }
     case kCommandWorld123:
@@ -2050,13 +2050,13 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
     {
         bool rebuild = false;
         if (!g_isOnline && !Movie_SameAsset(&g_mpFrontendLevelId, world))
-            rebuild = !ScriptCommand_util_82517158(WorldScript(world));
+            rebuild = !LevelScript_IsOnlineReplay(WorldScript(world));
         if (rebuild)
         {
             const uint32_t blocks = CommandWord(data, 0xC);
             Render_ResetDeviceState();
             World_PrepareForLoad();
-            World_util_82211308();
+            StreamedTextures_ReleaseTops();
             TexturePools_Create(CommandWord(data, 8) << 20, blocks);
         }
         else
@@ -2081,7 +2081,7 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
         Entity* avatar = nullptr;
         if (ModelInstanceAttachment* const attachment = AvatarAttachment(world, data, &avatar))
         {
-            Common_util_822E8258(&attachment->instance->objectValues, static_cast<uint8_t>(CommandWord(data, 0x108)),
+            ModelObjectValues_Set(&attachment->instance->objectValues, static_cast<uint8_t>(CommandWord(data, 0x108)),
                                  static_cast<uint8_t>(CommandWord(data, 0x10C)));
         }
         break;
@@ -2094,7 +2094,7 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
         Entity* avatar = nullptr;
         ModelInstanceAttachment* const attachment = AvatarAttachment(world, data, &avatar);
         if (attachment && attachment->instance && CommandWord(data, 0x88))
-            Common_util_823A8DB8(world, attachment->instance, CommandText(data, 0x48), 0.0f);
+            ModelEffects_StartByName(world, attachment->instance, CommandText(data, 0x48), 0.0f);
         break;
     }
     case kCommandWorld166:
@@ -2109,18 +2109,18 @@ int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, boo
 
 // 0x8238B130. Makes the world's ten model instances from the ids and hands the ids to its level script's
 // recording.
-void ScriptCommand_util_8238B130(WorldObjectHolder* objects, const AssetId* ids)
+void WorldObjectHolder_CreateDigitModels(WorldObjectHolder* objects, const AssetId* ids)
 {
     for (int i = 0; i < 10; ++i)
         objects->digitModels[i] = ModelInstance_Create(&ids[i], 0, nullptr, 0);
     GameWorld* world = objects->world;
     if (!world && g_currentWorldSlot)
         world = g_currentWorldSlot->world;
-    ScriptCommand_util_helper_8252EE30(world ? &world->level->script : nullptr, ids);
+    LevelScript_NoteDigitModels(world ? &world->level->script : nullptr, ids);
 }
 
 // 0x822D8380. The else (94) or end (95) that closes the block the command opens, or null at the list's end.
-ScriptCommandData* ScriptCommand_shared(ScriptCommandData* command)
+ScriptCommandData* ScriptCommand_FindElseOrEnd(ScriptCommandData* command)
 {
     int32_t depth = 1;
     int32_t type;
@@ -2147,7 +2147,7 @@ ScriptCommandData* ScriptCommand_shared(ScriptCommandData* command)
 }
 
 // 0x822D8400. The 27 that closes the block the command opens, or null at the list's end.
-ScriptCommandData* ScriptCommand_shared_822D8400(ScriptCommandData* command)
+ScriptCommandData* ScriptCommand_FindConditionBlockEnd(ScriptCommandData* command)
 {
     int32_t depth = 1;
     int32_t type;
@@ -2155,7 +2155,7 @@ ScriptCommandData* ScriptCommand_shared_822D8400(ScriptCommandData* command)
     {
         command = reinterpret_cast<ScriptCommandData*>(reinterpret_cast<uint8_t*>(command) + command->size);
         type = command->type;
-        if (OpensBlock27(type))
+        if (OpensConditionBlock(type))
         {
             ++depth;
         }
@@ -2180,15 +2180,15 @@ int32_t ScriptCommand_FrontendA(void* command, void* script, bool, bool)
     switch (data->type)
     {
     case kCommandFrontendA89:
-        memset__wrapper_823A0BE0(&condition, kConditionFrontendA89, next);
+        ScriptCondition_Init(&condition, kConditionFrontendA89, next);
         condition.firstArg.u = data->args[0];
         break;
     case kCommandFrontendA140:
-        memset__wrapper_823A0BE0(&condition, kConditionFrontendA140, next);
+        ScriptCondition_Init(&condition, kConditionFrontendA140, next);
         condition.firstArg.u = data->args[0];
         break;
     case kCommandFrontendA144:
-        memset__wrapper_823A0BE0(&condition, kConditionFrontendA144, next);
+        ScriptCondition_Init(&condition, kConditionFrontendA144, next);
         condition.firstArg.i = WorldChallenges_FindGameCounter(reinterpret_cast<const char*>(data->args));
         condition.secondArg.u = data->args[16];
         break;
@@ -2196,8 +2196,8 @@ int32_t ScriptCommand_FrontendA(void* command, void* script, bool, bool)
         return kScriptCommandNotMine;
     }
     WorldScripts& block = World(script)->scripts;
-    ScriptCommand_util_82399A78(&block.stacks[block.stackIndex].conditions, &condition);
-    *static_cast<ScriptCommandData**>(command) = ScriptCommand_shared_822D8400(data);
+    ScriptConditions_Add(&block.stacks[block.stackIndex].conditions, &condition);
+    *static_cast<ScriptCommandData**>(command) = ScriptCommand_FindConditionBlockEnd(data);
     return kScriptCommandDone;
 }
 
@@ -2224,7 +2224,7 @@ int32_t ScriptCommand_FrontendC(void* command, void* script, bool, bool)
         return kScriptCommandNotMine;
     }
     if (!run)
-        *static_cast<ScriptCommandData**>(command) = ScriptCommand_shared(data);
+        *static_cast<ScriptCommandData**>(command) = ScriptCommand_FindElseOrEnd(data);
     return kScriptCommandDone;
 }
 
@@ -2246,7 +2246,7 @@ int32_t ScriptCommand_FrontendD(void* command, void*, bool, bool)
         if (flag == kFlagAchievement13)
             Player_AwardAchievement(player, 13);
         if (amount && counter)
-            ScriptCommand_util_824AC1C0(player, counter, amount, 0);
+            Player_AddToGameCounter(player, counter, amount, 0);
         return kScriptCommandDone;
     }
     if (data->type != kCommandFrontendD151)
@@ -2271,7 +2271,7 @@ constexpr int32_t kWaiting = 0;
 
 int32_t QueueDialog(WorldLevel* level, const AssetId* id)
 {
-    return Common_util_823F0890(level->dialogQueue, id, 0, g_session.players[0], "", 0, nullptr, 0, 0, 0, 0, 0, 0);
+    return Dialog_QueueAsset(level->dialogQueue, id, 0, g_session.players[0], "", 0, nullptr, 0, 0, 0, 0, 0, 0);
 }
 } // namespace
 
@@ -2342,7 +2342,7 @@ int32_t ScriptCommand_FrontendB(void* command, void* script, bool, bool)
         }
         if (!CommandWord(data, 0x48))
             return kScriptCommandDone;
-        ScriptCommand_util_824FDC38(level, CommandId(data, 0x48), static_cast<int32_t>(CommandWord(data, 0x4C)));
+        LevelGame_Start(level, CommandId(data, 0x48), static_cast<int32_t>(CommandWord(data, 0x4C)));
         level->frontendStartedGame = 1;
         return kWaiting;
     case kCommandFrontendB120:
@@ -2351,16 +2351,16 @@ int32_t ScriptCommand_FrontendB(void* command, void* script, bool, bool)
         {
             if (IngameView_GetFullViewportScene(g_app->layoutStack, g_session.players[0]))
                 return kWaiting;
-            ScriptCommand_FrontendB_helper(g_session.players[0], CommandWord(data, 8), nullptr);
+            IngameView_ShowFullViewportByIndex(g_session.players[0], CommandWord(data, 8), nullptr);
             level->viewportSceneShown = 1;
-            Common_util_82383B88(&world->holds, kAllGroups, 0);
+            EntityGroupPauses_HoldOrRelease(&world->holds, kAllGroups, 0);
             return kWaiting;
         }
         const uint32_t index = CommandWord(data, 8);
-        if (entityStrategyJogger_util(ScriptCommand_FrontendB_helper_825559A0(index)))
+        if (IngameView_FindFullViewportScene(IngameView_GetFullViewportSceneIndex(index)))
             return kWaiting;
         level->viewportSceneShown = 0;
-        Common_util_82383B88(&world->holds, kAllGroups, 1);
+        EntityGroupPauses_HoldOrRelease(&world->holds, kAllGroups, 1);
         return kScriptCommandDone;
     }
     case kCommandFrontendB147:
@@ -2371,13 +2371,13 @@ int32_t ScriptCommand_FrontendB(void* command, void* script, bool, bool)
             IngameView_ShowFullViewport(g_app->layoutStack, CommandBytes(data, 8), kFullViewportScene147,
                                         g_session.players[0]);
             level->unk4A78 = 1;
-            Common_util_82383B88(&world->holds, kAllGroups, 0);
+            EntityGroupPauses_HoldOrRelease(&world->holds, kAllGroups, 0);
             return kWaiting;
         }
-        if (entityStrategyJogger_util(ScriptCommand_FrontendB_helper_825559A0(kFullViewportIndex147)))
+        if (IngameView_FindFullViewportScene(IngameView_GetFullViewportSceneIndex(kFullViewportIndex147)))
             return kWaiting;
         level->unk4A78 = 0;
-        Common_util_82383B88(&world->holds, kAllGroups, 1);
+        EntityGroupPauses_HoldOrRelease(&world->holds, kAllGroups, 1);
         return kScriptCommandDone;
     default:
         return kScriptCommandNotMine;
@@ -2404,7 +2404,7 @@ int32_t ScriptCommand_FrontendF(void* command, void* script, bool, bool)
     if (data->type == kCommandFrontendF129)
     {
         LevelDisplay* const block = world->level->display;
-        Common_util_82383B88(&world->holds, 0xFFFF, 0);
+        EntityGroupPauses_HoldOrRelease(&world->holds, 0xFFFF, 0);
         InfoPointDisplay_Open(block->infoPointViews, g_session.players[0], static_cast<int32_t>(data->args[0]));
         return kScriptCommandDone;
     }
@@ -2422,7 +2422,7 @@ int32_t ScriptCommand_FrontendF(void* command, void* script, bool, bool)
 // 0x822BB6A8
 void Script_RegisterCameraFunctions()
 {
-    for (ScriptCommand command : {ScriptCommand_Nop, ScriptCommand_Camera, ScriptCommand_Player, ScriptCommand_Rumble,
+    for (ScriptCommand command : {ScriptCommand_Nop, ScriptCommand_Camera, ScriptCommand_Player, ScriptCommand_SetBackgroundModelValue,
                                   ScriptCommand_Objects, ScriptCommand_Marker, ScriptCommand_Flow,
                                   ScriptCommand_Movement, ScriptCommand_Sound, ScriptCommand_Actors, ScriptCommand_Ui,
                                   ScriptCommand_World, ScriptCommand_Progress})

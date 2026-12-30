@@ -60,13 +60,13 @@ struct ChallengeCountdown : UIScene
     int32_t unk1E0;
     int32_t gameCounter;         // 0x1E4, the game counter named at the record's 0x218
     int32_t rewardCount;         // 0x1E8, the record's jiggyCount
-    int32_t timeTrophiesAwarded; // 0x1EC, UsesStr_first_tt_award_helper's result
+    int32_t timeTrophiesAwarded; // 0x1EC, Player_AwardTimeTrophies's result
     float timeLimit;             // 0x1F0, the record's; when set, times show as what's left of it
     int32_t lowerIsBetter;       // 0x1F4, the record's
     int32_t awardDialog;         // 0x1F8, the award dialog it queued, or -1
     uint32_t notesFlag;          // 0x1FC, the record's normal flag
-    uint32_t jiggyFlag;          // 0x200, its Common_util_823E93A0 flag
-    uint32_t timeTrophyFlag;     // 0x204, its Common_util_823E9420 flag
+    uint32_t jiggyFlag;          // 0x200, its WorldChallenges_FindJiggyFlag flag
+    uint32_t timeTrophyFlag;     // 0x204, its WorldChallenges_FindTrophyFlag flag
     float ratingIconWidth;       // 0x208, a best rating icon's width
     float ratingIconHeight;      // 0x20C, and height
     Profile* player;             // 0x210, the params'
@@ -86,7 +86,7 @@ struct ChallengeCountdown : UIScene
     uint8_t attachesBlueprint; // 0x23F, set to attach the player's blueprint
     uint8_t attachWasAnswered; // 0x240, set once the attach box was answered
     uint8_t unk241[3];
-    void* replay;           // 0x244, the replay UsesStr_Head_Of_Server_8252B628 built
+    void* replay;           // 0x244, the replay ReplaySave_BuildUploadBuffer built
     uint32_t replaySize;    // 0x248, its size
     void* blueprint;        // 0x24C, the blueprint to attach
     uint32_t blueprintSize; // 0x250, its size
@@ -101,25 +101,25 @@ int32_t ChallengeCountdown_c_CreateInstance(void* object, void** instance); // 0
 // Draws the log model over the viewport, putting back the device state it changed; the message stays unhandled.
 int32_t ChallengeCountdown_c_RenderLogTransition(ChallengeCountdown* scene, int32_t* handled); // 0x825A7B58
 // Clears depth and draws the model in passes 4 and 8 from eye toward target, 55 degrees across the viewport.
-void Class82159308_vf1_helper_825A8010(ModelInstance* model, DrawContext* context, const Vec4& eye,
+void ChallengeCountdown_c_DrawLogModel(ModelInstance* model, DrawContext* context, const Vec4& eye,
                                        const Vec4& target); // 0x825A8010
 // Steps the log; once its animation is done it finishes coming in or going out. True while it moves.
 bool ChallengeCountdown_c_UpdateLogTransition(ChallengeCountdown* scene, float dt); // 0x825A8340
 bool ChallengeCountdown_c_PlayLogTransitionAnim(ChallengeCountdown* scene, const AssetId* anim); // 0x825A86F0
 void ChallengeCountdown_c_LocalizeTexts(ChallengeCountdown* scene);                 // 0x825A87B0
 void ChallengeCountdown_c_SetState(ChallengeCountdown* scene, int32_t state);       // 0x825A8AF0
-bool UsesStr_leaderboard_upload_replay_callback_825A8E88(void* scene, Profile* owner); // 0x825A8E88
-bool UsesStr_leaderboard_upload_replay_callback_825A8EA0(void* scene, Profile* owner); // 0x825A8EA0
+bool ChallengeCountdown_c_AcceptAttachBlueprint(void* scene, Profile* owner); // 0x825A8E88
+bool ChallengeCountdown_c_DeclineAttachBlueprint(void* scene, Profile* owner); // 0x825A8EA0
 void Leaderboard_FormatUploadReplayText(void* data, std::u16string* text);          // 0x825A8EC0
 void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene);       // 0x825A8F90
-void UsesStr_ready_helper(ChallengeCountdown* scene);                               // 0x825A9A78, hides the results
-void UsesStr_first_tt_award(ChallengeCountdown* scene, float dt);                   // 0x825A9C00
+void ChallengeCountdown_c_HideResults(ChallengeCountdown* scene);                               // 0x825A9A78, hides the results
+void ChallengeCountdown_c_StepAwards(ChallengeCountdown* scene, float dt);                   // 0x825A9C00
 // Shows the save replay and storage prompts with enable, and hides the view replay one; remember keeps enable.
-void Class82159308_util_825AA5B0(ChallengeCountdown* scene, bool enable, bool remember); // 0x825AA5B0
-void Class82159308_vf6_helper_825AA6A8(ChallengeCountdown* scene, bool show);          // 0x825AA6A8, the results
-void Class82159308_shared(ChallengeCountdown* scene, bool show);                       // 0x825AA760, the replay prompts
+void ChallengeCountdown_c_EnableSaveReplay(ChallengeCountdown* scene, bool enable, bool remember); // 0x825AA5B0
+void ChallengeCountdown_c_ShowScoresAndAwards(ChallengeCountdown* scene, bool show);          // 0x825AA6A8, the results
+void ChallengeCountdown_c_ShowReplayPrompts(ChallengeCountdown* scene, bool show);                       // 0x825AA760, the replay prompts
 void ChallengeCountdown_c_SetWinScreenState(ChallengeCountdown* scene, uint32_t state); // 0x825AA830
-void UsesStr_ready_callback(void* scene);                                               // 0x825AADB0
+void ChallengeCountdown_c_OnReplayAlbumClosed(void* scene);                                               // 0x825AADB0
 void ChallengeCountdown_c_OnReplaySaved(bool succeeded, void* scene);                   // 0x825AB020
 // "<world> <act> - <challenge>", or without the act when the game's asset isn't in the world challenges.
 void Challenge_FormatReplayTitle(char16_t* out); // 0x825AB060, 260 characters

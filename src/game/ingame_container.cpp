@@ -35,8 +35,8 @@ uint8_t ViewportSlot(uint32_t viewport)
 {
     if (!g_session.hasFirstPlayer)
         return kSharedSceneSlot;
-    const App_50* const owner = g_app->layoutStack;
-    const App_50_Entry* const top = App_50_Top(owner);
+    const ViewportLayoutStack* const owner = g_app->layoutStack;
+    const ViewportLayoutEntry* const top = ViewportLayoutStack_GetTop(owner);
     return static_cast<uint8_t>(Session_GetLocalPlayerInSlot(top->playerSlots[viewport], false)->padIndex);
 }
 

@@ -213,7 +213,7 @@ void NetDef_SetNoKey(NetDefNetObjID_c* desc);
 
 // Adds the description to the end of the parent's chain of siblings, sent together. When either has a fixed
 // period, the whole chain takes the lesser.
-void Group8267B198(NetFieldDesc* desc, NetFieldDesc* parent); // 0x8267B198
+void NetDef_ChainTo(NetFieldDesc* desc, NetFieldDesc* parent); // 0x8267B198
 
 // vtable 0x8211657C, 52 bytes in the game: a net object class's descriptions, of scope kind 1. Without fields of its
 // own it's the Stats party's "Global".

@@ -9,8 +9,8 @@
 #include "game/water_query.h"
 #include "game/worlds.h"
 
-class VehicleFlight1064;
-class VehicleSurface82160ACC;
+class VehicleFlight;
+class VehicleFlightSurface;
 
 // What the flight's two modes share (vtable 0x82160A58, 0x58 bytes on the Xbox). The controller and the flight call
 // them through the vtable; the flight flies in its mode and keeps a helicopter's in otherMode.
@@ -25,8 +25,8 @@ public:
     virtual const Vec4* vf4() = 0;
     virtual int32_t vf5() = 0;
     virtual int32_t vf6(const Matrix44* transform, Vec4* a, Vec4* b, Vec4* c) = 0;
-    virtual int32_t vf7(VehicleSurface82160ACC* surface) = 0;
-    virtual int32_t vf8(VehicleSurface82160ACC* surface) = 0;
+    virtual int32_t vf7(VehicleFlightSurface* surface) = 0;
+    virtual int32_t vf8(VehicleFlightSurface* surface) = 0;
     virtual void vf9(float* a, float* b, float* c, float* d, float* e, float* f, float* g, float* h, float* i,
                      float* j, float* k) = 0;
     virtual int32_t vf10(void* unk, float* a, float* b, float deltaTime) = 0;
@@ -47,13 +47,13 @@ public:
     virtual float vf24(void* body, float deltaTime) = 0;
     // a and b are the flight's wingPush and rotorPush.
     virtual void vf25(void* body, const Matrix44* transform, RigidBodyProbe* probe, Vec4* a, Vec4* b) {}
-    // a to c are what VehicleFlightListener_vf0_helper_825E2FA0 gave; d to f the flight's rotorPush, wingPush and
+    // a to c are what VehicleFlightListener_SteerMomentum gave; d to f the flight's rotorPush, wingPush and
     // rotorDirection.
     virtual void vf26(void* body, Vec4* a, Vec4* b, Vec4* c, Vec4* d, Vec4* e, Vec4* f, float deltaTime) {}
     virtual int32_t vf27() = 0;
     virtual float vf28(RigidBodyProbe* probe, const Vec4* direction) { return 0.0f; } // 0x8267AB60
 
-    VehicleFlight1064* flight = nullptr; // 0x04, the flight
+    VehicleFlight* flight = nullptr; // 0x04, the flight
     float rollRestTime = 0.0f;    // 0x08
     float pitchRestTime = 0.0f;   // 0x0C
     float rollStick = 0.0f;       // 0x10, these to hasControl are the flight's vf6's
@@ -86,8 +86,8 @@ public:
     const Vec4* vf4() override;                 // 0x825E0CD0
     int32_t vf5() override { return 0; }        // ReturnZero on the Xbox
     int32_t vf6(const Matrix44* transform, Vec4* a, Vec4* b, Vec4* c) override; // 0x825E0CE0
-    int32_t vf7(VehicleSurface82160ACC* surface) override;                      // 0x825E0D20
-    int32_t vf8(VehicleSurface82160ACC* surface) override;                      // 0x825E0D78
+    int32_t vf7(VehicleFlightSurface* surface) override;                      // 0x825E0D20
+    int32_t vf8(VehicleFlightSurface* surface) override;                      // 0x825E0D78
     void vf9(float* a, float* b, float* c, float* d, float* e, float* f, float* g, float* h, float* i, float* j,
              float* k) override; // 0x825E0D90
     int32_t vf10(void* unk, float* a, float* b, float deltaTime) override; // 0x825E0E08
@@ -137,8 +137,8 @@ public:
     const Vec4* vf4() override;                 // 0x825E3838
     int32_t vf5() override;                     // 0x825E3848
     int32_t vf6(const Matrix44*, Vec4*, Vec4*, Vec4*) override { return 0; } // ReturnZero on the Xbox
-    int32_t vf7(VehicleSurface82160ACC* surface) override;                    // 0x821D5390
-    int32_t vf8(VehicleSurface82160ACC* surface) override;                    // 0x825E3870
+    int32_t vf7(VehicleFlightSurface* surface) override;                    // 0x821D5390
+    int32_t vf8(VehicleFlightSurface* surface) override;                    // 0x825E3870
     void vf9(float* a, float* b, float* c, float* d, float* e, float* f, float* g, float* h, float* i, float* j,
              float* k) override; // 0x825E38A8
     int32_t vf10(void* unk, float* a, float* b, float deltaTime) override; // 0x825E3920
@@ -180,16 +180,16 @@ struct VehicleFlightParams
 };
 static_assert(sizeof(VehicleFlightParams) == 0x6C);
 
-// A vehicle's flight (vtable 0x82003518, 1504 bytes on the Xbox), its controllers[1]; Vehicle_util_helper_825338E8 sets
+// A vehicle's flight (vtable 0x82003518, 1504 bytes on the Xbox), its controllers[1]; Vehicle_SetUpFlight sets
 // it up from the flight params.
-class VehicleFlight1064 final : public Entity_1060
+class VehicleFlight final : public VehicleController
 {
 public:
     static void* operator new(size_t size) noexcept { return Mem_Alloc(static_cast<uint32_t>(size)); }
     static void operator delete(void* block) { Mem_Free(block); }
 
-    explicit VehicleFlight1064(Entity* vehicle); // 0x825DE718
-    ~VehicleFlight1064() override;               // 0x825DEB48
+    explicit VehicleFlight(Entity* vehicle); // 0x825DE718
+    ~VehicleFlight() override;               // 0x825DEB48
     void vf1() override;                         // 0x825DEBE8
     void vf2(bool on) override;                  // 0x825DEC68
     void vf3() override;                         // 0x825DEC80
@@ -218,7 +218,7 @@ public:
     int32_t steeringIsOff = 0;   // 0x2BC
     int32_t isLocal = 0;         // 0x2C0, set while the vehicle is local
     int32_t wingsDisagree = 0;   // 0x2C4, while set a block surface's vf7 gives nothing
-    HavokArray surfaces{nullptr, 0, kHavokArrayDontDeallocate}; // 0x2C8, its surfaces, VehicleSurface82160ACC pointers
+    HavokArray surfaces{nullptr, 0, kHavokArrayDontDeallocate}; // 0x2C8, its surfaces, VehicleFlightSurface pointers
     float flyingTime = 0.0f;    // 0x2D4
     float notFlyingTime = 0.0f; // 0x2D8
     Vec4 defaultForward;       // 0x2E0
@@ -291,7 +291,7 @@ public:
     static void* operator new(size_t size) noexcept { return Mem_Alloc(static_cast<uint32_t>(size)); }
     static void operator delete(void* block) { Mem_Free(block); }
 
-    VehicleFlightListener(void* body, float extraMass, VehicleFlight1064* flight); // 0x825DF7A0
+    VehicleFlightListener(void* body, float extraMass, VehicleFlight* flight); // 0x825DF7A0
     virtual ~VehicleFlightListener() = default;                                    // 0x825DF858
     void vf0(void* body, const Matrix44* transform, RigidBodyProbe* probe, float deltaTime) override; // 0x825DF8A0
     void vf1(void*, RigidBodyProbe*, float) override {} // DoNothing on the Xbox
@@ -301,60 +301,60 @@ public:
     float inertiaZ = 0.0f; // 0x0C
     float mass = 0.0f;     // 0x10, the body's mass plus the extra
     int32_t isEnabled = 1; // 0x14, it steps only while set
-    VehicleFlight1064* flight; // 0x18, the flight
+    VehicleFlight* flight; // 0x18, the flight
 };
 
 // Whether the flight has a controller and its mode's vf21 and isFlying are both set.
-int32_t VehicleFlightListener_util_825DF490(const VehicleFlight1064* flight); // 0x825DF490
+int32_t VehicleFlight_IsFlyingUnderControl(const VehicleFlight* flight); // 0x825DF490
 
 // The steps of the controller's vf0.
-void VehicleFlightListener_vf0_helper(VehicleFlightListener* controller, RigidBodyProbe* probe);              // 0x825DF900
-void VehicleFlightListener_vf0_helper_825DFB60(VehicleFlightListener* controller, const Matrix44* transform,
+void VehicleFlightListener_TakeSurfacePushes(VehicleFlightListener* controller, RigidBodyProbe* probe);              // 0x825DF900
+void VehicleFlightListener_ApplySurfacePushes(VehicleFlightListener* controller, const Matrix44* transform,
                                        RigidBodyProbe* probe); // 0x825DFB60
-void VehicleFlightListener_vf0_helper_825DFCD8(VehicleFlightListener* controller, void* body, const Matrix44* transform,
+void VehicleFlightListener_StepFlight(VehicleFlightListener* controller, void* body, const Matrix44* transform,
                                        RigidBodyProbe* probe, float deltaTime); // 0x825DFCD8
-void VehicleFlightListener_vf0_helper_825E0090(VehicleFlightListener* controller, void* body, const Matrix44* transform,
+void VehicleFlightListener_UpdateAxes(VehicleFlightListener* controller, void* body, const Matrix44* transform,
                                        float deltaTime); // 0x825E0090
-void VehicleFlightListener_vf0_helper_825E0818(VehicleFlightListener* controller, const Vec4* a, const Vec4* b,
+void VehicleFlightListener_UpdateAngles(VehicleFlightListener* controller, const Vec4* a, const Vec4* b,
                                        const Vec4* c); // 0x825E0818
-void VehicleFlightListener_vf0_helper_825E1EF8(VehicleFlightListener* controller, void* body, RigidBodyProbe* probe,
+void VehicleFlightListener_ApplyFlightPushes(VehicleFlightListener* controller, void* body, RigidBodyProbe* probe,
                                        float deltaTime); // 0x825E1EF8
-void VehicleFlightListener_vf0_helper_825E20A0(VehicleFlightListener* controller, float deltaTime); // 0x825E20A0
-void VehicleFlightListener_vf0_helper_825E2250(VehicleFlightListener* controller, void* body, const Matrix44* transform,
+void VehicleFlightListener_SumThrust(VehicleFlightListener* controller, float deltaTime); // 0x825E20A0
+void VehicleFlightListener_UpdateWingAndRotorPush(VehicleFlightListener* controller, void* body, const Matrix44* transform,
                                        RigidBodyProbe* probe, float deltaTime); // 0x825E2250
-void VehicleFlightListener_vf0_helper_825E2460(VehicleFlightListener* controller, void* body, float deltaTime); // 0x825E2460
-int32_t VehicleFlightListener_vf0_helper_825E2DA0(VehicleFlightListener* controller, void* body, float deltaTime); // 0x825E2DA0
-void VehicleFlightListener_vf0_helper_825E2FA0(VehicleFlightListener* controller, void* body, RigidBodyProbe* probe, Vec4* a,
+void VehicleFlightListener_StepSurfacesAndBalance(VehicleFlightListener* controller, void* body, float deltaTime); // 0x825E2460
+int32_t VehicleFlightListener_UpdateLiftToWeight(VehicleFlightListener* controller, void* body, float deltaTime); // 0x825E2DA0
+void VehicleFlightListener_SteerMomentum(VehicleFlightListener* controller, void* body, RigidBodyProbe* probe, Vec4* a,
                                        Vec4* b, Vec4* c, float deltaTime); // 0x825E2FA0
-void VehicleFlightListener_vf0_helper_825E3358(VehicleFlightListener* controller, RigidBodyProbe* probe, const Vec4* push,
+void VehicleFlightListener_DampSidewaysMomentum(VehicleFlightListener* controller, RigidBodyProbe* probe, const Vec4* push,
                                        int32_t levelOnly, float deltaTime); // 0x825E3358
-float VehicleFlightListener_vf0_helper_825E4D78(VehicleFlightListener* controller, float b, float torque,
+float VehicleFlightListener_UpdateRollTurn(VehicleFlightListener* controller, float b, float torque,
                                         float deltaTime); // 0x825E4D78
-float VehicleFlightListener_vf0_helper_825E4FD8(VehicleFlightListener* controller, float a, float c, float torque,
+float VehicleFlightListener_UpdatePitchTurn(VehicleFlightListener* controller, float a, float c, float torque,
                                         float deltaTime); // 0x825E4FD8
-float VehicleFlightListener_vf0_helper_825E5378(VehicleFlightListener* controller, float k, float c, float e, float torque,
+float VehicleFlightListener_UpdateYawTurn(VehicleFlightListener* controller, float k, float c, float e, float torque,
                                         float deltaTime); // 0x825E5378
-void VehicleFlightListener_vf0_helper_825E5898(VehicleFlightListener* controller, void* body, const Matrix44* transform,
+void VehicleFlightListener_ApplyTurnImpulse(VehicleFlightListener* controller, void* body, const Matrix44* transform,
                                        RigidBodyProbe* probe, float deltaTime); // 0x825E5898
-void VehicleFlightListener_vf0_helper_825E4890(VehicleFlightListener* controller, void* body, const Matrix44* transform,
+void VehicleFlightListener_UpdateTurns(VehicleFlightListener* controller, void* body, const Matrix44* transform,
                                        RigidBodyProbe* probe, float deltaTime); // 0x825E4890
 
 // The flight's own steps.
-void Class82003518_ResetState(VehicleFlight1064* flight);   // 0x825DF4F8
-void Class82003518_FreeEntries(VehicleFlight1064* flight);  // 0x825DF680
+void VehicleFlight_ResetState(VehicleFlight* flight);   // 0x825DF4F8
+void VehicleFlight_FreeSurfaces(VehicleFlight* flight);  // 0x825DF680
 // The surface for the block id; with onlyVf12 set only those whose vf12 gives non-zero.
-VehicleSurface82160ACC* Class82003518_FindEntryById(const VehicleFlight1064* flight, int32_t id,
+VehicleFlightSurface* VehicleFlight_FindSurface(const VehicleFlight* flight, int32_t id,
                                                     int32_t onlyVf12); // 0x82272E40
 
 // A probe entry's fields, and setting them; 0 when index is past its count.
-int32_t Common_util_8234C330(int32_t index, int32_t* id, float* length, Vec4* point, Vec4* impulse, uint32_t* flags,
+int32_t ProbeImpulse_GetFromList(int32_t index, int32_t* id, float* length, Vec4* point, Vec4* impulse, uint32_t* flags,
                              InlineArray* list); // 0x8234C330
-void FnTable82004F20_util(int32_t index, int32_t id, const Vec4* point, const Vec4* impulse, uint32_t flags,
+void ProbeImpulse_SetInList(int32_t index, int32_t id, const Vec4* point, const Vec4* impulse, uint32_t flags,
                           InlineArray* list); // 0x8234C3A8
 // Speed in mph along direction (or all of it) mapped from 1 at 83% of the larger of a and b down to 0 at it.
-float Common_util_8224A180(void* body, const Vec4* direction, float a, float b); // 0x8224A180
+float RigidBody_GetTopSpeedFade(void* body, const Vec4* direction, float a, float b); // 0x8224A180
 // The steering entry's trigger for which; 0 while the level's playerEndlessResources byte for the player is set.
-float Common_util_825DC468(const Entity* vehicle, const Entity_18E8_08* entry, int32_t which); // 0x825DC468
+float Vehicle_GetTriggerInput(const Entity* vehicle, const VehicleDriverPad* entry, int32_t which); // 0x825DC468
 float Math_AcosClamped(float x);                             // 0x821F5068
-int32_t Vehicle_util_822497B8(const Entity* vehicle);        // 0x822497B8
+int32_t Vehicle_IsDriverInputBlocked(const Entity* vehicle);        // 0x822497B8
 float CountScale_Get(const Entity* entity, int32_t isLocal); // 0x825EC650

@@ -50,7 +50,7 @@ struct HumbaShop : UIScene
     int32_t OnInit(const void* data) override;                     // 0x825CFB30, HumbaShop_c_vf4
     void vf5() override;                                           // 0x825CFCC8
     void vf6(float frameTime) override;                            // 0x825CFD60
-    void OnTransitionIn() override;                                // SharedVf7_825CFE20
+    void OnTransitionIn() override;                                // UIScene_PauseWorldOnTransitionIn
     void vf9() override;                                           // 0x825CFE80
     int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825CFF28
     void* vf16(void* target, void* from) override;                 // 0x825D0100
@@ -76,7 +76,7 @@ void HumbaShop_c_ShowBuyComponentConfirm(HumbaShop* scene);          // 0x825D02
 void HumbaShop_c_PurchaseBlueprint(HumbaShop* scene, Profile* player); // 0x825D0320
 void HumbaShop_c_SetLocalizedText(HumbaShop* scene);                 // 0x825D05D0
 // Queues Humba's dialog when its asset is there; nonzero once queued.
-int32_t HumbaShop_util(HumbaShop* scene, const AssetId* dialog);     // 0x825D06F0
+int32_t HumbaShop_QueueDialog(HumbaShop* scene, const AssetId* dialog);     // 0x825D06F0
 bool HumbaShop_c_HasBlueprintsForSale(HumbaShop* scene);             // 0x825D07E0
 int32_t HumbaShop_c_CollectComponentsForSale(HumbaShop* scene, Array** components); // 0x825D0940
 int32_t HumbaShop_c_OnBlueprintChosen(void* data, const uint32_t* blueprint, uint32_t price,

@@ -21,7 +21,7 @@ void NetFieldDesc::operator delete(void* block)
 // 0x8267B0B0
 NetFieldDesc::~NetFieldDesc()
 {
-    Class82116C18_Dtor(&defaultValue);
+    NetFieldValue_Destroy(&defaultValue);
 }
 
 void* NetFieldBlockDesc::operator new(size_t size) noexcept
@@ -46,18 +46,18 @@ NetFieldBlockDesc::~NetFieldBlockDesc()
 }
 
 // 0x8267B128
-void Group8267B128(NetFieldDesc* desc, NetFieldBlockDesc* descs, const std::string& name)
+void NetDef_AddToBlock(NetFieldDesc* desc, NetFieldBlockDesc* descs, const std::string& name)
 {
     desc->leftOutOfCreate = 0;
     desc->unk54 = 0;
     desc->isAdded = 0;
     desc->name = name;
-    Group8267B128_82699D00(descs, desc);
+    NetFieldBlockDesc_AddField(descs, desc);
     desc->isAdded = 1;
 }
 
 // 0x82699D00. The array grows by a quarter plus 8.
-void Group8267B128_82699D00(NetFieldBlockDesc* descs, NetFieldDesc* desc)
+void NetFieldBlockDesc_AddField(NetFieldBlockDesc* descs, NetFieldDesc* desc)
 {
     if (descs->fieldCount >= descs->capacity)
     {
@@ -84,7 +84,7 @@ void Group8267B128_82699D00(NetFieldBlockDesc* descs, NetFieldDesc* desc)
 }
 
 // 0x8267B198
-void Group8267B198(NetFieldDesc* desc, NetFieldDesc* parent)
+void NetDef_ChainTo(NetFieldDesc* desc, NetFieldDesc* parent)
 {
     NetFieldDesc* last = parent;
     while (last->next)
@@ -139,7 +139,7 @@ void NetDef_SetNoKey(NetDefNetObjID_c* desc)
     const uint32_t packed = PackedKey(kNoNetObjKey);
     uint8_t bytes[sizeof(packed)];
     std::memcpy(bytes, &packed, sizeof(packed));
-    memcpy_wrapper_822B7F20(&desc->defaultValue, bytes);
+    NetFieldValue_SetBytes(&desc->defaultValue, bytes);
 }
 
 const uint8_t* NetDefValueBytes(const NetFieldValue* value)
@@ -224,7 +224,7 @@ void NetDefBits_Read(BitStream* stream, NetFieldValue* value, uint32_t bits)
                                ? 0
                                : static_cast<uint8_t>(BitStream_ReadBitsOrZero(stream, static_cast<int32_t>(rest)));
     }
-    memcpy_wrapper_822B7F20(value, bytes);
+    NetFieldValue_SetBytes(value, bytes);
 }
 
 std::string NetDefBits_ToString(const NetFieldValue* value, uint32_t bytes)
@@ -417,7 +417,7 @@ std::string NetDefUnitQuat2OneToAll_c::vf3(int32_t html, const NetFieldValue* va
     float axis[4];
     NetQuat_ReadAxis(&stream, axis);
     Vec4 q;
-    FnTable821007C8_util_829FBB38(axis, static_cast<float>(angle), &q);
+    Quaternion_FromAxisAngle(axis, static_cast<float>(angle), &q);
     std::ostringstream text;
     text << "NetDefUnitQuat2OneToAll_c - {" << q.x << ", " << q.y << ", " << q.z << ", " << q.w << "}, {"
          << NetDefBits_c<25>::vf3(html, value) << "}";
@@ -718,7 +718,7 @@ void NetDefNetObjID_c::vf2(MultiplayerSession* party, BitStream* stream, NetFiel
         value->byteCount = 4;
         uint8_t bytes[sizeof(packed)];
         std::memcpy(bytes, &packed, sizeof(packed));
-        memcpy_wrapper_822B7F20(value, bytes);
+        NetFieldValue_SetBytes(value, bytes);
     }
 }
 
@@ -742,23 +742,23 @@ PlayerNetFieldDescs::~PlayerNetFieldDescs() = default;
 // 0x82692D68
 void PlayerNetFieldDescs::vf1()
 {
-    Group8267B128(&xuid, this, "XUID");
-    Group8267B128(&gamerTag, this, "Gamer Tag");
+    NetDef_AddToBlock(&xuid, this, "XUID");
+    NetDef_AddToBlock(&gamerTag, this, "Gamer Tag");
     SetValueByte(&userIndex.defaultValue, 0);
     userIndex.minByte = 0;
     userIndex.maxByte = 4;
     userIndex.minWord = NetDefBitCount(4);
-    Group8267B128(&userIndex, this, "User index");
+    NetDef_AddToBlock(&userIndex, this, "User index");
     SetValueByte(&hasHeadset.defaultValue, 0);
-    Group8267B128(&hasHeadset, this, "Has headset");
+    NetDef_AddToBlock(&hasHeadset, this, "Has headset");
     SetValueByte(&usesPrivateSlot.defaultValue, 0);
-    Group8267B128(&usesPrivateSlot, this, "Private Slot");
+    NetDef_AddToBlock(&usesPrivateSlot, this, "Private Slot");
     SetValueByte(&isAi.defaultValue, 0);
-    Group8267B128(&isAi, this, "Is AI");
+    NetDef_AddToBlock(&isAi, this, "Is AI");
     SetValueByte(&hasValidGamercard.defaultValue, 0);
-    Group8267B128(&hasValidGamercard, this, "Has Valid Gamercard");
+    NetDef_AddToBlock(&hasValidGamercard, this, "Has Valid Gamercard");
     SetValueByte(&isGuest.defaultValue, 0);
-    Group8267B128(&isGuest, this, "Is Guest");
+    NetDef_AddToBlock(&isGuest, this, "Is Guest");
 }
 
 // 0x823606B0
@@ -771,6 +771,6 @@ MachineNetFieldDescs::~MachineNetFieldDescs() = default;
 // 0x8235FD18
 void MachineNetFieldDescs::vf1()
 {
-    Group8267B128(&migrationState, this, "Migration state");
-    Group8267B128(&migrationNewSession, this, "Migration new session");
+    NetDef_AddToBlock(&migrationState, this, "Migration state");
+    NetDef_AddToBlock(&migrationNewSession, this, "Migration new session");
 }

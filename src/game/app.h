@@ -8,9 +8,9 @@
 
 using AssetId = uint32_t;
 
-struct App_50;
+struct ViewportLayoutStack;
 struct Profile;
-struct App_50_Entry;
+struct ViewportLayoutEntry;
 struct Array;
 struct D3DTexture;
 struct GameWorld;
@@ -98,7 +98,7 @@ struct CXuiModule
     virtual ~CXuiModule();                             // 0x823B6A78
     virtual int32_t Uninit();                          // 0x823B6BA8
     virtual int32_t RunFrame(float milliseconds);      // 0x823B6CD0, input then XUI's timelines
-    virtual int32_t RunFrame_823B6C40();               // 0x823B6C40, RunFrame with the time since the last call
+    virtual int32_t RunFrameForElapsedTime();               // 0x823B6C40, RunFrame with the time since the last call
     virtual int32_t ProcessInput();                    // 0x823B6D10
     virtual int32_t Render();                          // 0x823B6DB8
     virtual int32_t RenderWithoutPresent();            // 0x823B6D50
@@ -108,7 +108,7 @@ struct CXuiModule
 
     uint8_t unk04[4];
     void* canvas;              // 0x08, the canvas: the XUI parent App_OpenScene navigates from
-    void* deviceContext;       // 0x0C, the XUI device context Game_util_821D7858 renders through
+    void* deviceContext;       // 0x0C, the XUI device context App_DrawScenes renders through
     int32_t isInitialised;     // 0x10, set once XUI is initialised
     int32_t ownsDeviceContext; // 0x14, 1: the module owns the device context and XUI's renderer
     int32_t unk18;             // 0x18
@@ -141,7 +141,7 @@ struct App : CXuiModule
     uint8_t unk44[4];
     SceneTable* sceneTable;   // 0x48
     SceneStacks* sceneStacks; // 0x4C
-    App_50* layoutStack;      // 0x50, CameraSystem_Init attaches the audio listener to it
+    ViewportLayoutStack* layoutStack;      // 0x50, CameraSystem_Init attaches the audio listener to it
     GameWorld* activeWorld; // 0x54, the active world, which Level_Activate (0x82289908) sets
     int32_t holdsSceneStacks;    // 0x58, App_Update leaves the stacks alone while it's set
     float stackUpdateDelay;      // 0x5C, App_Update counts it down by the frame time before updating the stacks
@@ -309,8 +309,8 @@ struct UIScene
     void* object;   // 0x04, its XUI handle
     uintptr_t ownerWorld; // 0x08, the world it belongs to, from the open params
     int32_t isReady;         // 0x0C, set once it's initialised and while its world is there
-    Vec4 worldPoint;         // 0x10, the world point Game_util_callback_helper_823B3950 places it at
-    int32_t sceneIndex;      // 0x20, its scene index; WorldHook7 steps the full-viewport scene at 33 and 75
+    Vec4 worldPoint;         // 0x10, the world point UIScene_GetWorldPointRect places it at
+    int32_t sceneIndex;      // 0x20, its scene index; WorldLevel_OnUpdateEnd steps the full-viewport scene at 33 and 75
     int32_t transitionState; // 0x24, its state: 0 shown, 1 to 4 transitioning, 5 gone; the draw callbacks skip it at 5
     App* app;                // 0x28, the app it belongs to
     const XuiSceneDesc* description; // 0x2C, its g_xuiScenes entry
@@ -323,7 +323,7 @@ struct UIScene
     int32_t isInitialised;         // 0x48, MessageBoxes_Prune forgets a message box once it's clear
     int32_t isPaused;              // 0x4C, set while the world's stopped and it pauses with it
     int32_t skipsDrawing;          // 0x50, the draw callbacks skip the scene while it's set
-    int32_t hideCount;             // 0x54, Class8215E940_util_825CA518 changes it; XUI skips drawing it while set
+    int32_t hideCount;             // 0x54, MessageBox_HideDuringTransition changes it; XUI skips drawing it while set
     uint32_t lastDrawFrame; // 0x58, the frame it last drew on
     GameWorld* lastDrawWorld; // 0x5C, the frontend world then
     int32_t drawsOncePerFrame; // 0x60, from the open params: it draws once a frame at most
@@ -343,7 +343,7 @@ struct UIScene
     uint32_t verticalAlign;   // 0x94, and down
     float unk98;                // 0x98, 1
     float unk9C;                // 0x9C, 1
-    int32_t isPointOnScreen;    // 0xA0, Game_util_callback_helper skips it while clear
+    int32_t isPointOnScreen;    // 0xA0, UIScene_DrawAtWorldPoint skips it while clear
     int32_t unkA4;              // 0xA4
     int32_t hadSelectionChange; // 0xA8, set by the first notify 4
     int32_t muteCount;          // 0xAC
@@ -364,11 +364,11 @@ struct XuiNotifyData
     int32_t kind;   // 0x00
     void* source;   // 0x04, the control it came from
     void* dataSize; // 0x08
-    void* payload;  // 0x0C, a press's user byte, or notify 7's XuiNotify7Data
+    void* payload;  // 0x0C, a press's user byte, or notify 7's XuiPressingData
 };
 
 // Notify 7's own data.
-struct XuiNotify7Data
+struct XuiPressingData
 {
     uint8_t repeatBytes[4]; // 0x00
     int32_t blocksPress;    // 0x04, the scene sets it when it won't take the notify
@@ -433,10 +433,10 @@ struct IngameView : UIScene
     void vf5() override;                       // 0x825B2640
 
     uint8_t unkB1[0xF];
-    uint32_t sceneIds[30]; // 0xC0-0x134, scene ids Level_util_823B8348 closes
+    uint32_t sceneIds[30]; // 0xC0-0x134, scene ids IngameView_CloseViewportScenes closes
     uint32_t previewerSceneId; // 0x138, a scene the open component infos hold up
     int32_t unk13C = 255; // 0x13C
-    int32_t garageHideCount = 0;         // 0x140, AudioListener_util_825B29C8's; the first and last move sceneIds[0]'s
+    int32_t garageHideCount = 0;         // 0x140, IngameView_HoldGarageHidden's; the first and last move sceneIds[0]'s
     int32_t countdownHideCount = 0;      // 0x144, whether the countdown holds its scene up
     int32_t vehicleDialsHideCount = 0;   // 0x148, open full viewports; the first raises sceneIds[2]'s
     int32_t crossHairHideCount = 0;      // 0x14C, open countdowns; the first and last move sceneIds[3]'s
@@ -459,7 +459,7 @@ struct IngameView : UIScene
     int32_t componentInfoHideCount = 0;    // 0x190, whether the component info holds its scene up
     uint8_t unk194[4] = {};
     int32_t healthIndicatorHideCount = 0; // 0x198, open full viewports; the first raises sceneIds[23]'s
-    int32_t fullViewportHideCount = 0;    // 0x19C, Group825B2AE8's; the first and last move sceneIds[24]'s
+    int32_t fullViewportHideCount = 0;    // 0x19C, IngameView_HoldFullViewportHidden's; the first and last move sceneIds[24]'s
     int32_t infoPointHideCount = 0;       // 0x1A0, likewise for the info point display
     int32_t introMovieHideCount = 0;      // 0x1A4, likewise for the intro movie
     int32_t mpTimerHideCount = 0;         // 0x1A8, open dialogs; closing the last one releases sceneIds[27]
@@ -514,7 +514,7 @@ struct XuiWorldMessage
     XuiMessage message;
     void* worldMessage; // 0x20
 };
-// 20 bytes on the Xbox; Game_util_823B2BA0 fills it with (object, -1, 1, 0, 0).
+// 20 bytes on the Xbox; XuiMessage_InitDefaultRender fills it with (object, -1, 1, 0, 0).
 struct XuiRenderData
 {
     void* deviceContext;     // 0x00
@@ -533,7 +533,7 @@ void* App_FindScene(App* app, uint32_t sceneId);                         // 0x82
 UIScene* App_FindSceneInstance(SceneTable* table, uint32_t sceneId);     // 0x82247D30
 void UIScene_CloseSceneHandle(UIScene* scene, uint32_t* sceneId, int32_t destroy); // 0x825B2970
 void UIScene_CloseChildScene(UIScene* scene);                                      // 0x823B37F0
-void Common_util_823B37A0(UIScene* scene, int32_t closeChildren);                  // 0x823B37A0
+void UIScene_Destroy(UIScene* scene, int32_t closeChildren);                  // 0x823B37A0
 // The scene is loaded into the child element named childId, or into the scene itself when there's none.
 void UIScene_LoadChildScene(UIScene* scene, const char16_t* childId, int32_t sceneIndex, uint32_t* sceneId,
                             uint8_t slot, uintptr_t ownerWorld, uint32_t secondBackScene, uint32_t firstBackScene, const void* initData,
@@ -541,9 +541,9 @@ void UIScene_LoadChildScene(UIScene* scene, const char16_t* childId, int32_t sce
 UIScene* UIScene_LoadChildSceneIfNeeded(UIScene* scene, const char16_t* childId, int32_t sceneIndex,
                                         uint32_t* sceneId, Profile* player, int32_t hold, const void* initData,
                                         uint32_t secondBackScene, uint32_t firstBackScene); // 0x825B2B78
-bool Common_util_823B36D0(UIScene* scene);                                         // 0x823B36D0
-bool ChallengeSelect_util(UIScene* scene);                                         // 0x823B3630, back to the child
-void Game_util_823B2BA0(XuiMessage* message, XuiRenderData* data, void* object);   // 0x823B2BA0
+bool UIScene_Close(UIScene* scene);                                         // 0x823B36D0
+bool UIScene_GoBack(UIScene* scene);                                         // 0x823B3630, back to the child
+void XuiMessage_InitDefaultRender(XuiMessage* message, XuiRenderData* data, void* object);   // 0x823B2BA0
 void App_SendToChildScenes(void* object, XuiMessage* message);           // 0x823B7E50
 UIScene* UIScene_FromObject(void* object);                               // 0x82228ED0
 // The element's position summed up through its parents: position[0] is x, position[1] y.
@@ -551,16 +551,16 @@ void XuiElement_GetAbsolutePosition(void* element, float* position);     // 0x82
 void UIScene_UnregisterFocus(UIScene* scene);                            // 0x823B31F0
 void UIScene_RegisterFocus(UIScene* scene);                              // 0x823B3180
 void LoadingScreen_PumpUi(App* app);                                     // 0x823B7660
-void Game_util_821D7858(App* app, uint32_t pass, bool firstGroup);       // 0x821D7858
-void Game_util_callback(void* entry, void* context);                     // 0x823B7F68
-void UIScene_CloseIfId(void* entry, void* context);                      // 0x823B7C68
-void sceneControlObj_callback(void* entry, void* context);               // 0x823B7CE8, context is the world
+void App_DrawScenes(App* app, uint32_t pass, bool firstGroup);       // 0x821D7858
+void SceneTableEntry_DrawAtWorldPoint(void* entry, void* context);                     // 0x823B7F68
+void UIScene_CloseIfOfWorld(void* entry, void* context);                      // 0x823B7C68
+void Scene_OnWorldReturned(void* entry, void* context);               // 0x823B7CE8, context is the world
 void Scene_OnWorldLeft(void* entry, void* context);                      // 0x823B7D58, context is the world
-void Game_util_callback_helper(UIScene* scene);                          // 0x8223D808
-float Game_util_callback_helper_823B3950(UIScene* scene, int32_t* rect); // 0x823B3950
+void UIScene_DrawAtWorldPoint(UIScene* scene);                          // 0x8223D808
+float UIScene_GetWorldPointRect(UIScene* scene, int32_t* rect); // 0x823B3950
 void App_SendToScene(void* entry, void* context);                        // 0x823B7DC8
-void Game_util_callback_823B7FB8(void* entry, void* context);            // 0x823B7FB8
-void Game_util_callback_823B8070(void* entry, void* context);            // 0x823B8070
+void Scene_DrawIfInFirstGroup(void* entry, void* context);            // 0x823B7FB8
+void Scene_DrawIfInSecondGroup(void* entry, void* context);            // 0x823B8070
 
 using SceneTableCallback = void (*)(void* entry, void* context);
 void App_Update(App* app); // 0x82247880
@@ -578,7 +578,7 @@ void App_UpdateStack(App* app, uint32_t index, bool worldStopped);              
 void SceneStacks_Push(SceneStacks* stacks, uint32_t sceneId, uint8_t slot, uint32_t atBottom); // 0x823BA8B0
 void SceneStacks_Remove(SceneStacks* stacks, uint32_t sceneId, uint8_t slot);                // 0x823BA9D8
 void SceneStacks_Update(SceneStacks* stacks, void* object);                                  // 0x822486C8
-void Level_util_823B8348(App_50* owner, App_50_Entry* entry);                                // 0x823B8348
+void IngameView_CloseViewportScenes(ViewportLayoutStack* owner, ViewportLayoutEntry* entry);                                // 0x823B8348
 bool SceneTable_Remove(SceneTableBucket* bucket, uint32_t* sceneId);                         // 0x823BABF0
 bool SceneStacks_IsFocusTarget(SceneStacks* stacks, uint32_t sceneId, uint8_t slot);         // 0x823BA680
 
@@ -588,10 +588,10 @@ int32_t UIScene_OnDestroy(UIScene* scene);                                      
 void UIScene_SetState(UIScene* scene, int32_t state);                                        // 0x823B3048
 int32_t UIScene_OnTransitionStart(UIScene* scene, const XuiTransitionData* data);            // 0x823B30A8
 int32_t UIScene_OnPressNotify(UIScene* scene, void* source, const uint8_t* user, int32_t* handled); // 0x823B3240
-int32_t UIScene_OnNotify7(UIScene* scene, void* source, XuiNotify7Data* data, int32_t* handled);   // 0x823B32F8
+int32_t UIScene_OnPressingNotify(UIScene* scene, void* source, XuiPressingData* data, int32_t* handled);   // 0x823B32F8
 int32_t UIScene_OnNavigate(UIScene* scene, XuiNavigateData* data, int32_t* handled);         // 0x823B33E8
 void UIScene_CreateRenderTarget(UIScene* scene, float width, float height);                  // 0x823B34C8
-void UIScene_CreateRenderTarget_helper(UISceneRenderTarget* target, D3DTexture* texture);    // 0x82BC4D70
+void UISceneRenderTarget_SetTexture(UISceneRenderTarget* target, D3DTexture* texture);    // 0x82BC4D70
 int32_t UIScene_SkipRender(UIScene* scene, int32_t* handled);                                // 0x82255298
 uint32_t UIScene_XuiGetInstance(void* object);                                               // 0x821EE1B0, its tabs
 
@@ -599,8 +599,8 @@ uint32_t UIScene_XuiGetInstance(void* object);                                  
 void Common_Shared_Loading_RegisterClasses();                                // 0x823B4DD0
 int32_t Common_Shared_Loading_CreateInstance(void* object, void** instance); // 0x823B4EF8
 int32_t CommonSharedVideo_CreateInstance(void* object, void** instance);     // 0x823B4F88
-void CommonSharedVideo_vf4_callback(void* context);                          // 0x823BAF70
-void XuiKillTimer_wrapper(void* context);                                    // 0x823BB080
+void CommonSharedVideo_OnMovieStateChange(void* context);                          // 0x823BAF70
+void CommonSharedVideo_StopTimerOnceStopped(void* context);                                    // 0x823BB080
 extern void* g_buttonBaseClass;        // 0x82E0BC18, the XuiButton class
 extern void* g_buttonClass;            // 0x82E0BC1C, the XuiClass_Button_c class
 extern void* g_sharedLoadingBaseClass; // 0x82E0BC60, the XuiScene class
@@ -636,11 +636,11 @@ void XuiAsset_GetPaths(const XuiAssetHead* asset, uintptr_t loadedBy, char16_t* 
 struct D3DTexture;
 SceneTable* SceneTable_Create(SceneTable* table);                        // 0x823BADF0
 void SceneStack_CloseAllScenes(SceneTable* table, int32_t bucket);       // 0x823BAE98
-void SharedVf0_helper_823BACF8(SceneTableBucket* bucket);                // 0x823BACF8
+void SceneTableBucket_Clear(SceneTableBucket* bucket);                // 0x823BACF8
 int32_t GameApp_InitXui(App* app);                                       // 0x823B6AC0
 int32_t GameApp_LoadTexture(void* device, const char16_t* name, XuiTextureInfo* info,
                             D3DTexture** texture);                       // 0x823B7188
-int32_t GameApp_Start_helper(void* canvas);                              // 0x823B6A40
+int32_t XuiCanvas_BroadcastSkinChanged(void* canvas);                              // 0x823B6A40
 void GameApp_Create(void* unk, App** app);                               // 0x8255C040
 bool GameApp_Start(App* app);                                            // 0x823B7338
 int32_t IngameAll_UnregisterClasses();                                   // 0x825A5398

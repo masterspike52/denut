@@ -23,7 +23,7 @@ struct ChallengeInfo : UIScene
     explicit ChallengeInfo(int32_t sceneIndex); // 55, or 56 for ChallengeInfoDLC
     int32_t OnInit(const void* data) override; // 0x825AB388, ChallengeInfo_c_vf4
     void vf6(float frameTime) override;         // 0x825AB958, SharedVf6_825AB958
-    void* vf21() override;                      // Mem_Alloc_wrapper_825C9488
+    void* vf21() override;                      // UIScene_SaveSceneIndex
 
     uint8_t unkB1[0xF];
     void* infoBox = nullptr;              // 0xC0, "ChallengeInfoBox"

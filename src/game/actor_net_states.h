@@ -101,4 +101,4 @@ BanjoactorNetObjVDTStateDriveBuggy* BanjoactorNetObjVDTStateDriveBuggy_Create();
 BanjoactorNetObjVDTStateKnockDown* BanjoactorNetObjVDTStateKnockDown_Create();       // 0x824B6FF0
 BanjoactorNetObjVDTStateLastHitBy* BanjoactorNetObjVDTStateLastHitBy_Create();       // 0x824B7070
 // The block's index in the vehicle net object's blocks, or -1; its checked iterators trap on a broken list.
-int32_t VehicleNetObj_FindBlockIndex(const MultiplayerObject* vehicle, const struct Entity_C40* block); // 0x825F2600
+int32_t VehicleNetObj_FindBlockIndex(const MultiplayerObject* vehicle, const struct VehicleSeat* block); // 0x825F2600

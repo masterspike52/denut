@@ -26,7 +26,7 @@ constexpr int32_t kArrayMemoryClass = 23;
 // The "havokParams" asset.
 struct HavokParamsAsset
 {
-    int32_t solverType;              // 0x00, the type UsesStr_havokParams_helper takes
+    int32_t solverType;              // 0x00, the type hkpWorldCinfo_SetupSolverType takes
     float gravityY;                  // 0x04, the gravity's y
     float collisionTolerance;        // 0x08
     float maxLinearVelocity;         // 0x0C
@@ -119,7 +119,7 @@ uint8_t MeshMaterial(const HavokCdBody* body, uint32_t* flags)
 }
 
 // Whether the body's root is an entity on layer 20 and the owner has property 0x2026.
-bool OnLayer20(const HavokCdBody* body, void* owner)
+bool IsRiddenBody(const HavokCdBody* body, void* owner)
 {
     constexpr uint32_t kProperty2026 = 0x2026;
     void* const entity = HavokCollidable_Entity(Root(body));
@@ -246,14 +246,14 @@ void SurfaceContactListener::vf0(HavokContactPointAddedEvent* event)
     }
     if (flagsA & 0x2000000)
         frictionFromA = true;
-    if ((flagsA & 0x8000800) && !OnLayer20(bodyB, ownerB))
+    if ((flagsA & 0x8000800) && !IsRiddenBody(bodyB, ownerB))
     {
         frictionFromA = true;
         frictionA = 0.001f;
     }
     if (flagsB & 0x2000000)
         frictionFromB = true;
-    if ((flagsB & 0x8000800) && !OnLayer20(bodyA, ownerA))
+    if ((flagsB & 0x8000800) && !IsRiddenBody(bodyA, ownerA))
     {
         frictionFromB = true;
         frictionB = 0.001f;
@@ -320,14 +320,14 @@ void Physics_CreateHavokWorld(WorldPhysics* block, GameWorld* world)
     auto* const border = new (borderMemory) WorldBorder(block->havokWorld);
     border->memSizeAndFlags = sizeof(WorldBorder);
     block->border = border;
-    World_StepState_helper_8295F340(block->havokWorld, border);
+    hkpWorld_SetBroadPhaseBorder(block->havokWorld, border);
 
     void* const partsMemory = Mem_Alloc(sizeof(BreakOffPartsRegistry));
     block->breakOffParts = partsMemory ? new (partsMemory) BreakOffPartsRegistry() : nullptr;
     void* const utilMemory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kUtilSize, kMemoryClass47);
     static_cast<HavokReferencedObject*>(utilMemory)->memSizeAndFlags = kUtilSize;
-    block->breakOffUtil = World_StepState_helper_829D9608(utilMemory, block->havokWorld, block->breakOffParts);
-    World_shared_82352F58(&block->havokWorld);
+    block->breakOffUtil = hkpBreakOffPartsUtil_ctor(utilMemory, block->havokWorld, block->breakOffParts);
+    Physics_SetHavokWorldOnThreads(&block->havokWorld);
 
     void* const filterMemory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kFilterSize, kMemoryClass39);
     static_cast<HavokReferencedObject*>(filterMemory)->memSizeAndFlags = kFilterSize;
@@ -342,7 +342,7 @@ void Physics_CreateHavokWorld(WorldPhysics* block, GameWorld* world)
         listener->memSizeAndFlags = sizeof(SurfaceContactListener);
         listener->referenceCount = 1;
         block->contactListener = listener;
-        World_StepState_helper_82961430(block->havokWorld, listener);
+        hkpWorld_AddCollisionListener(block->havokWorld, listener);
     }
     block->stepFinished = 1;
     block->isActive = 1;
@@ -398,7 +398,7 @@ void WorldSurfaces_Init(WorldPhysics* block)
 }
 
 // 0x8238E130
-void Level_Destroy_helper_8238E130(WorldPhysics* block)
+void WorldPhysics_Destroy(WorldPhysics* block)
 {
     delete block->surfaceListener;
     for (InlineArray* queue : {&block->constraintsToRemove, &block->constraintsToAdd, &block->actionsToRemove, &block->actionsToAdd, &block->bodiesToRemove,
@@ -429,7 +429,7 @@ void Physics_DestroyHavokWorld(WorldPhysics* block)
     Job_Post(kJobClearPhysicsWorld, 5);
     Job_Post(kJobClearPhysicsWorld, 4);
     Jobs_WaitForAcks();
-    Level_Destroy_helper_8295FDD8(t_threadContext.world, static_cast<HavokCollisionListener*>(block->contactListener));
+    hkpWorld_RemoveCollisionListener(t_threadContext.world, static_cast<HavokCollisionListener*>(block->contactListener));
     HavokReferencedObject_RemoveReference(block->contactListener);
     block->contactListener = nullptr;
     auto* const util = static_cast<HavokReferencedObject*>(block->breakOffUtil);
@@ -454,7 +454,7 @@ void World_ApplyHavokParams(HavokWorldCinfo* info, Vec4* gravity)
     AssetId id = 0;
     NamedAssets_Find("havokParams", &id);
     auto* const params = static_cast<HavokParamsAsset*>(Asset_Get(&id, 0));
-    UsesStr_havokParams_helper(info, params->solverType);
+    hkpWorldCinfo_SetupSolverType(info, params->solverType);
     const LevelScript* const script = Level_CurrentScript();
     const bool weightless = script && script->isReplay;
     const Vec4 down{0.0f, weightless ? 1e-7f : params->gravityY, 0.0f, 0.0f};
@@ -477,7 +477,7 @@ void World_ApplyHavokParams(HavokWorldCinfo* info, Vec4* gravity)
 }
 
 // 0x82352F58. A null pointer zeroes this thread's world, then is read through anyway.
-void World_shared_82352F58(void* const* world)
+void Physics_SetHavokWorldOnThreads(void* const* world)
 {
     t_threadContext.world = world ? *world : nullptr;
     for (const uint32_t slot : {5u, 4u, 1u})

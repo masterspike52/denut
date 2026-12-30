@@ -48,7 +48,7 @@ void LinkChild(VehicleBlockNetObject* object, VehicleBlockWeaponNetObjControls* 
     child->wasLinked = 1;
 }
 
-bool HoldsVehicle(const ChallengesSlot& slot, Entity* vehicle)
+bool HoldsVehicle(const GaragePlayerSlot& slot, Entity* vehicle)
 {
     if (slot.editor->held == vehicle || slot.benchVehicle == vehicle)
         return true;
@@ -113,7 +113,7 @@ bool LiveNetObject::vf7()
 }
 
 // 0x82357AB8
-MultiplayerObject_vf8 LiveNetObject::vf8()
+NetObjOwnershipPermission LiveNetObject::vf8()
 {
     return {0, 1};
 }
@@ -125,7 +125,7 @@ void LiveNetObject::vf9(NetMachine*) {}
 void LiveNetObject::vf10(NetPriorityOrigin*) {}
 
 // 0x82357AA8
-MultiplayerObject_vf11 LiveNetObject::vf11()
+NetObjHandoverPriority LiveNetObject::vf11()
 {
     return {0.0f};
 }
@@ -226,7 +226,7 @@ VehicleBlockNetObject::~VehicleBlockNetObject()
         }
     }
     isDestroyed = 0;
-    VehicleNetObj_util_824DB5A0(&vehicleLink);
+    NetObjLink_Unlink(&vehicleLink);
     vehicleKey.unk06 = kDeadKey;
 }
 
@@ -247,7 +247,7 @@ bool VehicleBlockNetObject::vf5()
 }
 
 // 0x824B1228
-MultiplayerObject_vf8 VehicleBlockNetObject::vf8()
+NetObjOwnershipPermission VehicleBlockNetObject::vf8()
 {
     return {1, 0};
 }
@@ -264,10 +264,10 @@ bool VehicleBlockNetObject::vf16()
     Entity* const vehicle = GetBlock()->vehicle;
     if (!vehicle || !vehicle->world || !vehicle->netObject->tellsLinks)
         return false;
-    const Challenges* const garage = vehicle->world->level->challenges;
+    const PitStopGarage* const garage = vehicle->world->level->challenges;
     if (!garage)
         return true;
-    for (const ChallengesSlot& slot : garage->slots)
+    for (const GaragePlayerSlot& slot : garage->slots)
     {
         if (slot.mode && HoldsVehicle(slot, vehicle))
             return false;
@@ -303,7 +303,7 @@ bool VehicleBlockNetObject::vf19()
     aimHasNetObject = g_networkEnumHasControls[NetworkEnum_FindIndex(&id)] ? 1 : 0;
     if (!NetObj_IsLocal(this))
     {
-        VehicleBlockNetObject_util_82616E88(this);
+        VehicleBlockNetObject_FindAimNetObject(this);
         return true;
     }
     if (vehicle && HasNetPair(block))
@@ -313,7 +313,7 @@ bool VehicleBlockNetObject::vf19()
         NetField_SetUIntInRange(&fields->blockState,
                                 static_cast<uint32_t>(pair[1] ? pair[0] | kPairSecond : pair[0]));
     }
-    VehicleBlockNetObject_vf19_helper(this);
+    VehicleBlockNetObject_CreateAimNetObject(this);
     return true;
 }
 
@@ -322,7 +322,7 @@ int32_t VehicleBlockNetObject::vf24()
 {
     VehicleBlock* const block = GetBlock();
     if (NetObj_IsLocal(this) && block && !HasNetPair(block))
-        Common_util_826171E8(&BlockFields(this)->activation);
+        NetField_IncrementWrapping(&BlockFields(this)->activation);
     return 0;
 }
 
@@ -338,7 +338,7 @@ bool VehicleBlockNetObject::vf26()
 {
     VehicleBlock* const block = GetBlock();
     if (NetObj_IsLocal(this) && block && HasNetPair(block))
-        Common_util_826171E8(&BlockFields(this)->activation);
+        NetField_IncrementWrapping(&BlockFields(this)->activation);
     return false;
 }
 
@@ -346,7 +346,7 @@ bool VehicleBlockNetObject::vf26()
 void VehicleBlockNetObject::vf27()
 {
     if (aimNetObject)
-        Common_util_8267F188(aimNetObject);
+        NetObj_RequestOwnership(aimNetObject);
 }
 
 // 0x82616BE0
@@ -402,9 +402,9 @@ void VehicleBlockNetObject::vf32(uint32_t count)
     for (uint32_t i = 0; i < count; ++i)
     {
         if ((i & 1) == firing)
-            Common_util_8260FC20(block, vehicle, 0);
+            vehicleBlock_FireEntry(block, vehicle, 0);
         else
-            Vehicle_util_8260FD50(block, vehicle, 0);
+            vehicleBlock_StopFireEntry(block, vehicle, 0);
     }
 }
 
@@ -445,7 +445,7 @@ void WeaponBlockNetObject::vf9(NetMachine*)
     {
         if (!entity)
             continue;
-        WeaponBlockNetObject_vf9_helper(static_cast<AvatarProjectile*>(entity));
+        AvatarProjectile_EndFlightAndNetObject(static_cast<AvatarProjectile*>(entity));
         entity->isLocal = NetObj_IsLocal(this) ? 1 : 0;
     }
 }
@@ -542,7 +542,7 @@ bool VehicleBlockWeaponNetObjControls::vf5()
 }
 
 // 0x82628BB0
-MultiplayerObject_vf8 VehicleBlockWeaponNetObjControls::vf8()
+NetObjOwnershipPermission VehicleBlockWeaponNetObjControls::vf8()
 {
     constexpr uint32_t kBlockFlag100 = 0x100;
     const VehicleBlock* const block = blockNetObject ? blockNetObject->GetBlock() : nullptr;
@@ -570,7 +570,7 @@ MultiplayerObject* WeaponBlockNetObject_New(MultiplayerSession* party)
 }
 
 // 0x82616D88. Goes on through a null child when there's no memory for it.
-void VehicleBlockNetObject_vf19_helper(VehicleBlockNetObject* object)
+void VehicleBlockNetObject_CreateAimNetObject(VehicleBlockNetObject* object)
 {
     if (!object->aimHasNetObject)
         return;
@@ -579,19 +579,19 @@ void VehicleBlockNetObject_vf19_helper(VehicleBlockNetObject* object)
     object->aimNetObject = child;
     LinkChild(object, child);
     const NetObjKey key = child->key;
-    Common_util_82356EC0(&BlockFields(object)->controls, &key);
+    NetField_WriteObjKey(&BlockFields(object)->controls, &key);
 }
 
 // 0x82616E88
-void VehicleBlockNetObject_util_82616E88(VehicleBlockNetObject* object)
+void VehicleBlockNetObject_FindAimNetObject(VehicleBlockNetObject* object)
 {
     if (!object->aimHasNetObject)
         return;
     NetObjKey key;
-    Common_util_82356E58(&key, &BlockFields(object)->controls);
+    NetField_ReadObjKey(&key, &BlockFields(object)->controls);
     if (!key.isValid)
         return;
-    object->aimNetObject = static_cast<VehicleBlockWeaponNetObjControls*>(Class821638AC_FindNetObj(g_slaveParty->netObjects, &key));
+    object->aimNetObject = static_cast<VehicleBlockWeaponNetObjControls*>(PartyNetObjects_Find(g_slaveParty->netObjects, &key));
     if (object->aimNetObject)
         LinkChild(object, object->aimNetObject);
 }

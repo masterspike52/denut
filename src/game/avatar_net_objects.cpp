@@ -104,7 +104,7 @@ bool EntityAvatarBallNetObj::vf5()
 }
 
 // 0x823F31A0, shared
-MultiplayerObject_vf8 EntityAvatarBallNetObj::vf8()
+NetObjOwnershipPermission EntityAvatarBallNetObj::vf8()
 {
     return AvatarNetObj::vf8();
 }
@@ -159,7 +159,7 @@ bool EntityAvatarProjectileNetObj::vf5()
 }
 
 // 0x82417240
-MultiplayerObject_vf8 EntityAvatarProjectileNetObj::vf8()
+NetObjOwnershipPermission EntityAvatarProjectileNetObj::vf8()
 {
     return {0, 23};
 }
@@ -183,15 +183,15 @@ bool EntityAvatarProjectileNetObj::vf17()
         return false;
     ProjectileNetFields* const fields = ProjectileFields(this);
     NetObjKey key;
-    Common_util_82356E58(&key, &fields->firingBlockKey);
-    MultiplayerObject* const block = Class821638AC_FindNetObj(party->netObjects, &key);
+    NetField_ReadObjKey(&key, &fields->firingBlockKey);
+    MultiplayerObject* const block = PartyNetObjects_Find(party->netObjects, &key);
     if (!block || static_cast<uint8_t>(fields->isExpired.vf14()))
         return false;
     Vec4 position{};
     NetField_ReadPosition(&fields->explosionPosition, &position.x);
-    if (!NearZero(position) || EntityAvatarProjectileNetObj_util_82417278(this))
+    if (!NearZero(position) || EntityAvatarProjectileNetObj_HasHitNetObject(this))
         return false;
-    return EntityAvatarProjectileNetObj_vf17_helper(this, block);
+    return EntityAvatarProjectileNetObj_FireFromBlock(this, block);
 }
 
 // 0x82416A28
@@ -211,7 +211,7 @@ bool EntityAvatarProjectileNetObj::vf19()
     if (const VehicleBlock* const block = GetProjectile()->firingBlock)
     {
         const NetObjKey key = block->netObject->key;
-        Common_util_82356EC0(&ProjectileFields(this)->firingBlockKey, &key);
+        NetField_WriteObjKey(&ProjectileFields(this)->firingBlockKey, &key);
     }
     return true;
 }
@@ -285,7 +285,7 @@ bool EntityAvatarHoopNetObj::vf5()
 }
 
 // 0x82434C38
-MultiplayerObject_vf8 EntityAvatarHoopNetObj::vf8()
+NetObjOwnershipPermission EntityAvatarHoopNetObj::vf8()
 {
     return {0, 25};
 }
@@ -322,7 +322,7 @@ MultiplayerObject* EntityAvatarHoopNetObj_New(MultiplayerSession* party)
 }
 
 // 0x824177B8
-bool EntityAvatarProjectileNetObj_vf17_helper(EntityAvatarProjectileNetObj* net, MultiplayerObject* blockNet)
+bool EntityAvatarProjectileNetObj_FireFromBlock(EntityAvatarProjectileNetObj* net, MultiplayerObject* blockNet)
 {
     if (!blockNet->linkedObject)
         return false;
@@ -333,7 +333,7 @@ bool EntityAvatarProjectileNetObj_vf17_helper(EntityAvatarProjectileNetObj* net,
     NetField_ReadPosition(&fields->position, &position.x);
     NetField_ReadRotation(&fields->rotation, &rotation);
     NetField_ReadVec3Mag7(&fields->linearVelocity, &velocity.x);
-    AvatarProjectile* const projectile = EntityAvatarProjectileNetObj_vf17_helper_82626070(
+    AvatarProjectile* const projectile = vehicleBlockWeapon_FireRemoteProjectile(
         reinterpret_cast<VehicleBlock*>(blockNet->linkedObject), &position, &rotation, &velocity);
     if (!projectile)
         return false;
@@ -346,7 +346,7 @@ bool EntityAvatarProjectileNetObj_vf17_helper(EntityAvatarProjectileNetObj* net,
 }
 
 // 0x82626070
-AvatarProjectile* EntityAvatarProjectileNetObj_vf17_helper_82626070(VehicleBlock* block, const Vec4* position,
+AvatarProjectile* vehicleBlockWeapon_FireRemoteProjectile(VehicleBlock* block, const Vec4* position,
                                                      const Vec4* rotation, const Vec4* velocity)
 {
     AvatarProjectile* projectile = nullptr;
@@ -363,12 +363,12 @@ AvatarProjectile* EntityAvatarProjectileNetObj_vf17_helper_82626070(VehicleBlock
         return nullptr;
     const bool still = velocity->x == 0.0f && velocity->y == 0.0f && velocity->z == 0.0f;
     const Vec4 direction = still ? Vec4{0.0f, 1.0f, 0.0f, 0.0f} : Vec3_Normalize(*velocity);
-    Common_util_82410E60(projectile, position, rotation, &direction, velocity, 0, 0, nullptr, nullptr, true);
+    entityAvatarProjectile_Launch(projectile, position, rotation, &direction, velocity, 0, 0, nullptr, nullptr, true);
     return projectile;
 }
 
 // 0x824178A8
-void WeaponBlockNetObject_vf9_helper(AvatarProjectile* projectile)
+void AvatarProjectile_EndFlightAndNetObject(AvatarProjectile* projectile)
 {
     if (MultiplayerObject* const net = projectile->netObject)
     {

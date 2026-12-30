@@ -74,7 +74,7 @@ constexpr int32_t kMoveSound = 2;
 constexpr int32_t kCantSound = 5;
 constexpr int32_t kOpenSound = 6;
 
-// The scene's states, as UsesStr_photoalbum moves between them.
+// The scene's states, as Photos_SetState moves between them.
 constexpr int32_t kStateMenu = 1;
 constexpr int32_t kStateBrowse = 2;
 constexpr int32_t kStateView = 3;
@@ -230,7 +230,7 @@ void DeleteAllItems(XuiClassList* list)
 {
     const int32_t count = ItemCount(list);
     if (count > 0)
-        Common_util_823B1758(list->object, 0, count);
+        XuiList_DeleteItems(list->object, 0, count);
 }
 
 XuiClassList* ListFromHandle(void* object, void*& listClass, void*& baseClass, const char16_t* name)
@@ -253,7 +253,7 @@ PhotoAlbumItem* ItemData(const GameListItem* item)
 // The current item's photo, or nullptr.
 PhotoAlbumItem* CurrentData(Photos_PhotoAlbum* list)
 {
-    GameListItem* const item = Class82156DB0_util_823B2038(list);
+    GameListItem* const item = XuiClassList_GetShownCurrentItem(list);
     return item ? ItemData(item) : nullptr;
 }
 
@@ -298,7 +298,7 @@ void SetElementText(Photos* scene, void* element, const char* key)
 {
     char16_t text[kTextSize];
     GetText(scene, key, text);
-    Common_util_82A25780(element, text);
+    XuiTextElement_SetText(element, text);
 }
 
 void ShowYesNo(Photos* scene, Profile* owner, const char* key, MessageBoxCallback onYes, MessageBoxCallback onNo)
@@ -361,7 +361,7 @@ XuiClassList* FillOptions(void* object, void*& listClass, void*& baseClass, cons
 {
     auto* const list = static_cast<PhotosOptionList*>(ListFromHandle(object, listClass, baseClass, name));
     list->itemCount = count;
-    Common_util_823B2130(list, count);
+    XuiClassList_InsertItemsAtTop(list, count);
     return list;
 }
 
@@ -479,7 +479,7 @@ int32_t Photos_CreateInstance(void* object, void** instance)
     return 0;
 }
 
-// 0x825918A8. Notify 4, a list's current item moving, goes to UsesStr_photos_searching_82594310.
+// 0x825918A8. Notify 4, a list's current item moving, goes to Photos_OnSelectionChanged.
 int32_t Photos::ProcessMessage(XuiMessage* message)
 {
     constexpr uint32_t kMessageNotify = 14;
@@ -488,7 +488,7 @@ int32_t Photos::ProcessMessage(XuiMessage* message)
     {
         const auto* const notify = static_cast<const XuiNotifyData*>(message->payload);
         if (notify->kind == kNotify4)
-            return UsesStr_photos_searching_82594310(this, notify->source, static_cast<const int32_t*>(notify->payload));
+            return Photos_OnSelectionChanged(this, notify->source, static_cast<const int32_t*>(notify->payload));
     }
     return UIScene::ProcessMessage(message);
 }
@@ -526,10 +526,10 @@ Photos::~Photos()
     while (isSaving)
     {
         LoadingScreen_KeepAlive();
-        LocalAlbum_Update(album, false);
+        PhotoAlbum_Update(album, false);
     }
     if (photoImage)
-        Class82156DB0_vf3_helper_82591DA8(photoImage);
+        PhotoImage_Destroy(photoImage);
     if (share)
     {
         if (share->countRequest.isRunning)
@@ -557,7 +557,7 @@ Photos::~Photos()
         buttonBarScene = kNoScene;
     }
     Mem_Free(verifyResponse);
-    SceneTable_ForEach(g_app->sceneTable, UIScene_CloseIfId, this);
+    SceneTable_ForEach(g_app->sceneTable, UIScene_CloseIfOfWorld, this);
     if (onClosed)
         onClosed(closeContext);
     g_isPhotoAlbumOpen = 0;
@@ -565,7 +565,7 @@ Photos::~Photos()
 // 0x82591B98, the deleting destructor: the body above, then Mem_Free
 
 // 0x82591DA8. Drops the album load's cell under the lock, then everything the image holds.
-void Class82156DB0_vf3_helper_82591DA8(PhotoImage* image)
+void PhotoImage_Destroy(PhotoImage* image)
 {
     ContentShare* const share = ContentShare_Get();
     {
@@ -586,7 +586,7 @@ void Class82156DB0_vf3_helper_82591DA8(PhotoImage* image)
     }
     if (image->xuiTexture)
     {
-        Common_util_82A53258(image->xuiTexture, 1);
+        XuiTextureCache_Release(image->xuiTexture, 1);
         image->xuiTexture = nullptr;
     }
     if (image->heldAsset)
@@ -596,9 +596,9 @@ void Class82156DB0_vf3_helper_82591DA8(PhotoImage* image)
     }
     if (share->isFetching)
         ContentListing_CancelQuery(share);
-    const uint32_t count = Class82156DB0_util_82BF7258();
+    const uint32_t count = ContentManager_GetDownloadCount();
     for (uint32_t i = 0; i < count; ++i)
-        Class82156DB0_util_82BF74D8(i);
+        ContentManager_RemoveDownload(i);
     delete image;
 }
 
@@ -673,7 +673,7 @@ int32_t Photos::OnInit(const void* data)
         pickedEntry = nullptr;
     }
     savedAuthorXuid = player->xuid;
-    UsesStr_photos_82595920(this);
+    Photos_TranslateLabels(this);
 
     albumList = static_cast<Photos_PhotoAlbum*>(
         ListFromHandle(photoAlbum, g_photoAlbumListClass, g_photoAlbumListBaseClass, u"Photos_PhotoAlbum"));
@@ -687,7 +687,7 @@ int32_t Photos::OnInit(const void* data)
     downloadVehicleClassList = FillOptions(downloadVehicleClass, g_vehicleTypeListClass, g_vehicleTypeListBaseClass, u"VehicleTypeList", 7);
     downloadPhotoTypeList = FillOptions(downloadPhotoType, g_pictureTypeListClass, g_pictureTypeListBaseClass, u"PictureTypeList", 5);
 
-    buttonBarScene = Common_util_825553C8(player, kButtonBarKind, 0);
+    buttonBarScene = ButtonBar_Open(player, kButtonBarKind, 0);
     this->state = 0;
     int32_t state = kStateMenu;
     if (picksEntry)
@@ -695,7 +695,7 @@ int32_t Photos::OnInit(const void* data)
         XuiElementSetShow(object, 0);
         state = kStateAlbumFull;
     }
-    UsesStr_photoalbum(this, state, 0);
+    Photos_SetState(this, state, 0);
     return 1;
 }
 
@@ -724,7 +724,7 @@ void Photos::vf6(float frameTime)
                 char16_t text[kTextSize];
                 if (showsConceptArt)
                 {
-                    Common_util_82A25780(subTitle1, u"");
+                    XuiTextElement_SetText(subTitle1, u"");
                 }
                 else
                 {
@@ -734,7 +734,7 @@ void Photos::vf6(float frameTime)
                     String_Printf(time, kTimeSize, "%d:%02d:%02d", data->date.hour, data->date.minute,
                                   data->date.second);
                     WString_Printf(text, kTextSize, u"%hs %hs", date, time);
-                    Common_util_82A25780(subTitle1, text);
+                    XuiTextElement_SetText(subTitle1, text);
                     if (data->worldIndex)
                     {
                         WString_CopyS(text, kTextSize, g_worldChallenges[data->worldIndex]->worldName);
@@ -747,7 +747,7 @@ void Photos::vf6(float frameTime)
                         subtitle = data->title;
                     }
                 }
-                Common_util_82A25780(subTitle2, subtitle);
+                XuiTextElement_SetText(subTitle2, subtitle);
                 refreshesLabels = 0;
             }
             else
@@ -757,15 +757,15 @@ void Photos::vf6(float frameTime)
                 GetText(this, corrupt ? "photos_corrupt" : "photos_emptyslot", text);
                 if (state == kStateBrowse || (state == kStateFound && !ContentShare_Get()->isListing))
                 {
-                    Common_util_82A25780(subTitle1, text);
-                    Common_util_82A25780(subTitle2, u"");
+                    XuiTextElement_SetText(subTitle1, text);
+                    XuiTextElement_SetText(subTitle2, u"");
                 }
             }
         }
         if (state == kStateFound && albumList->listingFailed)
         {
             Profile* const player = g_session.players[0];
-            UsesStr_photoalbum(this, LiveState(player, kStateSearchExpired), 0);
+            Photos_SetState(this, LiveState(player, kStateSearchExpired), 0);
         }
     }
 
@@ -775,26 +775,26 @@ void Photos::vf6(float frameTime)
         isVerifying = 0;
         if (result)
         {
-            UsesStr_photoalbum(this, kStateUploadError, 0);
+            Photos_SetState(this, kStateUploadError, 0);
         }
         else if (*verifyResponse->results)
         {
-            UsesStr_photoalbum(this, kStateProfane, 0);
+            Photos_SetState(this, kStateProfane, 0);
         }
         else
         {
             Profile* const player = g_session.players[0];
-            const int32_t pictureType = XuiSend_XM_2007(this->pictureType);
-            const int32_t vehicleType = XuiSend_XM_2007(vehicleClass);
+            const int32_t pictureType = XuiList_GetCurrentItem(this->pictureType);
+            const int32_t vehicleType = XuiList_GetCurrentItem(vehicleClass);
             PhotoAlbum* const album = PhotoAlbum_Get();
             const char16_t* const description = XuiSend_XM_CONTROL_GET_TEXT(pictureDescription);
-            UsesStr_photoalbum(this, kStateUpload, 0);
+            Photos_SetState(this, kStateUpload, 0);
             SetElementText(this, subTitle1, "photos_uploading");
-            Common_util_82A25780(subTitle2, u"");
+            XuiTextElement_SetText(subTitle2, u"");
             CloseHandle(verifyOverlapped.event);
             const auto length = static_cast<uint32_t>(WString_Length(description));
-            Class82156DB0_vf6_helper(album, player, Photos_PhotoAlbum_GetSelectedId(albumList), pictureType, vehicleType,
-                                     reinterpret_cast<const wchar_t*>(description), length, Class82156DB0_vf6_callback,
+            PhotoAlbum_UploadEntry(album, player, Photos_PhotoAlbum_GetSelectedId(albumList), pictureType, vehicleType,
+                                     reinterpret_cast<const wchar_t*>(description), length, Photos_OnUploadDone,
                                      this);
         }
     }
@@ -806,27 +806,27 @@ void Photos::vf6(float frameTime)
 // 0x82592B20
 int32_t Photos::vf13(void* source, int32_t, uint8_t user)
 {
-    if (Class82156DB0_vf13_helper_825940D0(this, source))
+    if (Photos_BlockPressWhileBusy(this, source))
         return 1;
     switch (state)
     {
-    case kStateMenu: return Class82156DB0_vf13_helper(this, source);
-    case kStateBrowse: return Class82156DB0_vf13_helper_82592DC0(this, source, user);
-    case kStateView: return UsesStr_rate(this, source);
+    case kStateMenu: return Photos_HandleMenuScreenPress(this, source);
+    case kStateBrowse: return Photos_HandleBrowseScreenPress(this, source, user);
+    case kStateView: return Photos_HandleViewScreenPress(this, source);
     case kStateUpload: return Photos_HandleUploadScreenPress(this, source, user);
     case kStateSearch: return Photos_HandleSearchScreenPress(this, source, user);
-    case kStateFound: return Class82156DB0_vf13_helper_825938B8(this, source);
+    case kStateFound: return Photos_HandleFoundScreenPress(this, source);
     default: return 0;
     }
 }
 
 // 0x82592C00. My photos and the concept art need a full profile; Live photos need the content privilege.
-int32_t Class82156DB0_vf13_helper(Photos* scene, void* source)
+int32_t Photos_HandleMenuScreenPress(Photos* scene, void* source)
 {
     if (source == scene->backButton)
     {
         PlaySound(kBackSound);
-        Common_util_823B36D0(scene);
+        UIScene_Close(scene);
         return 1;
     }
     int32_t state = 0;
@@ -856,13 +856,13 @@ int32_t Class82156DB0_vf13_helper(Photos* scene, void* source)
     {
         return 0;
     }
-    UsesStr_photoalbum(scene, state, 0);
+    Photos_SetState(scene, state, 0);
     PlaySound(kSelectSound);
     return 1;
 }
 
 // 0x82592DC0. Browsing the album; while picking an entry to save over, only pressing a filled one does anything.
-int32_t Class82156DB0_vf13_helper_82592DC0(Photos* scene, void* source, uint8_t user)
+int32_t Photos_HandleBrowseScreenPress(Photos* scene, void* source, uint8_t user)
 {
     const Profile* const owner = UserProfile(user);
     if (source == scene->backButton)
@@ -872,10 +872,10 @@ int32_t Class82156DB0_vf13_helper_82592DC0(Photos* scene, void* source, uint8_t 
         {
             if (scene->pickedEntry)
                 *scene->pickedEntry = -1;
-            Common_util_823B36D0(scene);
+            UIScene_Close(scene);
             return 1;
         }
-        UsesStr_photoalbum(scene, kStateMenu, 0);
+        Photos_SetState(scene, kStateMenu, 0);
         return 1;
     }
     if (scene->albumList->vf12() <= 0)
@@ -890,7 +890,7 @@ int32_t Class82156DB0_vf13_helper_82592DC0(Photos* scene, void* source, uint8_t 
         {
             if (corrupt && source == scene->xButton)
             {
-                UsesStr_photoalbum(scene, kStateConfirmDelete, 0);
+                Photos_SetState(scene, kStateConfirmDelete, 0);
                 return 1;
             }
             PlaySound(kCantSound);
@@ -899,13 +899,13 @@ int32_t Class82156DB0_vf13_helper_82592DC0(Photos* scene, void* source, uint8_t 
         if ((loaded || corrupt) && source == scene->photoAlbum)
         {
             PlaySound(kSelectSound);
-            UsesStr_photoalbum(scene, kStateConfirmOverwrite, 0);
+            Photos_SetState(scene, kStateConfirmOverwrite, 0);
         }
         return 0;
     }
     if (source == scene->xButton && !scene->showsConceptArt)
     {
-        UsesStr_photoalbum(scene, kStateRename, 0);
+        Photos_SetState(scene, kStateRename, 0);
         return 0;
     }
     if (source == scene->yButton && !scene->showsConceptArt)
@@ -918,16 +918,16 @@ int32_t Class82156DB0_vf13_helper_82592DC0(Photos* scene, void* source, uint8_t 
             else
                 state = kStateNotOwnPhoto;
         }
-        UsesStr_photoalbum(scene, state, 0);
+        Photos_SetState(scene, state, 0);
         return 1;
     }
     if (source == scene->photoAlbum)
     {
         PlaySound(kSelectSound);
         if (PhotoImage_Load(scene->photoImage, Photos_PhotoAlbum_GetSelectedId(scene->albumList), scene->albumList->source,
-                            Class82156DB0_vf13_callback, scene))
+                            Photos_OnBrowsedPhotoLoaded, scene))
         {
-            UsesStr_photoalbum(scene, kStateView, 0);
+            Photos_SetState(scene, kStateView, 0);
             return 1;
         }
         PlaySound(kCantSound);
@@ -937,7 +937,7 @@ int32_t Class82156DB0_vf13_helper_82592DC0(Photos* scene, void* source, uint8_t 
 }
 
 // 0x82593090. Viewing a photo; a listed one can be rated, reported or saved, the player's own deleted.
-int32_t UsesStr_rate(Photos* scene, void* source)
+int32_t Photos_HandleViewScreenPress(Photos* scene, void* source)
 {
     PhotoImage* const image = scene->photoImage;
     const int32_t from = scene->albumList->source;
@@ -956,9 +956,9 @@ int32_t UsesStr_rate(Photos* scene, void* source)
             return 1;
         image->isWanted = 0;
         if (from == kSourceListing)
-            UsesStr_photoalbum(scene, kStateFound, 0);
+            Photos_SetState(scene, kStateFound, 0);
         else if (from == kSourceAlbum || from == kSourceConceptArt)
-            UsesStr_photoalbum(scene, kStateBrowse, 0);
+            Photos_SetState(scene, kStateBrowse, 0);
         return 1;
     }
 
@@ -980,14 +980,14 @@ int32_t UsesStr_rate(Photos* scene, void* source)
             {
                 PlaySound(kSelectSound);
                 KeepThumbnail(scene, CurrentData(scene->albumList));
-                UsesStr_photoalbum(scene, kStateSave, 0);
+                Photos_SetState(scene, kStateSave, 0);
                 return 0;
             }
         }
         else if (source == scene->xButton && !scene->showsConceptArt)
         {
             PlaySound(kSelectSound);
-            UsesStr_photoalbum(scene, kStateConfirmDelete, 0);
+            Photos_SetState(scene, kStateConfirmDelete, 0);
             return 1;
         }
     }
@@ -996,12 +996,12 @@ int32_t UsesStr_rate(Photos* scene, void* source)
         if (source == scene->xButton)
         {
             PlaySound(kSelectSound);
-            UsesStr_photoalbum(scene, kStateReport, 0);
+            Photos_SetState(scene, kStateReport, 0);
         }
         else if (source == image->ratingElement)
         {
             PlaySound(kSelectSound);
-            const auto rating = static_cast<int16_t>(XuiSend_XM_2007(image->ratingList->object));
+            const auto rating = static_cast<int16_t>(XuiList_GetCurrentItem(image->ratingList->object));
             ContentShare_SubmitRating(share, UserProfile(static_cast<uint8_t>(image->user)),
                                       Photos_PhotoAlbum_GetSelectedId(scene->albumList), rating, image->onRated,
                                       image->ratedContext);
@@ -1029,7 +1029,7 @@ int32_t Photos_HandleUploadScreenPress(Photos* scene, void* source, uint8_t user
             return 1;
         }
         PlaySound(kBackSound);
-        UsesStr_photoalbum(scene, kStateBrowse, 0);
+        Photos_SetState(scene, kStateBrowse, 0);
         return 1;
     }
     if (uploading)
@@ -1042,7 +1042,7 @@ int32_t Photos_HandleUploadScreenPress(Photos* scene, void* source, uint8_t user
     {
         const char16_t* const text = XuiSend_XM_CONTROL_GET_TEXT(scene->pictureDescription);
         const int32_t state = text && WString_Length(text) >= 1 ? LiveState(owner, kStateVerify) : kStateNameTooShort;
-        UsesStr_photoalbum(scene, state, 0);
+        Photos_SetState(scene, state, 0);
     }
     return 0;
 }
@@ -1055,7 +1055,7 @@ int32_t Photos_HandleSearchScreenPress(Photos* scene, void* source, uint8_t user
     if (source == scene->backButton)
     {
         PlaySound(kBackSound);
-        UsesStr_photoalbum(scene, kStateMenu, 0);
+        Photos_SetState(scene, kStateMenu, 0);
         if (share->isListing)
             ContentListing_CancelQuery(share);
     }
@@ -1071,13 +1071,13 @@ int32_t Photos_HandleSearchScreenPress(Photos* scene, void* source, uint8_t user
     else if (source == scene->downloadSearchButton)
     {
         SetElementText(scene, scene->subTitle1, "photos_searching");
-        Common_util_82A25780(scene->subTitle2, u"");
-        const int32_t pictureType = XuiSend_XM_2007(scene->downloadPhotoType);
-        const int32_t vehicleType = XuiSend_XM_2007(scene->downloadVehicleClass);
-        const int32_t age = XuiSend_XM_2007(scene->downloadAge);
-        const int32_t rating = XuiSend_XM_2007(scene->downloadRating);
-        const int32_t who = XuiSend_XM_2007(scene->downloadSearchWho);
-        const int32_t level = kLevels[XuiSend_XM_2007(scene->downloadLevelList->object)].level;
+        XuiTextElement_SetText(scene->subTitle2, u"");
+        const int32_t pictureType = XuiList_GetCurrentItem(scene->downloadPhotoType);
+        const int32_t vehicleType = XuiList_GetCurrentItem(scene->downloadVehicleClass);
+        const int32_t age = XuiList_GetCurrentItem(scene->downloadAge);
+        const int32_t rating = XuiList_GetCurrentItem(scene->downloadRating);
+        const int32_t who = XuiList_GetCurrentItem(scene->downloadSearchWho);
+        const int32_t level = kLevels[XuiList_GetCurrentItem(scene->downloadLevelList->object)].level;
         Photos_PhotoAlbum* const list = scene->albumList;
         WString_CopyS(list->searchText, kTextSize, scene->keyboardText);
         list->searchPictureType = pictureType;
@@ -1096,32 +1096,32 @@ int32_t Photos_HandleSearchScreenPress(Photos* scene, void* source, uint8_t user
         query.recentOnly = static_cast<uint32_t>(age);
         query.ratingBand = static_cast<uint32_t>(rating);
         query.filtersByLevel = level != kAnyLevel;
-        Class8215BD30_util(share, owner, &query, 0, kPageSize, Photos_OnPhotoSearchDone, scene);
+        ContentListing_StartQuery(share, owner, &query, 0, kPageSize, Photos_OnPhotoSearchDone, scene);
     }
     else if (source == scene->xButton)
     {
         scene->keyboardText[0] = u'\0';
         XuiControlSetText_Inline(scene->downloadDescription, scene->keyboardText);
-        Common_util_82570DF8(scene->downloadPhotoType, 0);
-        Common_util_82570DF8(scene->downloadVehicleClass, 0);
-        Common_util_82570DF8(scene->downloadAge, 0);
-        Common_util_82570DF8(scene->downloadRating, 0);
-        Common_util_82570DF8(scene->downloadSearchWho, 0);
-        Common_util_82570DF8(scene->downloadLevelList->object, 0);
+        XuiList_SetCurrentItemInView(scene->downloadPhotoType, 0);
+        XuiList_SetCurrentItemInView(scene->downloadVehicleClass, 0);
+        XuiList_SetCurrentItemInView(scene->downloadAge, 0);
+        XuiList_SetCurrentItemInView(scene->downloadRating, 0);
+        XuiList_SetCurrentItemInView(scene->downloadSearchWho, 0);
+        XuiList_SetCurrentItemInView(scene->downloadLevelList->object, 0);
         PlaySound(kSelectSound);
     }
     return 0;
 }
 
 // 0x825938B8. The photos a search found; X shows the author's gamer card.
-int32_t Class82156DB0_vf13_helper_825938B8(Photos* scene, void* source)
+int32_t Photos_HandleFoundScreenPress(Photos* scene, void* source)
 {
     ContentShare* const share = ContentShare_Get();
     const bool busy = share->isListing || share->isFetching;
     if (source == scene->backButton)
     {
         PlaySound(kBackSound);
-        UsesStr_photoalbum(scene, kStateMenu, 0);
+        Photos_SetState(scene, kStateMenu, 0);
         if (busy)
             ContentListing_CancelQuery(share);
         return 0;
@@ -1136,22 +1136,22 @@ int32_t Class82156DB0_vf13_helper_825938B8(Photos* scene, void* source)
     {
         PlaySound(kSelectSound);
         KeepThumbnail(scene, data);
-        UsesStr_photoalbum(scene, kStateSave, 0);
+        Photos_SetState(scene, kStateSave, 0);
         return 0;
     }
     if (source == scene->xButton)
     {
         const Profile* const player = Profile_FindLocal(scene->userIndex);
         if (player && !g_isSignOutPending && !player->profileViewingPrivilege)
-            XamShowGamerCardUIForXUID_thunk(scene->userIndex, data->authorXuid);
+            XamShowGamerCardUIForXUID(scene->userIndex, data->authorXuid);
         return 0;
     }
     if (source == scene->photoAlbum)
     {
         PlaySound(kSelectSound);
         PhotoImage_Load(scene->photoImage, Photos_PhotoAlbum_GetSelectedId(scene->albumList), scene->albumList->source,
-                        Class82156DB0_callback, scene);
-        UsesStr_photoalbum(scene, kStateView, 0);
+                        Photos_OnListedPhotoLoaded, scene);
+        Photos_SetState(scene, kStateView, 0);
         return 1;
     }
     return 0;
@@ -1171,17 +1171,17 @@ void Photos_SetButtonPrompts(Photos* scene, const char* a, const char* b, const 
     }
     if (scene->buttonBarScene == kNoScene)
     {
-        scene->buttonBarScene = Common_util_825553C8(Owner(scene), kind, 0);
+        scene->buttonBarScene = ButtonBar_Open(Owner(scene), kind, 0);
         scene->buttonBarKind = kind;
     }
     if (a)
-        Class8214D060_util_82555490(scene->buttonBarScene, a);
+        ButtonBar_SetALabel(scene->buttonBarScene, a);
     if (b)
-        Class8214D060_util_82555500(scene->buttonBarScene, b);
+        ButtonBar_SetBLabel(scene->buttonBarScene, b);
     if (x)
-        Class8214D060_util_82555570(scene->buttonBarScene, x);
+        ButtonBar_SetXLabel(scene->buttonBarScene, x);
     if (y)
-        Class8214D060_util_825555E0(scene->buttonBarScene, y);
+        ButtonBar_SetYLabel(scene->buttonBarScene, y);
 }
 
 // 0x82593C10
@@ -1195,9 +1195,9 @@ void Photos_CloseButtonPrompts(Photos* scene)
 }
 
 // 0x82593C68
-void Class82156DB0_vf6_callback(bool ok, void* scene, int32_t)
+void Photos_OnUploadDone(bool ok, void* scene, int32_t)
 {
-    UsesStr_photoalbum(static_cast<Photos*>(scene), ok ? kStateUploadComplete : kStateUploadError, 0);
+    Photos_SetState(static_cast<Photos*>(scene), ok ? kStateUploadComplete : kStateUploadError, 0);
 }
 
 // 0x82593C90
@@ -1209,11 +1209,11 @@ void Photos_OnRatingSubmitted(bool ok, void* context, int32_t)
     image->onRated = nullptr;
     image->ratedContext = nullptr;
     image->isWanted = 0;
-    UsesStr_photoalbum(scene, ok ? kStateFound : kStateRatingFailed, 0);
+    Photos_SetState(scene, ok ? kStateFound : kStateRatingFailed, 0);
 }
 
 // 0x82593CD0. The report's answer; it goes back to the found photos either way.
-void UsesStr_photoalbum_callback_callback_82593CD0(bool, void* context, int32_t)
+void Photos_OnReportSubmitted(bool, void* context, int32_t)
 {
     auto* const scene = static_cast<Photos*>(context);
     PhotoImage* const image = scene->photoImage;
@@ -1221,36 +1221,36 @@ void UsesStr_photoalbum_callback_callback_82593CD0(bool, void* context, int32_t)
     image->onRated = nullptr;
     image->ratedContext = nullptr;
     image->isWanted = 0;
-    UsesStr_photoalbum(scene, kStateFound, 0);
+    Photos_SetState(scene, kStateFound, 0);
 }
 
 // 0x82593D10
 void Photos_OnPhotoSearchDone(bool ok, void* context, int32_t)
 {
     auto* const scene = static_cast<Photos*>(context);
-    UsesStr_photoalbum(scene, ok ? kStateFound : LiveState(Owner(scene), kStateSearchExpired), 0);
+    Photos_SetState(scene, ok ? kStateFound : LiveState(Owner(scene), kStateSearchExpired), 0);
 }
 
 // 0x82593DD0
-void Class82156DB0_callback(bool ok, void* scene, int32_t)
+void Photos_OnListedPhotoLoaded(bool ok, void* scene, int32_t)
 {
     if (!ok)
-        UsesStr_photoalbum(static_cast<Photos*>(scene), kStateSaveFailed, 0);
+        Photos_SetState(static_cast<Photos*>(scene), kStateSaveFailed, 0);
 }
 
 // 0x82593DF0
-void Class82156DB0_vf13_callback(bool ok, void* scene, int32_t)
+void Photos_OnBrowsedPhotoLoaded(bool ok, void* scene, int32_t)
 {
     if (!ok)
-        UsesStr_photoalbum(static_cast<Photos*>(scene), kStateLoadCorrupt, 0);
+        Photos_SetState(static_cast<Photos*>(scene), kStateLoadCorrupt, 0);
 }
 
 // 0x82593E10. A rename is done.
-void MultiRef_callback_callback_82593E10(bool, void* context, int32_t)
+void Photos_OnPhotoRenamed(bool, void* context, int32_t)
 {
     auto* const scene = static_cast<Photos*>(context);
     scene->refreshesLabels = 1;
-    UsesStr_photoalbum(scene, kStateBrowse, 0);
+    Photos_SetState(scene, kStateBrowse, 0);
 }
 
 // 0x82593E30. Errors 2 and 3 are PhotoAlbum_SavePhoto's no room and no storage.
@@ -1272,7 +1272,7 @@ void Photos_OnPhotoSaved(int32_t error, void* context)
         }
         if (image->xuiTexture)
         {
-            Common_util_82A53258(image->xuiTexture, 1);
+            XuiTextureCache_Release(image->xuiTexture, 1);
             image->xuiTexture = nullptr;
         }
     }
@@ -1283,22 +1283,22 @@ void Photos_OnPhotoSaved(int32_t error, void* context)
         state = kStateNoSpace;
     else if (error == 3)
         state = kStateNoStorage;
-    UsesStr_photoalbum(scene, state, scene->overwrittenEntry >= 0);
+    Photos_SetState(scene, state, scene->overwrittenEntry >= 0);
     scene->isSaving = 0;
 }
 
 // 0x82593F00. Saves the listed photo with the thumbnail kept for it, over the entry or into a free slot.
 void Photos_SaveDownloadedPhoto(Photos* scene, int32_t entry)
 {
-    UsesStr_photoalbum(scene, kStateSaving, 0);
+    Photos_SetState(scene, kStateSaving, 0);
     scene->overwrittenEntry = entry;
     ContentShare* const share = ContentShare_Get();
     PhotoAlbum* const album = PhotoAlbum_Get();
     void* data = nullptr;
     uint32_t size = 0;
-    if (!Class82156DB0_util_824A76B8(share, static_cast<uint32_t>(scene->savedListingEntry), &data, &size))
+    if (!ContentListing_ReadEntryData(share, static_cast<uint32_t>(scene->savedListingEntry), &data, &size))
     {
-        UsesStr_photoalbum(scene, kStateSaveFailed, entry >= 0);
+        Photos_SetState(scene, kStateSaveFailed, entry >= 0);
         return;
     }
     bool saved = false;
@@ -1322,11 +1322,11 @@ void Photos_SaveDownloadedPhoto(Photos* scene, int32_t entry)
     }
     Mem_Free(data);
     if (!saved)
-        UsesStr_photoalbum(scene, kStateSaveFailed, entry >= 0);
+        Photos_SetState(scene, kStateSaveFailed, entry >= 0);
 }
 
 // 0x825940D0. Back cancels the work it can; other presses wait for it.
-int32_t Class82156DB0_vf13_helper_825940D0(Photos* scene, void* source)
+int32_t Photos_BlockPressWhileBusy(Photos* scene, void* source)
 {
     const bool back = source == scene->backButton;
     if (scene->pressDelay > 0.0f)
@@ -1390,19 +1390,19 @@ void Photos_OnKeyboardDone(bool ok, void* context)
     }
     else if (scene->state == kStateRename)
     {
-        UsesStr_photoalbum(scene, kStateBrowse, 0);
+        Photos_SetState(scene, kStateBrowse, 0);
     }
 }
 
 // 0x82594310. The current item moved: the album pages along, the other screens relabel their buttons.
-int32_t UsesStr_photos_searching_82594310(Photos* scene, void* source, const int32_t* data)
+int32_t Photos_OnSelectionChanged(Photos* scene, void* source, const int32_t* data)
 {
     if (source == scene->photoAlbum && (scene->state == kStateBrowse || scene->state == kStateFound))
     {
-        if (UsesStr_photos_searching_helper_82597B00(scene->albumList, data[0], data[1]))
+        if (Photos_PhotoAlbum_TurnPageToItem(scene->albumList, data[0], data[1]))
         {
             SetElementText(scene, scene->subTitle1, "photos_searching");
-            Common_util_82A25780(scene->subTitle2, u"");
+            XuiTextElement_SetText(scene->subTitle2, u"");
         }
         scene->refreshesLabels = 1;
     }
@@ -1424,7 +1424,7 @@ int32_t UsesStr_photos_searching_82594310(Photos* scene, void* source, const int
             a = "mpfrontend_edit";
         Photos_SetButtonPrompts(scene, a, "back", nullptr, nullptr);
         if (source == scene->pictureType && data[0] == kSceneryPicture)
-            Common_util_82570DF8(scene->vehicleClass, kNoVehicle);
+            XuiList_SetCurrentItemInView(scene->vehicleClass, kNoVehicle);
     }
     if (!scene->isChangingState && data[0] > -1 && data[1] > -1)
         PlaySound(kMoveSound);
@@ -1432,7 +1432,7 @@ int32_t UsesStr_photos_searching_82594310(Photos* scene, void* source, const int
 }
 
 // 0x825944F0. Leaves the state, hiding its elements, then enters the new one; pickMode 1 picks a slot to save over.
-void UsesStr_photoalbum(Photos* scene, int32_t state, int32_t pickMode)
+void Photos_SetState(Photos* scene, int32_t state, int32_t pickMode)
 {
     const int32_t old = scene->state;
     scene->isChangingState = 1;
@@ -1493,9 +1493,9 @@ void UsesStr_photoalbum(Photos* scene, int32_t state, int32_t pickMode)
         XuiElementSetShow(scene->xboxLivePhotosIcon, 1);
         XuiElementSetShow(scene->conceptArtIcon, scene->offersConceptArt);
         XuiElementSetShow(scene->myPhotosIcon, 1);
-        j_XuiElementSetUserFocus(scene->xboxLivePhotosButton, scene->userIndex);
-        j_XuiElementSetUserFocus(scene->conceptArtButton, scene->userIndex);
-        j_XuiElementSetUserFocus(scene->myPhotosButton, scene->userIndex);
+        XuiElement_FocusForUser(scene->xboxLivePhotosButton, scene->userIndex);
+        XuiElement_FocusForUser(scene->conceptArtButton, scene->userIndex);
+        XuiElement_FocusForUser(scene->myPhotosButton, scene->userIndex);
         Photos_SetLocTextLabel(scene, &scene->title, u"photoalbum");
         Photos_SetLocTextLabel(scene, &scene->subTitle1, u"");
         Photos_SetLocTextLabel(scene, &scene->subTitle2, u"");
@@ -1509,14 +1509,14 @@ void UsesStr_photoalbum(Photos* scene, int32_t state, int32_t pickMode)
                           old == kStateProfane || old == kStateNameTooShort || old == kStateNotOwnPhoto ||
                           old == kStateRename || old == kStateConfirmDelete;
         if (!keep)
-            UsesStr_photoalbum_helper_825976E0(list, scene->showsConceptArt ? kSourceConceptArt : kSourceAlbum,
+            Photos_PhotoAlbum_SetSource(list, scene->showsConceptArt ? kSourceConceptArt : kSourceAlbum,
                                                scene->hasSixPictures, scene->hasTwelvePictures, scene->hasAllPictures);
         if (list->vf12() > 0)
             XuiSend_XM_CONTROL_SET_ENABLE(scene->photoAlbum, 1);
         XuiElementSetShow(scene->photoAlbum, 1);
-        j_XuiElementSetUserFocus(scene->photoAlbum, scene->userIndex);
+        XuiElement_FocusForUser(scene->photoAlbum, scene->userIndex);
         if (!keep)
-            Common_util_82570CA0(scene->photoAlbum, 0);
+            XuiList_SetCurrentItem(scene->photoAlbum, 0);
         scene->refreshesLabels = 1;
         Photos_SetLocTextLabel(scene, &scene->title, u"photoalbum");
         Photos_UpdateBrowsePrompts(scene, state, pickMode);
@@ -1535,8 +1535,8 @@ void UsesStr_photoalbum(Photos* scene, int32_t state, int32_t pickMode)
         break;
 
     case kStateConfirmDelete:
-        ShowYesNo(scene, Owner(scene), "photoalbum_confirmdelete", UsesStr_photoalbum_callback_82595F88,
-                  UsesStr_photoalbum_callback_82595FD8);
+        ShowYesNo(scene, Owner(scene), "photoalbum_confirmdelete", Photos_OnDeleteConfirmed,
+                  Photos_OnDeleteCancelled);
         break;
 
     case kStateRename:
@@ -1564,22 +1564,22 @@ void UsesStr_photoalbum(Photos* scene, int32_t state, int32_t pickMode)
         if (old == kStateProfane || old == kStateVerify)
         {
             Photos_SetLocTextLabel(scene, &scene->title, u"uploadphoto");
-            j_XuiElementSetUserFocus(scene->uploadButton, scene->userIndex);
-            j_XuiElementSetUserFocus(scene->pictureDescription, scene->userIndex);
+            XuiElement_FocusForUser(scene->uploadButton, scene->userIndex);
+            XuiElement_FocusForUser(scene->pictureDescription, scene->userIndex);
             a = "mpfrontend_edit";
         }
         else
         {
             WString_CopyS(scene->keyboardText, kTextSize, CurrentData(list)->title);
             XuiControlSetText_Inline(scene->pictureDescription, scene->keyboardText);
-            j_XuiElementSetUserFocus(scene->pictureType, scene->userIndex);
+            XuiElement_FocusForUser(scene->pictureType, scene->userIndex);
         }
         Photos_SetButtonPrompts(scene, a, "back", nullptr, nullptr);
         Profile* const player = g_session.players[0];
         if (!FlagSet(player, kFlagUploadMenuSeen))
         {
             Player_SetFlag(player, 0, kFlagUploadMenuSeen, true);
-            UsesStr_photoalbum(scene, kStateUploadMenuDesc, 0);
+            Photos_SetState(scene, kStateUploadMenuDesc, 0);
             return;
         }
         break;
@@ -1598,7 +1598,7 @@ void UsesStr_photoalbum(Photos* scene, int32_t state, int32_t pickMode)
         XuiElementSetShow(scene->downloadDescription, 1);
         XuiElementSetShow(scene->downloadVehicleClass, 1);
         XuiElementSetShow(scene->downloadPhotoType, 1);
-        j_XuiElementSetUserFocus(scene->downloadPhotoType, scene->userIndex);
+        XuiElement_FocusForUser(scene->downloadPhotoType, scene->userIndex);
         XuiElementSetShow(scene->downloadSearchButton, 1);
         scene->keyboardText[0] = u'\0';
         XuiControlSetText_Inline(scene->downloadDescription, scene->keyboardText);
@@ -1614,13 +1614,13 @@ void UsesStr_photoalbum(Photos* scene, int32_t state, int32_t pickMode)
                            old == kStateNoEmptySlots || old == kStateAlbumFull) &&
                           scene->pickMode != 1;
         if (!keep)
-            UsesStr_photoalbum_helper_825976E0(list, kSourceListing, scene->hasSixPictures, scene->hasTwelvePictures, scene->hasAllPictures);
+            Photos_PhotoAlbum_SetSource(list, kSourceListing, scene->hasSixPictures, scene->hasTwelvePictures, scene->hasAllPictures);
         if (list->vf12() > 0)
             XuiSend_XM_CONTROL_SET_ENABLE(scene->photoAlbum, 1);
         XuiElementSetShow(scene->photoAlbum, 1);
-        j_XuiElementSetUserFocus(scene->photoAlbum, scene->userIndex);
+        XuiElement_FocusForUser(scene->photoAlbum, scene->userIndex);
         if (!keep)
-            Common_util_82570CA0(scene->photoAlbum, 0);
+            XuiList_SetCurrentItem(scene->photoAlbum, 0);
         scene->refreshesLabels = 1;
         Photos_SetButtonPrompts(scene, "view", "back", "mpfrontend_gamercard", "save");
         Photos_SetLocTextLabel(scene, &scene->title, u"foundphotos");
@@ -1640,12 +1640,12 @@ void UsesStr_photoalbum(Photos* scene, int32_t state, int32_t pickMode)
             scene->savedDate = data->date;
             WString_CopyN(scene->savedTitle, kTitleSize, data->title, kTitleSize - 1);
         }
-        if (!Profile_FindLocal_wrapper(owner))
+        if (!Profile_IsContentDeviceReady(owner))
         {
             scene->state = state;
             scene->pickMode = pickMode;
             scene->isChangingState = 0;
-            UsesStr_photoalbum(scene, kStateNoStorage, 0);
+            Photos_SetState(scene, kStateNoStorage, 0);
             return;
         }
         ReplayAlbum_FindSaved(album);
@@ -1653,11 +1653,11 @@ void UsesStr_photoalbum(Photos* scene, int32_t state, int32_t pickMode)
         {
             if (old == kStateView)
                 image->isWanted = 0;
-            UsesStr_photoalbum(scene, kStateAlbumFull, 0);
+            Photos_SetState(scene, kStateAlbumFull, 0);
             return;
         }
         GetText(scene, "photos_saving", text);
-        Common_util_82A25780(scene->subTitle1, text);
+        XuiTextElement_SetText(scene->subTitle1, text);
         if (old == kStateView)
             break;
         // The photo isn't loaded yet: fetch it, and Photos::vf6 saves it once it's in.
@@ -1666,11 +1666,11 @@ void UsesStr_photoalbum(Photos* scene, int32_t state, int32_t pickMode)
         scene->isChangingState = 0;
         ContentShare* const share = ContentShare_Get();
         image->loadedContext = scene;
-        image->onLoaded = Class82156DB0_callback;
+        image->onLoaded = Photos_OnListedPhotoLoaded;
         image->texture = nullptr;
-        const uint32_t count = Class82156DB0_util_82BF7258();
+        const uint32_t count = ContentManager_GetDownloadCount();
         for (uint32_t i = 0; i < count; ++i)
-            Class82156DB0_util_82BF74D8(i);
+            ContentManager_RemoveDownload(i);
         share->vf6(static_cast<uint32_t>(scene->savedListingEntry), PhotoImage_OnDownloaded, image);
         image->isLoading = 0;
         return;
@@ -1689,87 +1689,87 @@ void UsesStr_photoalbum(Photos* scene, int32_t state, int32_t pickMode)
         scene->verifyResponse->results = &scene->verifyResponse->firstResult;
         std::memset(&scene->verifyOverlapped, 0, sizeof(scene->verifyOverlapped));
         const uint32_t language = xconfig_XGetLanguage();
-        Group82A04C88(0, g_verifyLocales[language < 10 ? language : 0], 1, &scene->verifiedLength, scene->verifyResponseSize,
+        XStringVerify(0, g_verifyLocales[language < 10 ? language : 0], 1, &scene->verifiedLength, scene->verifyResponseSize,
                       scene->verifyResponse, &scene->verifyOverlapped);
         scene->isVerifying = 1;
         break;
     }
 
     case kStateProfane:
-        ShowError(scene, "profanelanguagewarning", UsesStr_photoalbum_callback, "profanelanguageconfirm");
+        ShowError(scene, "profanelanguagewarning", Photos_OnUploadErrorDismissed, "profanelanguageconfirm");
         break;
     case kStateNameTooShort:
-        ShowError(scene, "photonametooshort", UsesStr_photoalbum_callback, "profanelanguageconfirm");
+        ShowError(scene, "photonametooshort", Photos_OnUploadErrorDismissed, "profanelanguageconfirm");
         break;
     case kStateNotOwnPhoto:
-        ShowError(scene, "photos_notOwnPhoto", UsesStr_photoalbum_callback, "profanelanguageconfirm");
+        ShowError(scene, "photos_notOwnPhoto", Photos_OnUploadErrorDismissed, "profanelanguageconfirm");
         break;
     case kStateUploadError:
-        ShowError(scene, "uploaderror", UsesStr_photoalbum_callback, "profanelanguageconfirm");
+        ShowError(scene, "uploaderror", Photos_OnUploadErrorDismissed, "profanelanguageconfirm");
         break;
     case kStateSearchExpired:
-        ShowError(scene, "photos_searchexpired", UsesStr_photoalbum_callback_825957A8);
+        ShowError(scene, "photos_searchexpired", Photos_ReturnToMenu);
         break;
     case kStateRatingFailed:
-        ShowError(scene, "photos_ratingfailed", UsesStr_photoalbum_callback_825957D8);
+        ShowError(scene, "photos_ratingfailed", Photos_ReturnToFoundPhotos);
         break;
     case kStatePrivilegeError:
-        ShowError(scene, "photos_privilegeerror", UsesStr_photoalbum_callback_825957A8);
+        ShowError(scene, "photos_privilegeerror", Photos_ReturnToMenu);
         break;
     case kStateNoProfile:
-        ShowError(scene, "noprofile", UsesStr_photoalbum_callback_825957A8, "continue", true);
+        ShowError(scene, "noprofile", Photos_ReturnToMenu, "continue", true);
         break;
     case kStateNotLiveEnabled:
-        ShowError(scene, "photos_notliveenablederror", UsesStr_photoalbum_callback_825957A8);
+        ShowError(scene, "photos_notliveenablederror", Photos_ReturnToMenu);
         break;
     case kStateServerUnavailable:
-        ShowError(scene, "server_unavailable", UsesStr_photoalbum_callback_825957A8);
+        ShowError(scene, "server_unavailable", Photos_ReturnToMenu);
         break;
     case kStateSaveFailed:
-        ShowError(scene, "photos_savefailed", UsesStr_photoalbum_callback_825957A8);
+        ShowError(scene, "photos_savefailed", Photos_ReturnToMenu);
         break;
     case kStateLoadCorrupt:
-        ShowError(scene, "loading_corrupt", UsesStr_photoalbum_callback_82595808);
+        ShowError(scene, "loading_corrupt", Photos_ReturnToBrowsing);
         break;
     case kStateNoSpace:
-        ShowError(scene, "storage_nospace", UsesStr_photoalbum_callback_825957D8);
+        ShowError(scene, "storage_nospace", Photos_ReturnToFoundPhotos);
         break;
     case kStateNoEmptySlots:
-        ShowError(scene, "photos_noemptyslots", UsesStr_photoalbum_callback_825957D8);
+        ShowError(scene, "photos_noemptyslots", Photos_ReturnToFoundPhotos);
         break;
 
     case kStateNoStorage:
         GameText_GetIngame("nostorage", text, kTextSize, 1);
         Photos_CloseButtonPrompts(scene);
-        MessageBox_ShowYesNo(Owner(scene), scene, text, "ChooseStorageDevice", Player_LoadSave_wrapper, scene,
-                             "cancel", UsesStr_photoalbum_callback_825960C0, scene, nullptr, nullptr, 0);
+        MessageBox_ShowYesNo(Owner(scene), scene, text, "ChooseStorageDevice", Photos_OnPickStorageConfirmed, scene,
+                             "cancel", Photos_OnPickStorageCancelled, scene, nullptr, nullptr, 0);
         break;
 
     case kStateAlbumFull:
-        ShowYesNo(scene, Owner(scene), "photos_photoalbumfull", UsesStr_photoalbum_callback_825961C0,
-                  UsesStr_photoalbum_callback_82596218);
+        ShowYesNo(scene, Owner(scene), "photos_photoalbumfull", Photos_OnAlbumFullConfirmed,
+                  Photos_OnAlbumFullCancelled);
         break;
     case kStateConfirmOverwrite:
-        ShowYesNo(scene, Owner(scene), "photos_confirmoverwriteslot", UsesStr_photoalbum_callback_82596270,
-                  UsesStr_photoalbum_callback_825962E0);
+        ShowYesNo(scene, Owner(scene), "photos_confirmoverwriteslot", Photos_OnOverwriteConfirmed,
+                  Photos_OnOverwriteCancelled);
         break;
     case kStateReport:
         ShowYesNo(scene, Owner(scene), "photos_report", Photos_FlagSelectedForInvestigation,
-                  UsesStr_photoalbum_callback_82596358);
+                  Photos_OnReportCancelled);
         break;
 
     case kStateDownloadSaved:
-        ShowError(scene, "photos_dlphotosaved", UsesStr_photoalbum_callback_825957D8, "continue", false, kOpenSound);
+        ShowError(scene, "photos_dlphotosaved", Photos_ReturnToFoundPhotos, "continue", false, kOpenSound);
         break;
     case kStateUploadComplete:
-        ShowError(scene, "uploadcomplete", UsesStr_photoalbum_callback_82595808, "continue", false, kOpenSound);
+        ShowError(scene, "uploadcomplete", Photos_ReturnToBrowsing, "continue", false, kOpenSound);
         break;
     case kStateUploadMenuDesc:
-        ShowError(scene, "photos_uploadmenudesc", UsesStr_photoalbum_callback_82595838, "continue", false,
+        ShowError(scene, "photos_uploadmenudesc", Photos_ShowUploadLimit, "continue", false,
                   kOpenSound);
         break;
     case kStateUploadLimit:
-        ShowError(scene, "photos_uploadlimit", UsesStr_photoalbum_callback_82595868, "continue", false, kOpenSound);
+        ShowError(scene, "photos_uploadlimit", Photos_ReturnToUploadScreen, "continue", false, kOpenSound);
         break;
 
     default:
@@ -1797,46 +1797,46 @@ void Photos_ShowMessageBox(Photos* scene, const char* key, const char* label, Me
 }
 
 // 0x82595760. Back to the upload screen after a failed check, else to browsing.
-bool UsesStr_photoalbum_callback(void* context, Profile*)
+bool Photos_OnUploadErrorDismissed(void* context, Profile*)
 {
     auto* const scene = static_cast<Photos*>(context);
     const bool checking = scene->state == kStateVerify || scene->state == kStateProfane;
-    UsesStr_photoalbum(scene, checking ? kStateUpload : kStateBrowse, 0);
+    Photos_SetState(scene, checking ? kStateUpload : kStateBrowse, 0);
     return true;
 }
 
 // 0x825957A8
-bool UsesStr_photoalbum_callback_825957A8(void* scene, Profile*)
+bool Photos_ReturnToMenu(void* scene, Profile*)
 {
-    UsesStr_photoalbum(static_cast<Photos*>(scene), kStateMenu, 0);
+    Photos_SetState(static_cast<Photos*>(scene), kStateMenu, 0);
     return true;
 }
 
 // 0x825957D8
-bool UsesStr_photoalbum_callback_825957D8(void* scene, Profile*)
+bool Photos_ReturnToFoundPhotos(void* scene, Profile*)
 {
-    UsesStr_photoalbum(static_cast<Photos*>(scene), kStateFound, 0);
+    Photos_SetState(static_cast<Photos*>(scene), kStateFound, 0);
     return true;
 }
 
 // 0x82595808
-bool UsesStr_photoalbum_callback_82595808(void* scene, Profile*)
+bool Photos_ReturnToBrowsing(void* scene, Profile*)
 {
-    UsesStr_photoalbum(static_cast<Photos*>(scene), kStateBrowse, 0);
+    Photos_SetState(static_cast<Photos*>(scene), kStateBrowse, 0);
     return true;
 }
 
 // 0x82595838
-bool UsesStr_photoalbum_callback_82595838(void* scene, Profile*)
+bool Photos_ShowUploadLimit(void* scene, Profile*)
 {
-    UsesStr_photoalbum(static_cast<Photos*>(scene), kStateUploadLimit, 0);
+    Photos_SetState(static_cast<Photos*>(scene), kStateUploadLimit, 0);
     return true;
 }
 
 // 0x82595868
-bool UsesStr_photoalbum_callback_82595868(void* scene, Profile*)
+bool Photos_ReturnToUploadScreen(void* scene, Profile*)
 {
-    UsesStr_photoalbum(static_cast<Photos*>(scene), kStateUpload, 0);
+    Photos_SetState(static_cast<Photos*>(scene), kStateUpload, 0);
     return true;
 }
 
@@ -1850,17 +1850,17 @@ void Photos_SetLocTextLabel(Photos* scene, void** element, const char16_t* key)
         LocTextReader_Get(&scene->textReader, PhotosKey(key).c_str(), text, kTextSize, 1);
         shown = text;
     }
-    Common_util_82A25780(*element, shown);
+    XuiTextElement_SetText(*element, shown);
 }
 
 // 0x82595920. Each label's own text names its key under "photos_"; the concept art button's is a button menu key.
-void UsesStr_photos_82595920(Photos* scene)
+void Photos_TranslateLabels(Photos* scene)
 {
     char16_t text[kLongTextSize];
     const auto relabel = [scene, &text](void* element) {
         text[0] = u'\0';
-        LocTextReader_Get(&scene->textReader, PhotosKey(Common_util_82A257D0(element)).c_str(), text, kLongTextSize, 1);
-        Common_util_82A25780(element, text);
+        LocTextReader_Get(&scene->textReader, PhotosKey(XuiTextElement_GetText(element)).c_str(), text, kLongTextSize, 1);
+        XuiTextElement_SetText(element, text);
     };
     const auto relabelControl = [scene, &text](void* control) {
         text[0] = u'\0';
@@ -1915,42 +1915,42 @@ void Photos_UpdateBrowsePrompts(Photos* scene, int32_t state, int32_t pickMode)
 }
 
 // 0x82595F88. Delete confirmed.
-bool UsesStr_photoalbum_callback_82595F88(void* context, Profile*)
+bool Photos_OnDeleteConfirmed(void* context, Profile*)
 {
     auto* const scene = static_cast<Photos*>(context);
     scene->photoImage->isWanted = 0;
-    UsesStr_photoalbum(scene, kStateBrowse, 0);
+    Photos_SetState(scene, kStateBrowse, 0);
     Photos_PhotoAlbum_RemoveSelected(scene->albumList);
     return true;
 }
 
 // 0x82595FD8. Delete cancelled: back to the photo if it's shown.
-bool UsesStr_photoalbum_callback_82595FD8(void* context, Profile*)
+bool Photos_OnDeleteCancelled(void* context, Profile*)
 {
     auto* const scene = static_cast<Photos*>(context);
-    UsesStr_photoalbum(scene, scene->photoImage->viewState == 1 ? kStateView : kStateBrowse, 0);
+    Photos_SetState(scene, scene->photoImage->viewState == 1 ? kStateView : kStateBrowse, 0);
     return true;
 }
 
 // 0x82596018. Asks for a storage device, while the scene is up.
-bool Player_LoadSave_wrapper(void* scene, Profile* owner)
+bool Photos_OnPickStorageConfirmed(void* scene, Profile* owner)
 {
     if (g_isPhotoAlbumOpen)
-        Player_LoadSave(owner, 1, Player_LoadSave_wrapper_callback, reinterpret_cast<uintptr_t>(scene), 0);
+        Profile_ChooseSaveDevice(owner, 1, Photos_OnStoragePicked, reinterpret_cast<uintptr_t>(scene), 0);
     return true;
 }
 
 // 0x82596068
-void Player_LoadSave_wrapper_callback(uintptr_t context, Profile* profile)
+void Photos_OnStoragePicked(uintptr_t context, Profile* profile)
 {
     if (!g_isPhotoAlbumOpen)
         return;
-    Profile_FindLocal_wrapper(profile);
-    UsesStr_photoalbum(reinterpret_cast<Photos*>(context), kStateFound, 0);
+    Profile_IsContentDeviceReady(profile);
+    Photos_SetState(reinterpret_cast<Photos*>(context), kStateFound, 0);
 }
 
 // 0x825960C0. No storage picked: presses wait a second.
-bool UsesStr_photoalbum_callback_825960C0(void* context, Profile*)
+bool Photos_OnPickStorageCancelled(void* context, Profile*)
 {
     if (!g_isPhotoAlbumOpen)
         return true;
@@ -1958,7 +1958,7 @@ bool UsesStr_photoalbum_callback_825960C0(void* context, Profile*)
     scene->pressDelay = 1.0f;
     if (scene->photoImage)
         scene->photoImage->isWanted = 0;
-    UsesStr_photoalbum(scene, kStateFound, 0);
+    Photos_SetState(scene, kStateFound, 0);
     return true;
 }
 
@@ -1967,7 +1967,7 @@ bool Photos_OnCancelUploadConfirmed(void* scene, Profile*)
 {
     ContentUpload_CancelUpload(PhotoAlbum_Get());
     PlaySound(kBackSound);
-    UsesStr_photoalbum(static_cast<Photos*>(scene), kStateBrowse, 0);
+    Photos_SetState(static_cast<Photos*>(scene), kStateBrowse, 0);
     return true;
 }
 
@@ -1979,53 +1979,53 @@ bool Photos_RestoreUploadPrompts(void* scene, Profile*)
 }
 
 // 0x825961C0. The album is full: pick a photo to save over.
-bool UsesStr_photoalbum_callback_825961C0(void* context, Profile*)
+bool Photos_OnAlbumFullConfirmed(void* context, Profile*)
 {
     auto* const scene = static_cast<Photos*>(context);
     if (scene->picksEntry)
         XuiElementSetShow(scene->object, 1);
-    UsesStr_photoalbum(scene, kStateBrowse, 1);
+    Photos_SetState(scene, kStateBrowse, 1);
     return true;
 }
 
 // 0x82596218
-bool UsesStr_photoalbum_callback_82596218(void* context, Profile*)
+bool Photos_OnAlbumFullCancelled(void* context, Profile*)
 {
     auto* const scene = static_cast<Photos*>(context);
     if (scene->picksEntry)
     {
         if (scene->pickedEntry)
             *scene->pickedEntry = -1;
-        Common_util_823B36D0(scene);
+        UIScene_Close(scene);
     }
     else
     {
-        UsesStr_photoalbum(scene, kStateFound, 0);
+        Photos_SetState(scene, kStateFound, 0);
     }
     return true;
 }
 
 // 0x82596270. Overwrite confirmed: the picked entry goes back to the opener, else the save goes over it.
-bool UsesStr_photoalbum_callback_82596270(void* context, Profile*)
+bool Photos_OnOverwriteConfirmed(void* context, Profile*)
 {
     auto* const scene = static_cast<Photos*>(context);
     if (scene->picksEntry)
     {
         if (scene->pickedEntry)
             *scene->pickedEntry = Photos_PhotoAlbum_GetSelectedId(scene->albumList);
-        Common_util_823B36D0(scene);
+        UIScene_Close(scene);
     }
     else
     {
-        UsesStr_photoalbum(scene, kStateSave, 1);
+        Photos_SetState(scene, kStateSave, 1);
     }
     return true;
 }
 
 // 0x825962E0
-bool UsesStr_photoalbum_callback_825962E0(void* scene, Profile*)
+bool Photos_OnOverwriteCancelled(void* scene, Profile*)
 {
-    UsesStr_photoalbum(static_cast<Photos*>(scene), kStateBrowse, 1);
+    Photos_SetState(static_cast<Photos*>(scene), kStateBrowse, 1);
     return true;
 }
 
@@ -2034,12 +2034,12 @@ bool Photos_FlagSelectedForInvestigation(void* context, Profile* owner)
 {
     auto* const scene = static_cast<Photos*>(context);
     ContentShare_FlagForAdminInvestigation(ContentShare_Get(), owner, Photos_PhotoAlbum_GetSelectedId(scene->albumList),
-                                           UsesStr_photoalbum_callback_callback_82593CD0, scene);
+                                           Photos_OnReportSubmitted, scene);
     return true;
 }
 
 // 0x82596358. Report cancelled.
-bool UsesStr_photoalbum_callback_82596358(void* context, Profile*)
+bool Photos_OnReportCancelled(void* context, Profile*)
 {
     auto* const scene = static_cast<Photos*>(context);
     PhotoImage* const image = scene->photoImage;
@@ -2047,7 +2047,7 @@ bool UsesStr_photoalbum_callback_82596358(void* context, Profile*)
     image->onRated = nullptr;
     image->ratedContext = nullptr;
     image->isWanted = 0;
-    UsesStr_photoalbum(scene, kStateFound, 0);
+    Photos_SetState(scene, kStateFound, 0);
     return true;
 }
 
@@ -2058,10 +2058,10 @@ PhotosOptionList::PhotosOptionList()
     LocTextReader_Open(&textReader, &id, "frontend");
 }
 
-// The vtables hold XuiClassList_vf1_wrapper itself here.
+// The vtables hold XuiClassList_HandleMessageAndCount itself here.
 int32_t PhotosOptionList::HandleMessage(XuiMessage* message)
 {
-    return XuiClassList_vf1_wrapper(this, message);
+    return XuiClassList_HandleMessageAndCount(this, message);
 }
 
 // The vtables hold Get32_1C_82CC58A8 itself here.
@@ -2159,7 +2159,7 @@ PhotoImage::PhotoImage(void* element, uint8_t user) : element(element), user(use
     ratingList = ListFromHandle(ratingElement, g_photoRatingClass, g_photoRatingBaseClass, u"Photo_Rating");
     DeleteAllItems(ratingList);
     static_cast<Photo_Rating*>(ratingList)->itemCount = kPageSize;
-    Common_util_823B2130(ratingList, kPageSize);
+    XuiClassList_InsertItemsAtTop(ratingList, kPageSize);
 
     LocTextReader reader{};
     AssetId id = 0;
@@ -2167,7 +2167,7 @@ PhotoImage::PhotoImage(void* element, uint8_t user) : element(element), user(use
     LocTextReader_Open(&reader, &id, "frontend");
     char16_t text[kTextSize];
     LocTextReader_Get(&reader, "photos_rating", text, kTextSize, 1);
-    Common_util_82A25780(ratingCaption, text);
+    XuiTextElement_SetText(ratingCaption, text);
     if (reader.data)
     {
         Asset_Release(reader.data);
@@ -2186,7 +2186,7 @@ void PhotoImage_OnDownloaded(bool ok, void* data, uint32_t size, void* context)
     }
     else
     {
-        image->texture = Class82156DB0_util(data, size, &g_photoTexture) >= 0 ? &g_photoTexture : nullptr;
+        image->texture = D3DTexture_LoadImage(data, size, &g_photoTexture) >= 0 ? &g_photoTexture : nullptr;
         ok = image->texture != nullptr;
     }
     if (image->onLoaded)
@@ -2198,7 +2198,7 @@ void PhotoImage_SetTexture(PhotoImage* image)
 {
     constexpr uint32_t kTextureInfo08 = 24;
     if (image->xuiTexture)
-        Common_util_82A53258(image->xuiTexture, 1);
+        XuiTextureCache_Release(image->xuiTexture, 1);
     char16_t name[32];
     WString_Printf(name, 32, u"tex://%x", static_cast<uint32_t>(reinterpret_cast<uintptr_t>(image->texture)));
     D3DSurfaceDesc desc{};
@@ -2211,8 +2211,8 @@ void PhotoImage_SetTexture(PhotoImage* image)
     info.unk10 = 0;
     info.format = desc.format;
     info.unk18 = 3;
-    StatusDial_util(name, image->texture, &info, &image->xuiTexture);
-    Common_util_82A25808(image->imageElement, name);
+    XuiTextureCache_Add(name, image->texture, &info, &image->xuiTexture);
+    XuiImageElement_SetImagePath(image->imageElement, name);
     image->isWanted = 1;
 }
 
@@ -2234,9 +2234,9 @@ int32_t PhotoImage_Load(PhotoImage* image, int32_t id, int32_t source, ContentCa
     {
         ContentShare* const share = ContentShare_Get();
         image->isLoading = 1;
-        const uint32_t count = Class82156DB0_util_82BF7258();
+        const uint32_t count = ContentManager_GetDownloadCount();
         for (uint32_t i = 0; i < count; ++i)
-            Class82156DB0_util_82BF74D8(i);
+            ContentManager_RemoveDownload(i);
         share->vf6(static_cast<uint32_t>(id), PhotoImage_OnDownloaded, image);
     }
     else if (source == kSourceConceptArt)
@@ -2249,9 +2249,9 @@ int32_t PhotoImage_Load(PhotoImage* image, int32_t id, int32_t source, ContentCa
             D3DTexture* texture = nullptr;
             TextureResource_D3DTexture(static_cast<const TextureAsset*>(asset), &texture);
             D3DXBuffer* buffer = nullptr;
-            if (Class82156DB0_util_82700B38(&buffer, kDds, texture, nullptr) >= 0)
+            if (D3DXSaveTextureToFileInMemory(&buffer, kDds, texture, nullptr) >= 0)
             {
-                Class82156DB0_util(buffer->GetBufferPointer(), buffer->GetBufferSize(), &g_photoTexture);
+                D3DTexture_LoadImage(buffer->GetBufferPointer(), buffer->GetBufferSize(), &g_photoTexture);
                 buffer->Release();
             }
             Asset_Release(asset);
@@ -2281,7 +2281,7 @@ void PhotoImage_Update(PhotoImage* image)
     if (image->foundFrames)
     {
         XuiTimeline* timeline = nullptr;
-        if (Common_util_821CC990(image->element, &timeline) >= 0 && timeline->reachedFrame >= 0)
+        if (XuiElementGetTimeline(image->element, &timeline) >= 0 && timeline->reachedFrame >= 0)
             PhotoImage_HandleTimelineFrame(image, timeline->namedFrames[timeline->reachedFrame].name);
     }
     if (!image->isLoading)
@@ -2289,7 +2289,7 @@ void PhotoImage_Update(PhotoImage* image)
     if (image->loadArrived.load(std::memory_order_acquire))
     {
         if (image->loadWorked && image->loadedPhoto && image->loadedSize &&
-            Class82156DB0_util(image->loadedPhoto, image->loadedSize, &g_photoTexture) >= 0)
+            D3DTexture_LoadImage(image->loadedPhoto, image->loadedSize, &g_photoTexture) >= 0)
         {
             image->texture = &g_photoTexture;
             PhotoImage_SetTexture(image);
@@ -2354,7 +2354,7 @@ void PhotoImage_HandleTimelineFrame(PhotoImage* image, const char16_t* frame)
             return;
         if (image->xuiTexture)
         {
-            Common_util_82A53258(image->xuiTexture, 1);
+            XuiTextureCache_Release(image->xuiTexture, 1);
             image->texture = nullptr;
             image->xuiTexture = nullptr;
         }
@@ -2395,7 +2395,7 @@ void PhotoImage_SetViewState(PhotoImage* image, int32_t state)
     case 3:
         if (image->xuiTexture)
         {
-            Common_util_82A53258(image->xuiTexture, 1);
+            XuiTextureCache_Release(image->xuiTexture, 1);
             image->texture = nullptr;
             image->xuiTexture = nullptr;
         }
@@ -2404,8 +2404,8 @@ void PhotoImage_SetViewState(PhotoImage* image, int32_t state)
     case 5:
         DeleteAllItems(image->ratingList);
         static_cast<Photo_Rating*>(image->ratingList)->itemCount = kPageSize;
-        Common_util_823B2130(image->ratingList, kPageSize);
-        j_XuiElementSetUserFocus(image->ratingElement, static_cast<uint8_t>(image->user));
+        XuiClassList_InsertItemsAtTop(image->ratingList, kPageSize);
+        XuiElement_FocusForUser(image->ratingElement, static_cast<uint8_t>(image->user));
         break;
     case 6: PhotoImage_PlayFrameRange(image, kFrameExpandStart, kFrameExpandEnd); break;
     default: break;
@@ -2414,7 +2414,7 @@ void PhotoImage_SetViewState(PhotoImage* image, int32_t state)
 }
 
 // 0x82597370. The album's load is in; the image may have gone, leaving the cell cleared.
-void PhotoImage_OnAlbumPhotoLoaded(void* context, PhotoAlbum_140_04* result)
+void PhotoImage_OnAlbumPhotoLoaded(void* context, PhotoLoadResult* result)
 {
     auto* const cell = static_cast<PhotoImage**>(context);
     RtlEnterCriticalSection(&g_photoLoadLock);
@@ -2438,7 +2438,7 @@ void PhotoImage_OnAlbumPhotoLoaded(void* context, PhotoAlbum_140_04* result)
     else
     {
         RtlLeaveCriticalSection(&g_photoLoadLock);
-        LocalAlbum_Update(PhotoAlbum_Get(), true);
+        PhotoAlbum_Update(PhotoAlbum_Get(), true);
     }
     Mem_Free(cell);
 }
@@ -2452,10 +2452,10 @@ Photo_Rating::Photo_Rating()
     NamedAssets_Find("photo_emptyratingstar", &emptyStarId);
 }
 
-// The vtable holds XuiClassList_vf1_wrapper itself here.
+// The vtable holds XuiClassList_HandleMessageAndCount itself here.
 int32_t Photo_Rating::HandleMessage(XuiMessage* message)
 {
-    return XuiClassList_vf1_wrapper(this, message);
+    return XuiClassList_HandleMessageAndCount(this, message);
 }
 
 // 0x825974B0
@@ -2498,9 +2498,9 @@ Photos_PhotoAlbum::~Photos_PhotoAlbum()
     while (loadsInFlight.load() > 0)
     {
         LoadingScreen_KeepAlive();
-        LocalAlbum_Update(album, false);
+        PhotoAlbum_Update(album, false);
     }
-    LocalAlbum_Update(album, true);
+    PhotoAlbum_Update(album, true);
     entryCount = 0;
     totalCount = 0;
     itemCount = 0;
@@ -2519,14 +2519,14 @@ Photos_PhotoAlbum::~Photos_PhotoAlbum()
     }
 }
 
-// The vtable holds XuiClassList_vf1_wrapper itself here.
+// The vtable holds XuiClassList_HandleMessageAndCount itself here.
 int32_t Photos_PhotoAlbum::HandleMessage(XuiMessage* message)
 {
-    return XuiClassList_vf1_wrapper(this, message);
+    return XuiClassList_HandleMessageAndCount(this, message);
 }
 
 // 0x825976E0. Starts over from the source; the concept art count follows the flags the scene read.
-int32_t UsesStr_photoalbum_helper_825976E0(Photos_PhotoAlbum* list, int32_t source, int32_t hasSixPictures, int32_t hasTwelvePictures,
+int32_t Photos_PhotoAlbum_SetSource(Photos_PhotoAlbum* list, int32_t source, int32_t hasSixPictures, int32_t hasTwelvePictures,
                                            int32_t hasAllPictures)
 {
     list->pendingThumbnails = 0;
@@ -2559,7 +2559,7 @@ int32_t UsesStr_photoalbum_helper_825976E0(Photos_PhotoAlbum* list, int32_t sour
     }
     if (list->itemCount > 0)
     {
-        Common_util_823B2130(list, list->itemCount);
+        XuiClassList_InsertItemsAtTop(list, list->itemCount);
         return 1;
     }
     return 0;
@@ -2574,7 +2574,7 @@ void Photos_PhotoAlbum_ClearItems(Photos_PhotoAlbum* list)
     {
         GameListItem* const item = list->Item(i);
         if (item->columns[0].image)
-            ListItem_ClearImage(XuiSend_XM_2009(list->object, i), item, 0);
+            ListItem_ClearImage(XuiList_GetItemControl(list->object, i), item, 0);
         item->userData = nullptr;
     }
     DeleteAllItems(list);
@@ -2631,7 +2631,7 @@ void Photos_PhotoAlbum_Update(Photos_PhotoAlbum* list)
                 (data->thumbnailLoad != kLoadDone && data->thumbnailLoad != kLoadFailed))
                 continue;
             if (item->columns[0].image)
-                ListItem_ClearImage(XuiSend_XM_2009(list->object, i), item, 0);
+                ListItem_ClearImage(XuiList_GetItemControl(list->object, i), item, 0);
             ++list->pendingThumbnails;
             ListItem_SetImageCallback(item, 0, PhotoAlbumItem_GetTexture, data, PhotoAlbumItem_ReleaseTexture);
         }
@@ -2646,27 +2646,27 @@ void Photos_PhotoAlbum_Update(Photos_PhotoAlbum* list)
 }
 
 // 0x82597B00. The page is 6 items; a listing asks the service for the next page, the others load theirs.
-int32_t UsesStr_photos_searching_helper_82597B00(Photos_PhotoAlbum* list, int32_t index, int32_t old)
+int32_t Photos_PhotoAlbum_TurnPageToItem(Photos_PhotoAlbum* list, int32_t index, int32_t old)
 {
     const int32_t first = list->firstItem;
     if (index >= first && index < first + kPageSize)
         return 0;
     if (!list->isListed)
     {
-        Common_util_82570CA0(list->object, old);
+        XuiList_SetCurrentItem(list->object, old);
         return 0;
     }
     if (index < first)
     {
         list->firstItem = first - kPageSize;
-        XuiList_util(list->object, list->firstItem);
+        XuiList_SetTopItem(list->object, list->firstItem);
         if (list->source == kSourceListing)
             list->firstEntry -= kPageSize;
     }
     else
     {
         list->firstItem = first + kPageSize;
-        XuiList_util(list->object, list->firstItem);
+        XuiList_SetTopItem(list->object, list->firstItem);
         if (list->source == kSourceListing)
             list->firstEntry += kPageSize;
     }
@@ -2684,7 +2684,7 @@ int32_t UsesStr_photos_searching_helper_82597B00(Photos_PhotoAlbum* list, int32_
         query.recentOnly = static_cast<uint32_t>(list->searchAge);
         query.ratingBand = static_cast<uint32_t>(list->searchRating);
         query.filtersByLevel = list->searchLevel != kAnyLevel;
-        Class8215BD30_util(list->contentShare, ListOwner(list), &query, static_cast<uint32_t>(list->firstEntry), kPageSize,
+        ContentListing_StartQuery(list->contentShare, ListOwner(list), &query, static_cast<uint32_t>(list->firstEntry), kPageSize,
                            Photos_PhotoAlbum_OnSearchDone, list);
         return 1;
     }
@@ -2692,7 +2692,7 @@ int32_t UsesStr_photos_searching_helper_82597B00(Photos_PhotoAlbum* list, int32_
     for (int32_t i = list->firstItem; i < end; ++i)
     {
         if (list->source == kSourceConceptArt)
-            Class821574A8_util_82598408(list, i, list->Item(i));
+            Photos_PhotoAlbum_LoadConceptArtItem(list, i, list->Item(i));
         else
             Photos_PhotoAlbum_LoadLocalItem(list, list->Item(i));
     }
@@ -2721,7 +2721,7 @@ void Photos_PhotoAlbum_ApplySearchResults(Photos_PhotoAlbum* list)
 
     if (list->firstEntry >= kPageSize && list->firstItem < kPageSize)
     {
-        Common_util_823B2130(list, kPageSize);
+        XuiClassList_InsertItemsAtTop(list, kPageSize);
         list->firstItem += kPageSize;
         list->itemCount = ItemCount(list);
         changed = true;
@@ -2729,15 +2729,15 @@ void Photos_PhotoAlbum_ApplySearchResults(Photos_PhotoAlbum* list)
     else if (list->firstEntry + list->entryCount < list->totalCount && list->firstItem + kPageSize >= list->itemCount)
     {
         list->isInserting = 1;
-        XuiCommonList_util(list->object, ItemCount(list), kPageSize);
+        XuiList_InsertItems(list->object, ItemCount(list), kPageSize);
         list->isInserting = 0;
         list->itemCount = ItemCount(list);
         changed = true;
     }
     if (changed)
     {
-        Common_util_82570CA0(list->object, list->firstItem);
-        XuiList_util(list->object, list->firstItem);
+        XuiList_SetCurrentItem(list->object, list->firstItem);
+        XuiList_SetTopItem(list->object, list->firstItem);
     }
 }
 
@@ -2748,7 +2748,7 @@ int32_t Photos_PhotoAlbum::vf10(int32_t index, GameListItem* item)
     if (source == kSourceListing && item->userData)
     {
         data = ItemData(item);
-        ListItem_ClearImage(XuiSend_XM_2009(object, index), item, 0);
+        ListItem_ClearImage(XuiList_GetItemControl(object, index), item, 0);
     }
     else
     {
@@ -2777,7 +2777,7 @@ int32_t Photos_PhotoAlbum::vf10(int32_t index, GameListItem* item)
     if (source == kSourceListing)
         ListItem_SetImageCallback(item, 0, PhotoAlbumItem_GetTexture, data, PhotoAlbumItem_ReleaseTexture);
     else if (source == kSourceConceptArt)
-        Class821574A8_util_82598408(this, index, item);
+        Photos_PhotoAlbum_LoadConceptArtItem(this, index, item);
     else
         Photos_PhotoAlbum_LoadLocalItem(this, item);
     return 1;
@@ -2794,7 +2794,7 @@ int32_t Photos_PhotoAlbum_GetSelectedId(Photos_PhotoAlbum* list)
 {
     if (const PhotoAlbumItem* const data = CurrentData(list))
         return data->entry;
-    return XuiSend_XM_2007(list->object);
+    return XuiList_GetCurrentItem(list->object);
 }
 
 // 0x825980B0. Retitles the photo in the album, which rewrites its slot once the thumbnail is read back.
@@ -2802,7 +2802,7 @@ void Photos_PhotoAlbum_RenameSelected(Photos_PhotoAlbum* list, const char16_t* n
 {
     PhotoAlbumItem* const item = CurrentData(list);
     list->renameContext = data;
-    list->onRenamed = MultiRef_callback_callback_82593E10;
+    list->onRenamed = Photos_OnPhotoRenamed;
     WString_CopyN(item->title, kTitleSize, name, kTitleSize - 1);
     list->isRenaming = 1;
     ++list->loadsInFlight;
@@ -2815,11 +2815,11 @@ void Photos_PhotoAlbum_RenameSelected(Photos_PhotoAlbum* list, const char16_t* n
         album->retaggedUserData = list;
         album->retagEntry = entry;
         album->retagThumbnailSize = kRetagThumbnailSize;
-        album->onRetagged = MultiRef_callback_callback_82598A78;
+        album->onRetagged = Photos_PhotoAlbum_OnRetagged;
         album->retagSlot = id;
         WString_CopyN(album->retagName, 256, name, 255);
         album->retagState = 1;
-        if (!Class82157E70_util_824A3200(album, entry, album->retagThumbnail, &album->retagThumbnailSize, MultiRef_callback_callback,
+        if (!SaveSlotAlbum_FetchEntryThumbnail(album, entry, album->retagThumbnail, &album->retagThumbnailSize, PhotoAlbum_OnRetagThumbnailFetched,
                                          album))
             album->retagState = 7;
     }
@@ -2832,14 +2832,14 @@ void Photos_PhotoAlbum_RenameSelected(Photos_PhotoAlbum* list, const char16_t* n
 // 0x825981F0. Deletes the photo's slot and closes the gap, loading the photo that moves onto the page.
 void Photos_PhotoAlbum_RemoveSelected(Photos_PhotoAlbum* list)
 {
-    GameListItem* const item = Class82156DB0_util_823B2038(list);
-    const int32_t index = XuiSend_XM_2007(list->object);
+    GameListItem* const item = XuiClassList_GetShownCurrentItem(list);
+    const int32_t index = XuiList_GetCurrentItem(list->object);
     PhotoAlbumItem* const data = ItemData(item);
     const int32_t entry = data->entry;
-    ListItem_ClearImage(XuiSend_XM_2009(list->object, index), item, 0);
+    ListItem_ClearImage(XuiList_GetItemControl(list->object, index), item, 0);
     item->userData = nullptr;
     list->isInserting = 1;
-    Common_util_823B1758(list->object, index, 1);
+    XuiList_DeleteItems(list->object, index, 1);
     list->isInserting = 0;
     list->itemCount = ItemCount(list);
     for (uint32_t i = 0; i < Array_Count(list->albumItems);)
@@ -2855,7 +2855,7 @@ void Photos_PhotoAlbum_RemoveSelected(Photos_PhotoAlbum* list)
     PhotoAlbum* const album = list->album;
     AssetId id = 0;
     if (SaveSlotAlbum_GetEntryAssetId(album, static_cast<uint32_t>(entry), &id, nullptr, 0))
-        Group8228F978(&id, g_session.players[0]);
+        Storage_RemoveAssetSync(&id, g_session.players[0]);
     ReplayAlbum_FindSaved(album);
     list->entryCount = static_cast<int32_t>(album->vf0());
     list->totalCount = list->entryCount;
@@ -2865,17 +2865,17 @@ void Photos_PhotoAlbum_RemoveSelected(Photos_PhotoAlbum* list)
             --moved->entry;
     }
     list->isInserting = 1;
-    XuiCommonList_util(list->object, ItemCount(list), 1);
+    XuiList_InsertItems(list->object, ItemCount(list), 1);
     list->isInserting = 0;
     list->itemCount = ItemCount(list);
-    Common_util_82570CA0(list->object, list->firstItem);
-    XuiList_util(list->object, list->firstItem);
+    XuiList_SetCurrentItem(list->object, list->firstItem);
+    XuiList_SetTopItem(list->object, list->firstItem);
     if (list->firstItem + 5 < list->itemCount)
         Photos_PhotoAlbum_LoadLocalItem(list, list->Item(list->firstItem + 5));
 }
 
 // 0x82598408. Concept art shows its thumbnail asset.
-void Class821574A8_util_82598408(Photos_PhotoAlbum* list, int32_t index, GameListItem* item)
+void Photos_PhotoAlbum_LoadConceptArtItem(Photos_PhotoAlbum* list, int32_t index, GameListItem* item)
 {
     PhotoAlbumItem* const data = ItemData(item);
     if (!data || data->entry < 0)
@@ -2884,7 +2884,7 @@ void Class821574A8_util_82598408(Photos_PhotoAlbum* list, int32_t index, GameLis
     data->worldIndex = 2;
     data->title[0] = u'\0';
     if (item->columns[0].image)
-        ListItem_ClearImage(XuiSend_XM_2009(list->object, index), item, 0);
+        ListItem_ClearImage(XuiList_GetItemControl(list->object, index), item, 0);
     ListItem_SetImageAsset(item, 0, &g_conceptArtThumbnailIds[index]);
 }
 
@@ -2914,7 +2914,7 @@ void Photos_PhotoAlbum_LoadLocalItem(Photos_PhotoAlbum* list, GameListItem* item
         data->infoLoad = kLoadFailed;
     data->thumbnailLoad = kLoadRunning;
     ++list->loadsInFlight;
-    if (!Class82157E70_util_824A3200(list->album, entry, data->thumbnailFile, &data->thumbnailSize, PhotoAlbumItem_OnDataLoaded, data))
+    if (!SaveSlotAlbum_FetchEntryThumbnail(list->album, entry, data->thumbnailFile, &data->thumbnailSize, PhotoAlbumItem_OnDataLoaded, data))
     {
         data->thumbnailLoad = kLoadFailed;
         if (data->thumbnailFile)
@@ -2934,11 +2934,11 @@ void Photos_PhotoAlbum_RemovePage(Photos_PhotoAlbum* list, int32_t index)
         PhotoAlbumItem* const data = ItemData(item);
         if (data)
         {
-            ListItem_ClearImage(XuiSend_XM_2009(list->object, index), item, 0);
+            ListItem_ClearImage(XuiList_GetItemControl(list->object, index), item, 0);
             item->userData = nullptr;
         }
         list->isInserting = 1;
-        Common_util_823B1758(list->object, index, 1);
+        XuiList_DeleteItems(list->object, index, 1);
         list->isInserting = 0;
         for (uint32_t i = 0; i < Array_Count(list->albumItems);)
         {
@@ -2981,11 +2981,11 @@ D3DTexture* PhotoAlbumItem_GetTexture(void* context)
         data->thumbnailFile = Mem_Alloc(kThumbnailCapacity);
         data->thumbnailSize = kThumbnailCapacity;
         if (data->entry >= 0 && data->entry < std::min(list->entryCount, kPageSize) &&
-            Class82156DB0_callback_helper(list->contentShare, static_cast<uint32_t>(data->entry), &data->worldIndex, &data->authorXuid,
+            ContentShare_GetEntryInfo(list->contentShare, static_cast<uint32_t>(data->entry), &data->worldIndex, &data->authorXuid,
                                           data->title, &data->date, data->thumbnailFile, &data->thumbnailSize, &data->isOwnPhoto,
                                           &data->rating))
         {
-            result = Class82157F48_util_827018E0(g_device, data->thumbnailFile, kThumbnailCapacity, &texture);
+            result = D3DXCreateTextureFromFileInMemory(g_device, data->thumbnailFile, kThumbnailCapacity, &texture);
             data->isCorrupt = 0;
             data->hasThumbnail = 1;
             data->thumbnail = texture;
@@ -3005,7 +3005,7 @@ D3DTexture* PhotoAlbumItem_GetTexture(void* context)
         {
             if (!data->thumbnailFile)
                 return nullptr;
-            result = Class82157F48_util_827018E0(g_device, data->thumbnailFile, kThumbnailCapacity, &texture);
+            result = D3DXCreateTextureFromFileInMemory(g_device, data->thumbnailFile, kThumbnailCapacity, &texture);
             data->isCorrupt = 0;
             data->hasThumbnail = 1;
             data->thumbnail = texture;
@@ -3061,7 +3061,7 @@ void PhotoAlbumItem_ReleaseTexture(void* context)
 }
 
 // 0x825989D0
-void PhotoAlbumItem_OnInfoLoaded(void* context, PhotoAlbum_140_04* result)
+void PhotoAlbumItem_OnInfoLoaded(void* context, PhotoLoadResult* result)
 {
     auto* const data = static_cast<PhotoAlbumItem*>(context);
     if (result->succeeded)
@@ -3086,7 +3086,7 @@ void PhotoAlbumItem_OnDataLoaded(IoResult* result, void* context)
 }
 
 // 0x82598A78. The album's retag is done.
-void MultiRef_callback_callback_82598A78(int32_t, void* list)
+void Photos_PhotoAlbum_OnRetagged(int32_t, void* list)
 {
     --static_cast<Photos_PhotoAlbum*>(list)->loadsInFlight;
 }

@@ -72,7 +72,7 @@ struct HuffmanSymbol
     uint8_t isEscape; // 0x04
 };
 
-HuffmanSymbol* Common_util_82696E60(HuffmanSymbol* out, const HuffmanTree* tree, uint32_t symbol); // 0x82696E60
+HuffmanSymbol* HuffmanTree_MakeSymbol(HuffmanSymbol* out, const HuffmanTree* tree, uint32_t symbol); // 0x82696E60
 void HuffmanTree_EncodeSymbol(HuffmanTree* tree, const HuffmanSymbol* symbol, BitStream* stream); // 0x82697888
 // 0x826978F0. The path from the root down to the node, a bit per branch: 1 for the second.
 void HuffmanTree_WriteCodeBits(HuffmanTree* tree, const HuffmanNodeBase* node, BitStream* stream, bool escape);

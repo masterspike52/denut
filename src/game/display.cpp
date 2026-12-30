@@ -37,7 +37,7 @@ int32_t g_usesReversedDepth;   // 0x82E0BD8C
 int32_t g_splitIsStacked;      // 0x82E0BD90
 int32_t g_wantsStackedSplit;   // 0x82E0BD94
 int32_t g_clearsBeforePresent; // 0x82E0BD98
-int32_t dword_82E0BD9C;
+int32_t g_presentFence;        // 0x82E0BD9C
 uint32_t g_frameTileCount; // 0x82E0BDA0
 SafeAreas g_safeAreas;     // 0x82E0BDB0
 GammaRamp g_gammaRamp;
@@ -165,17 +165,17 @@ void Display_PresentFrame()
     D3DDevice* device = g_device;
     const uint32_t unk2A9C = device->currentFence;
     device->frameFence = unk2A9C;
-    Game_util_821DFFF0(device);
-    dword_82E0BD9C = static_cast<int32_t>(unk2A9C);
+    D3DDevice_KickOff(device);
+    g_presentFence = static_cast<int32_t>(unk2A9C);
     D3DDevice_SetViewport(g_device, reinterpret_cast<const D3DViewport*>(&g_mainCamera.viewportX));
     dword_82E1B6C8 = 0;
     D3DDevice_Resolve(g_device, 0, nullptr, g_frontBuffers[g_frontBufferIndex], nullptr, 0, 0, nullptr, 1.0f, 0,
                       nullptr);
     g_usesReversedDepth = 0;
     SetDepthFunction(g_device, 3);
-    Game_util_821EFD38(g_device, 0, 0, 0);
-    Common_util_82258778(g_device, 0);
-    D3DDevice_Swap_822554F8(g_device, g_frontBuffers[g_frontBufferIndex], nullptr);
+    D3DDevice_SetShaderGPRAllocation(g_device, 0, 0, 0);
+    D3DDevice_SynchronizeToPresentationInterval(g_device, 0);
+    D3DDevice_Swap(g_device, g_frontBuffers[g_frontBufferIndex], nullptr);
     const int32_t changed = g_wantsStackedSplit - g_splitIsStacked;
     g_frontBufferIndex ^= 1;
     g_clearsBeforePresent = changed != 0;
@@ -187,7 +187,7 @@ void Display_PresentFrame()
 
 // 0x82248170. Modes 0 and 3 set bits 4-6 of depthStencil to 7, 1 and 2 to 6 or 3 by g_usesReversedDepth; 1 and 3 set
 // bit 2.
-void Game_util_82248170(int32_t mode, D3DDevice* device)
+void Render_SetDepthMode(int32_t mode, D3DDevice* device)
 {
     if (static_cast<uint32_t>(mode) > 3)
         return;
@@ -211,7 +211,7 @@ void Device_UnbindTextures(D3DDevice* device)
     {
         const uint64_t mask = SamplerMask(sampler);
         D3DDevice_SetTexture(device, sampler, nullptr, mask);
-        Device_util(device, sampler, 0);
+        D3DDevice_SetSamplerMaxMipLevel(device, sampler, 0);
         uint32_t& fetch = device->fetchConstants[sampler][3];
         fetch = (fetch & ~0x01800000u) | 0x00800000u;
         device->dirtyFetchConstants |= mask;
@@ -307,17 +307,17 @@ void Render_ResetDeviceState()
         return;
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
-    D3DDevice_SetStateBit31(device, 1);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = 5.0f / 255.0f;
     device->dirtyStates |= 0x8000000;
     device->alphaTest = (device->alphaTest & ~7u) | 4;
     device->dirtyStates |= 0x200;
-    Game_util_82248170(1, device);
+    Render_SetDepthMode(1, device);
     Device_UnbindTextures(device);
     D3DDevice_SetVertexShader(device, nullptr);
     D3DDevice_SetPixelShader(device, nullptr);
@@ -326,7 +326,7 @@ void Render_ResetDeviceState()
     // Stream i's dirty bit is that of vertex fetch constant 95 - i, three to a fetch constant.
     for (uint32_t stream = 0; stream < 16; ++stream)
         D3DDevice_SetStreamSource(device, stream, nullptr, 0, 0, SamplerMask((95 - stream) / 3));
-    Class8206BFB0_util_821DE438(device, 0);
+    D3DDevice_SetIndices(device, 0);
 }
 
 // 0x823BB0B8
@@ -354,7 +354,7 @@ void Display_Init()
     g_changesScreenSaver = 0;
 
     std::memset(g_viewportCallbacks, 0, sizeof(g_viewportCallbacks));
-    dword_82E0BD9C = -1;
+    g_presentFence = -1;
     g_splitIsStacked = 0;
     g_wantsStackedSplit = 0;
     g_clearsBeforePresent = 0;
@@ -443,7 +443,7 @@ uint32_t Display_GetTileCount()
 }
 
 // 0x823BB1D8
-int32_t Game_util_helper_823BB1D8()
+int32_t Display_GetMultisampleType()
 {
     if (g_displaySettings.multisampleMode == 1)
         return g_displaySettings.videoMode == 0 ? 2 : 1;
@@ -512,9 +512,9 @@ void Display_CreateRenderTargets(DisplaySettings* settings)
 
     // The colour target sits in EDRAM after the depth target's tiles.
     D3DSurfaceParameters surface = {};
-    surface.base = EdramTiles(g_tileWidth, g_tileHeight, kDepthFormat, Game_util_helper_823BB1D8());
+    surface.base = EdramTiles(g_tileWidth, g_tileHeight, kDepthFormat, Display_GetMultisampleType());
     g_tileColourTarget =
-        D3DDevice_CreateSurface(g_tileWidth, g_tileHeight, kColorFormat, Game_util_helper_823BB1D8(), &surface);
+        D3DDevice_CreateSurface(g_tileWidth, g_tileHeight, kColorFormat, Display_GetMultisampleType(), &surface);
     surface.base = ScreenEdramTiles();
     surface.hierarchicalZBase = 0;
     surface.colorExpBias = 0;
@@ -533,7 +533,7 @@ void Display_CreateRenderTargets(DisplaySettings* settings)
     surface.base = 0;
     surface.hierarchicalZBase = 0;
     g_tileDepthTarget =
-        D3DDevice_CreateSurface(g_tileWidth, g_tileHeight, kDepthFormat, Game_util_helper_823BB1D8(), &surface);
+        D3DDevice_CreateSurface(g_tileWidth, g_tileHeight, kDepthFormat, Display_GetMultisampleType(), &surface);
     surface.base = 0;
     surface.hierarchicalZBase = 0;
     g_screenDepthTarget =
@@ -642,14 +642,14 @@ void Display_SetShaderGprPreset(int32_t preset)
 }
 
 // 0x82246AF0. Points the device at the frame's targets and viewport; tiled frames go through the tile setup.
-void Game_util_82246AF0(uint32_t clearFlags)
+void Display_BeginFrame(uint32_t clearFlags)
 {
     const Vec4 clearColor = LoadClearColor(g_clearColour);
     dword_82E1B6C8 = 1;
     Viewport_ApplyAspect();
     D3DDevice* device = g_device;
     device->frameFence = device->currentFence;
-    Game_util_821DFFF0(device);
+    D3DDevice_KickOff(device);
 
     D3DViewport viewport;
     g_frameTileCount = Display_GetTileCount();
@@ -657,13 +657,13 @@ void Game_util_82246AF0(uint32_t clearFlags)
     {
         D3DDevice_SetRenderTarget(g_device, 0, g_tileColourTarget);
         D3DDevice_SetDepthStencilSurface(g_device, g_tileDepthTarget);
-        Game_util_helper_82246798(g_device, g_frameTileCount, g_screenTiles, &clearColor);
+        D3DDevice_BeginTiling(g_device, g_frameTileCount, g_screenTiles, &clearColor);
         D3DDevice_SetPredication(g_device, 0);
-        Game_util_82248170(1, g_device);
+        Render_SetDepthMode(1, g_device);
     }
     else
     {
-        if (Game_util_helper_823BB1D8())
+        if (Display_GetMultisampleType())
         {
             D3DDevice_SetRenderTarget(g_device, 0, g_tileColourTarget);
             D3DDevice_SetDepthStencilSurface(g_device, g_tileDepthTarget);
@@ -689,7 +689,7 @@ void Game_util_82246AF0(uint32_t clearFlags)
 }
 
 // 0x82248A68. Resolves the frame into g_depthTexture and g_screenTexture, then puts back the camera's viewport.
-void LoadingScreen_util()
+void Display_ResolveSceneTextures()
 {
     const Vec4 zero = {};
     // The main camera's viewport fields start at its viewportX.
@@ -698,7 +698,7 @@ void LoadingScreen_util()
     if (g_frameTileCount > 1)
     {
         D3DDevice_Resolve(g_device, 0x14, nullptr, &g_depthTexture, nullptr, 0, 0, nullptr, 1.0f, 0, nullptr);
-        LoadingScreen_util_helper(g_device, &g_screenTexture, &zero);
+        D3DDevice_EndTiling(g_device, &g_screenTexture, &zero);
         SetDepthFunction(g_device, 3);
         D3DDevice_SetRenderTarget(g_device, 0, g_screenColourTarget);
         D3DDevice_SetDepthStencilSurface(g_device, g_screenDepthTarget);
@@ -710,13 +710,13 @@ void LoadingScreen_util()
     }
     D3DDevice* device = g_device;
     device->frameFence = device->currentFence;
-    Game_util_821DFFF0(device);
+    D3DDevice_KickOff(device);
     Game_ProcessPendingReset(1);
 }
 
 // 0x821D53E8. Render state sets: viewportTransform is 1087 when enablesViewport is set, else 1024, and bit 16 of
 // clipping when it's clear.
-void Game_util_821D53E8(D3DDevice* device, int32_t enablesViewport)
+void D3DDevice_SetViewportEnabled(D3DDevice* device, int32_t enablesViewport)
 {
     device->viewportTransform = enablesViewport ? 1087 : 1024;
     device->clipping = (device->clipping & ~0x10000u) | (enablesViewport ? 0u : 0x10000u);
@@ -725,7 +725,7 @@ void Game_util_821D53E8(D3DDevice* device, int32_t enablesViewport)
 }
 
 // 0x823BBA30. Draws g_screenTexture and g_depthTexture over the device's viewport as one triangle.
-void LoadingScreen_util_823BBA30()
+void Render_RestoreSceneColourAndDepth()
 {
     D3DDevice* device = g_device;
     const uint32_t x = static_cast<uint32_t>(static_cast<int64_t>(device->viewport[0]));
@@ -751,7 +751,7 @@ void LoadingScreen_util_823BBA30()
     device->vertexDeclaration = g_position2TextureDecl;
     device->dirtyStates |= 0x80000;
     D3DDevice_SetPixelShader(g_device, g_textureAndDepthPixelShader);
-    D3DDevice_SetStateBit31(g_device, 0);
+    D3DDevice_SetAlphaBlendEnable(g_device, 0);
 
     device = g_device;
     device->alphaTest &= ~8u;
@@ -891,7 +891,7 @@ void Render_DrawFullscreenTexture(D3DTexture* texture)
 }
 
 // 0x822E8C10. Draws a quad over the screen rect x0, y0 to x1, y1 with UVs 0 to 1, v down from y1.
-void Game_util_822E8C10(float x0, float y0, float x1, float y1)
+void Render_DrawLayoutQuad(float x0, float y0, float x1, float y1)
 {
     D3DDevice* device = g_device;
     device->rasterMode &= ~7u;
@@ -937,7 +937,7 @@ void Game_util_822E8C10(float x0, float y0, float x1, float y1)
 }
 
 // 0x822E9190. Draws texture over rect; the constant at 0x800 takes the depth of distance through projection.
-void Game_util_callback_helper_822E9190(const int32_t* rect, D3DTexture* texture, const Matrix44& projection,
+void Render_DrawTextureAtDepth(const int32_t* rect, D3DTexture* texture, const Matrix44& projection,
                                         float distance)
 {
     const Vec4 v{0.0f, 0.0f, distance, -1.0f};
@@ -947,7 +947,7 @@ void Game_util_callback_helper_822E9190(const int32_t* rect, D3DTexture* texture
                  v.x * projection.r[0].w + v.y * projection.r[1].w + v.z * projection.r[2].w + v.w * projection.r[3].w};
     const float depth = p.z / p.w;
 
-    D3DDevice_SetStateBit31(g_device, 1);
+    D3DDevice_SetAlphaBlendEnable(g_device, 1);
     D3DDevice* device = g_device;
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
@@ -986,7 +986,7 @@ void Game_util_callback_helper_822E9190(const int32_t* rect, D3DTexture* texture
         d->dirtyStates |= 0x800;
     };
     setStates();
-    Game_util_822E8C10(static_cast<float>(rect[0]), static_cast<float>(rect[1]), static_cast<float>(rect[2]),
+    Render_DrawLayoutQuad(static_cast<float>(rect[0]), static_cast<float>(rect[1]), static_cast<float>(rect[2]),
                        static_cast<float>(rect[3]));
     setStates();
 }

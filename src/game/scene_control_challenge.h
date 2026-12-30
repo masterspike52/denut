@@ -39,13 +39,13 @@ static_assert(sizeof(EntitySceneControlBanjoXCourseControllerParams) == 0xAC);
 void EntitySceneControlBanjoXCourseController_GetSize(ObjectSizes* sizes);                            // 0x82443D80
 int32_t EntitySceneControlBanjoXCourseController_Init(Object* object, const ObjCreateParams* params); // 0x82443E28
 void EntitySceneControlBanjoXCourseController_Destroy(Object* object);                                // 0x82443E90
-void EntitySceneControlBanjoXCourseController_Slot6(Object* object, GameWorld* world);                // 0x82443EE0
+void EntitySceneControlBanjoXCourseController_LateStep(Object* object, GameWorld* world);                // 0x82443EE0
 void EntitySceneControlBanjoXCourseController_HandleMessage(Object* object, void* message);           // 0x824440B0
 // Makes the type 48 elements' objects, hidden.
-void EntitySceneControlBanjoXCourseController_GetClass_callback_helper(
+void EntitySceneControlBanjoXCourseController_SpawnCheckpointAvatars(
     EntitySceneControlBanjoXCourseController* self); // 0x824441F8
 // Makes, shows and hides what goes with the checkpoint passed.
-void EntitySceneControlBanjoXCourseController_GetClass_callback_helper_82444340(
+void EntitySceneControlBanjoXCourseController_OnCheckpointPassed(
     EntitySceneControlBanjoXCourseController* self, const void* message); // 0x82444340
 const ObjectClass* EntitySceneControlBanjoXCourseController_GetClass();   // 0x82443D98
 
@@ -55,7 +55,7 @@ struct EntitySceneControlBanjoXGateController : SceneControlObj
     // A body, 48 bytes on the Xbox.
     struct Entry
     {
-        struct Entity_758_D4* body; // 0x00
+        struct HavokRigidBody* body; // 0x00
         Vec4 position;              // 0x10, where it was
         Vec4 rotation;              // 0x20, and its rotation
     };
@@ -90,13 +90,13 @@ static_assert(sizeof(EntitySceneControlBanjoXGateControllerParams) == 0x110);
 
 void EntitySceneControlBanjoXGateController_GetSize(ObjectSizes* sizes);                            // 0x82445AA8
 int32_t EntitySceneControlBanjoXGateController_Init(Object* object, const ObjCreateParams* params); // 0x82445B48
-void InlineArray_Free_thunk_82446090(Object* object);                                               // 0x82446090
-void EntitySceneControlBanjoXGateController_Slot6(Object* object, GameWorld* world);                // 0x82446098
+void EntitySceneControlBanjoXGateController_Destroy(Object* object);                                               // 0x82446090
+void EntitySceneControlBanjoXGateController_LateStep(Object* object, GameWorld* world);                // 0x82446098
 void EntitySceneControlBanjoXGateController_HandleMessage(Object* object, void* message);           // 0x82446500
 // Finds the bodies in the world's avatar and has them keyframed.
-void EntitySceneControlBanjoXGateController_GetClass_callback_helper(
+void EntitySceneControlBanjoXGateController_FindBodies(
     EntitySceneControlBanjoXGateController* self); // 0x82446560
-void EntitySceneControlBanjoXGateController_GetClass_callback_helper_82446838(
+void EntitySceneControlBanjoXGateController_ChangeDirection(
     EntitySceneControlBanjoXGateController* self);                    // 0x82446838, starts the move the other way
 const ObjectClass* EntitySceneControlBanjoXGateController_GetClass(); // 0x82445AB8
 
@@ -144,17 +144,17 @@ static_assert(sizeof(EntitySceneControlBanjoXPoliceParams) == 0x100);
 
 void EntitySceneControlBanjoXPolice_GetSize(ObjectSizes* sizes);                            // 0x8244DBC8
 int32_t EntitySceneControlBanjoXPolice_Init(Object* object, const ObjCreateParams* params); // 0x8244DBE0
-void InlineArray_Free_thunk_8244DCE0(Object* object);                                       // 0x8244DCE0
-void EntitySceneControlBanjoXPolice_Slot5(Object* object, GameWorld* world, float frameTime); // 0x8244DCE8
+void EntitySceneControlBanjoXPolice_Destroy(Object* object);                                       // 0x8244DCE0
+void EntitySceneControlBanjoXPolice_Step(Object* object, GameWorld* world, float frameTime); // 0x8244DCE8
 void EntitySceneControlBanjoXPolice_HandleMessage(Object* object, void* message);           // 0x8244DFE8
 void EntitySceneControlBanjoXPolice_SetFlagAndPlayDialog(EntitySceneControlBanjoXPolice* self, uint32_t flag,
                                                          GameWorld* world); // 0x8244E410
 // Finds the alarm and its parts; 0 when it isn't there.
-int32_t EntitySceneControlBanjoXPolice_GetClass_callback_helper_8244E500(EntitySceneControlBanjoXPolice* self,
+int32_t EntitySceneControlBanjoXPolice_FindAlarmModels(EntitySceneControlBanjoXPolice* self,
                                                                          GameWorld* world); // 0x8244E500
-void EntitySceneControlBanjoXPolice_GetClass_callback_helper_8244E5E8(
+void EntitySceneControlBanjoXPolice_UpdateAlarm(
     EntitySceneControlBanjoXPolice* self); // 0x8244E5E8, steps the alarm
-void EntitySceneControlBanjoXPolice_GetClass_callback_helper_8244E830(EntitySceneControlBanjoXPolice* self,
+void EntitySceneControlBanjoXPolice_OnPikeletBribed(EntitySceneControlBanjoXPolice* self,
                                                                       void* message); // 0x8244E830, a bribe
 const ObjectClass* EntitySceneControlBanjoXPolice_GetClass();                         // 0x82243280
 

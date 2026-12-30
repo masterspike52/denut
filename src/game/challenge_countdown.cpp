@@ -132,7 +132,7 @@ void Show(ChallengeCountdown* scene, uint32_t offset, bool show)
 
 void Opaque(ChallengeCountdown* scene, uint32_t offset)
 {
-    Common_util_821E81A0(El(scene, offset), 1.0f);
+    XuiElementSetOpacity(El(scene, offset), 1.0f);
 }
 
 void Enable(ChallengeCountdown* scene, uint32_t offset, bool enable)
@@ -154,7 +154,7 @@ Entity* PlayerAvatar(const Profile* player)
 }
 
 // The first type 1 record, or null at a type 0 record that ends the list.
-const ChallengeGameRecord* FindType1(const ChallengeGameRecord* record)
+const ChallengeGameRecord* FindChallengeRecord(const ChallengeGameRecord* record)
 {
     for (; record; record = reinterpret_cast<const ChallengeGameRecord*>(
                        reinterpret_cast<const uint8_t*>(record) + record->size))
@@ -176,7 +176,7 @@ bool HasFlag(const Profile* player, uint32_t flag)
 // The score of a score challenge, else the time, of the player's value.
 float PlayerResult(const WorldLevel* level, const ChallengePlayerScores& value)
 {
-    const bool byScore = level->gameRecords && FindType1(level->gameRecords)->rankMode;
+    const bool byScore = level->gameRecords && FindChallengeRecord(level->gameRecords)->rankMode;
     return byScore ? static_cast<float>(value.score) : value.time;
 }
 
@@ -200,13 +200,13 @@ const LevelScript* Script()
 void LocalizeText(void* element, char16_t* text)
 {
     std::string key = std::string(kSection) + "_";
-    for (const char16_t* c = Common_util_82A257D0(element); *c; ++c)
+    for (const char16_t* c = XuiTextElement_GetText(element); *c; ++c)
         key += static_cast<char>(*c);
     if (key.size() > kKeySize - 1)
         key.resize(kKeySize - 1);
     text[0] = 0;
     GameText_GetIngame(key.c_str(), text, kTextSize, 1);
-    Common_util_82A25780(element, text);
+    XuiTextElement_SetText(element, text);
 }
 
 // The text of a score, never below 0, or of a time with two decimals.
@@ -225,7 +225,7 @@ void FormatResult(char16_t* text, bool byScore, float value, float limit)
 // The script allows replays, the player is the first one and neither a guest nor isSignedOut's, and it isn't the demo.
 bool CanSaveReplay(const Profile* player)
 {
-    return Level_CurrentScript_wrapper(nullptr) && player == g_session.players[0] && !g_demoFlag[0] &&
+    return LevelScript_CanSaveReplay(nullptr) && player == g_session.players[0] && !g_demoFlag[0] &&
            !player->isGuest && !player->isSignedOut;
 }
 
@@ -240,7 +240,7 @@ void QueueAwardDialog(RingQueueHolder* queue, ChallengeCountdown* scene, Profile
 {
     AssetId id;
     NamedAssets_Find(name, &id);
-    scene->awardDialog = Common_util_823F0890(queue, &id, nullptr, player, "", 1, nullptr, 0, nullptr, 0, 0, 0, 0);
+    scene->awardDialog = Dialog_QueueAsset(queue, &id, nullptr, player, "", 1, nullptr, 0, nullptr, 0, 0, 0, 0);
 }
 
 // True while the award dialog plays or the notes display is up.
@@ -275,7 +275,7 @@ void ShowSavingDone(ChallengeCountdown* scene, Profile* player)
     scene->savingBoxScene = kNoScene;
     Replay_GetSavingTexts(nullptr, saved.get(), failed.get(), nullptr, kTextSize);
     const char16_t* const text = scene->replaySaveState == 3 ? saved.get() : failed.get();
-    Common_util_8255A9D8(player, text, "replay_saving_done_button", nullptr, nullptr, 0, nullptr, nullptr);
+    IngameView_ShowMsgBoxOneButton(player, text, "replay_saving_done_button", nullptr, nullptr, 0, nullptr, nullptr);
     scene->replaySaveState = 0;
 }
 } // namespace
@@ -412,7 +412,7 @@ int32_t ChallengeCountdown::OnInit(const void* data)
         game = &replayGame;
     }
     usesSceneStacks = 1;
-    Common_util_823F0CC0(level->dialogQueue, params->player);
+    Dialog_EndHeldForPlayer(level->dialogQueue, params->player);
     replaySaveState = 0;
     resultsShowLeaderboard = 0;
     resultsPage = 4;
@@ -460,7 +460,7 @@ int32_t ChallengeCountdown::OnInit(const void* data)
     attachesBlueprint = 0;
     attachWasAnswered = 0;
     leaderboard = nullptr;
-    Class82159308_shared(this, false);
+    ChallengeCountdown_c_ShowReplayPrompts(this, false);
     ChallengeCountdown_c_SetState(this, params->state);
     stateBeforeAlbum = state;
 
@@ -468,7 +468,7 @@ int32_t ChallengeCountdown::OnInit(const void* data)
     {
         ++PlayerAvatar(params->player)->body->noInputCount;
         holdsAvatar = 1;
-        Common_util_82383B88(&g_uiWorld->holds, 0xFFFF, 0);
+        EntityGroupPauses_HoldOrRelease(&g_uiWorld->holds, 0xFFFF, 0);
     }
     if (params->state == 4)
     {
@@ -491,7 +491,7 @@ int32_t ChallengeCountdown::OnInit(const void* data)
         int32_t world = 0;
         int32_t act = 0;
         int32_t challenge = 0;
-        Class82159308_util_824A2338(game, &world, &act, &challenge);
+        WorldChallenges_FindChallenge(game, &world, &act, &challenge);
         if (player && (player->multiplayerPrivilege == 2 || player->multiplayerPrivilege == 1))
         {
             Leaderboard_SelectBoard(leaderboard, world, act, challenge, false);
@@ -501,12 +501,12 @@ int32_t ChallengeCountdown::OnInit(const void* data)
 
     if (g_isOnline)
     {
-        Common_util_82A25780(El(this, kStyleName), Multiplayer_Get()->gameName.c_str());
+        XuiTextElement_SetText(El(this, kStyleName), Multiplayer_Get()->gameName.c_str());
     }
     else
     {
         GameText_GetChallenge(static_cast<const char*>(params->nameKey), text.get(), kTextSize, 1);
-        Common_util_82A25780(El(this, kStyleName), text.get());
+        XuiTextElement_SetText(El(this, kStyleName), text.get());
     }
 
     timeLimit = 0.0f;
@@ -518,12 +518,12 @@ int32_t ChallengeCountdown::OnInit(const void* data)
         if (asset)
         {
             const auto* const records = static_cast<const ChallengeGameRecord*>(asset);
-            const ChallengeGameRecord* const record = FindType1(records);
+            const ChallengeGameRecord* const record = FindChallengeRecord(records);
             gameCounter = WorldChallenges_FindGameCounter(record->winCounterName);
             rewardCount = record->jiggyCount;
-            notesFlag = static_cast<uint32_t>(WorldChallenges_FindNormalFlag(records));
-            jiggyFlag = static_cast<uint32_t>(Common_util_823E93A0(records));
-            timeTrophyFlag = static_cast<uint32_t>(Common_util_823E9420(records));
+            notesFlag = static_cast<uint32_t>(WorldChallenges_FindNotesFlag(records));
+            jiggyFlag = static_cast<uint32_t>(WorldChallenges_FindJiggyFlag(records));
+            timeTrophyFlag = static_cast<uint32_t>(WorldChallenges_FindTrophyFlag(records));
             timeLimit = record->timeLimit;
             lowerIsBetter = record->lowerIsBetter;
             if (!record->awardsBingoCard && !record->hidesBestScore)
@@ -555,14 +555,14 @@ int32_t ChallengeCountdown::OnInit(const void* data)
                     else
                         FormatResult(text.get(), false,
                                      static_cast<float>(static_cast<uint32_t>(value)) * kAwardTimeScale, timeLimit);
-                    Common_util_82A25780(El(this, kBestScoreTimeText), text.get());
+                    XuiTextElement_SetText(El(this, kBestScoreTimeText), text.get());
                 }
             }
             const char* style = nullptr;
             if (g_isOnline)
             {
-                Common_util_82A25780(El(this, kWorldName), Multiplayer_Get()->worldName.c_str());
-                const uint32_t kind = Class82159308_util_824B2008();
+                XuiTextElement_SetText(El(this, kWorldName), Multiplayer_Get()->worldName.c_str());
+                const uint32_t kind = Multiplayer_GetVehicleType();
                 if (!kind)
                     style = g_liveGameTypes.vehicleTypeZeroKey;
                 else if (kind == 1)
@@ -571,11 +571,11 @@ int32_t ChallengeCountdown::OnInit(const void* data)
             else
             {
                 GameText_GetChallenge(record->worldNameKey, text.get(), 80, 1);
-                Common_util_82A25780(El(this, kWorldName), text.get());
+                XuiTextElement_SetText(El(this, kWorldName), text.get());
                 style = record->styleKey;
             }
             GameText_GetChallenge(style, text.get(), 80, 1);
-            Common_util_82A25780(El(this, kChallengeName), text.get());
+            XuiTextElement_SetText(El(this, kChallengeName), text.get());
             Asset_Release(asset);
         }
     }
@@ -583,22 +583,22 @@ int32_t ChallengeCountdown::OnInit(const void* data)
     if (params->isScore)
     {
         GameText_GetChallenge("scoretitle", text.get(), kTextSize, 1);
-        Common_util_82A25780(El(this, kScoreTimeTitle), text.get());
+        XuiTextElement_SetText(El(this, kScoreTimeTitle), text.get());
         WString_Printf(text.get(), kTextSize, u"%d", static_cast<int32_t>(params->result));
-        Common_util_82A25780(El(this, kScoreTimeText), text.get());
+        XuiTextElement_SetText(El(this, kScoreTimeText), text.get());
         GameText_GetChallenge("bestscoretitle", text.get(), kTextSize, 1);
     }
     else
     {
         GameText_GetChallenge("timetitle", text.get(), kTextSize, 1);
-        Common_util_82A25780(El(this, kScoreTimeTitle), text.get());
+        XuiTextElement_SetText(El(this, kScoreTimeTitle), text.get());
         char time[kTextSize] = {};
         String_AppendTimeMinSec(time, kTextSize, ShownTime(timeLimit, params->result), 2);
         WString_Printf(text.get(), kTextSize, u"%hs", time);
-        Common_util_82A25780(El(this, kScoreTimeText), text.get());
+        XuiTextElement_SetText(El(this, kScoreTimeText), text.get());
         GameText_GetChallenge("besttimetitle", text.get(), kTextSize, 1);
     }
-    Common_util_82A25780(El(this, kBestScoreTimeTitle), text.get());
+    XuiTextElement_SetText(El(this, kBestScoreTimeTitle), text.get());
 
     const int32_t rating = std::max(params->rating, 1);
     // The Xbox shows the icon one past the one the loop below leaves sized; a rating of 3 shows a best icon.
@@ -615,7 +615,7 @@ int32_t ChallengeCountdown::OnInit(const void* data)
     }
 
     GameText_GetIngame("winscreenstate0", text.get(), kTextSize, 1);
-    Common_util_82A25780(El(this, kScreenTitleText), text.get());
+    XuiTextElement_SetText(El(this, kScreenTitleText), text.get());
     Show(this, kBackButtonText, false);
     Show(this, kBackButtonIcon, false);
     return 1;
@@ -628,7 +628,7 @@ void ChallengeCountdown::vf5()
     if (holdsAvatar && g_uiWorld)
     {
         --PlayerAvatar(ScenePlayer(this))->body->noInputCount;
-        Common_util_82383B88(&g_uiWorld->holds, 0xFFFF, 1);
+        EntityGroupPauses_HoldOrRelease(&g_uiWorld->holds, 0xFFFF, 1);
     }
     if (savingBoxScene != kNoScene)
     {
@@ -636,7 +636,7 @@ void ChallengeCountdown::vf5()
         App_CloseScene(g_app, &box, 0);
         savingBoxScene = kNoScene;
     }
-    LeaderboardUpload* const upload = Common_util_821BCFB8();
+    LeaderboardUpload* const upload = LeaderboardUpload_GetInstance();
     if (ReplayTransfer* const transfer = upload->transfer)
     {
         if (transfer->state == 1)
@@ -709,7 +709,7 @@ void ChallengeCountdown::vf6(float frameTime)
                 if (board->state == 3)
                 {
                     board->state = 0;
-                    Common_util_82A25780(board->noEntriesText, u"");
+                    XuiTextElement_SetText(board->noEntriesText, u"");
                     ChallengeCountdown_c_SetWinScreenState(this, 0);
                     leaderboardIsShown = 0;
                 }
@@ -727,7 +727,7 @@ void ChallengeCountdown::vf6(float frameTime)
                         Show(this, kToggleResultsIcon, true);
                         char16_t text[kTextSize];
                         GameText_GetButtonMenu("back", text, kTextSize, 1);
-                        Common_util_82A25780(El(this, kBackButtonText), text);
+                        XuiTextElement_SetText(El(this, kBackButtonText), text);
                     }
                     if (leaderboard->isDownloading)
                         Leaderboard_UpdateReplayDownload(leaderboard);
@@ -749,7 +749,7 @@ void ChallengeCountdown::vf6(float frameTime)
             UIScene* const box = IngameView_GetMsgBoxScene(g_app->layoutStack, player);
             const bool boxShown = box && box->transitionState == 0;
             if (!boxShown && awardsAreRunning)
-                UsesStr_first_tt_award(this, frameTime);
+                ChallengeCountdown_c_StepAwards(this, frameTime);
         }
         if ((replaySaveState == 3 || replaySaveState == 2) && Time_SinceStartup() - replaySaveTime > kSavingBoxSeconds)
             ShowSavingDone(this, player);
@@ -775,10 +775,10 @@ void ChallengeCountdown::vf6(float frameTime)
             {
                 constexpr int32_t kWorldMessageGo = 247;
                 if (g_uiWorld)
-                    WorldHook4_util_823E7E90(level, g_uiWorld, 2);
+                    LevelGame_PlayCue(level, g_uiWorld, 2);
                 WorldMessage message;
                 WorldMessage_Init(&message, kWorldMessageGo);
-                Common_util_8220B828(g_uiWorld, &message);
+                World_SendToObjects(g_uiWorld, &message);
                 WorldMessages_Post(g_uiWorld, &message);
                 if (endCallback)
                     endCallback(world, player);
@@ -787,7 +787,7 @@ void ChallengeCountdown::vf6(float frameTime)
             }
             else if (g_uiWorld)
             {
-                WorldHook4_util_823E7E90(level, g_uiWorld, 1);
+                LevelGame_PlayCue(level, g_uiWorld, 1);
             }
         }
     }
@@ -815,7 +815,7 @@ int32_t ChallengeCountdown::vf13(void* source, int32_t, uint8_t)
             {
                 skipsAwardWaits = 1;
                 awardStepDelay = 0.0f;
-                NotesDisplay_util(ScenePlayer(this), 1);
+                IngameView_HideNotesDisplay(ScenePlayer(this), 1);
             }
             else
             {
@@ -843,7 +843,7 @@ int32_t ChallengeCountdown::vf13(void* source, int32_t, uint8_t)
     if (source == El(this, kDeviceSelectButton))
     {
         if ((state == 4 && !awardsAreRunning) || state == 5 || state == 9)
-            Player_LoadSave(player, 1, nullptr, 0, 0);
+            Profile_ChooseSaveDevice(player, 1, nullptr, 0, 0);
         return 0;
     }
     if (source != El(this, kSaveReplayButton))
@@ -857,17 +857,17 @@ int32_t ChallengeCountdown::vf13(void* source, int32_t, uint8_t)
             board->state = 0;
             if (board->friendsReadRunning)
             {
-                Class8214D060_util(Common_util_8226C0B8(), board->friendsReadId);
+                StatsReadQueue_RemoveRequest(StatsReadQueue_GetInstance(), board->friendsReadId);
                 board->friendsReadRunning = 0;
             }
             if (board->aroundReadRunning)
             {
-                Class8214D060_util(Common_util_8226C0B8(), board->aroundReadId);
+                StatsReadQueue_RemoveRequest(StatsReadQueue_GetInstance(), board->aroundReadId);
                 board->aroundReadRunning = 0;
             }
             if (board->topReadRunning)
             {
-                Class8214D060_util(Common_util_8226C0B8(), board->topReadId);
+                StatsReadQueue_RemoveRequest(StatsReadQueue_GetInstance(), board->topReadId);
                 board->topReadRunning = 0;
             }
         }
@@ -881,7 +881,7 @@ int32_t ChallengeCountdown::vf13(void* source, int32_t, uint8_t)
 
     auto text = std::make_unique<char16_t[]>(kTextSize);
     text[0] = 0;
-    if (!Profile_FindLocal_wrapper(player))
+    if (!Profile_IsContentDeviceReady(player))
     {
         GameText_GetIngame("nostorage", text.get(), kTextSize, 1);
         MessageBox_ShowOneButton(player, reinterpret_cast<void*>(ownerWorld), text.get(), "ok", nullptr, nullptr);
@@ -904,8 +904,8 @@ int32_t ChallengeCountdown::vf13(void* source, int32_t, uint8_t)
                                  nullptr);
         return 1;
     }
-    Class82159308_util_825AA5B0(this, false, true);
-    bool can = live ? (Level_CurrentScript_wrapper(nullptr) && !g_demoFlag[0]) : replay != nullptr;
+    ChallengeCountdown_c_EnableSaveReplay(this, false, true);
+    bool can = live ? (LevelScript_CanSaveReplay(nullptr) && !g_demoFlag[0]) : replay != nullptr;
     can = can && !g_session.players[0]->isGuest && !g_session.players[0]->isSignedOut;
     if (!can)
         return 1;
@@ -921,7 +921,7 @@ int32_t ChallengeCountdown::vf13(void* source, int32_t, uint8_t)
     }
 
     GameText_GetIngame("saving_title", text.get(), kTextSize, 1);
-    savingBoxScene = Common_util_8255AE48(player, g_currentWorldSlot ? g_currentWorldSlot->world : nullptr, text.get());
+    savingBoxScene = MessageBox_ShowWithoutButtons(player, g_currentWorldSlot ? g_currentWorldSlot->world : nullptr, text.get());
     replaySaveTime = Time_SinceStartup();
     if (this->state == 4 || this->state == 5)
     {
@@ -937,7 +937,7 @@ int32_t ChallengeCountdown::vf13(void* source, int32_t, uint8_t)
             auto failed = std::make_unique<char16_t[]>(kTextSize);
             failed[0] = 0;
             GameText_GetIngame("saving_failed_title", failed.get(), kTextSize, 1);
-            Common_util_8255A9D8(ScenePlayer(this), failed.get(), "replay_saving_done_button", nullptr, nullptr, 0,
+            IngameView_ShowMsgBoxOneButton(ScenePlayer(this), failed.get(), "replay_saving_done_button", nullptr, nullptr, 0,
                                  nullptr, nullptr);
             return 0;
         }
@@ -947,7 +947,7 @@ int32_t ChallengeCountdown::vf13(void* source, int32_t, uint8_t)
     {
         XSystemTime now;
         GetLocalTime(&now);
-        replaySaveState = Class82159308_util_824A53C0(album, -1, g_finishedGameReplayName, &now, thumbnailSize ? g_finishedGameThumbnail : nullptr,
+        replaySaveState = ReplayAlbum_SaveReplayData(album, -1, g_finishedGameReplayName, &now, thumbnailSize ? g_finishedGameThumbnail : nullptr,
                                              static_cast<uint32_t>(thumbnailSize), replay,
                                              static_cast<uint32_t>(replaySize))
                      ? 2
@@ -1008,7 +1008,7 @@ int32_t ChallengeCountdown_c_RenderLogTransition(ChallengeCountdown* scene, int3
     {
         float position[2];
         XuiElement_GetAbsolutePosition(El(scene, kMainText), position);
-        memcpy_wrapper_822BC888(position[1] >= kSplitScreenLowerY ? 1 : 0, &viewport);
+        Viewport_CopyCameraViewport(position[1] >= kSplitScreenLowerY ? 1 : 0, &viewport);
     }
     else
     {
@@ -1026,11 +1026,11 @@ int32_t ChallengeCountdown_c_RenderLogTransition(ChallengeCountdown* scene, int3
         const Matrix44 savedA4E0 = context->view;
         const Matrix44 savedA560 = context->projection;
         const Vec4 eye = {0.124f, 3.37f, 0.95f, 0.0f}; // unk_82168950
-        Class82159308_vf1_helper_825A8010(scene->logModel, context, eye, Vec4{eye.x, eye.y, eye.z - 1.0f, eye.w});
-        Class82159308_util_823743A0(context, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+        ChallengeCountdown_c_DrawLogModel(scene->logModel, context, eye, Vec4{eye.x, eye.y, eye.z - 1.0f, eye.w});
+        DrawContext_SetOwnLights(context, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                     nullptr, nullptr);
-        Common_util_82200498(context, &savedA4E0);
-        Common_util_82239C18(context, &savedA560);
+        DrawContext_SetView(context, &savedA4E0);
+        DrawContext_SetProjection(context, &savedA560);
     }
 
     D3DDevice_SetViewport(g_device, &saved);
@@ -1050,8 +1050,8 @@ int32_t ChallengeCountdown_c_RenderLogTransition(ChallengeCountdown* scene, int3
     device = g_device;
     device->depthStencil = (device->depthStencil & ~0x70u) | (bits2934 << 4);
     device->dirtyStates |= 0x20800;
-    D3DDevice_SetStateBit30(g_device, bit30);
-    D3DDevice_SetStateBit31(g_device, bit31);
+    D3DDevice_SetSeparateAlphaBlendEnable(g_device, bit30);
+    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
     device = g_device;
     device->alphaReference = static_cast<float>(alphaRef) * (1.0f / 255.0f);
     device->dirtyStates |= 0x8000000;
@@ -1076,8 +1076,8 @@ int32_t ChallengeCountdown_c_RenderLogTransition(ChallengeCountdown* scene, int3
     return 0;
 }
 
-// 0x825A8010. Game_util_helper_82559790's draw, with the projection's aspect from the device's viewport.
-void Class82159308_vf1_helper_825A8010(ModelInstance* model, DrawContext* context, const Vec4& eye,
+// 0x825A8010. Transitions_DrawModel's draw, with the projection's aspect from the device's viewport.
+void ChallengeCountdown_c_DrawLogModel(ModelInstance* model, DrawContext* context, const Vec4& eye,
                                        const Vec4& target)
 {
     D3DDevice_Clear(g_device, 0, nullptr, 0x10, 0, 0.0f, 0, false);
@@ -1095,21 +1095,21 @@ void Class82159308_vf1_helper_825A8010(ModelInstance* model, DrawContext* contex
     D3DDevice_GetViewport(g_device, &viewport);
     const float aspect = static_cast<float>(viewport.width) / static_cast<float>(viewport.height);
     const Vec4 direction = {eye.x - target.x, eye.y - target.y, eye.z - target.z, eye.w - target.w};
-    const Matrix44 view = Common_util_821DF0D0(eye, direction, Vec4{0.0f, 1.0f, 0.0f, 0.0f});
+    const Matrix44 view = Matrix44_LookTo(eye, direction, Vec4{0.0f, 1.0f, 0.0f, 0.0f});
     float sine = 0.0f;
     float cosine = 0.0f;
-    Common_util_82209700(&sine, &cosine, 0.47996557f);
+    Math_SinCosWrapped(&sine, &cosine, 0.47996557f);
     const float cotangent = cosine / sine;
     const Matrix44 projection = {{{cotangent / aspect, 0.0f, 0.0f, 0.0f},
                                   {0.0f, cotangent, 0.0f, 0.0f},
                                   {0.0f, 0.0f, -1.001001f, -1.0f},
                                   {0.0f, 0.0f, -0.1001001f, 0.0f}}};
-    Common_util_82200498(context, &view);
-    Common_util_82239C18(context, &projection);
+    DrawContext_SetView(context, &view);
+    DrawContext_SetProjection(context, &projection);
 
-    World_util_822E8338(&model->objectState, 0);
-    Class82159308_util(&model->objectState, 0, &view, Matrix4_GetIdentity(), 10.0f, 0, 0xFFFFFFFFu);
-    Class82159308_util_824A0F50(context, nullptr);
+    ModelObjectState_UpdateShownObjects(&model->objectState, 0);
+    ModelObjectState_SelectLods(&model->objectState, 0, &view, Matrix4_GetIdentity(), 10.0f, 0, 0xFFFFFFFFu);
+    DrawContext_SetFixedLights(context, nullptr);
     constexpr int32_t kModes[] = {4, 8};
     for (const int32_t mode : kModes)
     {
@@ -1118,8 +1118,8 @@ void Class82159308_vf1_helper_825A8010(ModelInstance* model, DrawContext* contex
         message.drawMode = mode;
         message.color = Vec4{kVecOne.x, kVecOne.y, kVecOne.z, kVecOne.w};
         message.unk24 = 0.0f;
-        Common_util_82373EB8(nullptr, context, mode);
-        Common_util_822E4EE0(model, &message, Matrix4_GetIdentity(), 1, 0, -1);
+        DrawContext_PrepareForMode(nullptr, context, mode);
+        ModelInstance_Draw(model, &message, Matrix4_GetIdentity(), 1, 0, -1);
     }
 }
 
@@ -1150,11 +1150,11 @@ bool ChallengeCountdown_c_UpdateLogTransition(ChallengeCountdown* scene, float d
                         switch (scene->state)
                         {
                         case 5:
-                            Class82159308_util_825AA5B0(scene, CanSaveReplay(ScenePlayer(scene)), true);
+                            ChallengeCountdown_c_EnableSaveReplay(scene, CanSaveReplay(ScenePlayer(scene)), true);
                             break;
                         case 9:
-                            Class82159308_vf6_helper_825AA6A8(scene, true);
-                            Class82159308_util_825AA5B0(scene, true, true);
+                            ChallengeCountdown_c_ShowScoresAndAwards(scene, true);
+                            ChallengeCountdown_c_EnableSaveReplay(scene, true, true);
                             Show(scene, kToggleResultsIcon, false);
                             Show(scene, kToggleResultsText, false);
                             Enable(scene, kToggleResultsButton, false);
@@ -1166,9 +1166,9 @@ bool ChallengeCountdown_c_UpdateLogTransition(ChallengeCountdown* scene, float d
                             break;
                         case 8:
                         case 7:
-                            Class82159308_vf6_helper_825AA6A8(scene, scene->state == 8);
-                            Class82159308_util_825AA5B0(scene, false, true);
-                            Class82159308_shared(scene, true);
+                            ChallengeCountdown_c_ShowScoresAndAwards(scene, scene->state == 8);
+                            ChallengeCountdown_c_EnableSaveReplay(scene, false, true);
+                            ChallengeCountdown_c_ShowReplayPrompts(scene, true);
                             Show(scene, kReplayBackIcon, true);
                             Show(scene, kReplayBackText, true);
                             Enable(scene, kContinueButton, false);
@@ -1220,12 +1220,12 @@ void ChallengeCountdown_c_LocalizeTexts(ChallengeCountdown* scene)
     char16_t text[kTextSize];
     text[0] = 0;
     GameText_GetButtonMenu("ChooseStorageDevice", text, kTextSize, 1);
-    Common_util_82A25780(El(scene, kDeviceSelectText), text);
+    XuiTextElement_SetText(El(scene, kDeviceSelectText), text);
     LocalizeText(El(scene, kToggleResultsText), text);
     LocalizeText(El(scene, kSaveReplayText), text);
     LocalizeText(El(scene, kViewReplayText), text);
     GameText_GetButtonMenu("continue", text, kTextSize, 1);
-    Common_util_82A25780(El(scene, kContinueText), text);
+    XuiTextElement_SetText(El(scene, kContinueText), text);
     for (const uint32_t offset : {kNotesIconLabel, kJiggyIconLabel, kTTIconLabel, kReplayBackText, kReplayQuitText,
                                   kReplayRepeatText, kBestScoreTimeText})
         LocalizeText(El(scene, offset), text);
@@ -1243,7 +1243,7 @@ void ChallengeCountdown_c_SetState(ChallengeCountdown* scene, int32_t state)
     switch (state)
     {
     case 0:
-        UsesStr_ready_helper(scene);
+        ChallengeCountdown_c_HideResults(scene);
         if (!scene->logIsLeaving)
         {
             ChallengeCountdown_c_PlayLogTransitionAnim(scene, &scene->logDisappearAnim);
@@ -1252,17 +1252,17 @@ void ChallengeCountdown_c_SetState(ChallengeCountdown* scene, int32_t state)
         break;
     case 1:
         GameText_GetChallenge("go", text.get(), kTextSize, 1);
-        Common_util_82A25780(El(scene, kMainText), text.get());
-        Common_util_82A25780(El(scene, kChallengeName), u"");
+        XuiTextElement_SetText(El(scene, kMainText), text.get());
+        XuiTextElement_SetText(El(scene, kChallengeName), u"");
         Show(scene, kChallengeName, false);
         Show(scene, kSeparator, false);
         break;
     case 2:
     {
         WorldLevel* const level = g_uiWorld->level;
-        WorldHook4_util_823E7E90(level, g_uiWorld, 4);
+        LevelGame_PlayCue(level, g_uiWorld, 4);
         GameText_GetChallenge("ready", text.get(), kTextSize, 1);
-        Common_util_82A25780(El(scene, kMainText), text.get());
+        XuiTextElement_SetText(El(scene, kMainText), text.get());
         if (!level->hasRounds)
             break;
         const int32_t round = level->shownRound;
@@ -1271,7 +1271,7 @@ void ChallengeCountdown_c_SetState(ChallengeCountdown* scene, int32_t state)
         auto line = std::make_unique<char16_t[]>(kTextSize);
         line[0] = 0;
         WString_Printf(line.get(), kTextSize, text.get(), round, rounds);
-        Common_util_82A25780(El(scene, kChallengeName), line.get());
+        XuiTextElement_SetText(El(scene, kChallengeName), line.get());
         Show(scene, kChallengeName, true);
         Show(scene, kSeparator, true);
         break;
@@ -1296,7 +1296,7 @@ void ChallengeCountdown_c_SetState(ChallengeCountdown* scene, int32_t state)
         scene->unk194 = 3;
         scene->replaySaveState = 0;
         scene->resultsDelay = kResultsDelay;
-        Class82159308_util_825AA5B0(scene, false, true);
+        ChallengeCountdown_c_EnableSaveReplay(scene, false, true);
         scene->stepTimer = kResultsSeconds;
         scene->uploadStep = 0;
         ChallengeCountdown_c_SetWinScreenState(scene, 0);
@@ -1306,7 +1306,7 @@ void ChallengeCountdown_c_SetState(ChallengeCountdown* scene, int32_t state)
     case 6:
         scene->stepTimer = kResultsSeconds;
         GameText_GetChallenge("mpfin", text.get(), kTextSize, 1);
-        Common_util_82A25780(El(scene, kMainText), text.get());
+        XuiTextElement_SetText(El(scene, kMainText), text.get());
         ChallengeCountdown_c_PlayLogTransitionAnim(scene, &scene->logAppearAnim);
         scene->logIsEntering = 1;
         break;
@@ -1327,7 +1327,7 @@ void ChallengeCountdown_c_SetState(ChallengeCountdown* scene, int32_t state)
             int32_t* pickedEntry; // 0x0C, where it puts it
         };
         scene->pickedAlbumEntry = -1;
-        const AlbumSceneParams params{UsesStr_ready_callback, scene, 1, &scene->pickedAlbumEntry};
+        const AlbumSceneParams params{ChallengeCountdown_c_OnReplayAlbumClosed, scene, 1, &scene->pickedAlbumEntry};
         scene->albumScene = App_OpenScene(g_app, kReplayAlbumScene, &params, static_cast<uint32_t>(player->padIndex),
                                       0, 0, 0, 0, 0);
         break;
@@ -1338,7 +1338,7 @@ void ChallengeCountdown_c_SetState(ChallengeCountdown* scene, int32_t state)
 }
 
 // 0x825A8E88. Yes to attaching the blueprint.
-bool UsesStr_leaderboard_upload_replay_callback_825A8E88(void* scene, Profile*)
+bool ChallengeCountdown_c_AcceptAttachBlueprint(void* scene, Profile*)
 {
     auto* const countdown = static_cast<ChallengeCountdown*>(scene);
     countdown->attachesBlueprint = 1;
@@ -1347,7 +1347,7 @@ bool UsesStr_leaderboard_upload_replay_callback_825A8E88(void* scene, Profile*)
 }
 
 // 0x825A8EA0. No to attaching it.
-bool UsesStr_leaderboard_upload_replay_callback_825A8EA0(void* scene, Profile*)
+bool ChallengeCountdown_c_DeclineAttachBlueprint(void* scene, Profile*)
 {
     auto* const countdown = static_cast<ChallengeCountdown*>(scene);
     countdown->attachesBlueprint = 0;
@@ -1359,8 +1359,8 @@ bool UsesStr_leaderboard_upload_replay_callback_825A8EA0(void* scene, Profile*)
 void Leaderboard_FormatUploadReplayText(void*, std::u16string* text)
 {
     char16_t line[kUploadTextSize + 4] = {};
-    LeaderboardUpload* const upload = Common_util_821BCFB8();
-    const uint32_t percent = upload->transfer ? static_cast<uint32_t>(Group826C60D8(upload->transfer)) : 100u;
+    LeaderboardUpload* const upload = LeaderboardUpload_GetInstance();
+    const uint32_t percent = upload->transfer ? static_cast<uint32_t>(ReplayTransfer_GetProgress(upload->transfer)) : 100u;
     GameText_GetIngame("leaderboard_upload_replay", line, kUploadTextSize, 1);
     text->assign(line);
     if (percent >= 100)
@@ -1378,16 +1378,16 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
     char16_t text[kUploadTextSize] = {};
     const auto fail = [&] {
         scene->uploadStep = 0;
-        LeaderboardUpload* const upload = Common_util_821BCFB8();
+        LeaderboardUpload* const upload = LeaderboardUpload_GetInstance();
         upload->wantsMatch = 0;
         upload->matchRequested = 0;
         GameText_GetFrontEnd("replays_leaderboarduploadfailed", text, kUploadTextSize, 1);
-        Common_util_8255A9D8(player, text, "leaderboard_upload_completeok", nullptr, nullptr, 0, nullptr, nullptr);
+        IngameView_ShowMsgBoxOneButton(player, text, "leaderboard_upload_completeok", nullptr, nullptr, 0, nullptr, nullptr);
     };
     const auto online = [&] { return player && player->multiplayerPrivilege && !player->isSignedOut && !player->isGuest; };
     // The time the board takes in milliseconds: what's left of the limit when the record has one.
     const auto boardTime = [&](const ChallengePlayerScores& value) {
-        const ChallengeGameRecord* const record = FindType1(level->gameRecords);
+        const ChallengeGameRecord* const record = FindChallengeRecord(level->gameRecords);
         const float t = record->timeLimit > 0.0f ? record->timeLimit - value.time : value.time;
         return static_cast<int64_t>(t * 1000.0f);
     };
@@ -1397,7 +1397,7 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
     case 1:
         if (online())
         {
-            LeaderboardUpload* const upload = Common_util_821BCFB8();
+            LeaderboardUpload* const upload = LeaderboardUpload_GetInstance();
             upload->wantsMatch = 1;
             upload->scoreDropped = 0;
             scene->uploadStep = 2;
@@ -1411,7 +1411,7 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
     {
         constexpr uint32_t kInvertedScoreBase = 10000000;
         constexpr uint32_t kReadRows = 10;
-        if (Common_util_821BCFB8()->scoreDropped)
+        if (LeaderboardUpload_GetInstance()->scoreDropped)
         {
             fail();
             return;
@@ -1423,7 +1423,7 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
             fail();
             return;
         }
-        const ChallengeGameRecord* const record = FindType1(level->gameRecords);
+        const ChallengeGameRecord* const record = FindChallengeRecord(level->gameRecords);
         const int32_t byScore = record->rankMode;
         const int32_t lowerFirst = record->lowerIsBetter;
         const uint64_t place = static_cast<uint64_t>(4 - level->playerScores[Session_LookupPlayerValue(player)].medal);
@@ -1434,18 +1434,18 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
         if (lowerFirst == 1)
             score = kInvertedScoreBase - score;
         const uint64_t xuid = player->xuid;
-        LeaderboardUpload* const upload = Common_util_821BCFB8();
+        LeaderboardUpload* const upload = LeaderboardUpload_GetInstance();
         upload->ownRowXuid = xuid;
         upload->readVerdict = 0;
         upload->expectedRating = ((static_cast<uint64_t>(score) << 32) | static_cast<uint32_t>(0u - ms)) | (place << 60);
-        Class8214D060_util_824E60C0(Common_util_8226C0B8(), static_cast<uint32_t>(view), kReadRows, 1,
-                                    UsesStr_leaderboard_upload_replay_callback);
+        StatsReadQueue_AddReadFromRank(StatsReadQueue_GetInstance(), static_cast<uint32_t>(view), kReadRows, 1,
+                                    LeaderboardUpload_OnBoardRead);
         scene->uploadStep = 3;
         return;
     }
     case 3:
     {
-        LeaderboardUpload* const upload = Common_util_821BCFB8();
+        LeaderboardUpload* const upload = LeaderboardUpload_GetInstance();
         const uint32_t read = upload->readVerdict;
         if (read == 3)
         {
@@ -1464,13 +1464,13 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
         scene->uploadsReplay = 1;
         const uint32_t index = Session_LookupPlayerValue(player);
         Entity* const entity = level->playerEntities ? level->playerEntities[index] : nullptr;
-        if (FindType1(level->gameRecords)->usesPlayersVehicle && entity && entity->fallbackBlueprintId)
+        if (FindChallengeRecord(level->gameRecords)->usesPlayersVehicle && entity && entity->fallbackBlueprintId)
         {
             GameText_GetIngame("leaderboard_attach_blueprint", text, kUploadTextSize, 1);
             IngameView_ShowMsgBoxTwoButtons(player, text, "leaderboard_attach_ok",
-                                            UsesStr_leaderboard_upload_replay_callback_825A8E88, scene,
+                                            ChallengeCountdown_c_AcceptAttachBlueprint, scene,
                                             "leaderboard_attach_cancel",
-                                            UsesStr_leaderboard_upload_replay_callback_825A8EA0, scene);
+                                            ChallengeCountdown_c_DeclineAttachBlueprint, scene);
             scene->uploadStep = 4;
             return;
         }
@@ -1481,9 +1481,9 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
         if (player && !player->multiplayerPrivilege)
         {
             GameText_GetFrontEnd("replays_leaderboarduploadfailed", text, kUploadTextSize, 1);
-            Common_util_8255A9D8(player, text, "leaderboard_upload_completeok", nullptr, nullptr, 0, nullptr,
+            IngameView_ShowMsgBoxOneButton(player, text, "leaderboard_upload_completeok", nullptr, nullptr, 0, nullptr,
                                  nullptr);
-            LeaderboardUpload* const upload = Common_util_821BCFB8();
+            LeaderboardUpload* const upload = LeaderboardUpload_GetInstance();
             upload->wantsMatch = 0;
             upload->matchRequested = 0;
             scene->uploadStep = 0;
@@ -1506,7 +1506,7 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
                                kUploadTextSize, 1);
             IngameView_ShowMsgBoxText(player, text, scene->uploadsReplay ? Leaderboard_FormatUploadReplayText : nullptr);
             char16_t title[kTitleSize] = {};
-            const ChallengeGameRecord* const record = FindType1(level->gameRecords);
+            const ChallengeGameRecord* const record = FindChallengeRecord(level->gameRecords);
             const int32_t byScore = record->rankMode;
             const int32_t lowerFirst = record->lowerIsBetter;
             const int32_t place = level->playerScores[Session_LookupPlayerValue(player)].medal;
@@ -1521,7 +1521,7 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
             {
                 const float result = byScore == 1 ? static_cast<float>(score) : value.time;
                 LevelScript* const script = Level_CurrentScript();
-                scene->uploadsReplay = UsesStr_Head_Of_Server_8252B628(script->replaySave, script->world, title, place,
+                scene->uploadsReplay = ReplaySave_BuildUploadBuffer(script->replaySave, script->world, title, place,
                                                                  &level->gameId, result, &buffer, &size)
                                     ? 1
                                     : 0;
@@ -1532,7 +1532,7 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
                     scene->replaySize = size;
                     const uint32_t index = Session_LookupPlayerValue(player);
                     Entity* const entity = level->playerEntities ? level->playerEntities[index] : nullptr;
-                    if (FindType1(level->gameRecords)->usesPlayersVehicle && scene->attachesBlueprint && entity && entity->fallbackBlueprintId)
+                    if (FindChallengeRecord(level->gameRecords)->usesPlayersVehicle && scene->attachesBlueprint && entity && entity->fallbackBlueprintId)
                     {
                         AssetId* const blueprint = &entity->fallbackBlueprintId;
                         void* const asset = *blueprint > kLastSlotBlueprint
@@ -1544,7 +1544,7 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
                 }
             }
             const int32_t total = scene->uploadsReplay ? static_cast<int32_t>(scene->blueprintSize + scene->replaySize + 12) : 0;
-            LeaderboardUpload* const upload = Common_util_821BCFB8();
+            LeaderboardUpload* const upload = LeaderboardUpload_GetInstance();
             upload->playerCreated = 0;
             upload->hasPendingScore = 0;
             upload->leaderboardView = 0;
@@ -1571,7 +1571,7 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
             if (scene->uploadsReplay)
             {
                 GameText_GetFrontEnd("replays_leaderboarduploadfailed", text, kUploadTextSize, 1);
-                Common_util_8255A9D8(player, text, "leaderboard_upload_completeok", nullptr, nullptr, 0, nullptr,
+                IngameView_ShowMsgBoxOneButton(player, text, "leaderboard_upload_completeok", nullptr, nullptr, 0, nullptr,
                                      nullptr);
             }
             scene->uploadsReplay = 0;
@@ -1580,7 +1580,7 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
         return;
     }
 
-    LeaderboardUpload* const upload = Common_util_821BCFB8();
+    LeaderboardUpload* const upload = LeaderboardUpload_GetInstance();
     bool busy = upload->hasPendingScore != 0;
     if (upload->statsWrite && upload->statsWrite->state == 1)
         busy = true;
@@ -1592,8 +1592,8 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
         return;
     if (scene->uploadsReplay)
     {
-        const int32_t view = ChallengeId_Order(static_cast<uint32_t>(FindType1(level->gameRecords)->challengeId));
-        UsesStr_leaderboard_upload_replay_helper(Common_util_821BCFB8(), scene->replay, scene->replaySize,
+        const int32_t view = ChallengeId_Order(static_cast<uint32_t>(FindChallengeRecord(level->gameRecords)->challengeId));
+        LeaderboardUpload_SendReplay(LeaderboardUpload_GetInstance(), scene->replay, scene->replaySize,
                                                  static_cast<uint32_t>(view), scene->blueprint, scene->blueprintSize);
         scene->replayWasSent = 1;
         Mem_Free(scene->replay);
@@ -1610,21 +1610,21 @@ void ChallengeCountdown_c_UpdateLeaderboardUpload(ChallengeCountdown* scene)
     }
     if (scene->replayWasSent)
     {
-        if (Common_util_821BCFB8()->transferFailed)
+        if (LeaderboardUpload_GetInstance()->transferFailed)
             GameText_GetFrontEnd("replays_leaderboarduploadfailed", text, kUploadTextSize, 1);
         else
             GameText_GetIngame("leaderboard_upload_complete", text, kUploadTextSize, 1);
-        Common_util_8255A9D8(player, text, "leaderboard_upload_completeok", nullptr, nullptr, 0, nullptr, nullptr);
+        IngameView_ShowMsgBoxOneButton(player, text, "leaderboard_upload_completeok", nullptr, nullptr, 0, nullptr, nullptr);
     }
     else
     {
-        Class8215E940_util(player, 0);
+        IngameView_HideMsgBox(player, 0);
     }
     scene->uploadStep = 0;
 }
 
 // 0x825A9A78
-void UsesStr_ready_helper(ChallengeCountdown* scene)
+void ChallengeCountdown_c_HideResults(ChallengeCountdown* scene)
 {
     for (const uint32_t offset :
          {kStyleName, kWorldName, kScreenTitleText, kChallengeName, kContinueText, kContinueIcon, kSeparator,
@@ -1641,7 +1641,7 @@ void UsesStr_ready_helper(ChallengeCountdown* scene)
 
 // 0x825A9C00. The results' steps, each after its delay: the result, the best (skipping the awards unless it's beaten),
 // then the notes, jiggy and time trophy awards the rating earns, each waiting for its dialog and the notes display.
-void UsesStr_first_tt_award(ChallengeCountdown* scene, float dt)
+void ChallengeCountdown_c_StepAwards(ChallengeCountdown* scene, float dt)
 {
     static constexpr float kStepDelays[kLastAwardStep + 1] = {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.5f,
                                                               0.0f, 0.0f, 0.5f, 0.0f, 0.5f, 0.0f, 0.5f, 1.0f};
@@ -1695,9 +1695,9 @@ void UsesStr_first_tt_award(ChallengeCountdown* scene, float dt)
         {
             char16_t text[kTextSize];
             FormatResult(text, scene->resultIsScore != 0, scene->result, scene->timeLimit);
-            Common_util_82A25780(El(scene, kBestScoreTimeText), text);
+            XuiTextElement_SetText(El(scene, kBestScoreTimeText), text);
             if (g_uiWorld)
-                WorldHook4_util_823E7E90(level, g_uiWorld, 8);
+                LevelGame_PlayCue(level, g_uiWorld, 8);
             if (scene->bestRating != scene->rating)
             {
                 const int32_t shown = 3 - std::max(scene->rating, 1);
@@ -1724,7 +1724,7 @@ void UsesStr_first_tt_award(ChallengeCountdown* scene, float dt)
         case 5:
             Opaque(scene, kNotesIcon);
             if (!scene->skipsAwardWaits && g_uiWorld)
-                WorldHook4_util_823E7E90(level, g_uiWorld, 5);
+                LevelGame_PlayCue(level, g_uiWorld, 5);
             if (!HasFlag(player, kFlagFirstNotes))
             {
                 QueueAwardDialog(queue, scene, player, "first_notes_award");
@@ -1749,14 +1749,14 @@ void UsesStr_first_tt_award(ChallengeCountdown* scene, float dt)
         {
             Opaque(scene, kJiggyIcon);
             if (!scene->skipsAwardWaits && g_uiWorld)
-                WorldHook4_util_823E7E90(level, g_uiWorld, 6);
+                LevelGame_PlayCue(level, g_uiWorld, 6);
             const uint32_t flag = scene->jiggyFlag;
             Profile* const owner = scene->player;
             Player_SetFlag(owner, 0, flag, true);
             if (flag == kFlagLastJiggy)
                 Player_AwardAchievement(owner, kAchievementLastJiggy);
             if (scene->rewardCount && scene->gameCounter)
-                ScriptCommand_util_824AC1C0(owner, scene->gameCounter, scene->rewardCount, scene->skipsAwardWaits);
+                Player_AddToGameCounter(owner, scene->gameCounter, scene->rewardCount, scene->skipsAwardWaits);
             if (!HasFlag(player, kFlagFirstJiggy))
             {
                 QueueAwardDialog(queue, scene, player, "first_jiggy_award");
@@ -1774,9 +1774,9 @@ void UsesStr_first_tt_award(ChallengeCountdown* scene, float dt)
         {
             Opaque(scene, kTTIcon);
             if (!scene->skipsAwardWaits && g_uiWorld)
-                WorldHook4_util_823E7E90(level, g_uiWorld, 7);
+                LevelGame_PlayCue(level, g_uiWorld, 7);
             const int32_t count = Movie_SameAsset(&g_dlcTestTrackLevelId, g_uiWorld) ? 0 : scene->rewardCount;
-            scene->timeTrophiesAwarded = UsesStr_first_tt_award_helper(player, scene->timeTrophyFlag, count, scene->skipsAwardWaits);
+            scene->timeTrophiesAwarded = Player_AwardTimeTrophies(player, scene->timeTrophyFlag, count, scene->skipsAwardWaits);
             if (!HasFlag(player, kFlagFirstTimeTrophy))
             {
                 QueueAwardDialog(queue, scene, player, "first_tt_award");
@@ -1791,7 +1791,7 @@ void UsesStr_first_tt_award(ChallengeCountdown* scene, float dt)
                 scene->awardStep = 15;
             break;
         case 13:
-            ScriptCommand_util_824AC1C0(player, kCounterTimeTrophies, scene->timeTrophiesAwarded, scene->skipsAwardWaits);
+            Player_AddToGameCounter(player, kCounterTimeTrophies, scene->timeTrophiesAwarded, scene->skipsAwardWaits);
             break;
         case 14:
             if (IngameView_GetNotesDisplayScene(g_app->layoutStack, player))
@@ -1805,7 +1805,7 @@ void UsesStr_first_tt_award(ChallengeCountdown* scene, float dt)
             const bool toggle = CanToggleResults(scene, player);
             Show(scene, kToggleResultsIcon, toggle);
             Show(scene, kToggleResultsText, toggle);
-            Class82159308_util_825AA5B0(scene, CanSaveReplay(player), true);
+            ChallengeCountdown_c_EnableSaveReplay(scene, CanSaveReplay(player), true);
             break;
         }
         default:
@@ -1818,7 +1818,7 @@ void UsesStr_first_tt_award(ChallengeCountdown* scene, float dt)
 }
 
 // 0x825AA5B0
-void Class82159308_util_825AA5B0(ChallengeCountdown* scene, bool enable, bool remember)
+void ChallengeCountdown_c_EnableSaveReplay(ChallengeCountdown* scene, bool enable, bool remember)
 {
     if (remember)
         scene->couldSaveReplay = enable ? 1 : 0;
@@ -1838,7 +1838,7 @@ void Class82159308_util_825AA5B0(ChallengeCountdown* scene, bool enable, bool re
 }
 
 // 0x825AA6A8
-void Class82159308_vf6_helper_825AA6A8(ChallengeCountdown* scene, bool show)
+void ChallengeCountdown_c_ShowScoresAndAwards(ChallengeCountdown* scene, bool show)
 {
     Show(scene, kScoreTimeTitle, show);
     Show(scene, kScoreTimeText, show);
@@ -1854,7 +1854,7 @@ void Class82159308_vf6_helper_825AA6A8(ChallengeCountdown* scene, bool show)
 }
 
 // 0x825AA760
-void Class82159308_shared(ChallengeCountdown* scene, bool show)
+void ChallengeCountdown_c_ShowReplayPrompts(ChallengeCountdown* scene, bool show)
 {
     constexpr uint32_t kPairs[][2] = {
         {kReplayQuitIcon, kReplayQuitText}, {kReplayRepeatIcon, kReplayRepeatText}, {kReplayBackIcon, kReplayBackText}};
@@ -1872,7 +1872,7 @@ void ChallengeCountdown_c_SetWinScreenState(ChallengeCountdown* scene, uint32_t 
 {
     if (!scene->resultsPage)
     {
-        Class82159308_vf6_helper_825AA6A8(scene, false);
+        ChallengeCountdown_c_ShowScoresAndAwards(scene, false);
     }
     else if (scene->resultsPage < 4)
     {
@@ -1885,13 +1885,13 @@ void ChallengeCountdown_c_SetWinScreenState(ChallengeCountdown* scene, uint32_t 
     char key[32];
     String_Printf(key, sizeof(key), "%s%d", "winscreenstate", state);
     GameText_GetIngame(key, text, kTextSize, 1);
-    Common_util_82A25780(El(scene, kScreenTitleText), text);
+    XuiTextElement_SetText(El(scene, kScreenTitleText), text);
 
     if (state >= 1 && state <= 3)
     {
         static constexpr uint32_t kReads[] = {0, 0, 2, 1}; // the top, the friends, around the player
         GameText_GetButtonMenu("mpfrontend_gamercard", text, kTextSize, 1);
-        Common_util_82A25780(El(scene, kContinueText), text);
+        XuiTextElement_SetText(El(scene, kContinueText), text);
         Show(scene, kContinueText, false);
         Show(scene, kContinueIcon, false);
         Show(scene, kToggleResultsText, false);
@@ -1900,21 +1900,21 @@ void ChallengeCountdown_c_SetWinScreenState(ChallengeCountdown* scene, uint32_t 
         scene->resultsShowLeaderboard = 1;
         Show(scene, kLeaderboard, true);
         XuiElementSetShow(scene->leaderboardErrorText, 1);
-        j_XuiElementSetUserFocus(El(scene, kLeaderboard), kSharedSceneSlot);
+        XuiElement_FocusForUser(El(scene, kLeaderboard), kSharedSceneSlot);
         Leaderboard* const board = scene->leaderboard;
         board->readMode = kReads[state];
         Leaderboard_SelectBoard(board, board->world, board->act, board->challenge, true);
         if (board->filterText)
             XuiElementSetShow(board->filterText, 0);
         GameText_GetButtonMenu("cancel", text, kTextSize, 1);
-        Common_util_82A25780(El(scene, kBackButtonText), text);
+        XuiTextElement_SetText(El(scene, kBackButtonText), text);
         Show(scene, kBackButtonText, true);
         Show(scene, kBackButtonIcon, true);
     }
     else if (!state && !scene->awardsAreRunning)
     {
         GameText_GetButtonMenu("continue", text, kTextSize, 1);
-        Common_util_82A25780(El(scene, kContinueText), text);
+        XuiTextElement_SetText(El(scene, kContinueText), text);
         Show(scene, kScoreTimeTitle, true);
         Show(scene, kScoreTimeText, true);
         Show(scene, kBestScoreTimeTitle, true);
@@ -1932,19 +1932,19 @@ void ChallengeCountdown_c_SetWinScreenState(ChallengeCountdown* scene, uint32_t 
         const bool toggle = CanToggleResults(scene, ScenePlayer(scene));
         Show(scene, kToggleResultsIcon, toggle);
         Show(scene, kToggleResultsText, toggle);
-        j_XuiElementSetUserFocus(El(scene, kContinueButton), kSharedSceneSlot);
+        XuiElement_FocusForUser(El(scene, kContinueButton), kSharedSceneSlot);
         scene->leaderboardIsShown = 0;
         Show(scene, kBackButtonText, false);
         Show(scene, kBackButtonIcon, false);
     }
-    Class82159308_util_825AA5B0(scene, !scene->resultsShowLeaderboard && scene->couldSaveReplay, false);
+    ChallengeCountdown_c_EnableSaveReplay(scene, !scene->resultsShowLeaderboard && scene->couldSaveReplay, false);
     if (scene->resultsPage == 1 || scene->resultsPage == 2 || scene->resultsPage == 3)
         Enable(scene, kSaveReplayButton, true);
 }
 
 // 0x825AADB0. Back from the replay album: saves into the entry it picked, the live recording through the album's
 // save or the frontend's replay into the album directly; the Xbox hands that one entry 0, not the pick.
-void UsesStr_ready_callback(void* data)
+void ChallengeCountdown_c_OnReplayAlbumClosed(void* data)
 {
     auto* const scene = static_cast<ChallengeCountdown*>(data);
     ReplayAlbum* const album = ReplayAlbum_Get();
@@ -1959,8 +1959,8 @@ void UsesStr_ready_callback(void* data)
             GameText_GetIngame("saving_title", text.get(), kTextSize, 1);
             IngameView_ShowMsgBoxText(player, text.get(), nullptr);
             scene->replaySaveTime = Time_SinceStartup();
-            Common_util_821E81A0(El(scene, kContinueIcon), 0.0f);
-            Common_util_821E81A0(El(scene, kSaveReplayIcon), 0.0f);
+            XuiElementSetOpacity(El(scene, kContinueIcon), 0.0f);
+            XuiElementSetOpacity(El(scene, kSaveReplayIcon), 0.0f);
             char16_t title[kTitleSize] = {};
             WorldLevel* const level = g_uiWorld->level;
             const float result = PlayerResult(level, level->playerScores[Session_LookupPlayerValue(player)]);
@@ -1975,7 +1975,7 @@ void UsesStr_ready_callback(void* data)
             const int32_t thumbnailSize = g_finishedGameThumbnailSize;
             XSystemTime now;
             GetLocalTime(&now);
-            scene->replaySaveState = Class82159308_util_824A53C0(album, 0, g_finishedGameReplayName, &now,
+            scene->replaySaveState = ReplayAlbum_SaveReplayData(album, 0, g_finishedGameReplayName, &now,
                                                         thumbnailSize ? g_finishedGameThumbnail : nullptr,
                                                         static_cast<uint32_t>(thumbnailSize), g_finishedGameReplay,
                                                         static_cast<uint32_t>(g_finishedGameReplaySize))
@@ -2002,13 +2002,13 @@ void Challenge_FormatReplayTitle(char16_t* out)
     char16_t act[kTitleSize] = {};
     WorldLevel* const level = g_uiWorld->level;
     if (level->gameRecords)
-        GameText_GetChallenge(FindType1(level->gameRecords)->nameKey, challenge, kTitleSize, 1);
+        GameText_GetChallenge(FindChallengeRecord(level->gameRecords)->nameKey, challenge, kTitleSize, 1);
     if (level->gameRecords)
-        GameText_GetChallenge(FindType1(level->gameRecords)->worldNameKey, world, kTitleSize, 1);
+        GameText_GetChallenge(FindChallengeRecord(level->gameRecords)->worldNameKey, world, kTitleSize, 1);
     int32_t worldIndex = 0;
     int32_t actIndex = 0;
     int32_t challengeIndex = 0;
-    if (Class82159308_util_824A2338(&level->gameId, &worldIndex, &actIndex, &challengeIndex))
+    if (WorldChallenges_FindChallenge(&level->gameId, &worldIndex, &actIndex, &challengeIndex))
     {
         char key[20] = {};
         String_Printf(key, sizeof(key), "act%d", actIndex + 1);

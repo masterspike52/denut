@@ -17,7 +17,7 @@ constexpr float kDurationScale = 0.00083333335f; // flt_82109DA4
 LevelIntro g_levelIntros[kLevelIntroCount]; // 0x82E1BCC0
 
 // 0x82CEFDA0. The static initialiser that fills the level intro table.
-void UsesStr_aid_xmv_banjox_levelintros_banjoland()
+void LevelIntros_Build()
 {
     g_levelIntros[0] = {AssetId_FromName("aid_xmv_banjox_levelintros_banjoland", 0), 50.0f};
     g_levelIntros[1] = {AssetId_FromName("aid_xmv_banjox_levelintros_cpu", 0), 59.0f};
@@ -27,7 +27,7 @@ void UsesStr_aid_xmv_banjox_levelintros_banjoland()
     g_levelIntros[5] = {AssetId_FromName("aid_xmv_banjoxdlc_levelintros_dlc1", 0), 72.0f};
 }
 
-static const bool s_levelIntrosBuilt = (UsesStr_aid_xmv_banjox_levelintros_banjoland(), true);
+static const bool s_levelIntrosBuilt = (LevelIntros_Build(), true);
 
 // 0x8236A1D8. A level intro takes its length from the table, anything else from the player.
 void* Movie_Start(Movie* movie, const AssetId* intro)
@@ -35,12 +35,12 @@ void* Movie_Start(Movie* movie, const AssetId* intro)
     Movie_shared(movie->player, &movie->displayX);
     movie->isStarting = 1;
     if (movie->player)
-        Common_util_82A67DC0(movie->player, 1, movie->callback1, movie->callback1Context);
+        XMedia2Player_SetCallback(movie->player, 1, movie->callback1, movie->callback1Context);
     if (movie->player)
-        Common_util_82A67DC0(movie->player, 2, movie->callback2, movie->callback2Context);
+        XMedia2Player_SetCallback(movie->player, 2, movie->callback2, movie->callback2Context);
 
     XMediaVideoDescriptor descriptor;
-    XMedia2Player_Release_82A67BF8(movie->player, &descriptor);
+    XMedia2Player_GetVideoDescriptor(movie->player, &descriptor);
 
     float length = 0.0f;
     if (intro)
@@ -70,7 +70,7 @@ void* Movie_OpenAndStart(Movie* movie, const AssetId* id)
         AssetDatabase_BuildAssetPath(path, id, g_gameRootPath, "DebugDLC\\");
         found = AssetDatabase_FileStatus(path) == 0;
     }
-    if (!found || UsesStr_debug_helper(g_device, path, &movie->player) < 0)
+    if (!found || XMedia2CreateXmvPlayerFromFile(g_device, path, &movie->player) < 0)
         return nullptr;
     return Movie_Start(movie, id);
 }
@@ -101,7 +101,7 @@ bool Movie_RenderFrame(Movie* movie, int32_t flags)
         return false;
     g_notDrawingMovie = 0;
     const int32_t result =
-        Game_util_82A67B00(movie->player, reinterpret_cast<void*>(static_cast<intptr_t>(flags)), nullptr);
+        XMedia2Player_RenderNextFrame(movie->player, reinterpret_cast<void*>(static_cast<intptr_t>(flags)), nullptr);
     g_notDrawingMovie = 1;
     return result >= 0;
 }

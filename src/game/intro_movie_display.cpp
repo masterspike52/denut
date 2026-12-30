@@ -46,16 +46,16 @@ const char16_t* const kGroups[kIntroMovieGroupCount] = {
 const char16_t* const kTexts[kGroupTexts] = {u"text1", u"text2", u"text3", u"text4", u"text5"};
 
 // 0x825BF130. Replaces each text element's loctext key with its text.
-void SharedVf4_helper_825BF130(IntroMovieDisplay* scene)
+void IntroMovieDisplay_LocaliseTexts(IntroMovieDisplay* scene)
 {
     char16_t text[kTextSize] = {};
     for (void* const element : scene->texts)
     {
         text[0] = 0;
         char key[64];
-        String_Printf(key, sizeof(key), "%S", Common_util_82A257D0(element));
+        String_Printf(key, sizeof(key), "%S", XuiTextElement_GetText(element));
         LocTextReader_Get(&scene->locText, key, text, kTextSize, 1);
-        Common_util_82A25780(element, text);
+        XuiTextElement_SetText(element, text);
     }
 }
 
@@ -104,7 +104,7 @@ int32_t IntroMovieDisplay::OnInit(const void*)
         for (int i = 0; i < kGroupTexts; ++i)
             XuiElementGetChildById(groups[group], kTexts[i], &texts[2 + (group - 1) * kGroupTexts + i]);
     }
-    SharedVf4_helper_825BF130(this);
+    IntroMovieDisplay_LocaliseTexts(this);
     usesSceneStacks = 0;
     movieTime = 0.0f;
     movieLength = 0.0f;
@@ -118,7 +118,7 @@ void IntroMovieDisplay::vf6(float)
         return;
     const float share = std::max(movieTime / movieLength, 0.0f);
     XuiTimeline* timeline = nullptr;
-    if (Common_util_821CC990(object, &timeline) < 0)
+    if (XuiElementGetTimeline(object, &timeline) < 0)
         return;
     const int32_t frame = static_cast<int32_t>(static_cast<float>(timeline->length) * std::min(share, 1.0f));
     XuiTimeline_Play(timeline, frame, frame, frame + 1, 0, 0);

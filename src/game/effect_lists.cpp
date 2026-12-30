@@ -72,7 +72,7 @@ EffectListInstance::~EffectListInstance()
     for (Child* child = firstChild; child;)
     {
         Child* const next = child->next;
-        Common_util_821ED860(childManager, child->effect);
+        EffectManager_RemoveEffect(childManager, child->effect);
         Mem_Free(child);
         child = next;
     }
@@ -88,7 +88,7 @@ int32_t EffectListInstance::vf1(int32_t param, uintptr_t value)
         return EffectInstance::vf1(param, value);
     startTime = lastUpdateTime;
     ownerEffect->isActive = 1;
-    Common_util_8221BA90(this, 5, 0, 0);
+    EffectInstance_RecordParameter(this, 5, 0, 0);
     return 0;
 }
 
@@ -166,7 +166,7 @@ void EffectListSystem::vf3(GameWorld*, float time)
         }
         else
         {
-            Common_util_821ED860(manager, effect);
+            EffectManager_RemoveEffect(manager, effect);
             node = next;
         }
     }

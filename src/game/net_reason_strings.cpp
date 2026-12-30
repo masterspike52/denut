@@ -121,23 +121,23 @@ static_assert(kFirstWorldLeaveReason + std::size(kWorldLeaveReasons) == kFirstGa
 
 // 0x8269A0B8
 // 0x82D01630, the static's atexit destructor
-NetPriorityOrigin* Class82142238_vf1()
+NetPriorityOrigin* NetworkSettings_GetBasePriorityOrigin()
 {
     static NetPriorityOrigin origin;
     return &origin;
 }
 
 // 0x8269A138
-std::string Class82142238_GetOwnershipResultString(uint32_t reason)
+std::string NetworkSettings_GetBaseOwnershipReasonText(uint32_t reason)
 {
     return Text(kOwnershipReasons, 0, reason);
 }
 
 // 0x8235BBA8
-std::string Class8214221C_GetReasonString(uint32_t reason)
+std::string NetworkSettings_GetWorldOwnershipReasonText(uint32_t reason)
 {
     if (reason < kFirstWorldOwnershipReason)
-        return Class82142238_GetOwnershipResultString(reason);
+        return NetworkSettings_GetBaseOwnershipReasonText(reason);
     return Text(kWorldOwnershipReasons, kFirstWorldOwnershipReason, reason);
 }
 
@@ -145,21 +145,21 @@ std::string Class8214221C_GetReasonString(uint32_t reason)
 std::string NetworkSettings::vf3(uint32_t reason) const
 {
     if (reason < kFirstGameOwnershipReason)
-        return Class8214221C_GetReasonString(reason);
+        return NetworkSettings_GetWorldOwnershipReasonText(reason);
     return Text(kGameOwnershipReasons, kFirstGameOwnershipReason, reason);
 }
 
 // 0x8269A1E0
-std::string Class82142238_GetLeaveReasonString(uint32_t reason)
+std::string NetworkSettings_GetBaseLeaveReasonText(uint32_t reason)
 {
     return Text(kLeaveReasons, 0, reason);
 }
 
 // 0x8235BC48
-std::string liveMainRelease(uint32_t reason)
+std::string NetworkSettings_GetWorldLeaveReasonText(uint32_t reason)
 {
     if (reason < kFirstWorldLeaveReason)
-        return Class82142238_GetLeaveReasonString(reason);
+        return NetworkSettings_GetBaseLeaveReasonText(reason);
     return Text(kWorldLeaveReasons, kFirstWorldLeaveReason, reason);
 }
 
@@ -167,6 +167,6 @@ std::string liveMainRelease(uint32_t reason)
 std::string NetworkSettings::vf4(uint32_t reason) const
 {
     if (reason < kFirstGameLeaveReason)
-        return liveMainRelease(reason);
+        return NetworkSettings_GetWorldLeaveReasonText(reason);
     return Text(kGameLeaveReasons, kFirstGameLeaveReason, reason);
 }

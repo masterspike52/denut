@@ -84,11 +84,11 @@ void Send(Entity* entity, void* message)
 }
 
 // Lets the player's mind go while it holds them.
-void ReleaseMind(Entity_AC0WarpPad& warp)
+void ReleaseMind(EntityAvatarWarpPadState& warp)
 {
     if (!warp.mindHoldsLeavePlace)
         return;
-    EntityAC8* const mind = warp.player->body;
+    ActorBody* const mind = warp.player->body;
     if (mind->placesCamera)
     {
         mind->cameraJumps = 1;
@@ -116,7 +116,7 @@ WarpPadEffect::WarpPadEffect(GameWorld* world, Entity* pad, Entity* const* entit
     duration = 1.0f;
     pullsToTarget = 0;
     isEndHandled = 0;
-    onEnd = UsesStr_warptarget_callback;
+    onEnd = EntityAvatarShowDownTownWarpPad_OnWarpEnd;
     if (!pad)
     {
         targetPoint = Vec4{};
@@ -224,9 +224,9 @@ int32_t WarpPadEffect::vf1(float frameTime, int32_t index)
                 float yaw = 0.0f;
                 Vector3_ToPitchYaw(&pitch, &yaw, away);
                 Matrix44 turn;
-                WarpPadEffect_util(&turn, kHalfPi - yaw);
+                Matrix44_SetRotationY(&turn, kHalfPi - yaw);
                 Matrix44 roll;
-                Common_util_82209868(&roll, kHalfPi);
+                Matrix44_RotationZ(&roll, kHalfPi);
                 const Matrix44 frame = Matrix44_Multiply(turn, roll);
                 scale = Matrix44_Multiply(Matrix44_Multiply(frame, scale), Matrix_Inverse(frame));
                 const float distance = Length3(away);
@@ -247,11 +247,11 @@ int32_t WarpPadEffect::vf1(float frameTime, int32_t index)
             ModelDrawEntry* const out = &values.models[values.modelCount];
             if (entry.isDrivenByActor)
             {
-                values.modelCount += Common_util_824A0A38(out, entity, kModels - values.modelCount, shine, &transform);
+                values.modelCount += ModelDrawEntries_FillFromVehicle(out, entity, kModels - values.modelCount, shine, &transform);
             }
             else
             {
-                values.modelCount += entity->world ? Common_util_82244D38(out, entity, shine) : 0;
+                values.modelCount += entity->world ? ModelDrawEntry_FillFromEntity(out, entity, shine) : 0;
                 out->transform = transform;
             }
         }
@@ -278,7 +278,7 @@ void WarpPadEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 {
     Values& values = slotValues[slot];
     if (values.modelCount)
-        Common_util_824A0910(values.models, values.modelCount, message, message->drawContext->view, 0, nullptr, 0, 0);
+        ModelDrawEntries_Draw(values.models, values.modelCount, message, message->drawContext->view, 0, nullptr, 0, 0);
 }
 
 // 0x8249FDB8. A removed entity's entry takes the last one's place; a removed pad is let go.
@@ -303,7 +303,7 @@ void WarpPadEffect::vf6(void* message)
 }
 
 // 0x82204C30
-void UsesStr_warptarget_callback(Entity* pad)
+void EntityAvatarShowDownTownWarpPad_OnWarpEnd(Entity* pad)
 {
     if (pad->warpPad.warpMode == kModeOut)
     {
@@ -317,7 +317,7 @@ void UsesStr_warptarget_callback(Entity* pad)
 // 0x82426100. An unlocked pad starts idle with its ramp on.
 int32_t EntityAvatarShowDownTownWarpPad_Init(Entity* pad, const WarpPadParams* params)
 {
-    Entity_AC0WarpPad& warp = pad->warpPad;
+    EntityAvatarWarpPadState& warp = pad->warpPad;
     warp.padId = params->padId;
     warp.phantomHeight = params->phantomHeight;
     warp.warpMode = kModeNone;
@@ -346,9 +346,9 @@ void EntityAvatarShowDownTownWarpPad_Destroy(Entity* pad)
 // true. The pad stands in as the dialog's object: its class's slot 3 is its HandleMessage.
 bool EntityAvatarShowDownTownWarpPad_Unlock(Entity* pad, GameWorld* world)
 {
-    Entity_AC0WarpPad& warp = pad->warpPad;
+    EntityAvatarWarpPadState& warp = pad->warpPad;
     Profile* const first = g_session.players[0];
-    Common_util_824AC2D8(first, kPadSet, static_cast<uint32_t>(warp.padId), true);
+    Player_SetProgressFlag(first, kPadSet, static_cast<uint32_t>(warp.padId), true);
     int32_t unlocked = 0;
     for (int32_t i = 0; i < kPads; ++i)
         unlocked += Player_IsProgressFlagSet(first, kPadSet, static_cast<uint32_t>(i));
@@ -360,12 +360,12 @@ bool EntityAvatarShowDownTownWarpPad_Unlock(Entity* pad, GameWorld* world)
     bool queued = false;
     if (dialog && *dialog)
     {
-        warp.unlockDialogId = Common_util_823F0890(world->level->dialogQueue, dialog,
+        warp.unlockDialogId = Dialog_QueueAsset(world->level->dialogQueue, dialog,
                                           reinterpret_cast<SceneListObject*>(pad), first, "", 1, nullptr, 0,
                                           nullptr, 0, 0, 0, 0);
         queued = true;
     }
-    Common_util_82223698(pad, kCalloutAppear, 0);
+    Entity_RunCallouts(pad, kCalloutAppear, 0);
     EntityAvatarShowDownTownWarpPad_SetRamp1Enabled(pad, 1);
     return queued;
 }
@@ -373,27 +373,27 @@ bool EntityAvatarShowDownTownWarpPad_Unlock(Entity* pad, GameWorld* world)
 // 0x82428548. Sets the model's ramp value; off keeps the "ramp1" emitter's values and zeroes them, on puts them back.
 void EntityAvatarShowDownTownWarpPad_SetRamp1Enabled(Entity* pad, int32_t enable)
 {
-    Entity_AC0WarpPad& warp = pad->warpPad;
+    EntityAvatarWarpPadState& warp = pad->warpPad;
     auto* const instance = reinterpret_cast<ModelInstance*>(pad->model);
     RenderGraphEffects* const effects = instance->renderGraph->effects;
     RenderGraphEmitter* emitter = nullptr;
-    Common_util_822E8258(&instance->objectValues, kRampValue, enable != 0);
+    ModelObjectValues_Set(&instance->objectValues, kRampValue, enable != 0);
     if (!effects)
         return;
-    Group82BC49D8(effects, "ramp1", 1, &emitter);
+    RenderGraphEffects_FindEmitters(effects, "ramp1", 1, &emitter);
     if (!emitter)
         return;
-    const float x = GetF32_8C(emitter);
-    const float y = GetF32_90(emitter);
-    const float z = GetF32_94(emitter);
+    const float x = RenderGraphEmitter_GetUSpeed(emitter);
+    const float y = RenderGraphEmitter_GetVSpeed(emitter);
+    const float z = RenderGraphEmitter_GetTurnSpeed(emitter);
     if (enable)
     {
         if (x == 0.0f && y == 0.0f && z == 0.0f)
         {
-            UsesStr_ramp1_helper(emitter, 0.0f);
-            SetF32_8C(emitter, warp.rampValues[0]);
-            SetF32_90(emitter, warp.rampValues[1]);
-            SetF32_94(emitter, warp.rampValues[2]);
+            RenderGraphEmitter_SetFrame(emitter, 0.0f);
+            RenderGraphEmitter_SetUSpeed(emitter, warp.rampValues[0]);
+            RenderGraphEmitter_SetVSpeed(emitter, warp.rampValues[1]);
+            RenderGraphEmitter_SetTurnSpeed(emitter, warp.rampValues[2]);
         }
     }
     else if (x != 0.0f || y != 0.0f || z != 0.0f)
@@ -401,10 +401,10 @@ void EntityAvatarShowDownTownWarpPad_SetRamp1Enabled(Entity* pad, int32_t enable
         warp.rampValues[0] = x;
         warp.rampValues[1] = y;
         warp.rampValues[2] = z;
-        SetF32_8C(emitter, 0.0f);
-        SetF32_90(emitter, 0.0f);
-        SetF32_94(emitter, 0.0f);
-        UsesStr_ramp1_helper(emitter, 0.0f);
+        RenderGraphEmitter_SetUSpeed(emitter, 0.0f);
+        RenderGraphEmitter_SetVSpeed(emitter, 0.0f);
+        RenderGraphEmitter_SetTurnSpeed(emitter, 0.0f);
+        RenderGraphEmitter_SetFrame(emitter, 0.0f);
     }
 }
 
@@ -412,12 +412,12 @@ void EntityAvatarShowDownTownWarpPad_SetRamp1Enabled(Entity* pad, int32_t enable
 // the pad picked, stops the blur and warps them in. Other modes only set warpMode.
 void EntityAvatarShowDownTownWarpPad_SetWarpTargetMode(Entity* pad, uint32_t mode)
 {
-    Entity_AC0WarpPad& warp = pad->warpPad;
+    EntityAvatarWarpPadState& warp = pad->warpPad;
     InlineArray& warped = warp.warpedEntities;
     if (mode == kModeNone)
     {
         for (Entity** it = InlineArray_Begin<Entity*>(warped); it < InlineArray_End<Entity*>(warped); ++it)
-            Common_util_823A5E00(*it);
+            Entity_ReturnToVisibleList(*it);
         warped.count = 0;
         warped.end = warped.data;
     }
@@ -428,20 +428,20 @@ void EntityAvatarShowDownTownWarpPad_SetWarpTargetMode(Entity* pad, uint32_t mod
         for (Entity** it = InlineArray_Begin<Entity*>(warp.entitiesOnPad); it < InlineArray_End<Entity*>(warp.entitiesOnPad); ++it)
         {
             *static_cast<Entity**>(InlineArray_Push(&warped)) = *it;
-            Common_util_823A5D18(*it);
+            Entity_RemoveFromVisibleList(*it);
         }
         StartWarp(pad, 0);
-        Common_util_82223698(pad, kCalloutTurnOn, 0);
+        Entity_RunCallouts(pad, kCalloutTurnOn, 0);
     }
     else if (mode == kModeIn)
     {
         WorldLevel* const level = pad->world->level;
-        WarpPadMenu_util_helper(pad);
-        Common_util_82510780(&level->fillers, nullptr);
+        EntityAvatarShowDownTownWarpPad_MoveWarped(pad);
+        LevelFillers_FillRegionsAround(&level->fillers, nullptr);
         if (warp.unk48)
             warp.unk48->isWarping = 1;
         StartWarp(pad, 1);
-        Common_util_82223698(pad, kCalloutTurnOff, 0);
+        Entity_RunCallouts(pad, kCalloutTurnOff, 0);
     }
     warp.warpMode = mode;
 }
@@ -450,20 +450,20 @@ void EntityAvatarShowDownTownWarpPad_SetWarpTargetMode(Entity* pad, uint32_t mod
 // States 1, 4 and 5 keep the world's groups lowered, and 4 and 5 make the phantom's box three times the size.
 void EntityAvatarShowDownTownWarpPad_SetState(Entity* pad, int32_t state)
 {
-    Entity_AC0WarpPad& warp = pad->warpPad;
+    EntityAvatarWarpPadState& warp = pad->warpPad;
     bool lower = false;
     bool enlarged = false;
     if (warp.state == kStatePrompt)
     {
         IngameView_HideButtonMenu(warp.player->player, kMenuUse, 0);
-        entityStateDriveVehicle_util_82552D70(warp.player);
+        IngameView_UpdateFaceButtonMenu(warp.player);
     }
     else if (warp.state == kStateMenu)
     {
         Profile* const player = warp.player->player;
         IngameView_HideButtonMenu(player, kMenuSelect, 0);
         IngameView_HideFullViewport(g_app->layoutStack, player);
-        entityStateDriveVehicle_util_82552D70(warp.player);
+        IngameView_UpdateFaceButtonMenu(warp.player);
     }
 
     switch (state)
@@ -477,14 +477,14 @@ void EntityAvatarShowDownTownWarpPad_SetState(Entity* pad, int32_t state)
         break;
     case kStatePrompt:
         IngameView_ShowButtonMenu(warp.player->player, kMenuUse);
-        Common_util_825525F0(warp.player->player, "usewarppad");
+        FullButtonMenu_SetXLabel(warp.player->player, "usewarppad");
         break;
     case kStateMenu:
     {
         Profile* const player = warp.player->player;
         IngameView_ShowButtonMenu(player, kMenuSelect);
-        Common_util_82552510(player, "selectwarppad");
-        Common_util_82552580(player, "cancel");
+        FullButtonMenu_SetALabel(player, "selectwarppad");
+        FullButtonMenu_SetBLabel(player, "cancel");
         IngameView_ShowFullViewport(g_app->layoutStack, pad, kWarpPadScene, player);
         lower = true;
         enlarged = true;
@@ -506,21 +506,21 @@ void EntityAvatarShowDownTownWarpPad_SetState(Entity* pad, int32_t state)
     {
         if (!lowered)
         {
-            Common_util_82383B88(&pad->world->holds, 0xFFFF, 0);
+            EntityGroupPauses_HoldOrRelease(&pad->world->holds, 0xFFFF, 0);
             warp.holdsGroupsLowered = 1;
         }
     }
     else if (lowered)
     {
-        Common_util_82383B88(&pad->world->holds, 0xFFFF, 1);
+        EntityGroupPauses_HoldOrRelease(&pad->world->holds, 0xFFFF, 1);
         warp.holdsGroupsLowered = 0;
     }
 }
 
 // 0x82426B90. The pad's frame takes the yaw of the player's ride; entities with a parent stay with it.
-void WarpPadMenu_util_helper(Entity* pad)
+void EntityAvatarShowDownTownWarpPad_MoveWarped(Entity* pad)
 {
-    Entity_AC0WarpPad& warp = pad->warpPad;
+    EntityAvatarWarpPadState& warp = pad->warpPad;
     const WarpPadPlacement& target = pad->world->level->warpPads[warp.targetPad];
     const Vec4 targetRotation = Quat_Normalize(Quat_FromEuler(target.angles));
     Matrix44 targetFrame = Matrix44_RotationQuaternion(targetRotation);
@@ -528,9 +528,9 @@ void WarpPadMenu_util_helper(Entity* pad)
 
     Entity* const ride = warp.player->ride;
     float angles[3];
-    Common_util_82217FD0(pad, angles);
+    Entity_GetWorldAngles(pad, angles);
     float rideAngles[3];
-    Common_util_82217FD0(ride, rideAngles);
+    Entity_GetWorldAngles(ride, rideAngles);
     angles[1] = rideAngles[1];
     const Vec4 rotation = Quat_Normalize(Quat_FromEuler(angles));
     Matrix44 frame = Matrix44_RotationQuaternion(rotation);
@@ -549,6 +549,6 @@ void WarpPadMenu_util_helper(Entity* pad)
         const Vec4 turned = Quat_Multiply(targetRotation, Quat_Multiply(unturn, entity->rotation));
         float turnedAngles[3];
         QuaternionToAngles(turned, turnedAngles);
-        Common_util_821D23E0(entity, &position, turnedAngles, 0, 0);
+        Entity_MoveToPosition(entity, &position, turnedAngles, 0, 0);
     }
 }

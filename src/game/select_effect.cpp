@@ -44,7 +44,7 @@ constexpr uint32_t kTriangleStrip = 6;
 constexpr uint64_t kPixelConstants0To3 = 1ull << 63;
 constexpr uint64_t kPixelConstants8To11 = 1ull << 61;
 constexpr uint64_t kColourWriteDirty = 1ull << 37;
-constexpr uint64_t kState29C0Dirty = 1ull << 35;
+constexpr uint64_t kHalfPixelOffsetDirty = 1ull << 35;
 
 constexpr uint64_t SamplerBit(uint32_t sampler)
 {
@@ -215,16 +215,16 @@ void ClearDepthTest(D3DDevice* device)
     device->dirtyStates |= 0x20800;
 }
 
-void SetBits2948(D3DDevice* device, uint32_t value)
+void SetCullBits(D3DDevice* device, uint32_t value)
 {
     device->rasterMode = (device->rasterMode & ~7u) | value;
     device->dirtyStates |= 0x40;
 }
 
-void SetBit29C0(D3DDevice* device, bool on)
+void SetHalfPixelOffset(D3DDevice* device, bool on)
 {
     device->halfPixelOffset = (device->halfPixelOffset & ~1u) | (on ? 1u : 0u);
-    device->dirtyMiscStates |= kState29C0Dirty;
+    device->dirtyMiscStates |= kHalfPixelOffsetDirty;
 }
 
 // colourWriteMasks's low four bits follow colourWriteMask while renderTarget is set.
@@ -241,10 +241,10 @@ void SetPassState(D3DDevice* device)
     ClearDepthTest(device);
     device->depthStencil &= ~4u;
     device->dirtyStates |= 0x800;
-    D3DDevice_SetStateBit31(device, 0);
+    D3DDevice_SetAlphaBlendEnable(device, 0);
     device->alphaTest &= ~8u;
     device->dirtyStates |= 0x40200;
-    SetBits2948(device, 0);
+    SetCullBits(device, 0);
 }
 
 void ResolveTo(D3DDevice* device, uint32_t flags, D3DTexture* dest)
@@ -349,9 +349,9 @@ SelectEffect::~SelectEffect()
         buffer = nullptr;
     }
     if (radialTexture)
-        Common_util_8238B0E8(world->objectHolder, radialTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, radialTexture);
     if (perturbationTexture)
-        Common_util_8238B0E8(world->objectHolder, perturbationTexture);
+        WorldObjectHolder_HoldAsset(world->objectHolder, perturbationTexture);
     if (shownTarget)
     {
         D3DResource_Release(shownTarget);
@@ -377,24 +377,24 @@ int32_t SelectEffect::vf1(float frameTime, int32_t index)
     values.unkF170 = unk130;
     if (outlinedEntity)
     {
-        values.modelCount = outlinedEntity->world && Common_util_82244D38(values.models, outlinedEntity, 0.0f) ? 1 : 0;
+        values.modelCount = outlinedEntity->world && ModelDrawEntry_FillFromEntity(values.models, outlinedEntity, 0.0f) ? 1 : 0;
         EntitySphere(outlinedEntity, &values.middle, &values.radius);
     }
     else if (outlinedVehicle)
     {
-        values.modelCount = Common_util_824A0A38(values.models, outlinedVehicle, kSelectModels, 0.0f, nullptr);
+        values.modelCount = ModelDrawEntries_FillFromVehicle(values.models, outlinedVehicle, kSelectModels, 0.0f, nullptr);
         EntitySphere(outlinedVehicle, &values.middle, &values.radius);
     }
     else if (outlinedBody.bodyEntry || outlinedBody.entity)
     {
-        values.modelCount = SelectEffect_vf1_helper_824A0BE8(values.models, &outlinedBody) ? 1 : 0;
+        values.modelCount = SelectEffect_FillBodyEntry(values.models, &outlinedBody) ? 1 : 0;
         values.middle = Scale(Add(outlinedBody.boxMin, outlinedBody.boxMax), 0.5f);
         values.radius = Length3(Sub(outlinedBody.boxMin, outlinedBody.boxMax)) * 0.5f;
     }
     else if (outlinesBlocks)
     {
-        SelectEffect_vf1_helper_824A07C0(&outlinedBlocks, &values.middle, &values.radius);
-        values.modelCount = SelectEffect_vf1_helper_824A0CE8(values.models, &outlinedBlocks, values.groupStarts, values.groupCounts,
+        SelectEffect_GetBlocksSphere(&outlinedBlocks, &values.middle, &values.radius);
+        values.modelCount = SelectEffect_GatherBlockModels(values.models, &outlinedBlocks, values.groupStarts, values.groupCounts,
                                                            values.groupColours, values.groupFlashes, outlineViewport);
     }
     else if (outlinedAttachment)
@@ -424,7 +424,7 @@ int32_t SelectEffect::vf1(float frameTime, int32_t index)
     {
         const Matrix44 transform = PlacedAt(values.shownRotation, values.shownPosition);
         // Passes 256 for shownModels's 128, running on into secondModels, which is only filled after.
-        values.shownModelCount = Common_util_824A0A38(values.shownModels, shownVehicle, kSelectModels, 0.0f, &transform);
+        values.shownModelCount = ModelDrawEntries_FillFromVehicle(values.shownModels, shownVehicle, kSelectModels, 0.0f, &transform);
         values.shownMiddle = TransformPoint(transform, Scale(shownVehicle->sphereCentre, EntityScale(shownVehicle)));
         values.shownRadius = shownVehicle->sphereRadius * EntityScale(shownVehicle);
     }
@@ -439,11 +439,11 @@ int32_t SelectEffect::vf1(float frameTime, int32_t index)
     }
     else
     {
-        values.secondModelCount = Common_util_824A0A38(values.secondModels, secondVehicle, kSelectModels, 0.0f, nullptr);
+        values.secondModelCount = ModelDrawEntries_FillFromVehicle(values.secondModels, secondVehicle, kSelectModels, 0.0f, nullptr);
         EntitySphere(secondVehicle, &values.middle, &values.radius);
     }
     if (values.secondModelCount > 0 && values.modelCount > 0)
-        SelectEffect_vf1_helper(&values.middle, &values.radius, outlinedEntity, &outlinedBody, outlinedVehicle, secondVehicle);
+        SelectEffect_GetCombinedSphere(&values.middle, &values.radius, outlinedEntity, &outlinedBody, outlinedVehicle, secondVehicle);
 
     if (outlinedEntity || outlinedBody.bodyEntry || outlinedBody.entity || outlinedVehicle || outlinesBlocks || secondVehicle || outlinedAttachment || bodyModel)
     {
@@ -495,7 +495,7 @@ void SelectEffect::vf2(const RenderFrameMessage* message, int32_t slot)
     Values& values = slotValues[slot];
     if (values.outlinesBlocks)
     {
-        SelectEffect_vf2_helper(this, message, slot);
+        SelectEffect_DrawBlockOutlines(this, message, slot);
         return;
     }
     if (values.modelCount <= 0 && values.secondModelCount <= 0)
@@ -512,36 +512,36 @@ void SelectEffect::vf2(const RenderFrameMessage* message, int32_t slot)
     PostProcess_LargeBufferTexture(&silhouette, kBigSize, kBigSize, kFormat28000102, 0, &baseSize);
     PostProcess_LargeBufferTexture(&depth, kBigSize, kBigSize, kFormat1A220197, baseSize, nullptr);
     const bool both = values.modelCount > 0 && values.secondModelCount > 0;
-    SelectEffect_util_824A1230(values.radius, 2.5f, message->drawContext, values.screenFrame, values.middle);
+    DrawContext_GetSphereFrame(values.radius, 2.5f, message->drawContext, values.screenFrame, values.middle);
     if (values.modelCount)
-        SelectEffect_util(values.models, values.modelCount, values.screenFrame, message, &depth, flags, 0, boneBuffers[slot],
+        ModelDrawEntries_DrawToTexture(values.models, values.modelCount, values.screenFrame, message, &depth, flags, 0, boneBuffers[slot],
                            boneBufferSize);
     else if (values.secondModelCount)
-        SelectEffect_util(values.secondModels, values.secondModelCount, values.screenFrame, message, &depth, flags, 0, boneBuffers[slot],
+        ModelDrawEntries_DrawToTexture(values.secondModels, values.secondModelCount, values.screenFrame, message, &depth, flags, 0, boneBuffers[slot],
                            boneBufferSize);
-    SetBit29C0(device, true);
-    SelectEffect_shared_8249D3C8(device, &depth, silhouetteTexture);
-    SelectEffect_shared(device, silhouetteTexture, &outlineTexture, baseSize, false, true, both, values.outlineColour);
+    SetHalfPixelOffset(device, true);
+    SelectEffect_MakeSilhouette(device, &depth, silhouetteTexture);
+    SelectEffect_MakeOutline(device, silhouetteTexture, &outlineTexture, baseSize, false, true, both, values.outlineColour);
     if (both)
     {
         D3DTexture outline;
         PostProcess_LargeBufferTexture(&outline, kSmallSize, kSmallSize, kFormat28000102, 2 * baseSize, nullptr);
-        SelectEffect_util(values.secondModels, values.secondModelCount, values.screenFrame, message, &depth, flags, 0, boneBuffers[slot],
+        ModelDrawEntries_DrawToTexture(values.secondModels, values.secondModelCount, values.screenFrame, message, &depth, flags, 0, boneBuffers[slot],
                            boneBufferSize);
-        SelectEffect_shared_8249D3C8(device, &depth, &silhouette);
-        SelectEffect_shared(device, &silhouette, &outline, 3 * baseSize, false, false, true, values.outlineColour);
-        SelectEffect_shared_8249D658(this, device, &silhouette, &outline, false, values.outlineColour);
+        SelectEffect_MakeSilhouette(device, &depth, &silhouette);
+        SelectEffect_MakeOutline(device, &silhouette, &outline, 3 * baseSize, false, false, true, values.outlineColour);
+        SelectEffect_AddOutline(this, device, &silhouette, &outline, false, values.outlineColour);
     }
-    SetBit29C0(device, false);
+    SetHalfPixelOffset(device, false);
 }
 
 // 0x8249C350
-void SelectEffect_vf2_helper(SelectEffect* effect, const RenderFrameMessage* message, int32_t slot)
+void SelectEffect_DrawBlockOutlines(SelectEffect* effect, const RenderFrameMessage* message, int32_t slot)
 {
     constexpr float kFlashScale = 1.6666666f;
     SelectEffect::Values& values = effect->slotValues[slot];
     D3DDevice* const device = message->drawContext->device;
-    SelectEffect_util_824A1230(values.radius, 4.0f, message->drawContext, values.screenFrame, values.middle);
+    DrawContext_GetSphereFrame(values.radius, 4.0f, message->drawContext, values.screenFrame, values.middle);
     uint32_t baseSize = 0;
     D3DTexture outline;
     D3DTexture silhouette;
@@ -550,38 +550,38 @@ void SelectEffect_vf2_helper(SelectEffect* effect, const RenderFrameMessage* mes
     PostProcess_LargeBufferTexture(&silhouette, kBigSize, kBigSize, kFormat28000102, baseSize, nullptr);
     const uint32_t offset = 2 * baseSize;
     PostProcess_LargeBufferTexture(&depth, kBigSize, kBigSize, kFormat1A220197, offset, nullptr);
-    SetBit29C0(device, true);
+    SetHalfPixelOffset(device, true);
     for (int32_t i = 0; i < kSelectGroups && values.groupCounts[i] > 0; ++i)
     {
         const bool first = i == 0;
         D3DTexture* const target = first ? effect->silhouetteTexture : &silhouette;
-        SelectEffect_util(&values.models[values.groupStarts[i]], values.groupCounts[i], values.screenFrame, message, &depth,
+        ModelDrawEntries_DrawToTexture(&values.models[values.groupStarts[i]], values.groupCounts[i], values.screenFrame, message, &depth,
                            (values.unkF170 == 0 ? 1u : 0u) | 4u, 0, effect->boneBuffers[slot], effect->boneBufferSize);
-        SelectEffect_shared_8249D3C8(device, &depth, target);
+        SelectEffect_MakeSilhouette(device, &depth, target);
         Vec4 colour = UnpackColour(values.groupColours[i]);
         if (values.groupFlashes[i])
         {
             const float turns = values.worldTime * kFlashScale;
             const float whole = static_cast<float>(std::llrint(static_cast<double>(turns) - 0.49999999));
             const float angle = (turns - whole) * 0.6f * kFlashScale * kTwoPi;
-            const float white = (Math_Sin_8221C130(angle) + 1.0f) * 0.35f;
+            const float white = (Math_PolynomialSin(angle) + 1.0f) * 0.35f;
             colour = Add(Scale(Sub(Vec4{1.0f, 1.0f, 1.0f, 1.0f}, colour), white), colour);
         }
         if (first)
         {
-            SelectEffect_shared(device, target, &effect->blocksOutlineTexture, offset, true, true, false, colour);
+            SelectEffect_MakeOutline(device, target, &effect->blocksOutlineTexture, offset, true, true, false, colour);
         }
         else
         {
-            SelectEffect_shared(device, target, &outline, offset, true, false, false, colour);
-            SelectEffect_shared_8249D658(effect, device, target, &outline, true, colour);
+            SelectEffect_MakeOutline(device, target, &outline, offset, true, false, false, colour);
+            SelectEffect_AddOutline(effect, device, target, &outline, true, colour);
         }
     }
-    SetBit29C0(device, false);
+    SetHalfPixelOffset(device, false);
 }
 
 // 0x8249CDA0
-void SelectEffect_shared(D3DDevice* device, D3DTexture* source, D3DTexture* dest, uint32_t offset, bool big, bool tint,
+void SelectEffect_MakeOutline(D3DDevice* device, D3DTexture* source, D3DTexture* dest, uint32_t offset, bool big, bool tint,
                           bool narrow, const Vec4& colour)
 {
     const SavedTargets saved = SaveTargets(device);
@@ -634,7 +634,7 @@ void SelectEffect_shared(D3DDevice* device, D3DTexture* source, D3DTexture* dest
     D3DDevice_SetPixelShader(device, shader);
     SelectEffect_DrawFullscreenTriangle(device);
     ResolveTo(device, 0x100, dest);
-    SetBits2948(device, 2);
+    SetCullBits(device, 2);
     RestoreTargets(device, saved);
     D3DDevice_SetViewport(device, &saved.viewport);
     for (uint32_t sampler = 0; sampler < 4; ++sampler)
@@ -642,7 +642,7 @@ void SelectEffect_shared(D3DDevice* device, D3DTexture* source, D3DTexture* dest
 }
 
 // 0x8249D3C8
-void SelectEffect_shared_8249D3C8(D3DDevice* device, D3DTexture* source, D3DTexture* dest)
+void SelectEffect_MakeSilhouette(D3DDevice* device, D3DTexture* source, D3DTexture* dest)
 {
     const SavedTargets saved = SaveTargets(device);
     D3DDevice_SetRenderTarget(device, 0, g_postColourTarget);
@@ -660,7 +660,7 @@ void SelectEffect_shared_8249D3C8(D3DDevice* device, D3DTexture* source, D3DText
 }
 
 // 0x8249D658
-void SelectEffect_shared_8249D658(SelectEffect* effect, D3DDevice* device, D3DTexture* source, D3DTexture* outline,
+void SelectEffect_AddOutline(SelectEffect* effect, D3DDevice* device, D3DTexture* source, D3DTexture* outline,
                                    bool big, const Vec4& colour)
 {
     const SavedTargets saved = SaveTargets(device);
@@ -679,12 +679,12 @@ void SelectEffect_shared_8249D658(SelectEffect* effect, D3DDevice* device, D3DTe
     SetPixelConstant0(device, colour);
     D3DDevice_SetPixelShader(device, g_selectCombinePixelShader);
     SetTexture(device, 1, big ? &effect->blocksOutlineTexture : &effect->outlineTexture);
-    SetBit29C0(device, true);
+    SetHalfPixelOffset(device, true);
     SelectEffect_DrawFullscreenTriangle(device);
-    SetBit29C0(device, false);
+    SetHalfPixelOffset(device, false);
     // Resolves into the 512 header even for the 352 outline; both start at outlineMemory.
     ResolveTo(device, 0x100, &effect->blocksOutlineTexture);
-    SetBits2948(device, 2);
+    SetCullBits(device, 2);
     RestoreTargets(device, saved);
     D3DDevice_SetViewport(device, &saved.viewport);
     SetTexture(device, 0, nullptr);
@@ -701,30 +701,30 @@ void SelectEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     if (values.viewport != static_cast<int32_t>(message->viewport))
         return;
     D3DTexture depth;
-    Game_util_8225CB70(&depth);
+    Render_GetDepthTextureAsColour(&depth);
     if (values.shownModelCount > 0)
-        SelectEffect_vf4_helper(this, message, slot, &depth);
+        SelectEffect_DrawShownVehicle(this, message, slot, &depth);
     if (!values.hasOutline)
         return;
 
     DrawContext* const context = message->drawContext;
     D3DDevice* const device = context->device;
-    Common_util_82374570(context, nullptr);
+    DrawContext_SetWorldViewProjection(context, nullptr);
     ClearDepthTest(device);
-    SetBits2948(device, 0);
+    SetCullBits(device, 0);
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     device->alphaReference = 1.0f / 255.0f;
     device->dirtyStates |= 0x8000000;
-    SetBit29C0(device, true);
-    D3DDevice_SetStateBit31(device, 1);
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
-    D3DDevice_SetStateBit30(device, 1);
-    D3DDevice_SetStateBits21(device, 4);
-    D3DDevice_SetStateBits16(device, 1);
-    D3DDevice_SetStateBits24(device, 0);
+    SetHalfPixelOffset(device, true);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+    D3DDevice_SetBlendOpAlpha(device, 4);
+    D3DDevice_SetSrcBlendAlpha(device, 1);
+    D3DDevice_SetDestBlendAlpha(device, 0);
     SetClamp2D(device, 0, 2);
     SetClamp2D(device, 1, 2);
     SetClamp(device, 1, 16, 2);
@@ -751,10 +751,10 @@ void SelectEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     {
         SetShaders(device, g_positionTextureX2Decl, g_textureX2VertexShader, g_selectDarkenWaterPixelShader);
         float ripple[8];
-        Game_util_8231DDA8(values.worldTime, ripple);
+        FxFog_GetRippleRotation(values.worldTime, ripple);
         D3DDevice_SetPixelShaderConstantF(device, 2, ripple, 2, kPixelConstants0To3);
         float vertices[4][7];
-        SelectEffect_vf4_helper_8249E890(&vertices[0][0], context, values.screenFrame);
+        SelectEffect_FillWaterVertices(&vertices[0][0], context, values.screenFrame);
         device->pixelConstant1[0] = static_cast<float>(g_displaySettings.width) * kRipple;
         device->pixelConstant1[1] = static_cast<float>(g_displaySettings.height) * kRipple;
         device->pixelConstant1[2] = kRipple / (vertices[1][5] - vertices[0][5]);
@@ -769,29 +769,29 @@ void SelectEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     }
 
     SetColourWrite(device, 15);
-    D3DDevice_SetStateBits21(device, 0);
-    D3DDevice_SetStateBits16(device, 12);
-    D3DDevice_SetStateBits24(device, 1);
-    Common_util_8223D118(device, kOutlineBlend);
+    D3DDevice_SetBlendOpAlpha(device, 0);
+    D3DDevice_SetSrcBlendAlpha(device, 12);
+    D3DDevice_SetDestBlendAlpha(device, 1);
+    D3DDevice_SetBlendFactor(device, kOutlineBlend);
     if (underwater)
     {
         SetShaders(device, g_positionTextureX3Decl, g_textureX3VertexShader, g_selectOutlineWaterPixelShader);
-        SelectEffect_vf4_helper_8249EB68(context, values.screenFrame, values.radialAngle);
+        SelectEffect_DrawWaterOutlineQuad(context, values.screenFrame, values.radialAngle);
     }
     else
     {
         SetShaders(device, g_positionTextureX2Decl, g_textureX2VertexShader, values.outlinesBlocks ? g_selectOutlineSolidPixelShader : g_selectOutlinePixelShader);
         SelectEffect_DrawRotatedUVQuad(this, device, slot, values.screenFrame);
     }
-    SetBits2948(device, 2);
-    D3DDevice_SetStateBits5(device, 0);
-    SetBit29C0(device, false);
+    SetCullBits(device, 2);
+    D3DDevice_SetBlendOp(device, 0);
+    SetHalfPixelOffset(device, false);
     SetTexture(device, 0, nullptr);
     SetTexture(device, 1, nullptr);
 }
 
 // 0x8249DA30
-void SelectEffect_vf4_helper(SelectEffect* effect, const RenderFrameMessage* message, int32_t slot, D3DTexture* depth)
+void SelectEffect_DrawShownVehicle(SelectEffect* effect, const RenderFrameMessage* message, int32_t slot, D3DTexture* depth)
 {
     const Vec4 blue{0.7f, 0.7f, 2.5f, 1.5f};
     const Vec4 red{2.5f, 0.7f, 0.7f, 1.5f};
@@ -804,14 +804,14 @@ void SelectEffect_vf4_helper(SelectEffect* effect, const RenderFrameMessage* mes
     D3DDevice_SetRenderTarget(device, 0, effect->shownTarget);
     D3DDevice_SetDepthStencilSurface(device, effect->shownDepth);
     Vec4 frame[3];
-    SelectEffect_util_824A1230(values.shownRadius, 1.5f, context, frame, values.shownMiddle);
-    SelectEffect_util(values.shownModels, values.shownModelCount, frame, message, &texture, 0, 1, effect->boneBuffers[slot],
+    DrawContext_GetSphereFrame(values.shownRadius, 1.5f, context, frame, values.shownMiddle);
+    ModelDrawEntries_DrawToTexture(values.shownModels, values.shownModelCount, frame, message, &texture, 0, 1, effect->boneBuffers[slot],
                        effect->boneBufferSize);
     ClearDepthTest(device);
-    SetBits2948(device, 0);
+    SetCullBits(device, 0);
     device->alphaTest &= ~8u;
     device->dirtyStates |= 0x40200;
-    D3DDevice_SetStateBit31(device, 0);
+    D3DDevice_SetAlphaBlendEnable(device, 0);
     SetClamp2D(device, 0, 2);
     SetPixelConstant0(device, values.shownFits ? blue : red);
     SetTexture(device, 0, &texture);
@@ -821,16 +821,16 @@ void SelectEffect_vf4_helper(SelectEffect* effect, const RenderFrameMessage* mes
     RestoreTargets(device, saved);
 
     SetShaders(device, g_positionTextureX2Decl, g_textureX2VertexShader, g_selectFixApplyPixelShader);
-    Common_util_82374570(context, nullptr);
-    D3DDevice_SetStateBit31(device, 1);
-    D3DDevice_SetStateBits5(device, 0);
-    D3DDevice_SetStateBits0(device, 6);
-    D3DDevice_SetStateBits8(device, 7);
-    D3DDevice_SetStateBit30(device, 1);
-    D3DDevice_SetStateBits21(device, 0);
-    D3DDevice_SetStateBits16(device, 12);
-    D3DDevice_SetStateBits24(device, 1);
-    Common_util_8223D118(device, kVehicleBlend);
+    DrawContext_SetWorldViewProjection(context, nullptr);
+    D3DDevice_SetAlphaBlendEnable(device, 1);
+    D3DDevice_SetBlendOp(device, 0);
+    D3DDevice_SetSrcBlend(device, 6);
+    D3DDevice_SetDestBlend(device, 7);
+    D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
+    D3DDevice_SetBlendOpAlpha(device, 0);
+    D3DDevice_SetSrcBlendAlpha(device, 12);
+    D3DDevice_SetDestBlendAlpha(device, 1);
+    D3DDevice_SetBlendFactor(device, kVehicleBlend);
     for (uint32_t sampler = 0; sampler < 2; ++sampler)
     {
         D3DDevice_SetSamplerMinFilter(device, sampler, 1);
@@ -841,7 +841,7 @@ void SelectEffect_vf4_helper(SelectEffect* effect, const RenderFrameMessage* mes
     TextureResource_BindToSampler(static_cast<const TextureAsset*>(effect->radialTexture), 1, device);
     SetTexture(device, 2, depth);
     SelectEffect_DrawRotatedUVQuad(effect, device, slot, frame);
-    SetBits2948(device, 2);
+    SetCullBits(device, 2);
     SetTexture(device, 0, nullptr);
 }
 
@@ -909,7 +909,7 @@ void SelectEffect_BoxBlurPass(D3DDevice* device, uint32_t size, D3DTexture* sour
 }
 
 // 0x8249E570
-void SelectEffect_vf1_helper(Vec4* middle, float* radius, const Entity* entity, const OutlinedBody* body,
+void SelectEffect_GetCombinedSphere(Vec4* middle, float* radius, const Entity* entity, const OutlinedBody* body,
                               const Entity* entity2, const Entity* entity3)
 {
     bool grow = false;
@@ -923,13 +923,13 @@ void SelectEffect_vf1_helper(Vec4* middle, float* radius, const Entity* entity, 
     {
         if (!each)
             continue;
-        SelectEffect_vf1_helper_8249E670(middle, radius, each, grow);
+        SelectEffect_AddEntityToSphere(middle, radius, each, grow);
         grow = true;
     }
 }
 
 // 0x8249E670
-void SelectEffect_vf1_helper_8249E670(Vec4* middle, float* radius, const Entity* entity, bool grow)
+void SelectEffect_AddEntityToSphere(Vec4* middle, float* radius, const Entity* entity, bool grow)
 {
     Vec4 other;
     float otherRadius = 0.0f;
@@ -947,7 +947,7 @@ void SelectEffect_vf1_helper_8249E670(Vec4* middle, float* radius, const Entity*
 }
 
 // 0x8249E890
-void SelectEffect_vf4_helper_8249E890(float* vertices, const DrawContext* context, const Vec4* frame)
+void SelectEffect_FillWaterVertices(float* vertices, const DrawContext* context, const Vec4* frame)
 {
     const Matrix44 viewProjection = Matrix44_Multiply(context->view, context->projection);
     FrameCorner corners[4];
@@ -962,7 +962,7 @@ void SelectEffect_vf4_helper_8249E890(float* vertices, const DrawContext* contex
 }
 
 // 0x8249EB68
-void SelectEffect_vf4_helper_8249EB68(const DrawContext* context, const Vec4* frame, float angle)
+void SelectEffect_DrawWaterOutlineQuad(const DrawContext* context, const Vec4* frame, float angle)
 {
     D3DDevice* const device = context->device;
     const Matrix44 viewProjection = Matrix44_Multiply(context->view, context->projection);
@@ -986,7 +986,7 @@ void SelectEffect_vf4_helper_8249EB68(const DrawContext* context, const Vec4* fr
 }
 
 // 0x824A07C0
-void SelectEffect_vf1_helper_824A07C0(const InlineArray* blocks, Vec4* middle, float* radius)
+void SelectEffect_GetBlocksSphere(const InlineArray* blocks, Vec4* middle, float* radius)
 {
     constexpr float kFar = 999999.9f;
     Vec4 low{kFar, kFar, kFar, 0.0f};
@@ -1003,9 +1003,9 @@ void SelectEffect_vf1_helper_824A07C0(const InlineArray* blocks, Vec4* middle, f
 }
 
 // 0x824A0BE8
-bool SelectEffect_vf1_helper_824A0BE8(ModelDrawEntry* entry, const OutlinedBody* body)
+bool SelectEffect_FillBodyEntry(ModelDrawEntry* entry, const OutlinedBody* body)
 {
-    if (const Entity_758* const handle = body->bodyEntry)
+    if (const MovingPart* const handle = body->bodyEntry)
     {
         if (!handle->entity->world)
             return false;
@@ -1026,7 +1026,7 @@ bool SelectEffect_vf1_helper_824A0BE8(ModelDrawEntry* entry, const OutlinedBody*
 }
 
 // 0x824A0CE8. A colour whose blocks have no models leaves its place to the next.
-int32_t SelectEffect_vf1_helper_824A0CE8(ModelDrawEntry* entries, InlineArray* blocks, int32_t* starts,
+int32_t SelectEffect_GatherBlockModels(ModelDrawEntry* entries, InlineArray* blocks, int32_t* starts,
                                           int32_t* counts, uint32_t* colours, int32_t* flags, int32_t viewport)
 {
     int32_t group = 0;
@@ -1087,14 +1087,14 @@ void SelectEffect::vf5()
     else if (outlinedBody.entity && outlinedBody.body && HavokEntity_World(outlinedBody.body))
         body = outlinedBody.body;
     if (body)
-        Common_util_82216F80(body, &outlinedBody.boxMin, &outlinedBody.boxMax);
+        HavokEntity_GetBox(body, &outlinedBody.boxMin, &outlinedBody.boxMax);
     if (bodyModel)
     {
         Vec4 position;
         Vec4 rotation;
-        Common_util_8221CFC8(modelBody, &position, &rotation);
+        HavokRigidBody_GetCurrentPositionAndRotation(modelBody, &position, &rotation);
         bodyTransform = PlacedAt(rotation, position);
-        Common_util_82216F80(modelBody, &bodyBoxMin, &bodyBoxMax);
+        HavokEntity_GetBox(modelBody, &bodyBoxMin, &bodyBoxMax);
     }
 }
 

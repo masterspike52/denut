@@ -61,7 +61,7 @@ FoundMatch::FoundMatch(MultiplayerSession* party, uint64_t now, const XnKid* id,
     this->slots.publicSlots = slots->publicSlots;
     this->slots.privateSlots = slots->privateSlots;
     if (probes)
-        probe = QosProbeManager_FindOrCreatePeerProbe(SharedVf0_util_82252B38(), probes == 2, &this->host, id, &sessionKey);
+        probe = QosProbeManager_FindOrCreatePeerProbe(QosProbeManager_GetInstance(), probes == 2, &this->host, id, &sessionKey);
 }
 
 // 0x826AB0A0
@@ -69,7 +69,7 @@ FoundMatch::FoundMatch(MultiplayerSession* party, uint64_t now, const XnKid* id,
 FoundMatch::~FoundMatch() = default;
 
 // 0x826AA790
-void SysLinkFindResponseMsg_util_826AA790(FoundMatch* match, uint32_t context, uint32_t value)
+void FoundMatch_AddContext(FoundMatch* match, uint32_t context, uint32_t value)
 {
     match->contexts.emplace_back(context, value);
 }
@@ -148,7 +148,7 @@ void LiveSearchCall::vf1()
         return;
     if (XGetOverlappedResult(&overlapped, nullptr, false) != 0)
     {
-        XGetOverlappedResult_826F0620(&overlapped);
+        XGetOverlappedExtendedError(&overlapped);
         vf22();
         state = 0;
         dropsResults = 0;
@@ -352,7 +352,7 @@ void LiveSearchCall::vf22()
 
 // 0x826C6EC0. The Xbox's cached answer is 100 bytes: the header, then the one result with no slots, properties or
 // contexts; a miss is the bare header.
-void LiveSearch_vf9_helper(LiveSearchCall* results, int32_t user, const XnKid* id)
+void LiveSearchCall_StartLookup(LiveSearchCall* results, int32_t user, const XnKid* id)
 {
     if (results->state != 0)
         return;
@@ -360,12 +360,12 @@ void LiveSearch_vf9_helper(LiveSearchCall* results, int32_t user, const XnKid* i
     if (cached == g_sessionLookups.end())
     {
         uint32_t size = 0;
-        LiveSearch_vf9_helper_82C52120(*id, user, &size, nullptr, nullptr);
+        XSessionSearchByID(*id, user, &size, nullptr, nullptr);
         results->vf21(size);
         if (!results->results)
             return;
         results->overlapped = XOverlapped{};
-        if (LiveSearch_vf9_helper_82C52120(*id, user, &size, results->results, &results->overlapped) != kIoPending)
+        if (XSessionSearchByID(*id, user, &size, results->results, &results->overlapped) != kIoPending)
         {
             results->vf22();
             return;
@@ -406,7 +406,7 @@ void LiveSearch_vf9_helper(LiveSearchCall* results, int32_t user, const XnKid* i
 }
 
 // 0x826C7158
-void LiveSearch_vf9_helper_826C7158(LiveSearchCall* results, uint32_t procedure, int32_t user, uint32_t maxResults,
+void LiveSearchCall_StartQuery(LiveSearchCall* results, uint32_t procedure, int32_t user, uint32_t maxResults,
                                       uint32_t users)
 {
     users = std::min(users, 4u);
@@ -414,10 +414,10 @@ void LiveSearch_vf9_helper_826C7158(LiveSearchCall* results, uint32_t procedure,
         return;
     uint32_t size = 0;
     if (users)
-        LiveSearch_vf9_helper_82C52038(procedure, user, maxResults, users, 0, 0, nullptr, nullptr, &size, nullptr,
+        XSessionSearchEx(procedure, user, maxResults, users, 0, 0, nullptr, nullptr, &size, nullptr,
                                           nullptr);
     else
-        LiveSearch_vf9_helper_82C51F50(procedure, user, maxResults, 0, 0, nullptr, nullptr, &size, nullptr,
+        XSessionSearch(procedure, user, maxResults, 0, 0, nullptr, nullptr, &size, nullptr,
                                           nullptr);
     results->vf21(size);
     if (!results->results)
@@ -426,10 +426,10 @@ void LiveSearch_vf9_helper_826C7158(LiveSearchCall* results, uint32_t procedure,
     const auto properties = static_cast<uint16_t>(results->propertyCount);
     const auto contexts = static_cast<uint16_t>(results->contextCount);
     const uint32_t started =
-        users ? LiveSearch_vf9_helper_82C52038(procedure, user, maxResults, users, properties, contexts,
+        users ? XSessionSearchEx(procedure, user, maxResults, users, properties, contexts,
                                                   results->properties, results->contexts, &size, results->results,
                                                   &results->overlapped)
-              : LiveSearch_vf9_helper_82C51F50(procedure, user, maxResults, properties, contexts, results->properties,
+              : XSessionSearch(procedure, user, maxResults, properties, contexts, results->properties,
                                                   results->contexts, &size, results->results, &results->overlapped);
     if (started != kIoPending)
     {
@@ -575,7 +575,7 @@ void LiveSearch::vf8(uint64_t now)
             bool found = false;
             const uint32_t value = search->vf8(i, context.id, &found);
             if (found)
-                SysLinkFindResponseMsg_util_826AA790(match.get(), context.id,
+                FoundMatch_AddContext(match.get(), context.id,
                                                      LiveSearch_FindValueById(&context, value)->id);
         }
         matches.push_back(match);
@@ -593,13 +593,13 @@ bool LiveSearch::vf9()
     {
         if (kind == 1)
         {
-            LiveSearch_vf9_helper_826C7158(search, procedureIndex, userIndex, maxMatches, partySize);
+            LiveSearchCall_StartQuery(search, procedureIndex, userIndex, maxMatches, partySize);
             searchState = 1;
             return true;
         }
         if (kind == 2)
         {
-            LiveSearch_vf9_helper(search, userIndex, &sessionId);
+            LiveSearchCall_StartLookup(search, userIndex, &sessionId);
             searchState = 1;
             return true;
         }
@@ -609,7 +609,7 @@ bool LiveSearch::vf9()
 }
 
 // 0x826A7908. The search's match at the host's addresses, or none.
-static std::shared_ptr<FoundMatch> SysLinkFindResponseMsg_c_vf27_helper_826A7908(const MatchSearch* search,
+static std::shared_ptr<FoundMatch> MatchSearch_FindMatchByHost(const MatchSearch* search,
                                                                                     const XnAddr* host)
 {
     for (const std::shared_ptr<FoundMatch>& match : search->matches)
@@ -619,18 +619,18 @@ static std::shared_ptr<FoundMatch> SysLinkFindResponseMsg_c_vf27_helper_826A7908
 }
 
 // 0x826A7008
-void SysLinkFindResponseMsg_c_vf27_helper_826A7008(MatchSearch* search, const XnKid* id, const XnKey* key,
+void MatchSearch_TakeSyslinkAnswer(MatchSearch* search, const XnKid* id, const XnKey* key,
                                                    const XnAddr* host, const char* name,
                                                    const std::map<uint32_t, uint32_t>* contexts,
                                                    const MatchSlots* slots)
 {
-    std::shared_ptr<FoundMatch> match = SysLinkFindResponseMsg_c_vf27_helper_826A7908(search, host);
+    std::shared_ptr<FoundMatch> match = MatchSearch_FindMatchByHost(search, host);
     const uint64_t now = SystemClock_GetInstance()->GetMilliseconds();
     if (!match)
     {
         match.reset(new FoundMatch(search->party, now, id, key, host, name, 0, slots, search->probeKind));
         for (const auto& [context, value] : *contexts)
-            SysLinkFindResponseMsg_util_826AA790(match.get(), context, value);
+            FoundMatch_AddContext(match.get(), context, value);
         search->matches.push_back(match);
         return;
     }
@@ -653,17 +653,17 @@ void SysLinkFindResponseMsg_c_vf27_helper_826A7008(MatchSearch* search, const Xn
 }
 
 // 0x826A6808. A Live party gets a query that may return 8 matches, each probed 8 times.
-MatchSearchRef* UsesStr_Ranked_helper(MatchSearchRef* out, MultiplayerSession* party, int32_t user, uint32_t procedure,
+MatchSearchRef* MatchSearchRef_InitLiveSearch(MatchSearchRef* out, MultiplayerSession* party, int32_t user, uint32_t procedure,
                                         uint32_t users)
 {
     out->search = nullptr;
     MatchSearch* const search = party->mode == 2 ? new LiveSearch(party, user, procedure, users) : nullptr;
-    MatchSearch_util_826A6BB8(out, search);
+    MatchSearchRef_Set(out, search);
     return out;
 }
 
 // 0x826A7F70. The session's next match, or none.
-std::shared_ptr<FoundMatch> UsesStr_playertwoareyousureguest_helper_826A7F70(const MatchSearch* session)
+std::shared_ptr<FoundMatch> MatchSearch_GetFirstMatch(const MatchSearch* session)
 {
     if (session->matches.empty())
         return nullptr;
@@ -724,7 +724,7 @@ LiveQosProbe::~LiveQosProbe()
 {
     if (qosResults)
     {
-        NetDll_XNetQosRelease_thunk(qosResults);
+        XNetQosRelease(qosResults);
         qosResults = nullptr;
     }
 }
@@ -733,7 +733,7 @@ LiveQosProbe::~LiveQosProbe()
 void LiveQosProbe_StartQosLookup(LiveQosProbe* probe)
 {
     const int32_t failed = probe->isService
-                               ? NetDll_XNetQosServiceLookup_thunk(0, nullptr, &probe->qosResults)
+                               ? XNetQosServiceLookup(0, nullptr, &probe->qosResults)
                                : XNetQosLookup(1, &probe->lookupAddress, &probe->lookupSessionId, &probe->lookupSessionKey, 0, nullptr, nullptr,
                                                static_cast<uint32_t>(probe->probeCount), 0, 0, nullptr, &probe->qosResults);
     if (!failed)
@@ -743,7 +743,7 @@ void LiveQosProbe_StartQosLookup(LiveQosProbe* probe)
     }
     if (probe->qosResults)
     {
-        NetDll_XNetQosRelease_thunk(probe->qosResults);
+        XNetQosRelease(probe->qosResults);
         probe->qosResults = nullptr;
     }
     probe->state = 5;
@@ -799,13 +799,13 @@ void LiveQosProbe_UpdateQosResult(LiveQosProbe* probe)
     }
     if (probe->qosResults)
     {
-        NetDll_XNetQosRelease_thunk(probe->qosResults);
+        XNetQosRelease(probe->qosResults);
         probe->qosResults = nullptr;
     }
 }
 
 // 0x821BEC30
-void MultiplayerPrompts_util_helper(QosProbeManager* probes)
+void QosProbeManager_UpdateProbes(QosProbeManager* probes)
 {
     auto& list = probes->probes;
     for (auto it = list.begin(); it != list.end();)
@@ -827,7 +827,7 @@ void MultiplayerPrompts_util_helper(QosProbeManager* probes)
 }
 
 // 0x826A4438
-std::string UsesStr_PS_invalid(const MatchSlots* slots)
+std::string MatchSlots_ToString(const MatchSlots* slots)
 {
     std::ostringstream text;
     if (slots->hasSlots)
@@ -840,7 +840,7 @@ std::string UsesStr_PS_invalid(const MatchSlots* slots)
 }
 
 // 0x826A45E0
-bool MatchSearch_util_826A45E0(const MatchSlots* a, const MatchSlots* b)
+bool MatchSlots_Differ(const MatchSlots* a, const MatchSlots* b)
 {
     return a->hasSlots != b->hasSlots || a->publicSlotsTaken != b->publicSlotsTaken || a->privateSlotsTaken != b->privateSlotsTaken || a->publicSlots != b->publicSlots ||
            a->privateSlots != b->privateSlots;
@@ -870,7 +870,7 @@ void ReleaseListen(QosListen* listen)
 } // namespace
 
 // 0x826ACEF0. The data: the session's two bytes, the protocol version high byte first, then the four slot counts.
-bool SharedVf0_util_helper_826ACEF0(QosListen* listen)
+bool QosListen_Update(QosListen* listen)
 {
     MultiplayerSession* const party = listen->party;
     const MatchSlots* const slots = &party->slots;
@@ -891,7 +891,7 @@ bool SharedVf0_util_helper_826ACEF0(QosListen* listen)
     }
     if (!listen->isListening)
         return false;
-    if (listen->constantFlags == first && listen->variableFlags == second && !MatchSearch_util_826A45E0(&listen->slots, slots))
+    if (listen->constantFlags == first && listen->variableFlags == second && !MatchSlots_Differ(&listen->slots, slots))
         return false;
     const uint16_t version = static_cast<uint16_t>(g_currentNetworkSettings->protocolVersion);
     const uint8_t data[8] = {first,
@@ -914,7 +914,7 @@ bool SharedVf0_util_helper_826ACEF0(QosListen* listen)
 }
 
 // 0x82258F80
-void SharedVf0_util_helper_82258F80(QosProbeManager* probes, MultiplayerSession* party)
+void QosProbeManager_UpdateListen(QosProbeManager* probes, MultiplayerSession* party)
 {
     constexpr int32_t kConnected = 5;
     constexpr int32_t kSystemLink = 1;
@@ -932,12 +932,12 @@ void SharedVf0_util_helper_82258F80(QosProbeManager* probes, MultiplayerSession*
             return;
         auto* const entry = new QosListen;
         entry->party = party;
-        SharedVf0_util_helper_826ACEF0(entry);
+        QosListen_Update(entry);
         listens.push_back(entry);
         return;
     }
     QosListen* const entry = *it;
-    if (listen && !SharedVf0_util_helper_826ACEF0(entry))
+    if (listen && !QosListen_Update(entry))
         return;
     listens.erase(it);
     if (entry->isListening)
@@ -950,7 +950,7 @@ void SharedVf0_util_helper_82258F80(QosProbeManager* probes, MultiplayerSession*
 QosProbeManager::~QosProbeManager() = default;
 
 // 0x82252B38. Made on first use, as the Xbox's guard does.
-QosProbeManager* SharedVf0_util_82252B38()
+QosProbeManager* QosProbeManager_GetInstance()
 {
     static QosProbeManager probes;
     return &probes;
@@ -997,7 +997,7 @@ void InviteSendCall::operator delete(void* block)
 }
 
 // 0x826AB720. A XUID invited in the last 5 seconds, or one the user's invite is still going to, isn't sent again.
-void UsesStr_invitesend_helper(MultiplayerSession* party, int32_t user, const uint64_t* xuid, const std::u16string& text)
+void MultiplayerSession_SendInvite(MultiplayerSession* party, int32_t user, const uint64_t* xuid, const std::u16string& text)
 {
     for (const InviteSendCall* invite : party->pendingInvites)
     {
@@ -1016,14 +1016,14 @@ void UsesStr_invitesend_helper(MultiplayerSession* party, int32_t user, const ui
 InviteSendCall::InviteSendCall(MultiplayerSession* party, int32_t user, const uint64_t* xuid, const std::u16string& text)
     : party(party), xuid(*xuid), text(text), userIndex(user)
 {
-    const uint32_t result = UsesStr_invitesend_helper_82A04188(userIndex, 1, &this->xuid, text.c_str(), &overlapped);
+    const uint32_t result = XInviteSend(userIndex, 1, &this->xuid, text.c_str(), &overlapped);
     if (result == kIoPending)
     {
         isRunning = 1;
         return;
     }
     if (result != 0)
-        XGetOverlappedResult_826F0620(&overlapped);
+        XGetOverlappedExtendedError(&overlapped);
     isRunning = 0;
 }
 
@@ -1041,7 +1041,7 @@ float LiveQosProbe_CalcPingQuality(const LiveQosProbe* probe)
 }
 
 // 0x826AACE8. Once the match's probe is done, takes its result in, with the host's slots and version from its data.
-void SharedVf0_util_helper_826AACE8(FoundMatch* match)
+void FoundMatch_TakeProbeResult(FoundMatch* match)
 {
     constexpr int32_t kContacted = 3;
     constexpr int32_t kAnswered = 1;
@@ -1090,7 +1090,7 @@ void SharedVf0_util_helper_826AACE8(FoundMatch* match)
 
 // 0x826A72D8. Drops the matches whose probes ran past MATCH_RESULT_LIVE or MATCH_RESULT_SYSLINK; true once nothing
 // refers to the session, for the caller to delete it.
-bool SharedVf0_util_helper_826A72D8(MatchSearch* session, uint64_t now)
+bool MatchSearch_Update(MatchSearch* session, uint64_t now)
 {
     constexpr int32_t kMatchResultSystemLink = 6;
     constexpr int32_t kMatchResultLive = 7;
@@ -1101,9 +1101,9 @@ bool SharedVf0_util_helper_826A72D8(MatchSearch* session, uint64_t now)
     for (auto it = session->matches.begin(); it != session->matches.end();)
     {
         FoundMatch* const match = it->get();
-        SharedVf0_util_helper_826AACE8(match);
+        FoundMatch_TakeProbeResult(match);
         const int32_t kind = match->isLive == 1 ? kMatchResultLive : kMatchResultSystemLink;
-        const auto timeout = static_cast<uint64_t>(SharedVf0_util_helper_826A2C50(kind) * 1000.0f);
+        const auto timeout = static_cast<uint64_t>(PartyTimeout_GetSeconds(kind) * 1000.0f);
         if (now - match->foundTime >= timeout)
             it = session->matches.erase(it);
         else
@@ -1113,14 +1113,14 @@ bool SharedVf0_util_helper_826A72D8(MatchSearch* session, uint64_t now)
 }
 
 // 0x8224C098
-void SharedVf0_util_helper_8224C098(MultiplayerSession* party)
+void MultiplayerSession_UpdateSearches(MultiplayerSession* party)
 {
     const uint64_t now = SystemClock_GetInstance()->GetMilliseconds();
     for (auto it = party->allSearches.begin(); it != party->allSearches.end();)
     {
         MatchSearch* const session = *it;
         ++it;
-        if (SharedVf0_util_helper_826A72D8(session, now))
+        if (MatchSearch_Update(session, now))
             delete session;
     }
 }
