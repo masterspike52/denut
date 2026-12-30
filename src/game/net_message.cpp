@@ -24,6 +24,12 @@ bool Allowed(int32_t type, uint32_t bit)
 {
     return type < 26 && (kNetMessageTypes[type].partyStates & bit);
 }
+
+// The same for receiving: the type's last mask holds the party states it's taken in.
+bool IsTaken(int32_t type, uint32_t bit)
+{
+    return type < 26 && (kNetMessageTypes[type].unk18 & bit);
+}
 } // namespace
 
 void* NetMessage::operator new(size_t size) noexcept
@@ -232,16 +238,16 @@ int32_t DataRef_helper_8269B570(MultiplayerSession* party, PartyMessage* message
     const int32_t type = message->vf1();
     const int32_t state = party->state;
     if (!state)
-        return Allowed(type, 1) ? 1 : 2;
+        return IsTaken(type, 1) ? 1 : 2;
     if (state == 7 || state == 6)
-        return Allowed(type, 4) ? 1 : 2;
+        return IsTaken(type, 4) ? 1 : 2;
     NetMachine* const member = Common_util_8268C338(party, peer);
     const NetMachine* const info = member ? member->vf3() : nullptr;
     if (info && info->linkState == 2)
-        return Allowed(type, 0x10) ? 1 : 2;
+        return IsTaken(type, 0x10) ? 1 : 2;
     if (state == 2 || state == 3 || state == 1 || state == 4)
-        return Allowed(type, 2) ? 1 : 0;
-    if (info && !info->linkState && !Allowed(type, 8))
+        return IsTaken(type, 2) ? 1 : 0;
+    if (info && !info->linkState && !IsTaken(type, 8))
         return 0;
     return 1;
 }
