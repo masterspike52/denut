@@ -42,8 +42,8 @@ struct ScriptEventNode
 };
 
 constexpr int32_t kScriptEvent159 = 159; // the event types the conditions and Script_FilterEvent look for
-constexpr int32_t kScriptEvent160 = 160;
-constexpr int32_t kScriptEvent161 = 161;
+constexpr int32_t kScriptEventPlayerTalkedToNpc = 160;
+constexpr int32_t kScriptEventGhoulyTriggered = 161;
 
 // The inlined searches and removal of the event list nodes.
 ScriptEventNode* ScriptEvents_Find(const ScriptEventList* list, int32_t type);
@@ -53,7 +53,7 @@ void ScriptEvents_Remove(ScriptEventNode* node);
 constexpr int32_t kScriptHandleCue = 2; // the entry type audio cues use
 constexpr int kScriptHandleTypes = 5;
 constexpr int kScriptHandlePools = 24;
-constexpr int32_t kScriptHandlePoolCamera = 20; // its vf17 gives the first player's camera
+constexpr int32_t kScriptHandlePoolCamera = 20; // ScriptHandleKind_GetTransform gives the first player's camera
 
 // An entry of kScriptHandleKinds, one per handle pool; 28 bytes on the Xbox.
 struct ScriptHandleKind
@@ -80,7 +80,7 @@ struct ScriptHandle
         {
             uint32_t sentVehicleHandleId; // 0x18, a block's: its vehicle's, as LevelScript_RecordBlockPlacement last sent it
             uint32_t sentDamageStage;     // 0x1C, a block's: its own, as vehicleBlock_RecordDamageStage last sent it
-            Vec4 sentPosition; // 0x20, the position the kind's vf15 last sent
+            Vec4 sentPosition; // 0x20, the position ScriptHandleKind_SendCurrentTransform last sent
             Vec4 sentRotation; // 0x30, the rotation it last sent
             uint8_t unk40[0x20];
             float sentTime; // 0x60, the world time it sent them at
@@ -95,7 +95,7 @@ struct ScriptHandle
     {
         struct
         {
-            uint8_t forcesSend; // 0x64, set by the kind's vf15 when called with 0
+            uint8_t forcesSend; // 0x64, set by ScriptHandleKind_SendCurrentTransform when called with 0
             uint8_t sendsOnce;  // 0x65, LevelScript_RecordTransforms sends the transform once while it's set
             uint8_t wasSent;    // 0x66, set once LevelScript_RecordTransforms sent the transform this frame
             uint8_t unk67[9];
@@ -105,7 +105,7 @@ struct ScriptHandle
             float sentValue;    // 0x00, 0x64, the target's secondFade last sent
             float sentTime;     // 0x04, 0x68, the world time it was sent at
             float sendInterval; // 0x08, 0x6C, the least time between sends
-        } kind21; // pool 21's
+        } screenBlur; // pool 21's
     };
     union
     {
@@ -140,7 +140,7 @@ struct ScriptHandle
             uint8_t wasForced;         // 0x148, 0x1B8
             uint8_t unk149[3];
             uint32_t ownEffectType;   // 0x14C, 0x1BC
-        } kind10; // pool 10's, an effect
+        } effect; // pool 10's, an effect
         struct
         {
             uint32_t bone;    // 0x00, 0x70, its MovingPart's
@@ -151,9 +151,9 @@ struct ScriptHandle
             int32_t attachmentPath[3]; // 0x14, 0x84, the path from the entity's model to its MovingPart's attachment
             uint8_t isAdded;           // 0x20, 0x90, set when it's added
             uint8_t unk21[0xF];
-            Vec4 position; // 0x30, 0xA0, the position its vf17 gives
+            Vec4 position; // 0x30, 0xA0, the position ScriptHandleKind_GetTransform gives
             Vec4 rotation; // 0x40, 0xB0, the rotation
-        } kind5; // kScriptHandleKindIds word 5's, pool 7's
+        } movingPart; // kScriptHandleKindIds word 5's, pool 7's
         struct
         {
             uint32_t bone;   // 0x00, 0x70, its MovingPart's
@@ -161,17 +161,17 @@ struct ScriptHandle
             uint8_t pathWasLookedFor; // 0x10, 0x80, set once attachmentPath was looked for
             uint8_t pathWasFound;     // 0x11, 0x81, set when it was found
             uint8_t unk12[2];
-            int32_t attachmentPath[3]; // 0x14, 0x84, the attachment path, as kind5's
-        } kind16; // word 16's
+            int32_t attachmentPath[3]; // 0x14, 0x84, the attachment path, as movingPart's
+        } movingPartBone; // word 16's
         struct
         {
-            Vec4 position;         // 0x00, 0x70, the position its vf17 gives
+            Vec4 position;         // 0x00, 0x70, the position ScriptHandleKind_GetTransform gives
             Vec4 rotation;         // 0x10, 0x80, the rotation
-            uint32_t hasTransform; // 0x20, 0x90, cleared when ScriptHandleKind_RecordMrPatchKeyframe adds it; vf17 gives nothing while clear
-        } kind23; // word 23's
+            uint32_t hasTransform; // 0x20, 0x90, cleared when a keyframe adds it; while clear it gives none
+        } ragdollBody; // word 23's
         struct
         {
-            uint32_t bone; // 0x00, 0x70, the bone vf17 reads
+            uint32_t bone; // 0x00, 0x70, the bone ScriptHandleKind_GetTransform reads
             uint8_t unk04[0xC];
             struct Entity* entity; // 0x10, 0x80, word 11's entity
             float sentScale;       // 0x14, 0x84, the scale Entity_RecordBoneScale last sent
@@ -181,12 +181,12 @@ struct ScriptHandle
             uint32_t bone; // 0x00, 0x70, the bone
             uint8_t unk04[0xC];
             struct VehicleBlock* block; // 0x10, 0x80, the block
-            uint8_t givesScale; // 0x14, 0x84, set when vf17 gives the bone's scale for its position
-        } kind8; // word 8's
+            uint8_t givesScale; // 0x14, 0x84, set when its transform holds the bone's scale for its position
+        } blockBone; // word 8's
         struct
         {
             uint8_t hasPosition; // 0x00, 0x70, set while the key's position is there
-        } kind9; // word 9's
+        } effectPosition; // word 9's
         struct
         {
             uint32_t modelAsset; // 0x00, 0x70
@@ -195,17 +195,17 @@ struct ScriptHandle
             Vec4 rotation; // 0x20, 0x90
             uint8_t tintAndOpacity[0x20]; // 0x30, 0xA0
             uint32_t ownerHandleId;    // 0x50, 0xC0
-        } kind15; // pool 15's
+        } objectPart; // pool 15's
         struct
         {
             uint32_t effectType;        // 0x00, 0x70, the target's
             uint8_t packedValues[0x45]; // 0x04, 0x74, the counts and values 8252FAA0 packed
-        } kind19; // pool 19's
+        } windFunnel; // pool 19's
         struct
         {
             uint8_t spawnParams[0x1C0]; // 0x00
-            uint32_t recordedColour;    // 0x1C0, 0x230, recorded with event 17
-            uint8_t hasRecordedColour;  // 0x1C4, 0x234, a keyframe records recordedColour while set
+            uint32_t recordedTint;    // 0x1C0, 0x230, recorded with event 17
+            uint8_t hasRecordedTint;  // 0x1C4, 0x234, a keyframe records recordedTint while set
             uint8_t unk1C5[3];
             float scaleSentTime; // 0x1C8, 0x238, the world time LevelScript_SendScale last sent event 18 at
         } entityRecord; // the entity kinds
@@ -242,13 +242,13 @@ struct ScriptHandle
         uint8_t spawnExtra[0x214]; // 0x280
         struct
         {
-            int32_t unk00;         // 0x280, the vehicle's damageStage Vehicle_RecordDamageStage last saw
+            int32_t gateParams;         // 0x280, the vehicle's damageStage Vehicle_RecordDamageStage last saw
             float quadPeriodStart; // 0x04, 0x284, -9999 when added
             uint32_t quadsInPeriod; // 0x08, 0x288
         } word3; // a vehicle's
         struct
         {
-            uint8_t unk00[0x1E8];
+            uint8_t gateParams[0x1E8];
             uint32_t gateState; // 0x1E8, 0x468, recorded with event 90
         } word10;
     };
@@ -283,7 +283,7 @@ struct ReplayKey
     uint8_t unk28[8];
 };
 
-// An object a level script's replay keeps, from Mem_Alloc at its kind's vf7 size.
+// An object a level script's replay keeps, from Mem_Alloc at its kind's size.
 struct ReplayObject
 {
     uint32_t id;            // 0x00, its id, the objectsById key
@@ -317,35 +317,35 @@ struct ReplayObject
                 struct
                 {
                     uint8_t unk00[0x10]; // 0x50, as the entity kinds'
-                    uint32_t unk10;      // 0x60, set by event 26: the entity's damageStage
-                    uint8_t wasSpawned;  // 0x14, 0x64, set by event 24's spawn
-                } kind4;
+                    uint32_t damageStage;      // 0x60, set by event 26: the entity's damageStage
+                    uint8_t isWhole;     // 0x14, 0x64, set by event 24's spawn, and event 119 clears it for a wreck
+                } vehicle;
                 struct
                 {
                     struct Entity* entity; // 0x00, 0x50, the entity whose ragdoll entry it is
                     int32_t bodyIndex;     // 0x04, 0x54, bodyBone through the list's replayNumbers, or -1 with no list
                     uint32_t bodyBone;     // 0x08, 0x58, the entry's entryNumber, from event 92
-                } kind23;
+                } ragdollBody;
                 struct
                 {
                     uint32_t bone; // 0x00, 0x50, the bone
                     uint8_t unk04[0xC];
                     struct VehicleBlock* block; // 0x10, 0x60, the block it poses
                     uint8_t givesScale;         // 0x14, 0x64, set when the position is a scale
-                } kind8;
+                } blockBone;
                 struct
                 {
                     uint32_t bone; // 0x00, 0x50, the bone
                     uint8_t unk04[0xC];
                     struct Entity* entity; // 0x10, 0x60, the entity it poses
                     float scale;           // 0x14, 0x64, above 0.001 the keys pose the bone, else it scales it
-                } kind11;
+                } entityBone;
                 struct
                 {
                     uint8_t unk00[0x20];
                     uint32_t ownerId; // 0x20, 0x70, the id of the object it goes with; event 22 hides it with that one
                     uint8_t spins;    // 0x24, 0x74, set to turn by g_replaySpinRotation as well
-                } kind15;
+                } objectPart;
                 struct
                 {
                     uint32_t bone; // 0x00, 0x50, the bone
@@ -353,25 +353,25 @@ struct ReplayObject
                     struct Entity* entity;                      // 0x10, 0x60, the entity whose model it's in
                     struct ModelInstanceAttachment* attachment; // 0x14, 0x64, grown by the posed bounds when set
                     void** boneSlots;                           // 0x18, 0x68, the bone slots, by the world's frameIndex
-                } kind16; // events 2 and 3 make words 7 and 16
+                } movingPartBone; // events 2 and 3 make kinds 7 and 16
                 struct
                 {
-                    uint32_t bone; // 0x00, 0x50, as kind16's
+                    uint32_t bone; // 0x00, 0x50, as movingPartBone's
                     uint8_t unk04[0xC];
                     struct Entity* entity;                      // 0x10
                     struct ModelInstanceAttachment* attachment; // 0x14
                     void** boneSlots;                           // 0x18
                     char partName[0x100];                       // 0x1C, 0x6C, the name event 2 recorded
-                    struct MovingPart* part; // 0x11C, 0x16C, the movingParts entry its vf69 (0x8251B898) found
+                    struct MovingPart* part; // 0x11C, 0x16C, the movingParts entry ReplayObject_PlaceMovingPart found
                     uint8_t skipsPlacement;  // 0x120, 0x170, from event 2; set, the entry's isReplayed is set too
-                    uint8_t offsetsByBody; // 0x121, 0x171, from event 120: vf69 moves by the turned localCentreOfMass
-                } kind7;
+                    uint8_t offsetsByBody; // 0x121, 0x171, from event 120: set, its body's centre of mass places it
+                } movingPart;
             };
         };
         struct
         {
             ReplayCurve curves[3]; // 0x00, 0x18
-        } kind21; // kScriptHandleKindIds word 21's
+        } screenBlur; // kScriptHandleKindIds word 21's
         struct
         {
             uint8_t unk00[0x38];
@@ -385,7 +385,7 @@ struct ReplayObject
             uint8_t volumeIsUsed;        // 0x250, 0x268, set while the volume is used
             uint8_t unk251[3];
             float lifeLeft;          // 0x254, 0x26C, the time left
-        } kind12; // word 12's, a sound
+        } sound; // word 12's, a sound
     };
 };
 
@@ -406,17 +406,17 @@ constexpr int32_t kLevelScriptEventCueStartedBetween = 41;
 constexpr int32_t kLevelScriptEventCueReleased = 43;
 constexpr int32_t kLevelScriptEventSliderNamed = 44; // LevelScript_RecordCueSlider's, when a cue's slider is first recorded
 constexpr int32_t kLevelScriptEventSliderValue = 45; // likewise, with its value
-constexpr int32_t kLevelScriptEvent33 = 33; // LevelScript_ReleaseBlock's, for a block's released type 0 handle
-constexpr int32_t kLevelScriptEvent65 = 65; // LevelScript_ReleaseEffect's, for a released type 0 handle
-constexpr int32_t kLevelScriptEvent76 = 76; // WorldScriptRequests_NoteStartedScript's, with the asset id
-constexpr int32_t kLevelScriptEvent82 = 82; // LinkedWorldObject's destructor's, for its type 0 handle
-constexpr int32_t kLevelScriptEvent86 = 86; // LevelScript_RecordModelValue's
-constexpr int32_t kLevelScriptEvent87 = 87; // LevelScript_RecordVisibility's, with {id, 1}
-constexpr int32_t kLevelScriptEvent88 = 88; // likewise, while it's shown in the first player's slot
-constexpr int32_t kLevelScriptEvent116 = 116; // LevelScript_RecordChameleon's
-constexpr int32_t kLevelScriptEvent18 = 18;   // LevelScript_SendScale's
-constexpr int32_t kLevelScriptEvent19 = 19;   // LevelScript_SendColour's
-constexpr int32_t kLevelScriptEvent1 = 1;     // ScriptHandleKind_SendTransform's, a handle's position and rotation
+constexpr int32_t kLevelScriptEventDestroyBlock = 33; // LevelScript_ReleaseBlock's, for a block's released type 0 handle
+constexpr int32_t kLevelScriptEventRemoveEffect = 65; // LevelScript_ReleaseEffect's, for a released type 0 handle
+constexpr int32_t kLevelScriptEventPushWorldScript = 76; // WorldScriptRequests_NoteStartedScript's, with the asset id
+constexpr int32_t kLevelScriptEventStopWorldEffect = 82; // LinkedWorldObject's destructor's, for its type 0 handle
+constexpr int32_t kLevelScriptEventSetModelValue = 86; // LevelScript_RecordModelValue's
+constexpr int32_t kLevelScriptEventHideObject = 87; // LevelScript_RecordVisibility's, with {id, 1}
+constexpr int32_t kLevelScriptEventShowObject = 88; // likewise, while it's shown in the first player's slot
+constexpr int32_t kLevelScriptEventSetChameleon = 116; // LevelScript_RecordChameleon's
+constexpr int32_t kLevelScriptEventSetScale = 18;   // LevelScript_SendScale's
+constexpr int32_t kLevelScriptEventSetColour = 19;   // LevelScript_SendColour's
+constexpr int32_t kLevelScriptEventSetTransform = 1;     // ScriptHandleKind_SendTransform's, a handle's position and rotation
 
 // What ScriptHandleKind_SendTransform hands with event 1: an 11-bit angle and the axis from WriteCompressedUnitVector.
 struct LevelScriptEventSetTransform
@@ -456,7 +456,6 @@ struct LevelScriptHandleFlagEvent
     uint8_t unk05[3];
 };
 
-// What LevelScript_RecordModelValue hands with event 86; id is the handle's.
 // What LevelScript_RecordCueSlider hands with events 44 and 45; id is the handle's, index the slider's in sliderNames.
 struct LevelScriptSliderNamedEvent
 {
@@ -471,6 +470,7 @@ struct LevelScriptSliderValueEvent
     float value;   // 0x08
 };
 
+// What LevelScript_RecordModelValue hands with event 86; id is the handle's.
 struct LevelScriptEventSetModelValue
 {
     uint32_t id;
@@ -487,6 +487,7 @@ struct LevelScriptCueEventStarted
     int32_t id;
     uint32_t workspace;
 };
+// Event 40's.
 struct LevelScriptCueEventStartedAt
 {
     Vec4 position;
@@ -578,8 +579,8 @@ struct LevelScriptEndEntry
     int32_t firstSideScore;  // 0x0C
     int32_t secondSideScore; // 0x10
     float time;              // 0x14, else this
-    uint8_t unk18;           // 0x18
-    uint8_t unk19;           // 0x19
+    uint8_t hasFinished;           // 0x18
+    uint8_t isInRound;           // 0x19
     uint8_t unk1A[2];
 };
 static_assert(sizeof(LevelScriptEndEntry) == 0x1C);
@@ -627,7 +628,7 @@ struct LevelScript
         uint32_t scoreColour;     // 0x04, 0x844
         uint32_t score;           // 0x08, 0x848
         float time;               // 0x0C, 0x84C
-        uint32_t unk10;           // 0x850
+        uint32_t timeUpKind;           // 0x850
         uint32_t showsTime;       // 0x14, 0x854
         uint32_t showsScore;      // 0x18, 0x858
         uint32_t scoreIsPosition; // 0x1C, 0x85C
@@ -635,19 +636,19 @@ struct LevelScript
         uint32_t showsRanking;    // 0x24, 0x864
         uint32_t rankMode;        // 0x28, 0x868
         uint32_t barValues[4]; // 0x2C, 0x86C
-        uint32_t unk3C;        // 0x87C
+        uint32_t lowerIsBetter;        // 0x87C
     } scoreTimeAward;          // 0x840
     uint16_t forcedTimeRecords; // 0x880, records left that LevelScript_RecordScores makes even with the value unchanged
     uint8_t unk882[2];
     ReplaySave* replaySave;     // 0x884, its replay save
     ScriptHandle* cameraHandle; // 0x888, its type 0 handle of pool 20, keyed by this field
-    uint8_t wasInChallenges;    // 0x88C, whether the challenges took in the first player, as last recorded
+    uint8_t wasInGarage;    // 0x88C, whether the first player was in the garage, as last recorded
     uint8_t wasInCutscene;      // 0x88D, whether the world's cutscenePlayer had a current one, as last recorded
     uint8_t unk88E[2];
     struct Array* notedAssets;        // 0x890, the asset ids WorldScriptRequests_NoteStartedScript noted
     struct Array* notedBundles;       // 0x894, asset ids a keyframe records with event 77
     struct Array* notedStreamBundles; // 0x898, asset ids a keyframe records with event 78
-    uint32_t backgroundModelIds[10];  // 0x89C, a keyframe records them with event 110 when none is 0
+    uint32_t digitModelIds[10];  // 0x89C, a keyframe records them with event 110 when none is 0
     uint8_t recordsEffects[4];        // 0x8C4, the first 1 from Replay_SetUpRecording
     uint8_t wasRiding; // 0x8C8, whether the first player rode something, as last recorded
     uint8_t unk8C9[3];
@@ -709,7 +710,7 @@ struct LevelScript
     float unk1224;            // 0x1224, cleared by Replay_SetUpPlayback
     uint8_t scoreSceneIsMade; // 0x1228, the replay score display needs this and scoresAreSetUp
     uint8_t scoresAreSetUp;   // 0x1229
-    uint8_t unk122A;
+    uint8_t hasGame;
     uint8_t showsSides;   // 0x122B, with showsTwoRows: its rows follow shownCurves's curves, else shownRows's scores
     uint8_t showsTwoRows; // 0x122C, set for two rows; else one score from ownRow
     uint8_t unk122D[3];
@@ -793,7 +794,7 @@ void LevelScript_RecordModelValue(Entity* entity, uint8_t index, uint8_t value, 
 void LevelScript_RecordTransform(Entity* entity, bool sendsNow);                          // 0x8252FDE0
 void LevelScript_RecordTransformWithChild(Entity* entity);                                                         // 0x825295C0
 void LevelScript_RecordVisibility(Entity* entity);                                                          // 0x82529A80
-void LevelScript_MarkTransformUnsent(Entity* entity); // 0x822619F0, marks its tracked handle's transform unsent (vf15)
+void LevelScript_MarkTransformUnsent(Entity* entity); // 0x822619F0, marks its tracked handle's transform unsent
 void LevelScript_SendScale(LevelScript* script, ScriptHandle* entry, bool force);          // 0x821B1588
 void LevelScript_SendColour(LevelScript* script, ScriptHandle* entry, bool force); // 0x82530308
 void Entity_SetScaleVector(Entity* entity, const Vec4* scale, int32_t keepTransform); // 0x821B8AD0
@@ -826,38 +827,38 @@ void ReplayObject_AddLaterKey(ReplayObject* object, float time, const Vec4* posi
                                        const Vec4* rotation, uint32_t order); // 0x82526340
 void ReplayObject_AddEarlierKey(ReplayObject* object, float time, const Vec4* position,
                                        const Vec4* rotation, uint32_t order); // 0x82526468
-void ReplayObject_FreeWithKeys(const void* kind, ReplayObject* object);                 // 0x8251B850, most kinds' vf8
-// The kind's vf8, from the vtable at its ScriptHandleKind::kindId.
+void ReplayObject_FreeWithKeys(const void* kind, ReplayObject* object);                 // 0x8251B850, most kinds'
+// The kind's own, from the vtable at its ScriptHandleKind::kindId.
 void ScriptHandleKind_Free(const uint32_t* kind, ReplayObject* object);
 
-// The kinds' vf15 to vf19, in script_handle_transform.cpp; words 0, 4, 13 and 21 have no vf15.
-void ScriptHandleKind_SendCurrentTransform(const void* kind, LevelScript* script, ScriptHandle* entry, bool sendsNow); // 0x82271D10, vf15
+// The kinds' transform functions, in script_handle_transform.cpp; words 0, 4, 13 and 21 have none to send it.
+void ScriptHandleKind_SendCurrentTransform(const void* kind, LevelScript* script, ScriptHandle* entry, bool sendsNow); // 0x82271D10
 void ScriptHandleKind_NoteSentTransform(ScriptHandle* entry, const Vec4* position, const Vec4* rotation, float time); // 0x82258D48
 void ScriptHandleKind_SendTransform(LevelScript* script, const ScriptHandle* entry, const Vec4* position,
                       const Vec4* rotation); // 0x821DC7E8
-// The kind's vf17: the position and rotation of what the handle tracks, false when there is none.
+// The position and rotation of what the handle tracks, false when there is none.
 bool ScriptHandleKind_GetTransform(const void* kind, LevelScript* script, ScriptHandle* entry, Vec4* position,
                                    Vec4* rotation);
 void ScriptHandleKind_SendWaitingScaleAndColour(LevelScript* script, ScriptHandle* entry);                // 0x8252C0A0
 ScriptHandle* ScriptHandleKind_GetEntityParent(LevelScript* script, const ScriptHandle* entry); // 0x8221EA48
-// The kinds' vf3, vf6, vf13 and vf14: whether it has a transform (words 0, 4, 13 and 21 don't), the per-frame
+// By the kind: whether it has a transform (words 0, 4, 13 and 21 don't), the per-frame
 // step, the parent's handle, and whether its transform is sent without a change (words 8 and 11 wait for one).
 bool ScriptHandleKind_HasTransform(const void* kind);
 void ScriptHandleKind_Update(const void* kind, LevelScript* script, ScriptHandle* entry);
 ScriptHandle* ScriptHandleKind_GetParent(const void* kind, LevelScript* script, const ScriptHandle* entry);
 bool ScriptHandleKind_AlwaysSend(const void* kind);
-// The kind's vf4: whether its handles stay when the recording stops (words 2-4, 7, 9, 10, 12-14, 17, 18, 21, 22).
+// Whether the kind's handles stay when the recording stops (words 2-4, 7, 9, 10, 12-14, 17, 18, 21, 22).
 bool ScriptHandleKind_StaysAfterRecording(const void* kind);
-// The kind's vf25, which records a keyframe of the handle's state; only the entity kinds have one.
+// Records a keyframe of the handle's state; only the entity kinds have one.
 void ScriptHandleKind_RecordKeyframe(const void* kind, LevelScript* script, ScriptHandle* entry, int32_t force);
-void ScriptHandleKind_RecordState(const void* kind, LevelScript* script, ScriptHandle* entry); // the kind's vf26
-// The kind's vf1: whether the handle's pool counts as the kind's; word 0's takes any handle from a pool.
+void ScriptHandleKind_RecordState(const void* kind, LevelScript* script, ScriptHandle* entry); // the kind's own
+// Whether the handle's pool counts as the kind's; word 0's takes any handle from a pool.
 bool ScriptHandleKind_IsA(const void* kind, const ScriptHandle* entry);
-bool ScriptHandleKind_IsNull(const void* kind, const ScriptHandle* entry); // 0x82526ED0, every kind's vf2
-void ScriptHandle_SetSendsOnce(const void* kind, ScriptHandle* entry);       // 0x82208C40, most kinds' vf16
+bool ScriptHandleKind_IsNull(const void* kind, const ScriptHandle* entry); // 0x82526ED0, every kind's
+void ScriptHandle_SetSendsOnce(const void* kind, ScriptHandle* entry);       // 0x82208C40, most kinds'
 struct Entity;
 void ScriptHandleKind_InitEntity(ScriptHandle* entry, const Entity* entity, const void* params); // 0x8252C508
-// The kind's vf24, which fills a new entity handle from its entity and the entity's params; only the entity kinds
+// The kind's own, which fills a new entity handle from its entity and the entity's params; only the entity kinds
 // have one.
 void ScriptHandleKind_Init(const void* kind, ScriptHandle* entry, const Entity* entity, const void* params);
 struct RagdollBody;

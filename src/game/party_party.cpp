@@ -82,7 +82,7 @@ const ComponentOptionsVDT* PartyOptions(MultiplayerSession* party)
 {
     if (party->state != kConnected)
         return nullptr;
-    return reinterpret_cast<const ComponentOptionsVDT*>(Caff_Pointer(static_cast<uint32_t>(PartyFields(party)->componentOptions.vf14())));
+    return reinterpret_cast<const ComponentOptionsVDT*>(Caff_Pointer(static_cast<uint32_t>(PartyFields(party)->componentOptions.GetLocalValue())));
 }
 
 // StdVector16_NotEqual (0x824E5E18) compares the ids only.
@@ -110,7 +110,7 @@ GameWorld* FirstWorld()
     return nullptr;
 }
 
-// Inlined in vf0: adds a value to the named Live context.
+// Inlined in Initialise: adds a value to the named Live context.
 void AddLiveContextValue(MultiplayerSession* party, const std::string& context, uint32_t value, const std::string& name)
 {
     LiveContextValue entry{};
@@ -158,7 +158,7 @@ uint32_t UIManager_GetComponentOptionBits(const UIManager* manager)
 PartyAutoJoinDescs::~PartyAutoJoinDescs() = default;
 
 // 0x82362970
-void PartyAutoJoinDescs::vf1()
+void PartyAutoJoinDescs::AddFields()
 {
     NetDef_AddToBlock(&autoJoinVars, this, "Auto party join system vars");
 }
@@ -170,9 +170,9 @@ PartyGlobalDescs::PartyGlobalDescs() = default;
 PartyGlobalDescs::~PartyGlobalDescs() = default;
 
 // 0x824C1810
-void PartyGlobalDescs::vf1()
+void PartyGlobalDescs::AddFields()
 {
-    PartyAutoJoinDescs::vf1();
+    PartyAutoJoinDescs::AddFields();
     NetDef_AddToBlock(&sessionVars, this, "Party session vars");
     matchType.minByte = 0;
     matchType.maxByte = 4;
@@ -233,9 +233,9 @@ StatsPlayerDescs::StatsPlayerDescs() = default;
 StatsPlayerDescs::~StatsPlayerDescs() = default;
 
 // 0x82357E18
-void StatsPlayerDescs::vf1()
+void StatsPlayerDescs::AddFields()
 {
-    PlayerNetFieldDescs::vf1();
+    PlayerNetFieldDescs::AddFields();
     NetDef_AddToBlock(&trueSkill, this, "TrueSkill");
 }
 
@@ -244,9 +244,9 @@ void StatsPlayerDescs::vf1()
 PartyPlayerDescs::~PartyPlayerDescs() = default;
 
 // 0x82358628
-void PartyPlayerDescs::vf1()
+void PartyPlayerDescs::AddFields()
 {
-    StatsPlayerDescs::vf1();
+    StatsPlayerDescs::AddFields();
     SetValueByte(&isBlueprintLocked.defaultValue, 1);
     NetDef_AddToBlock(&isBlueprintLocked, this, "Blue print is locked");
 }
@@ -256,14 +256,14 @@ void PartyPlayerDescs::vf1()
 PartySessionVarsField::~PartySessionVarsField() = default;
 
 // 0x824BCA40
-void PartySessionVarsField::vf1()
+void PartySessionVarsField::OnRemoteChanging()
 {
     if (watcher)
         PartyMover_OnMoveFieldChange(static_cast<PartyMover*>(watcher), watchedField, true);
 }
 
 // 0x824BCA20
-void PartySessionVarsField::vf3()
+void PartySessionVarsField::OnRemoteChanged()
 {
     if (watcher)
         PartyMover_OnMoveFieldChange(static_cast<PartyMover*>(watcher), watchedField, false);
@@ -283,28 +283,28 @@ void PartyMover_OnMoveFieldChange(PartyMover* block, NetField* field, bool befor
 PartyWatchedWordField::~PartyWatchedWordField() = default;
 
 // 0x824BD1F8
-void PartyWatchedWordField::vf1()
+void PartyWatchedWordField::OnRemoteChanging()
 {
     if (watcher)
         PartyNetParty_OnFieldChange(watchedField, false, true);
 }
 
 // 0x824BD1B8
-void PartyWatchedWordField::vf3()
+void PartyWatchedWordField::OnRemoteChanged()
 {
     if (watcher)
         PartyNetParty_OnFieldChange(watchedField, false, false);
 }
 
 // 0x824BD218
-void PartyWatchedWordField::vf9()
+void PartyWatchedWordField::OnLocalChanging()
 {
     if (watcher)
         PartyNetParty_OnFieldChange(watchedField, true, true);
 }
 
 // 0x824BD1D8
-void PartyWatchedWordField::vf11()
+void PartyWatchedWordField::OnLocalChanged()
 {
     if (watcher)
         PartyNetParty_OnFieldChange(watchedField, true, false);
@@ -315,28 +315,28 @@ void PartyWatchedWordField::vf11()
 PartyWatchedByteField::~PartyWatchedByteField() = default;
 
 // 0x824BD1F8
-void PartyWatchedByteField::vf1()
+void PartyWatchedByteField::OnRemoteChanging()
 {
     if (watcher)
         PartyNetParty_OnFieldChange(watchedField, false, true);
 }
 
 // 0x824BD1B8
-void PartyWatchedByteField::vf3()
+void PartyWatchedByteField::OnRemoteChanged()
 {
     if (watcher)
         PartyNetParty_OnFieldChange(watchedField, false, false);
 }
 
 // 0x824BD218
-void PartyWatchedByteField::vf9()
+void PartyWatchedByteField::OnLocalChanging()
 {
     if (watcher)
         PartyNetParty_OnFieldChange(watchedField, true, true);
 }
 
 // 0x824BD1D8
-void PartyWatchedByteField::vf11()
+void PartyWatchedByteField::OnLocalChanged()
 {
     if (watcher)
         PartyNetParty_OnFieldChange(watchedField, true, false);
@@ -347,7 +347,7 @@ void PartyWatchedByteField::vf11()
 PartyAutoJoinFields::~PartyAutoJoinFields() = default;
 
 // 0x823629C8
-void PartyAutoJoinFields::vf2()
+void PartyAutoJoinFields::InstallFields()
 {
     auto* const descs = static_cast<PartyAutoJoinDescs*>(this->descs);
     InstallField(this, &autoJoinVars, &descs->autoJoinVars);
@@ -361,9 +361,9 @@ PartyGlobalFields::PartyGlobalFields(MultiplayerObject* object) : PartyAutoJoinF
 PartyGlobalFields::~PartyGlobalFields() = default;
 
 // 0x824C1C00. The scalars start at their descriptions' defaults.
-void PartyGlobalFields::vf2()
+void PartyGlobalFields::InstallFields()
 {
-    PartyAutoJoinFields::vf2();
+    PartyAutoJoinFields::InstallFields();
     auto* const descs = static_cast<PartyGlobalDescs*>(this->descs);
     InstallField(this, &sessionVars, &descs->sessionVars);
     InstallField(this, &matchType, &descs->matchType);
@@ -403,9 +403,9 @@ NetFieldBlock* PartyGlobalFields_Create(MultiplayerObject* object)
 StatsPlayerFields::~StatsPlayerFields() = default;
 
 // 0x82357E78
-void StatsPlayerFields::vf2()
+void StatsPlayerFields::InstallFields()
 {
-    PlayerNetFields::vf2();
+    PlayerNetFields::InstallFields();
     auto* const descs = static_cast<StatsPlayerDescs*>(this->descs);
     InstallField(this, &trueSkill, &descs->trueSkill);
 }
@@ -418,9 +418,9 @@ PartyPlayerFieldBlock::PartyPlayerFieldBlock(MultiplayerObject* object) : StatsP
 PartyPlayerFieldBlock::~PartyPlayerFieldBlock() = default;
 
 // 0x82358690
-void PartyPlayerFieldBlock::vf2()
+void PartyPlayerFieldBlock::InstallFields()
 {
-    StatsPlayerFields::vf2();
+    StatsPlayerFields::InstallFields();
     auto* const descs = static_cast<PartyPlayerDescs*>(this->descs);
     InstallField(this, &isBlueprintLocked, &descs->isBlueprintLocked);
     NetFieldValue_Assign(&isBlueprintLocked.current, &descs->isBlueprintLocked.defaultValue);
@@ -436,26 +436,26 @@ PartySessionObject::PartySessionObject(MultiplayerSession* party) : PartyGlobalO
 {
     this->party->globalObject = this;
     PartySessionVarsField* const field = &Fields()->autoJoinVars;
-    field->watcher = this->party->vf10();
-    this->party->vf10()->moveField = field;
+    field->watcher = this->party->GetMover();
+    this->party->GetMover()->moveField = field;
 }
 
 PartySessionObject::PartySessionObject(const RemoteObjectParams* params) : PartyGlobalObject(params)
 {
     party->globalObject = this;
     PartySessionVarsField* const field = &Fields()->autoJoinVars;
-    field->watcher = party->vf10();
-    party->vf10()->moveField = field;
+    field->watcher = party->GetMover();
+    party->GetMover()->moveField = field;
 }
 
 // 0x82362A10
 PartySessionObject::~PartySessionObject()
 {
-    party->vf10()->moveField = nullptr;
+    party->GetMover()->moveField = nullptr;
 }
 
 // 0x824C2368
-void PartySessionObject::vf0(int32_t flags)
+void PartySessionObject::Destroy(int32_t flags)
 {
     this->~PartySessionObject();
     if (flags & 1)
@@ -463,7 +463,7 @@ void PartySessionObject::vf0(int32_t flags)
 }
 
 // 0x826B9BC8
-uint16_t PartySessionObject::vf14()
+uint16_t PartySessionObject::GetClassId()
 {
     return 0;
 }
@@ -488,12 +488,12 @@ PartyWatchedSessionObject::PartyWatchedSessionObject(const RemoteObjectParams* p
 }
 
 // 0x824C2038. A local machine starts matchmaking once the auto state is set; a client in it is told and leaves it.
-void PartyWatchedSessionObject::vf9(NetMachine*)
+void PartyWatchedSessionObject::OnOwnerChanged(NetMachine*)
 {
     if (NetObj_IsLocal(this))
     {
         uint8_t bytes[1];
-        Fields()->autoMatchState.vf15(bytes);
+        Fields()->autoMatchState.CopyLocalBytes(bytes);
         BitStream stream{0, 0, bytes, 1, bytes, 1};
         if (static_cast<uint8_t>(BitStream_ReadBits(&stream, 4)))
             MultiplayerPrompts_FailMM(UIManager_Get()->matchmaking, kMessageAutoMatch);
@@ -501,7 +501,7 @@ void PartyWatchedSessionObject::vf9(NetMachine*)
     else if (g_partyParty->state == kConnected)
     {
         NetField* const state = UIManager_Get()->matchmaking->manager->party->localMachine->fields->stateOrInfo();
-        if (static_cast<uint8_t>(state->vf14()))
+        if (static_cast<uint8_t>(state->GetLocalValue()))
         {
             UI_ShowMessageId(UIManager_Get(), kMessageAutoMatch);
             NetField_SetByteInRange(UIManager_Get()->matchmaking->manager->party->localMachine->fields->stateOrInfo(), 3);
@@ -536,7 +536,7 @@ void PartyNetParty_OnFieldChange(NetField* field, bool local, bool before)
     if (!menu)
         return;
     const auto* const options =
-        reinterpret_cast<const ComponentOptionsVDT*>(Caff_Pointer(static_cast<uint32_t>(PartyFields(party)->componentOptions.vf14())));
+        reinterpret_cast<const ComponentOptionsVDT*>(Caff_Pointer(static_cast<uint32_t>(PartyFields(party)->componentOptions.GetLocalValue())));
     if (options)
         MultiPlayerMenu_NotifyOptionChanges(menu->componentMenu, options);
 }
@@ -547,13 +547,13 @@ void MultiplayerInfo_OnSeriesFieldChange(MultiplayerInfo* info, NetField* field,
     PartyGlobalFields* const fields = PartyFields(info->party);
     if (field != &fields->currentSeries)
     {
-        if (field == &fields->isSeriesRunning && !PartyFields(info->party)->isSeriesRunning.vf14())
+        if (field == &fields->isSeriesRunning && !PartyFields(info->party)->isSeriesRunning.GetLocalValue())
             MultiplayerSeries_End(info);
         return;
     }
 
     const auto* const rules =
-        reinterpret_cast<const GameLiveSeriesVDT*>(Caff_Pointer(static_cast<uint32_t>(fields->currentSeries.vf14())));
+        reinterpret_cast<const GameLiveSeriesVDT*>(Caff_Pointer(static_cast<uint32_t>(fields->currentSeries.GetLocalValue())));
     const bool changed = !rules || rules->isSeries != info->isSeries || info->seriesType != rules->seriesType ||
                          !SameIds(info->seriesChallenges, rules->challenges) || info->includesDlc != rules->includesDlc;
     if (!changed)
@@ -582,13 +582,13 @@ void MultiplayerInfo_OnSeriesFieldChange(MultiplayerInfo* info, NetField* field,
         return;
     MultiPlayerMenu_PrivateCustomSeriesMenu_c* const series = info->menu->customSeriesMenu;
     series->challenges = info->seriesChallenges;
-    series->vf28();
+    series->Refill();
     MultiPlayerMenu_MainMenu_c* const list = info->menu->mainMenu;
     for (int32_t i = 0; i < list->itemCount; ++i)
     {
         if (g_mainMenuItemKinds[i] != kGameCountItem)
             continue;
-        const char16_t* const text = list->menu->customSeriesMenu->vf31();
+        const char16_t* const text = list->menu->customSeriesMenu->GetChoiceText();
         ListItem_SetText(list->Item(i), 1, text);
     }
 }
@@ -651,7 +651,7 @@ PartyPlayerObject::~PartyPlayerObject()
 }
 
 // 0x82358568
-void PartyPlayerObject::vf0(int32_t flags)
+void PartyPlayerObject::Destroy(int32_t flags)
 {
     this->~PartyPlayerObject();
     if (flags & 1)
@@ -659,22 +659,21 @@ void PartyPlayerObject::vf0(int32_t flags)
 }
 
 // 0x826B9BC8
-bool PartyPlayerObject::vf3()
+bool PartyPlayerObject::TryFinishSetup()
 {
     return false;
 }
 
 // 0x82358738
-bool PartyPlayerObject::vf15()
+bool PartyPlayerObject::CarriesVoice()
 {
     return !UIManager_Get()->wasPlayingAway;
 }
 
-// 0x82358620. The Xbox returns what PlayerNetObject_SyncTrueSkill leaves in r3; nothing reads it.
-bool PartyPlayerObject::vf16()
+// 0x82358620
+void PartyPlayerObject::Update()
 {
     PlayerNetObject_SyncTrueSkill(this);
-    return false;
 }
 
 // 0x824C04F0
@@ -756,9 +755,9 @@ PartyNetParty::PartyNetParty(int32_t id, const std::string& name) : MultiplayerS
 PartyNetParty::~PartyNetParty() = default;
 
 // 0x824BBA68
-void PartyNetParty::vf0()
+void PartyNetParty::Initialise()
 {
-    MultiplayerSession::vf0();
+    MultiplayerSession::Initialise();
     SlaveNetParty_AddLiveContext(this, 32779, "Game Mode");
     AddLiveContextValue(this, "Game Mode", 0, "Single Player");
     AddLiveContextValue(this, "Game Mode", 1, "Multiplayer");
@@ -771,7 +770,7 @@ void PartyNetParty::vf0()
 }
 
 // 0x824BC4D8
-MultiplayerObject* PartyNetParty::vf2(Profile* player, bool usesPrivateSlot)
+MultiplayerObject* PartyNetParty::CreatePlayer(Profile* player, bool usesPrivateSlot)
 {
     void* const block = Mem_Alloc(sizeof(PartyPlayerObject));
     if (!block)
@@ -783,7 +782,7 @@ MultiplayerObject* PartyNetParty::vf2(Profile* player, bool usesPrivateSlot)
 
 // 0x824BC080. A migration that ended with this machine hosting a connected party opens its session as the UI
 // allows; one that failed ends the series.
-void PartyNetParty::vf4(bool done)
+void PartyNetParty::OnMigrationEnd(bool done)
 {
     UIManager* const ui = UIManager_Get();
     if (done && ui->isMenuOpen && ui->party->state == kConnected && IsHost(ui->party))
@@ -794,44 +793,44 @@ void PartyNetParty::vf4(bool done)
 }
 
 // 0x826B9BD0
-bool PartyNetParty::vf5()
+bool PartyNetParty::AllowsHostMigration()
 {
     return true;
 }
 
 // 0x8235BE50
-void PartyNetParty::vf7(int32_t from, int32_t to)
+void PartyNetParty::OnPhaseChange(int32_t from, int32_t to)
 {
     UIManager_OnPartyStateChange(UIManager_Get(), from, to);
 }
 
 // 0x8235BA98
-int32_t PartyNetParty::vf9(int32_t players, int32_t, int32_t totalPlayers, int32_t held, uint8_t force, uint8_t,
+int32_t PartyNetParty::GetJoinResponse(int32_t players, int32_t, int32_t totalPlayers, int32_t held, uint8_t force, uint8_t,
                            uint8_t variableFlags)
 {
     return UIManager_GetJoinResponse(UIManager_Get(), players, totalPlayers, held, force != 0, variableFlags);
 }
 
 // 0x824B4908
-PartyMover* PartyNetParty::vf10()
+PartyMover* PartyNetParty::GetMover()
 {
     return mover;
 }
 
 // 0x824B4910
-PartyMatchProbes* PartyNetParty::vf12()
+PartyMatchProbes* PartyNetParty::GetMatchProbes()
 {
     return matchProbes;
 }
 
 // 0x8235BE98
-int32_t PartyNetParty::vf13()
+int32_t PartyNetParty::GetFollowAnswer()
 {
     UIManager* const ui = UIManager_Get()->matchmaking->manager;
     MultiplayerSession* const party = ui->party;
     if (party->state != kConnected || IsHost(party))
         return 1;
-    const auto state = static_cast<uint8_t>(party->localMachine->fields->stateOrInfo()->vf14());
+    const auto state = static_cast<uint8_t>(party->localMachine->fields->stateOrInfo()->GetLocalValue());
     if (!state)
         return 2;
     if (state == 1 || state >= 3)
@@ -844,7 +843,7 @@ int32_t PartyNetParty::vf13()
 }
 
 // 0x8235A278
-std::string SessionBitsDesc::vf3(int32_t, const NetFieldValue*)
+std::string SessionBitsDesc::FormatValue(int32_t, const NetFieldValue*)
 {
     return "";
 }
@@ -856,9 +855,9 @@ PartyMachineDescs::PartyMachineDescs() = default;
 PartyMachineDescs::~PartyMachineDescs() = default;
 
 // 0x82362CE8
-void PartyMachineDescs::vf1()
+void PartyMachineDescs::AddFields()
 {
-    MachineNetFieldDescs::vf1();
+    MachineNetFieldDescs::AddFields();
     NetDef_AddToBlock(&carparkSession, this, "Car park session");
     SetValueByte(&autoMatchState.defaultValue, 0);
     autoMatchState.minByte = 0;
@@ -883,10 +882,10 @@ PartyMachineFields::PartyMachineFields(MultiplayerSession* party) : NetMachineFi
 PartyMachineFields::~PartyMachineFields() = default;
 
 // 0x82362E08. The byte fields start at their descriptions' defaults.
-void PartyMachineFields::vf2()
+void PartyMachineFields::InstallFields()
 {
     auto* const descs = static_cast<PartyMachineDescs*>(this->descs);
-    NetMachineFields::vf2();
+    NetMachineFields::InstallFields();
     InstallField(this, &carparkSession, &descs->carparkSession);
     InstallField(this, &autoMatchState, &descs->autoMatchState);
     NetFieldValue_Assign(&autoMatchState.current, &descs->autoMatchState.defaultValue);
@@ -896,36 +895,36 @@ void PartyMachineFields::vf2()
 }
 
 // 0x82362F58
-void PartyMachineFields::vf3(NetMachine* host)
+void PartyMachineFields::InitOwnerSides(NetMachine* host)
 {
-    NetMachineFields::vf3(host);
-    NetField_InitPeersSide(&carparkSession, machine->vf4(), machine);
-    NetField_InitPeersSide(&autoMatchState, machine->vf4(), machine);
-    NetField_InitPeersSide(&smallPartyInfo, machine->vf4(), machine);
-    NetField_InitPeersSide(&inCarpark, machine->vf4(), machine);
+    NetMachineFields::InitOwnerSides(host);
+    NetField_InitPeersSide(&carparkSession, machine->IsLocalMachine(), machine);
+    NetField_InitPeersSide(&autoMatchState, machine->IsLocalMachine(), machine);
+    NetField_InitPeersSide(&smallPartyInfo, machine->IsLocalMachine(), machine);
+    NetField_InitPeersSide(&inCarpark, machine->IsLocalMachine(), machine);
 }
 
 // 0x824B4918
-void PartyNetParty::vf16()
+void PartyNetParty::MakeMachineFieldDescs()
 {
     machineFieldDescs = new PartyMachineDescs();
 }
 
 // 0x824B4968
-void PartyNetParty::vf18(NetMachine* machine)
+void PartyNetParty::MakeMachineFields(NetMachine* machine)
 {
     machine->fields = new PartyMachineFields(machine->party);
 }
 
 // 0x824B49B8
-void PartyNetParty::vf19()
+void PartyNetParty::MakeGlobalObject()
 {
     if (void* const block = Mem_Alloc(sizeof(PartyWatchedSessionObject)))
         new (block) PartyWatchedSessionObject(this);
 }
 
 // 0x824BADB8
-void PartyNetParty::vf20()
+void PartyNetParty::AddNetObjectClasses()
 {
     MultiplayerSession_AddNetObjectClass("Global", kGlobalClass, 1, PartyGlobalFields_Create,
                                 PartyWatchedSessionObject_Create, nullptr, new PartyGlobalDescs(), this, false);
@@ -933,28 +932,28 @@ void PartyNetParty::vf20()
                                 PartyPlayerObject_Create, nullptr, new PartyPlayerDescs(), this, false);
 }
 
-// Slots 23 to 27 aren't in the Xbox vtable; a call through them would run whatever follows it.
-void PartyNetParty::vf23()
+// The next five aren't in the Xbox vtable; a call through them would run whatever follows it.
+void PartyNetParty::MakeLobby()
 {
     std::abort();
 }
 
-void PartyNetParty::vf24(PartyMessage*)
+void PartyNetParty::SendToHost(PartyMessage*)
 {
     std::abort();
 }
 
-void PartyNetParty::vf25(PartyMessage*, Object*)
+void PartyNetParty::SendToObjectOwner(PartyMessage*, Object*)
 {
     std::abort();
 }
 
-bool PartyNetParty::vf26()
+bool PartyNetParty::HasNoPlayerInGarage()
 {
     std::abort();
 }
 
-void PartyNetParty::vf27()
+void PartyNetParty::OnPlayersForceLeave()
 {
     std::abort();
 }
@@ -973,7 +972,7 @@ void UIManager_OnPartyStateChange(UIManager* ui, int32_t from, int32_t to)
             if (ui->slaveParty->state == kConnected && !(g_isOnline && ui->isInLobby))
                 message = kMessageJoinedSlave;
             else
-                message = PartyFields(party)->isSeriesRunning.vf14() == 1 ? kMessageJoinedSeries : kMessageJoined;
+                message = PartyFields(party)->isSeriesRunning.GetLocalValue() == 1 ? kMessageJoinedSeries : kMessageJoined;
             UI_ShowMessageId(ui, message);
             MatchSearchRefs_Clear(&ui->party->searches);
             if (ui->matchmaking->manager->party->state == kConnected && MultiplayerPrompts_GetHostMachineMMState(ui->matchmaking))
@@ -1055,7 +1054,7 @@ int32_t UIManager_GetJoinResponse(UIManager* ui, int32_t players, int32_t totalP
     if (fits)
     {
         MultiplayerSession* const party = ui->party;
-        if (force || !(party->state == kConnected && static_cast<uint8_t>(PartyFields(party)->isPartyLocked.vf14())))
+        if (force || !(party->state == kConnected && static_cast<uint8_t>(PartyFields(party)->isPartyLocked.GetLocalValue())))
             return ((variableFlags >> 1) & 1) == (Session_HasContentRestrictedPlayer() ? 1 : 0) ? 0 : 10;
     }
     return 7;
@@ -1068,7 +1067,7 @@ void UIManager_ApplySessionVariableFlags(UIManager* ui)
     ui->party->session->variableFlags = flags;
     MultiplayerSession* const party = ui->party;
     if (party->state >= 1 && party->state <= kConnected && IsHost(party))
-        party->session->vf7(!(flags & 1));
+        party->session->SetOpen(!(flags & 1));
 }
 
 // 0x824CAD28
@@ -1095,18 +1094,18 @@ PartyPartyMover::PartyPartyMover(MultiplayerSession* party, MultiplayerSession* 
 }
 
 // 0x8235BF98
-void PartyPartyMover::vf1(bool rankedMatch, bool socialMatch, bool* flag2, bool* flag4, bool* flag8, bool* flag10, bool* flag100,
-                        bool* flag200, bool* flag400)
+void PartyPartyMover::PrepareToJoin(bool rankedMatch, bool socialMatch, bool* usesPresence, bool* usesStats, bool* usesMatchmaking, bool* usesArbitration, bool* disablesInvites,
+                        bool* disablesPresenceJoin, bool* disablesJoinInProgress)
 {
-    UIManager_PrepareForPartyMove(UIManager_Get(), rankedMatch, socialMatch, flag2, flag4, flag8, flag10, flag100, flag200, flag400);
+    UIManager_PrepareForPartyMove(UIManager_Get(), rankedMatch, socialMatch, usesPresence, usesStats, usesMatchmaking, usesArbitration, disablesInvites, disablesPresenceJoin, disablesJoinInProgress);
 }
 
 // 0x8235C000. A machine that hasn't answered may be left behind once the wait expired, except in a running series.
-bool PartyPartyMover::vf2(const std::vector<NetMachine*>* missing, bool expired)
+bool PartyPartyMover::CanLeaveBehind(const std::vector<NetMachine*>* missing, bool expired)
 {
     for (NetMachine* const machine : *missing)
     {
-        const auto state = static_cast<uint8_t>(machine->fields->stateOrInfo()->vf14());
+        const auto state = static_cast<uint8_t>(machine->fields->stateOrInfo()->GetLocalValue());
         bool leave;
         if (state)
         {
@@ -1124,8 +1123,8 @@ bool PartyPartyMover::vf2(const std::vector<NetMachine*>* missing, bool expired)
 }
 
 // 0x824C93B8. A shown menu stack on the first free world slot is closed first.
-void UIManager_PrepareForPartyMove(UIManager* ui, bool rankedMatch, bool socialMatch, bool* flag2, bool* flag4, bool* flag8,
-                              bool* flag10, bool* flag100, bool* flag200, bool* flag400)
+void UIManager_PrepareForPartyMove(UIManager* ui, bool rankedMatch, bool socialMatch, bool* usesPresence, bool* usesStats, bool* usesMatchmaking,
+                              bool* usesArbitration, bool* disablesInvites, bool* disablesPresenceJoin, bool* disablesJoinInProgress)
 {
     Carpark_RemovePlayersAndVehicles();
     if (ui->isInLobby == 1)
@@ -1138,13 +1137,13 @@ void UIManager_PrepareForPartyMove(UIManager* ui, bool rankedMatch, bool socialM
     MultiplayerSceneStack* const menus = &FirstWorld()->level->menuStack;
     if (menus->sceneCount)
         MultiplayerSceneStack_ShowTop(menus);
-    *flag2 = false;
-    *flag8 = true;
-    *flag4 = true;
-    *flag400 = !ui->isCoop && (rankedMatch || socialMatch);
-    *flag10 = rankedMatch;
-    *flag100 = false;
-    *flag200 = false;
+    *usesPresence = false;
+    *usesMatchmaking = true;
+    *usesStats = true;
+    *disablesJoinInProgress = !ui->isCoop && (rankedMatch || socialMatch);
+    *usesArbitration = rankedMatch;
+    *disablesInvites = false;
+    *disablesPresenceJoin = false;
 }
 
 // 0x8235BD10. The Xbox names the "Slave" party by its static, which g_slaveParty points at by now.

@@ -131,8 +131,8 @@ float Max(float x, float y)
 
 float Byte(uint8_t value)
 {
-    constexpr float kInv255 = 1.0f / 255.0f; // flt_82109874
-    return static_cast<float>(value) * kInv255;
+    constexpr float kByteScale = 1.0f / 255.0f; // flt_82109874
+    return static_cast<float>(value) * kByteScale;
 }
 } // namespace
 
@@ -302,7 +302,7 @@ void LevelWaterBody_Render(LevelWaterBody* body, D3DDevice* device, const Matrix
     SetPs(device, 250, Vec4{nearZ - farZ, farZ, nearZ * farZ, 0.0f});
 
     const float time = body->world->clock.time;
-    const Vec4 ripple = {sheet->rippleHeight, time, sheet->swellHeight, sheet->unk17C};
+    const Vec4 ripple = {sheet->rippleHeight, time, sheet->swellHeight, sheet->piecesPerLength};
     SetVs(device, 253, ripple);
     SetPs(device, 253, ripple);
     const Matrix44& p = *projection;
@@ -310,23 +310,23 @@ void LevelWaterBody_Render(LevelWaterBody* body, D3DDevice* device, const Matrix
 
     sheet->swellTime = time * kFramesPerSecond * kTenth;
     const float layer = sheet->swellSpeed * sheet->swellTime + sheet->swellOffset;
-    SetPs(device, 248, Vec4{sheet->unk170 * sheet->swellTime + sheet->unk178, layer, sheet->unk154, sheet->swellScale});
+    SetPs(device, 248, Vec4{sheet->farWaveSpeed * sheet->swellTime + sheet->farWaveOffset, layer, sheet->farWaveScale, sheet->swellScale});
     SetVs(device, 248, Vec4{layer, layer, sheet->swellScale, sheet->swellScale});
     const Vec4& light = g_environmentConstants.lightDirection;
     SetPs(device, 247, light);
     SetPs(device, 246, Vec4{-light.x, light.y, -light.z, light.w});
-    SetPs(device, 245, Vec4{sheet->unk180, sheet->unk188, sheet->unk190,
-                            static_cast<float>(static_cast<double>(sheet->unk194) * kWaveScale)});
-    SetPs(device, 244, Vec4{Byte(sheet->unk18C[0]), Byte(sheet->unk18C[1]), Byte(sheet->unk18C[2]), sheet->unk1A4});
-    SetPs(device, 243, Vec4{Byte(sheet->unk184[0]), Byte(sheet->unk184[1]), Byte(sheet->unk184[2]), sheet->unk1A8});
-    SetPs(device, 242, Vec4{sheet->unk198, sheet->unk19C, sheet->unk1A0, sheet->unk1AC});
-    const Vec4 bands = {sheet->swellPhaseSpread, sheet->unk1D0, sheet->unk1BC, sheet->unk1D4};
+    SetPs(device, 245, Vec4{sheet->highlightSharpness, sheet->secondHighlightSharpness, sheet->murk,
+                            static_cast<float>(static_cast<double>(sheet->distortion) * kWaveScale)});
+    SetPs(device, 244, Vec4{Byte(sheet->secondHighlightColour[0]), Byte(sheet->secondHighlightColour[1]), Byte(sheet->secondHighlightColour[2]), sheet->highlightOpacity});
+    SetPs(device, 243, Vec4{Byte(sheet->highlightColour[0]), Byte(sheet->highlightColour[1]), Byte(sheet->highlightColour[2]), sheet->foamStrength});
+    SetPs(device, 242, Vec4{sheet->leastReflection, sheet->mostReflection, sheet->reflectionStrength, sheet->sunShare});
+    const Vec4 bands = {sheet->swellPhaseSpread, sheet->leastBehind, sheet->blurByDistance, sheet->pullStrength};
     SetVs(device, 241, bands);
     SetPs(device, 241, bands);
-    const Vec4 bands2 = {sheet->unk1B4, sheet->unk1B8, sheet->unk1C8, sheet->unk1DC};
+    const Vec4 bands2 = {sheet->foamScale, sheet->foamSpeed, sheet->skyStrength, sheet->pullExponent};
     SetVs(device, 240, bands2);
     SetPs(device, 240, bands2);
-    SetPs(device, 239, Vec4{Byte(sheet->unk1C0[0]), Byte(sheet->unk1C0[1]), Byte(sheet->unk1C0[2]), sheet->unk1C4});
+    SetPs(device, 239, Vec4{Byte(sheet->shoreColour[0]), Byte(sheet->shoreColour[1]), Byte(sheet->shoreColour[2]), sheet->shoreHeightOffset});
 
     // The sheet's corners: its edges, the inverse of their xz determinant and the xz bounds.
     const Vec4& c0 = sheet->corner;
@@ -342,16 +342,16 @@ void LevelWaterBody_Render(LevelWaterBody* body, D3DDevice* device, const Matrix
     const float minZ = Min(Min(c0.z, sheet->cornerU.z), Min(sheet->cornerV.z, sheet->cornerUV.z));
     const float maxZ = Max(Max(c0.z, sheet->cornerU.z), Max(sheet->cornerV.z, sheet->cornerUV.z));
     SetVs(device, 235, Vec4{minX, maxX, minZ, maxZ});
-    SetVs(device, 234, Vec4{minX, sheet->unk1D8, minZ, maxZ});
-    float shore = 1.0f - sheet->unk168;
+    SetVs(device, 234, Vec4{minX, sheet->greatestPullDistance, minZ, maxZ});
+    float shore = 1.0f - sheet->gridShorePerDepth;
     if (shore < kMinShore)
         shore = kMinShore;
-    SetPs(device, 234, Vec4{minX, sheet->unk1D8, sheet->unk168, 1.0f / shore});
-    SetPs(device, 233, Vec4{Byte(sheet->unk1EC[0]), Byte(sheet->unk1EC[1]), Byte(sheet->unk1EC[2]),
-                            Byte(sheet->unk1EC[3])});
-    SetPs(device, 232, Vec4{Byte(sheet->unk1F0[0]), Byte(sheet->unk1F0[1]), Byte(sheet->unk1F0[2]),
-                            Byte(sheet->unk1F0[3])});
-    Vec4 r = {sheet->rippleSpeed * kTenth, Byte(sheet->unk1F0[1]), Byte(sheet->unk1F0[2]), Byte(sheet->unk1F0[3])};
+    SetPs(device, 234, Vec4{minX, sheet->greatestPullDistance, sheet->gridShorePerDepth, 1.0f / shore});
+    SetPs(device, 233, Vec4{Byte(sheet->swellColour[0]), Byte(sheet->swellColour[1]), Byte(sheet->swellColour[2]),
+                            Byte(sheet->swellColour[3])});
+    SetPs(device, 232, Vec4{Byte(sheet->waterColour[0]), Byte(sheet->waterColour[1]), Byte(sheet->waterColour[2]),
+                            Byte(sheet->waterColour[3])});
+    Vec4 r = {sheet->rippleSpeed * kTenth, Byte(sheet->waterColour[1]), Byte(sheet->waterColour[2]), Byte(sheet->waterColour[3])};
     SetVs(device, 231, r);
     SetPs(device, 231, r);
 
@@ -359,12 +359,12 @@ void LevelWaterBody_Render(LevelWaterBody* body, D3DDevice* device, const Matrix
     Bind(device, sheet->rippleFrames, 1, 0, 0, 0);
     Bind(device, sheet->waveTexture, 4, 2, 2, 2);
     Bind(device, sheet->holeMask, 5, 0, 0, 0);
-    Bind(device, sheet->unk7C, 2, 0, 0, 0);
-    Bind(device, sheet->unk80, 3, 0, 0, 0);
+    Bind(device, sheet->skyColours, 2, 0, 0, 0);
+    Bind(device, sheet->foamTexture, 3, 0, 0, 0);
     D3DDevice_SetTexture(device, 6, g_reflectionTexture, SamplerBit(6));
     SetFetchField(device, 6, 10, 1);
     SetFetchField(device, 6, 13, 1);
-    Bind(device, sheet->unk78, 9, 0, 0, 0);
+    Bind(device, sheet->swellNormals, 9, 0, 0, 0);
     if (sheet->currentFalloff)
         Bind(device, sheet->currentFalloff, 10, 2, 2, 0);
     if (!g_isOnline)
@@ -419,8 +419,8 @@ void LevelWaterBody_Render(LevelWaterBody* body, D3DDevice* device, const Matrix
             SetVs(device, 227, r);
             SetVs(device, 226, Vec4{-1.0f, 1.0f, r.z, 0.0f});
         }
-        r.x = 1.0f - sheet->unk1E8;
-        r.y = sheet->unk1E8 * kHalf;
+        r.x = 1.0f - sheet->screenMargin;
+        r.y = sheet->screenMargin * kHalf;
         SetVs(device, 225, r);
         SetExportStream(device, sheet->sheetExportStream, 0x4B072602, kSheetPoints);
         device->vertexDeclaration = g_vertexDeclarations[13].declaration;
@@ -455,7 +455,7 @@ void LevelWaterBody_Render(LevelWaterBody* body, D3DDevice* device, const Matrix
     SetSceneSampler(device, 7, PostProcess_GetCurrentViewportCopy(0));
     SetSceneSampler(device, 8, PostProcess_GetViewportDepth());
 
-    const int32_t lit = sheet->unk1A8 > 0.0f;
+    const int32_t lit = sheet->foamStrength > 0.0f;
     const int32_t rippled = sheet->rippleHeight > 0.0f;
     int32_t cameras = 0;
     for (Camera* const slotCamera : g_viewportCameras)
@@ -542,13 +542,13 @@ void LevelWaterBody_Render(LevelWaterBody* body, D3DDevice* device, const Matrix
 
     if (body->layerEnabled[0])
     {
-        const int32_t flat = sheet->unk264 == 0;
+        const int32_t flat = sheet->hasNoHoles == 0;
         D3DDevice_SetBoolConstants(device, 2, &flat, 1);
         D3DDevice_SetBoolConstants(device, 3, &body->hasCurrent, 1);
-        float sheetShore = 1.0f - sheet->unk164;
+        float sheetShore = 1.0f - sheet->sheetShorePerDepth;
         if (!(sheetShore >= kMinShore))
             sheetShore = kMinShore;
-        r.z = sheet->unk164;
+        r.z = sheet->sheetShorePerDepth;
         r.w = 1.0f / sheetShore;
         SetPs(device, 234, r);
         if (body->hasCurrent && sheet->currentFalloff)

@@ -463,7 +463,7 @@ Matrix44 Shadow_GetFarTileProjection(const Matrix44& inverseView, const Matrix44
 }
 
 // 0x821CEB30. The shadow tile for the frame: while the world's drawsShadowTiles is set, the next of the 16 over
-// the avatar's box, else in state 1 with unk8FC set the one under the first view's far cascade.
+// the avatar's box, else in state 1 with drawsFarShadowTile set the one under the first view's far cascade.
 void RendererFrameBuffer_ChooseShadowTile(RendererFrameBuffer* buffer)
 {
     GameWorld* const world = buffer->world;
@@ -497,7 +497,7 @@ void RendererFrameBuffer_ChooseShadowTile(RendererFrameBuffer* buffer)
     else
     {
         const RendererViewFrame& frame = buffer->views[0];
-        tile.isDrawn = world->state == 1 && world->unk8FC != 0;
+        tile.isDrawn = world->state == 1 && world->drawsFarShadowTile != 0;
         tile.isRefresh = 0;
         Shadow_GetFarTileMatrices(frame.view, frame.fieldOfView, frame.aspect, buffer->avatarRadius,
                                          buffer->cascades[0][2].startDistance, buffer->lightDirection, buffer->avatarLow, buffer->avatarHigh,

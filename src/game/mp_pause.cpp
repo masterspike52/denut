@@ -76,7 +76,7 @@ int32_t MultiPlayerPause::ProcessMessage(XuiMessage* message)
 }
 
 // 0x825850B0. Pops its music, lets the loctext go, and forgets the pause menu.
-void MultiPlayerPause::vf5()
+void MultiPlayerPause::OnDestroy()
 {
     if (g_uiWorld)
     {
@@ -132,7 +132,7 @@ void MultiPlayerPause::OnTransitionIn()
 }
 
 // 0x82585320
-void MultiPlayerPause::vf9()
+void MultiPlayerPause::OnTransitionedOut()
 {
     if (MapScene* const scene = IngameView_GetMapScene(g_app->layoutStack, Owner(this)))
         --scene->hideCount;
@@ -140,7 +140,7 @@ void MultiPlayerPause::vf9()
 
 // 0x82585388. While connected: back closes the pause menu, the lobby button runs the lobby to its end first, the
 // component button opens ComponentSelection and the main menu button leaves.
-int32_t MultiPlayerPause::vf12(void* source, int32_t, uint8_t)
+int32_t MultiPlayerPause::OnPress(void* source, int32_t, uint8_t)
 {
     const int32_t state = g_slaveParty->state;
     if (state == kConnected)

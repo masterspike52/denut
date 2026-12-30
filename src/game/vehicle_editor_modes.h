@@ -117,10 +117,10 @@ constexpr uint32_t kButtonA = 0x1000;
 constexpr uint32_t kButtonB = 0x2000;
 constexpr uint32_t kButtonX = 0x4000;
 constexpr uint32_t kButtonY = 0x8000;
-constexpr uint32_t kButton100 = 0x100;
-constexpr uint32_t kButton200 = 0x200;
-constexpr uint32_t kTrigger10000 = 0x10000;
-constexpr uint32_t kTrigger20000 = 0x20000;
+constexpr uint32_t kButtonLeftShoulder = 0x100;
+constexpr uint32_t kButtonRightShoulder = 0x200;
+constexpr uint32_t kTriggerLeft = 0x10000;
+constexpr uint32_t kTriggerRight = 0x20000;
 constexpr uint32_t kDpad = 0xF;
 
 inline const AssetId kNoBlock = 0; // dword_82108278

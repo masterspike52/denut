@@ -22,7 +22,7 @@ namespace
 {
 constexpr int32_t kStateRest = 1;
 constexpr int32_t kStatePlatform = 2;
-constexpr int32_t kStateGroup3 = 3;
+constexpr int32_t kStateWreath = 3;
 constexpr int32_t kStateAll = 4;
 
 constexpr int32_t kMotionKeyframed = 6;
@@ -214,7 +214,7 @@ void EntityAvatarWorldOfSportDartboardPlatform_HandleMessage(Object* object, voi
         }
         else if (own.wreathChallengeGroups & groups)
         {
-            own.wantedState = kStateGroup3;
+            own.wantedState = kStateWreath;
         }
         else if (own.fullChallengeGroups & groups)
         {

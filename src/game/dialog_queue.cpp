@@ -388,7 +388,7 @@ void Dialog_Init(RingQueueHolder* holder, Dialog* dialog, const AssetId* id, Sce
     std::memset(&dialog->otherBoxMotion, 0, sizeof(dialog->otherBoxMotion));
     std::memset(&dialog->topRightBoxMotion, 0, sizeof(dialog->topRightBoxMotion));
     InlineArray_Init(&dialog->hiddenEntities, 4, 0, 0);
-    InlineArray_Init(&dialog->hiddenBodyEntities, 4, 0, 0);
+    InlineArray_Init(&dialog->hiddenParts, 4, 0, 0);
     dialog->delayedAnimTimer = 0.0f;
     dialog->talkAnimsStarted = 0;
     dialog->talkAnimSet = 0;
@@ -762,7 +762,7 @@ DialogManager* Dialog_CreateManager(GameWorld* world)
     for (DialogQueueTimer& timer : dialogs->timers)
     {
         timer.dialogId = 0;
-        timer.unk0C = 0;
+        timer.opensOwnBox = 0;
     }
     Camera_Init(&dialogs->cutsceneCamera, "dialog_cutscene", 2);
     // The Xbox leaves r5 alone here, and Camera_Init doesn't change it.
@@ -801,8 +801,15 @@ void Dialog_OnAvatarInsertedOrRemoved(RingQueueHolder* queue, Dialog* dialog, co
             break;
         }
     }
-    // The Xbox then drops the first hiddenBodyEntities entry whose word at 0xDC is the object: the w of the entity's
-    // velocity, which no object matches.
+    auto* const lastPart = InlineArray_End<MovingPart*>(dialog->hiddenParts);
+    for (auto* it = InlineArray_Begin<MovingPart*>(dialog->hiddenParts); it < lastPart; ++it)
+    {
+        if ((*it)->entity == object)
+        {
+            InlineArray_Remove(&dialog->hiddenParts, it);
+            break;
+        }
+    }
     bool stop = false;
     for (DialogActorState& slot : dialog->actors)
     {

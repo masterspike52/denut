@@ -191,8 +191,8 @@ void vehicleBlockStereo_InitClass(VehicleBlockTable* table)
     table->attachToVehicle = vehicleBlockStereo_AttachToVehicle;
     table->detachFromVehicle = vehicleBlock_DetachFromVehicle;
     table->update = vehicleBlockStereo_Update;
-    table->onMerged = vehicleBlockStereo_OnDriverEntered;
-    table->onSplit = vehicleBlockStereo_OnDriverLeft;
+    table->onDriverEntered = vehicleBlockStereo_OnDriverEntered;
+    table->onDriverLeft = vehicleBlockStereo_OnDriverLeft;
     table->fire = vehicleBlockStereo_Fire;
     table->stopFire = vehicleBlockStereo_StopFire;
     table->canFire = vehicleBlock_CanFireUnlessEmp;
@@ -575,7 +575,7 @@ void vehicleBlockSpotlight_InitClass(VehicleBlockTable* table)
     table->secondUpdate = vehicleBlock_UpdateShapeCollision;
     table->enterWorld = vehicleBlockSpotlight_EnterWorld;
     table->leaveWorld = vehicleBlockSpotlight_LeaveWorld;
-    table->onSplit = vehicleBlock_OnDriverLeft;
+    table->onDriverLeft = vehicleBlock_OnDriverLeft;
     table->fire = vehicleBlockSpotlight_Fire;
     table->stopFire = vehicleBlockSpotlight_StopFire;
     table->canFire = vehicleBlock_CanFireUnlessEmp;

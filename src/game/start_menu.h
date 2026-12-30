@@ -16,19 +16,16 @@ struct Profile;
 struct MultiplayerSession;
 struct GameWorld;
 
-// The house the start menu is opened with: its world, the camera cutscene of each state and the attachments.
-using StartMenu_1A8 = EntitySceneControlBanjoXHouseInterior;
-
 // The start menu scene (scene 78, vtable 0x82158240), 448 bytes on the Xbox; offsets in comments are the Xbox's.
 struct StartMenu : UIScene
 {
     StartMenu(); // 0x8259F418
     int32_t ProcessMessage(XuiMessage* message) override; // 0x8259F170
-    int32_t OnInit(const void* data) override;            // 0x8259F6C8, data is the StartMenu_1A8
-    void vf5() override;                                  // 0x8259F550
-    void vf6(float frameTime) override;                   // 0x8259FDA8
+    int32_t OnInit(const void* data) override;            // 0x8259F6C8, data is the EntitySceneControlBanjoXHouseInterior
+    void OnDestroy() override;                                  // 0x8259F550
+    void Update(float frameTime) override;                   // 0x8259FDA8
     void OnTransitionIn() override;                       // 0x825A03F0
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825A0458
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825A0458
 
     uint8_t unkB1[0xF];
     void* toolBarListControl = nullptr;     // 0xC0, "toolBarList"
@@ -68,7 +65,7 @@ struct StartMenu : UIScene
     ControlSettings* controlSettings;      // 0x168, controlSettingsControl's instance
     float idleTimeLeft = 120.0f;   // 0x16C, the idle seconds left before the start screen comes back
     uint8_t choseOnline = 0;       // 0x170, the multiplayer choice was the online one
-    uint8_t unk171 = 0;            // 0x171
+    uint8_t blocksStoragePicker = 0;            // 0x171
     uint8_t isBootedBoxOpen = 0;   // 0x172, set while the booted box is up
     uint8_t holdsBarForInvite = 0; // 0x173, set while it holds the button bar up for a pending invite
     InlineArray introMovies;       // 0x174, the intro movies offered: indices into the table at 0x82DA23C8
@@ -83,7 +80,7 @@ struct StartMenu : UIScene
     uint32_t joinPartyBox = kNoScene; // 0x19C, the join-party box
     XuiClassList* toolBarList;        // 0x1A0, toolBarListControl's instance
     int32_t currentState = 0;         // 0x1A4, the state: -1 the root, 0 to 6 its pages
-    StartMenu_1A8* houseInterior = nullptr; // 0x1A8
+    EntitySceneControlBanjoXHouseInterior* houseInterior = nullptr; // 0x1A8
     int32_t musicDelayFrames = 0;       // 0x1AC, frames before the music may be pushed again
     uint32_t storageWaitBox = kNoScene; // 0x1B0, the "wait for storage" box
     float storageWaitStartTime;         // 0x1B4, Time_SinceStartup when the wait began
@@ -96,8 +93,8 @@ struct StartMenu_ToolBarList : XuiClassList
 {
     ~StartMenu_ToolBarList() override; // 0x825A0A10, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825A0A70
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825A0A70
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0; // 0x1C, the item count
 };
@@ -108,8 +105,8 @@ struct StartMenu_SinglePlayer : XuiClassList
     StartMenu_SinglePlayer(); // 0x8259F258's construction
     ~StartMenu_SinglePlayer() override; // 0x825A2D38, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82266690
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82266690
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0;    // 0x1C, the item count
     LocTextReader frontendText; // 0x20, "frontend_loctext"'s "frontend" section
@@ -121,8 +118,8 @@ struct StartMenu_MultiPlayer : XuiClassList
     StartMenu_MultiPlayer(); // 0x8259F2F8's construction
     ~StartMenu_MultiPlayer() override; // 0x825A1980, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825A19F8
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825A19F8
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0;    // 0x1C, the item count
     LocTextReader frontendText; // 0x20, "frontend_loctext"'s "frontend" section
@@ -133,8 +130,8 @@ struct StartMenu_PhotosAndVideos_c : XuiClassList
 {
     ~StartMenu_PhotosAndVideos_c() override; // 0x825A2350, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825A23A8
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825A23A8
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0; // 0x1C, the item count
 };
@@ -145,8 +142,8 @@ struct StartScreen : UIScene
     StartScreen();           // 0x825A3300
     ~StartScreen() override; // 0x825A33E0, its deleting form
     int32_t OnInit(const void* data) override; // 0x825A3488
-    void vf5() override;                       // 0x825A3448
-    void vf6(float frameTime) override;        // 0x82272588
+    void OnDestroy() override;                       // 0x825A3448
+    void Update(float frameTime) override;        // 0x82272588
 
     uint8_t unkB1[0xF];
     void* logo = nullptr;                // 0xC0, "logo"
@@ -241,13 +238,13 @@ int32_t StartMenu_GetOverwriteChoiceText(void* context, int32_t index, Profile* 
 // Asks the first player, or the others, to sign in to Live with multiplayer allowed.
 void Multiplayer_RequireOnlineSignIn(); // 0x82285BA0
 // Whether the house's camera cutscene is done, or held.
-bool StartMenu_IsHouseCameraDone(const StartMenu_1A8* house); // 0x824470C8
-void EntitySceneControlBanjoXHouseInterior_PlayAttachmentAnim(StartMenu_1A8* house, int32_t index, int32_t on,
+bool StartMenu_IsHouseCameraDone(const EntitySceneControlBanjoXHouseInterior* house); // 0x824470C8
+void EntitySceneControlBanjoXHouseInterior_PlayAttachmentAnim(EntitySceneControlBanjoXHouseInterior* house, int32_t index, int32_t on,
                                                               int32_t blend); // 0x82447130
-// Whether a friend in the party plays this title in a session.
-bool MultiplayerSession_HasFriendInGame(const MultiplayerSession* party); // 0x826ADB40
-// Sets the party up to join that friend's session from the pad.
-void MultiplayerSession_RequestJoinToFriend(MultiplayerSession* party, int32_t pad); // 0x826ADBD0
+// Whether a user in the party plays this title in a session.
+bool MultiplayerSession_HasPartyUserInGame(const MultiplayerSession* party); // 0x826ADB40
+// Sets the party up to join that user's session from the pad.
+void MultiplayerSession_RequestJoinToPartyUser(MultiplayerSession* party, int32_t pad); // 0x826ADBD0
 // Plays the start screen's timeline from one named frame to another, waiting for the state's.
 int32_t EntitySceneControlBanjoXStartScreen_PlayTimeline(StartScreen* screen, int32_t start, int32_t end,
                                                          int32_t frame); // 0x825A36A0

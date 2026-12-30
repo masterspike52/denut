@@ -17,7 +17,7 @@ class MultiplayerObject;
 struct MultiplayerSession;
 
 // A network message type, 28 bytes in the game: the 26 built in at kNetMessageTypes, and the game's from the settings'
-// vf5. Network_RegisterMessageTypes registers them.
+// GetMessageType. Network_RegisterMessageTypes registers them.
 struct NetMessageType
 {
     int32_t type;                  // 0x00, its type
@@ -26,7 +26,7 @@ struct NetMessageType
     uint8_t allowsBroadcast;       // 0x0C, set when the broadcast peer may send it, for g_messageAllowsBroadcast
     const char* name;              // 0x10, its name, such as "Join Req"
     uint32_t partyStates;          // 0x14, the party states it may be sent in, by MultiplayerSession_CheckSentMessage's bits
-    uint32_t unk18;                // 0x18
+    uint32_t receiveStates;                // 0x18
 };
 extern const NetMessageType kNetMessageTypes[26]; // 0x82DA2578
 
@@ -54,25 +54,25 @@ public:
     static void operator delete(void* block);
 
     virtual ~NetMessage(); // 0x82675148
-    virtual int32_t vf1() = 0; // its type, indexing the per type tables
-    virtual std::string vf2(int32_t html) = 0; // a description
-    virtual void vf3(BitStream* stream) = 0; // writes it
-    virtual void vf4(BitStream* stream) = 0; // reads it
-    virtual void vf5(BitStream* stream) {}  // 0x824E3AD0; writes its part of a packet's second stream
-    virtual void vf6(BitStream* stream) {}  // 0x824E3AD0; reads that part
-    virtual void vf7(BitStream* stream) {}  // 0x824E3AD0; called once it's in a packet
-    virtual bool vf8() { return false; }  // 0x826B9BC8; set, it's dropped once it arrives
-    virtual bool vf9() { return false; }  // 0x826B9BC8
-    virtual bool vf10() { return false; } // 0x826B9BC8; set, the receiver answers with an ack
-    virtual bool vf11() { return false; } // 0x826B9BC8; set, it's an ack for the packet number in packetNumber
-    virtual bool vf12() { return false; } // 0x826B9BC8; set, it ends a packet
-    virtual void vf13(uint64_t time);     // 0x823DF060, sets queueTime
-    virtual int32_t vf14();               // 0x826752C8, the record's sendInterval, or 0 without one
-    virtual bool vf15() { return true; }  // 0x826B9BD0; whether it may be dropped once its record gives up
-    virtual bool vf16() { return true; }  // 0x826B9BD0; whether it's ready to go
-    virtual bool vf17() { return false; } // 0x826B9BC8; whether a packet that went out may free it
-    virtual void vf18(int32_t peer);      // 0x82B6D880, sets peer
-    virtual void vf19(int32_t peer);      // 0x82B6DC08, sets relayPeer
+    virtual int32_t GetType() = 0; // its type, indexing the per type tables
+    virtual std::string FormatText(int32_t html) = 0; // a description
+    virtual void Write(BitStream* stream) = 0; // writes it
+    virtual void Read(BitStream* stream) = 0; // reads it
+    virtual void WriteTail(BitStream* stream) {}  // 0x824E3AD0; writes its part of a packet's second stream
+    virtual void ReadTail(BitStream* stream) {}  // 0x824E3AD0; reads that part
+    virtual void OnAddedToPacket(BitStream* stream) {}  // 0x824E3AD0; called once it's in a packet
+    virtual bool IsDroppedOnArrival() { return false; }  // 0x826B9BC8; set, it's dropped once it arrives
+    virtual bool Handle() { return false; }  // 0x826B9BC8
+    virtual bool WantsAck() { return false; } // 0x826B9BC8; set, the receiver answers with an ack
+    virtual bool IsAck() { return false; } // 0x826B9BC8; set, it's an ack for the packet number in packetNumber
+    virtual bool EndsPacket() { return false; } // 0x826B9BC8; set, it ends a packet
+    virtual void SetQueueTime(uint64_t time);     // 0x823DF060, sets queueTime
+    virtual int32_t GetSendInterval();               // 0x826752C8, the record's sendInterval, or 0 without one
+    virtual bool CanGiveUp() { return true; }  // 0x826B9BD0; whether it may be dropped once its record gives up
+    virtual bool IsReadyToSend() { return true; }  // 0x826B9BD0; whether it's ready to go
+    virtual bool IsDroppedIfUnsent() { return false; } // 0x826B9BC8; whether a packet that went out may free it
+    virtual void SetPeer(int32_t peer);      // 0x82B6D880, sets peer
+    virtual void SetRelayPeer(int32_t peer);      // 0x82B6DC08, sets relayPeer
 
     uint8_t unk04[4];
     uint64_t queueTime = 0;   // 0x08, when it was queued; a peer's queue is sorted by it
@@ -105,7 +105,7 @@ struct NetObjKey
     uint16_t machineSlot; // 0x00
     uint16_t classId;     // 0x02
     uint16_t index;       // 0x04
-    uint8_t unk06;
+    uint8_t lifeMarker;
     uint8_t isValid; // 0x07, set when the other fields make the value
 };
 constexpr NetObjKey kNoNetObjKey{0x8000, 0x8000, 0x8000, 0xDE, 0}; // what a message's key starts as
@@ -115,31 +115,31 @@ class PartyMessage : public NetMessage
 {
 public:
     ~PartyMessage() override;
-    std::string vf2(int32_t html) override;   // 0x8269B3A8, vf24's text
-    void vf3(BitStream* stream) override;     // 0x8269B208
-    void vf4(BitStream* stream) override;     // 0x8269B2C8
-    void vf5(BitStream* stream) override;     // 0x8269BD28
-    void vf6(BitStream* stream) override;     // 0x8269BD38
-    bool vf9() override;                      // 0x8269B460, handles it once it has arrived
-    bool vf12() override;                     // 0x823DF068
-    bool vf17() override;                     // 0x823DF050
-    void vf18(int32_t peer) override;         // 0x8269BCB8, takes the peer's party too
-    virtual void vf20(BitStream* stream) = 0; // writes its own fields
-    virtual void vf21(BitStream* stream) = 0; // reads them
-    virtual void vf22(BitStream* stream) {}   // 0x824E3AD0
-    virtual void vf23(BitStream* stream) {}   // 0x824E3AD0
-    virtual std::string vf24(int32_t html) = 0; // its name
-    virtual bool vf25(int32_t peer) { return true; }                            // 0x826B9BD0; it arrived
-    virtual bool vf26(int32_t peer, MultiplayerObject* object) { return true; } // 0x826B9BD0; likewise, for a local object
-    virtual bool vf27() { return true; }                                        // 0x826B9BD0
-    virtual bool vf28() { return false; } // 0x826B9BC8; set, it's about the net object in objectKey
-    virtual bool vf29() { return false; } // 0x826B9BC8
-    virtual bool vf30() { return false; } // 0x826B9BC8
-    virtual void vf31(MultiplayerSession* party); // 0x82A695E8, sets party
+    std::string FormatText(int32_t html) override;   // 0x8269B3A8, FormatMessageText's text
+    void Write(BitStream* stream) override;     // 0x8269B208
+    void Read(BitStream* stream) override;     // 0x8269B2C8
+    void WriteTail(BitStream* stream) override;     // 0x8269BD28
+    void ReadTail(BitStream* stream) override;     // 0x8269BD38
+    bool Handle() override;                      // 0x8269B460, handles it once it has arrived
+    bool EndsPacket() override;                     // 0x823DF068
+    bool IsDroppedIfUnsent() override;                     // 0x823DF050
+    void SetPeer(int32_t peer) override;         // 0x8269BCB8, takes the peer's party too
+    virtual void WriteFields(BitStream* stream) = 0; // writes its own fields
+    virtual void ReadFields(BitStream* stream) = 0; // reads them
+    virtual void WriteTailFields(BitStream* stream) {}   // 0x824E3AD0
+    virtual void ReadTailFields(BitStream* stream) {}   // 0x824E3AD0
+    virtual std::string FormatMessageText(int32_t html) = 0; // its name
+    virtual bool HandleForGame(int32_t peer) { return true; }                            // 0x826B9BD0; it arrived
+    virtual bool HandleForObject(int32_t peer, MultiplayerObject* object) { return true; } // 0x826B9BD0; likewise, for a local object
+    virtual bool HandleForParty() { return true; }                                        // 0x826B9BD0
+    virtual bool IsAboutNetObject() { return false; } // 0x826B9BC8; set, it's about the net object in objectKey
+    virtual bool IsPacketTerminator() { return false; } // 0x826B9BC8
+    virtual bool IsStaleIfUnsent() { return false; } // 0x826B9BC8
+    virtual void SetParty(MultiplayerSession* party); // 0x82A695E8, sets party
 
     NetObjKey objectKey = kNoNetObjKey; // 0x40, the net object it's about
     uint8_t wasForwarded = 0;           // 0x48, set once a ForwardNetObjMsg_c carries it
-    uint8_t forwardDone = 0;            // 0x49, set once that one is freed; vf9 returns it from then on
+    uint8_t forwardDone = 0;            // 0x49, set once that one is freed; Handle returns it from then on
     uint8_t unk4A[2];
     MultiplayerSession* party = nullptr; // 0x4C, the party
 };
@@ -162,11 +162,11 @@ class BanjoactorFinishChallengeRoundMessage : public PartyMessage
 {
 public:
     ~BanjoactorFinishChallengeRoundMessage() override;
-    int32_t vf1() override;                        // 0x823DDC58
-    void vf20(BitStream* stream) override;         // 0x823D3040
-    void vf21(BitStream* stream) override;         // 0x823D3098
-    std::string vf24(int32_t unk) override;        // 0x823DDC20
-    bool vf25(int32_t peer) override;              // 0x823D3148
+    int32_t GetType() override;                        // 0x823DDC58
+    void WriteFields(BitStream* stream) override;         // 0x823D3040
+    void ReadFields(BitStream* stream) override;         // 0x823D3098
+    std::string FormatMessageText(int32_t unk) override;        // 0x823DDC20
+    bool HandleForGame(int32_t peer) override;              // 0x823D3148
 
     int32_t playerValue = 8; // 0x50, the rider's player value, 3 bits
     int32_t round = 0;       // 0x54, the level's roundIndex when it was sent, 5 bits
@@ -179,11 +179,11 @@ class VehicleKillMessage : public PartyMessage
 {
 public:
     ~VehicleKillMessage() override;         // 0x823DDC60, shared
-    int32_t vf1() override;                 // 0x824BA470
-    void vf20(BitStream* stream) override;  // 0x825F3F08
-    void vf21(BitStream* stream) override;  // 0x825F3F60
-    std::string vf24(int32_t unk) override; // 0x824BA438
-    bool vf25(int32_t peer) override;       // 0x825F4010
+    int32_t GetType() override;                 // 0x824BA470
+    void WriteFields(BitStream* stream) override;  // 0x825F3F08
+    void ReadFields(BitStream* stream) override;  // 0x825F3F60
+    std::string FormatMessageText(int32_t unk) override; // 0x824BA438
+    bool HandleForGame(int32_t peer) override;       // 0x825F4010
 
     int32_t killerPlayer = 8; // 0x50, the killer's player value, 3 bits
     int32_t victimPlayer = 8; // 0x54, the destroyed vehicle's rider's, 3 bits
@@ -196,11 +196,11 @@ class FreezeMessage : public PartyMessage
 {
 public:
     ~FreezeMessage() override;              // 0x82414E88
-    int32_t vf1() override;                 // 0x82414E80
-    void vf20(BitStream* stream) override;  // 0x82414EF0
-    void vf21(BitStream* stream) override;  // 0x82414F68
-    std::string vf24(int32_t unk) override; // 0x82414E48
-    bool vf25(int32_t peer) override;       // 0x82415038
+    int32_t GetType() override;                 // 0x82414E80
+    void WriteFields(BitStream* stream) override;  // 0x82414EF0
+    void ReadFields(BitStream* stream) override;  // 0x82414F68
+    std::string FormatMessageText(int32_t unk) override; // 0x82414E48
+    bool HandleForGame(int32_t peer) override;       // 0x82415038
 
     uint8_t freezesBlock = 0; // 0x50, set to freeze a block of a vehicle
     int32_t blockIndex = 0;   // 0x54, that block's index, 8 bits
@@ -217,12 +217,12 @@ public:
     ForwardNetObjMsg_c() = default;
     ForwardNetObjMsg_c(PartyMessage* message, MultiplayerObject* object, int32_t peer); // 0x826C0D98
     ~ForwardNetObjMsg_c() override;
-    int32_t vf1() override;                 // 0x826C0D90
-    void vf20(BitStream* stream) override;  // 0x826C0B10
-    void vf21(BitStream* stream) override;  // 0x826C0BB0
-    std::string vf24(int32_t unk) override; // 0x826C0C60
-    bool vf27() override;                   // 0x826C0CD8
-    bool vf28() override { return true; }   // 0x826B9BD0
+    int32_t GetType() override;                 // 0x826C0D90
+    void WriteFields(BitStream* stream) override;  // 0x826C0B10
+    void ReadFields(BitStream* stream) override;  // 0x826C0BB0
+    std::string FormatMessageText(int32_t unk) override; // 0x826C0C60
+    bool HandleForParty() override;                   // 0x826C0CD8
+    bool IsAboutNetObject() override { return true; }   // 0x826B9BD0
 
     NetObjKey forwardedKey = kNoNetObjKey; // 0x50, the object's key
     PartyMessage* message;                 // 0x58, the message
@@ -238,11 +238,11 @@ public:
     CreateNetObjMsg_c() = default; // 0x826BFB38
     CreateNetObjMsg_c(MultiplayerObject* object, uint32_t peer, bool create); // 0x8267D910
     ~CreateNetObjMsg_c() override;           // 0x8267D740
-    int32_t vf1() override;                  // 0x828B0D88
-    void vf20(BitStream* stream) override;   // 0x8267D130
-    void vf21(BitStream* stream) override;   // 0x8267D278
-    std::string vf24(int32_t html) override; // 0x8267D428
-    bool vf27() override;                    // 0x8267DA90
+    int32_t GetType() override;                  // 0x828B0D88
+    void WriteFields(BitStream* stream) override;   // 0x8267D130
+    void ReadFields(BitStream* stream) override;   // 0x8267D278
+    std::string FormatMessageText(int32_t html) override; // 0x8267D428
+    bool HandleForParty() override;                    // 0x8267DA90
 
     NetObjKey netObjId = kNoNetObjKey;       // 0x50, the object's key
     uint32_t peerKey = 0x8000000;            // 0x58, the peer's key in the party's 0x11A4 map
@@ -259,11 +259,11 @@ class PartyQosMessage : public PartyMessage
 {
 public:
     ~PartyQosMessage() override;            // 0x826C1668, the deleting destructor
-    int32_t vf1() override;                 // 0x826C11E8
-    void vf20(BitStream* stream) override;  // 0x826C0EE0
-    void vf21(BitStream* stream) override;  // 0x826C0FC0
-    std::string vf24(int32_t unk) override; // 0x8269BD48
-    bool vf27() override;                   // 0x826C1148, hands it to the party's 0x12F4 block
+    int32_t GetType() override;                 // 0x826C11E8
+    void WriteFields(BitStream* stream) override;  // 0x826C0EE0
+    void ReadFields(BitStream* stream) override;  // 0x826C0FC0
+    std::string FormatMessageText(int32_t unk) override; // 0x8269BD48
+    bool HandleForParty() override;                   // 0x826C1148, hands it to the party's 0x12F4 block
 
     int32_t kind = 2;              // 0x50, 0 asks the peer to probe the match, 1 is the result, 2 neither; 1 bit
     uint32_t matchId = 0x80000000; // 0x54, the match's matchNumber, 32 bits
@@ -282,12 +282,12 @@ public:
     TalkerMuteMessage() = default;
     TalkerMuteMessage(bool mute, uint64_t xuid) : mutes(mute), muterXuid(xuid) {} // inlined in 0x826B7FA0
     ~TalkerMuteMessage() override;           // 0x826C1668, shared with PartyQosMessage's
-    int32_t vf1() override;                  // 0x826C27C8
-    void vf20(BitStream* stream) override;   // 0x826C27D0
-    void vf21(BitStream* stream) override;   // 0x826C2830
-    std::string vf24(int32_t html) override; // 0x826C28C0
-    bool vf27() override;                    // 0x826C2A00
-    bool vf28() override { return true; }    // 0x826B9BD0
+    int32_t GetType() override;                  // 0x826C27C8
+    void WriteFields(BitStream* stream) override;   // 0x826C27D0
+    void ReadFields(BitStream* stream) override;   // 0x826C2830
+    std::string FormatMessageText(int32_t html) override; // 0x826C28C0
+    bool HandleForParty() override;                    // 0x826C2A00
+    bool IsAboutNetObject() override { return true; }    // 0x826B9BD0
 
     uint8_t mutes = 0;      // 0x50, set to mute, clear to unmute; 1 bit
     uint64_t muterXuid = 0; // 0x58, the muting talker's XUID, as zero-flagged bytes
@@ -301,11 +301,11 @@ public:
     NetObjOwnershipRequest_c() = default;
     explicit NetObjOwnershipRequest_c(MultiplayerObject* object); // inlined in NetObj_RequestOwnership
     ~NetObjOwnershipRequest_c() override;    // 0x826AF538, the deleting destructor
-    int32_t vf1() override;                  // 0x82A57B08
-    void vf20(BitStream* stream) override;   // 0x826AF5A0
-    void vf21(BitStream* stream) override;   // 0x826AF5F8
-    std::string vf24(int32_t html) override; // 0x826AF678
-    bool vf27() override;                    // 0x826AF830
+    int32_t GetType() override;                  // 0x82A57B08
+    void WriteFields(BitStream* stream) override;   // 0x826AF5A0
+    void ReadFields(BitStream* stream) override;   // 0x826AF5F8
+    std::string FormatMessageText(int32_t html) override; // 0x826AF678
+    bool HandleForParty() override;                    // 0x826AF830
 
     uint32_t netObjSyncNum = 0;        // 0x50, m_netObjSyncNum, 8 bits
     NetObjKey netObjId = kNoNetObjKey; // 0x54, m_netObjID
@@ -321,11 +321,11 @@ public:
     // 0x826B0078. A grant to a machine that isn't local carries the object's field values for it.
     NetObjOwnershipTransfer_c(MultiplayerObject* object, NetMachine* machine, bool granted, int32_t reason);
     ~NetObjOwnershipTransfer_c() override;   // 0x826B02A0; 0x826AF908 deletes
-    int32_t vf1() override;                  // 0x828B0D90
-    void vf20(BitStream* stream) override;   // 0x826AF960
-    void vf21(BitStream* stream) override;   // 0x826AFA38
-    std::string vf24(int32_t html) override; // 0x826AFBE8
-    bool vf27() override;                    // 0x826B0020
+    int32_t GetType() override;                  // 0x828B0D90
+    void WriteFields(BitStream* stream) override;   // 0x826AF960
+    void ReadFields(BitStream* stream) override;   // 0x826AFA38
+    std::string FormatMessageText(int32_t html) override; // 0x826AFBE8
+    bool HandleForParty() override;                    // 0x826B0020
 
     NetObjKey netObjId = kNoNetObjKey;          // 0x50, m_netObjID
     uint32_t netObjSyncNum = 0;                 // 0x58, m_netObjSyncNum, 8 bits
@@ -343,11 +343,11 @@ public:
     // 0x826B0CA0, with the object's field values for the machine it goes to.
     NetObjNewOwner_c(MultiplayerObject* object, NetMachine* machine, NetMachine* owner, bool force);
     ~NetObjNewOwner_c() override;            // 0x826B0DA8; 0x826B0C48 deletes
-    int32_t vf1() override;                  // 0x826B0B70
-    void vf20(BitStream* stream) override;   // 0x826B0380
-    void vf21(BitStream* stream) override;   // 0x826B0408
-    std::string vf24(int32_t html) override; // 0x826B0550
-    bool vf27() override;                    // 0x826B09D8
+    int32_t GetType() override;                  // 0x826B0B70
+    void WriteFields(BitStream* stream) override;   // 0x826B0380
+    void ReadFields(BitStream* stream) override;   // 0x826B0408
+    std::string FormatMessageText(int32_t html) override; // 0x826B0550
+    bool HandleForParty() override;                    // 0x826B09D8
 
     NetObjKey netObjId = kNoNetObjKey;          // 0x50, m_netObjID
     uint32_t netObjSyncNum = 0;                 // 0x58, m_netObjSyncNum, 8 bits
@@ -368,12 +368,12 @@ public:
     // 0x826AF310, the object's field values for the machine.
     NetObjOwnerVarStateSync_c(MultiplayerObject* object, NetMachine* machine);
     ~NetObjOwnerVarStateSync_c() override;   // 0x826AF3F8; 0x826AEC10 deletes
-    int32_t vf1() override;                  // 0x823D5680, shared with LevelGameObject's vf14
-    void vf20(BitStream* stream) override;   // 0x826AEC68
-    void vf21(BitStream* stream) override;   // 0x826AECE0
-    std::string vf24(int32_t html) override; // 0x826AEDA0
-    bool vf27() override;                    // 0x826AF1A8
-    virtual std::vector<NetFieldState*>* vf32(); // 0x826AEC08
+    int32_t GetType() override;                  // 0x823D5680, shared with LevelGameObject's GetClassId
+    void WriteFields(BitStream* stream) override;   // 0x826AEC68
+    void ReadFields(BitStream* stream) override;   // 0x826AECE0
+    std::string FormatMessageText(int32_t html) override; // 0x826AEDA0
+    bool HandleForParty() override;                    // 0x826AF1A8
+    virtual std::vector<NetFieldState*>* GetFieldStates(); // 0x826AEC08
 
     NetObjKey netObjId = kNoNetObjKey;        // 0x50, m_netObjID
     std::vector<NetFieldState*> syncVarsMsgs; // 0x58, m_syncVarsMsgs
@@ -389,12 +389,12 @@ public:
     LeaveGameMsg_c() : leaveContext(0), leaveType(0), machineKey(0) {} // inlined in 0x826BEF80; unset on the Xbox
     LeaveGameMsg_c(int32_t context, int32_t type, int32_t uid) : leaveContext(context), leaveType(type), machineKey(uid) {}
     ~LeaveGameMsg_c() override;                    // 0x826AE1C8, the deleting destructor
-    int32_t vf1() override;                        // 0x82616550
-    void vf20(BitStream* stream) override;         // 0x826AE348
-    void vf21(BitStream* stream) override;         // 0x826AE258
-    std::string vf24(int32_t unk) override;        // 0x826AE3B0
-    bool vf27() override;                          // 0x826AE470
-    void vf31(MultiplayerSession* party) override; // 0x826AE4A8, counts itself in the party's heldLeaveCount
+    int32_t GetType() override;                        // 0x82616550
+    void WriteFields(BitStream* stream) override;         // 0x826AE348
+    void ReadFields(BitStream* stream) override;         // 0x826AE258
+    std::string FormatMessageText(int32_t unk) override;        // 0x826AE3B0
+    bool HandleForParty() override;                          // 0x826AE470
+    void SetParty(MultiplayerSession* party) override; // 0x826AE4A8, counts itself in the party's heldLeaveCount
 
     int32_t leaveContext; // 0x50, the leave context, 6 bits
     int32_t leaveType;    // 0x54, the type, 2 bits
@@ -414,11 +414,11 @@ public:
     explicit Arbitration_Msg_c(uint64_t nonce) : kind(0), nonce(nonce) {}   // inlined in 0x826BD560
     explicit Arbitration_Msg_c(bool registered) : kind(1), didRegister(registered) {} // inlined in 0x826BD7C0
     ~Arbitration_Msg_c() override;          // 0x826C1668, shared with PartyQosMessage's
-    int32_t vf1() override;                 // 0x826C3080
-    void vf20(BitStream* stream) override;  // 0x826C3088
-    void vf21(BitStream* stream) override;  // 0x826C3138
-    std::string vf24(int32_t unk) override; // 0x826B66D8
-    bool vf27() override;                   // 0x826C31D8
+    int32_t GetType() override;                 // 0x826C3080
+    void WriteFields(BitStream* stream) override;  // 0x826C3088
+    void ReadFields(BitStream* stream) override;  // 0x826C3138
+    std::string FormatMessageText(int32_t unk) override; // 0x826B66D8
+    bool HandleForParty() override;                   // 0x826C31D8
 
     int32_t kind = 2;        // 0x50, 0 asks to register, 1 answers, 2 says it's done; 2 bits
     uint64_t nonce = 0;      // 0x58, the nonce to register with
@@ -431,11 +431,11 @@ NetMessage* Arbitration_Msg_c_Create(); // 0x826BF9D0
 class SysLinkFindMsg_c : public PartyMessage
 {
 public:
-    int32_t vf1() override { return 0; }    // 0x826B9BC8
-    void vf20(BitStream* stream) override;  // 0x826C16D0
-    void vf21(BitStream* stream) override;  // 0x826C1768
-    std::string vf24(int32_t unk) override; // 0x826C18C8
-    bool vf27() override;                   // 0x826C19A0
+    int32_t GetType() override { return 0; }    // 0x826B9BC8
+    void WriteFields(BitStream* stream) override;  // 0x826C16D0
+    void ReadFields(BitStream* stream) override;  // 0x826C1768
+    std::string FormatMessageText(int32_t unk) override; // 0x826C18C8
+    bool HandleForParty() override;                   // 0x826C19A0
 
     uint64_t checkValue = 0;         // 0x50, the search's check value
     uint32_t searcherPartyIndex = 0; // 0x58, the searcher's party index in g_parties, 8 bits
@@ -456,11 +456,11 @@ public:
                              const XnAddr* address, const char* name, const std::map<uint32_t, uint32_t>* contexts,
                              const MatchSlots* slots); // 0x826C3818
     ~SysLinkFindResponseMsg_c() override;      // 0x826C3390; 0x826C3408 deletes
-    int32_t vf1() override { return 1; }       // 0x826B9BD0
-    void vf20(BitStream* stream) override;     // 0x826C3960
-    void vf21(BitStream* stream) override;     // 0x826C3B28
-    std::string vf24(int32_t asHtml) override; // 0x826C3DA8
-    bool vf27() override;                      // 0x826C40E8
+    int32_t GetType() override { return 1; }       // 0x826B9BD0
+    void WriteFields(BitStream* stream) override;     // 0x826C3960
+    void ReadFields(BitStream* stream) override;     // 0x826C3B28
+    std::string FormatMessageText(int32_t asHtml) override; // 0x826C3DA8
+    bool HandleForParty() override;                      // 0x826C40E8
 
     uint64_t checkValue = 0;         // 0x50, the search's check value
     uint32_t searcherPartyIndex = 0; // 0x58, the searcher's party index in g_parties, 8 bits
@@ -487,11 +487,11 @@ void MatchSlots_ReadBits(MatchSlots* slots, BitStream* stream); // 0x826A4518
 class AutoRequestMsg : public PartyMessage
 {
 public:
-    int32_t vf1() override { return 2; }    // 0x82353320
-    bool vf10() override { return true; }   // 0x826B9BD0
-    void vf20(BitStream* stream) override;  // 0x826B63C8
-    void vf21(BitStream* stream) override;  // 0x826B62B8
-    std::string vf24(int32_t unk) override; // 0x826B6330
+    int32_t GetType() override { return 2; }    // 0x82353320
+    bool WantsAck() override { return true; }   // 0x826B9BD0
+    void WriteFields(BitStream* stream) override;  // 0x826B63C8
+    void ReadFields(BitStream* stream) override;  // 0x826B62B8
+    std::string FormatMessageText(int32_t unk) override; // 0x826B6330
 };
 NetMessage* AutoRequestMsg_Create(); // 0x826BEA18
 
@@ -499,12 +499,12 @@ NetMessage* AutoRequestMsg_Create(); // 0x826BEA18
 class AutoReceiptMsg : public PartyMessage
 {
 public:
-    int32_t vf1() override { return 3; }    // 0x826B6478
-    bool vf8() override { return true; }    // 0x826B9BD0
-    bool vf11() override { return true; }   // 0x826B9BD0
-    void vf20(BitStream* stream) override;  // 0x826B63C8, shared with AutoRequestMsg's
-    void vf21(BitStream* stream) override;  // 0x826B62B8, likewise
-    std::string vf24(int32_t unk) override; // 0x826B63E0
+    int32_t GetType() override { return 3; }    // 0x826B6478
+    bool IsDroppedOnArrival() override { return true; }    // 0x826B9BD0
+    bool IsAck() override { return true; }   // 0x826B9BD0
+    void WriteFields(BitStream* stream) override;  // 0x826B63C8, shared with AutoRequestMsg's
+    void ReadFields(BitStream* stream) override;  // 0x826B62B8, likewise
+    std::string FormatMessageText(int32_t unk) override; // 0x826B63E0
 };
 NetMessage* AutoReceiptMsg_Create(); // 0x826BEAC8
 
@@ -512,11 +512,11 @@ NetMessage* AutoReceiptMsg_Create(); // 0x826BEAC8
 class TerminatorMsg : public PartyMessage
 {
 public:
-    int32_t vf1() override { return 25; }   // 0x826B6FA0
-    void vf20(BitStream*) override {}       // 0x824E3AD0
-    void vf21(BitStream*) override {}       // 0x824E3AD0
-    std::string vf24(int32_t unk) override; // 0x826B6F28
-    bool vf29() override { return true; }   // 0x826B9BD0
+    int32_t GetType() override { return 25; }   // 0x826B6FA0
+    void WriteFields(BitStream*) override {}       // 0x824E3AD0
+    void ReadFields(BitStream*) override {}       // 0x824E3AD0
+    std::string FormatMessageText(int32_t unk) override; // 0x826B6F28
+    bool IsPacketTerminator() override { return true; }   // 0x826B9BD0
 };
 NetMessage* TerminatorMsg_Create(); // 0x826BFA88
 

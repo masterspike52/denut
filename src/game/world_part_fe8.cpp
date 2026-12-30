@@ -194,7 +194,7 @@ VolumetricDecalSet* VolumetricDecals_CreateSet(GameWorld* world, const AssetId* 
     if (!script || !script->isRecording || script->isReplay || !vertexShader || !pixelShader || !texture || !texture2)
         return entry;
     const uint32_t event[5] = {type, *vertexShader, *pixelShader, *texture, *texture2};
-    script->recorder->vf4(script, kEvent, event);
+    script->recorder->RecordEvent(script, kEvent, event);
     return entry;
 }
 
@@ -292,7 +292,7 @@ void VolumetricDecals_RecordDecal(uint32_t type, const float* matrix, float widt
     event.fadeInShare = fadeInShare;
     event.startGrowth = startGrowth;
     event.growsWithAge = growsWithAge;
-    script->recorder->vf4(script, kEvent, &event);
+    script->recorder->RecordEvent(script, kEvent, &event);
 }
 
 // 0x821FD6E0. Draws every entry's decals that have started as cubes over the scene copy, and frees those that ended.
@@ -306,9 +306,9 @@ void VolumetricDecals_Draw(GameWorld* world, int32_t viewport)
     if (!world->decalEntries)
         return;
     D3DDevice* const device = g_device;
-    const uint32_t saved2948 = device->rasterMode & 7;
-    const uint32_t saved2E5C = device->colourWriteMask;
-    const uint32_t saved2934 = (device->depthStencil >> 14) & 7;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
+    const uint32_t savedStencilPass = (device->depthStencil >> 14) & 7;
     device->depthEnabled = 0;
     device->depthStencil &= ~2u;
     device->dirtyStates |= 0x20800;
@@ -379,15 +379,15 @@ void VolumetricDecals_Draw(GameWorld* world, int32_t viewport)
         }
     }
 
-    device->rasterMode = (device->rasterMode & ~7u) | saved2948;
+    device->rasterMode = (device->rasterMode & ~7u) | savedCullMode;
     device->dirtyStates |= 0x40;
     device->depthEnabled = 1;
     device->depthStencil = (device->depthStencil & ~2u) | (device->depthStencilSurface ? 2u : 0u);
     device->dirtyStates |= 0x20800;
     device->depthStencil |= 4;
     device->dirtyStates |= 0x800;
-    SetColourWriteEnable(device, saved2E5C);
-    device->depthStencil = (device->depthStencil & ~0x1C000u) | (saved2934 << 14);
+    SetColourWriteEnable(device, savedColourWriteMask);
+    device->depthStencil = (device->depthStencil & ~0x1C000u) | (savedStencilPass << 14);
     device->dirtyStates |= 0x800;
 }
 

@@ -23,7 +23,7 @@ constexpr float kSegmentMaxLinearVelocity = 200.0f; // flt_82D9E71C
 constexpr float kSegmentMaxAngularVelocity = 1.0f; // flt_82D9E720
 constexpr float kSegmentFriction = 0.5f;           // flt_82D9E724
 constexpr float kSpringToleranceScale = 0.5f;      // flt_82D9E72C
-constexpr float kLimitsUnk7 = 0.9f;                // flt_82D9E738
+constexpr float kLimitsTau = 0.9f;                // flt_82D9E738
 constexpr int8_t kSegmentQuality = 5;              // 4 when dword_82D9E770, 1 here, is 0
 
 void* AllocHavok(int32_t size, int32_t memoryClass)
@@ -402,7 +402,7 @@ PhysicsRope* Rope_Build(PhysicsRope* rope, Rope* owner, const PhysicsRopeParams*
     info.materialAndLimits[5] = kSegmentMaxAngularVelocity;
     info.deactivationTypes[0] = 2;
     info.quality = kSegmentQuality;
-    info.unkB5 = 2;
+    info.contactShapeKeyCount = 2;
 
     const float count = static_cast<float>(rope->segmentCount);
     const Vec4 step{(params->endPosition.x - params->startPosition.x) / count, (params->endPosition.y - params->startPosition.y) / count,
@@ -479,7 +479,7 @@ PhysicsRope* Rope_Build(PhysicsRope* rope, Rope* owner, const PhysicsRopeParams*
             }
             rope->limits[i] = Constraint_CreateRagdollLimits(rope->bodies[i], rope->bodies[i + 1], kTwist, kTwist, *planeA,
                                                             *planeB, -params->coneLimit, params->coneLimit, -params->planeLimit,
-                                                            params->planeLimit, -params->twistLimit, params->twistLimit, kLimitsUnk7);
+                                                            params->planeLimit, -params->twistLimit, params->twistLimit, kLimitsTau);
         }
     }
     rope->unk104 = 0;

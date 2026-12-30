@@ -347,11 +347,11 @@ int32_t EntityAvatarBoltHead_Init(Object* object, const ObjCreateParams* params)
 {
     Entity* const entity = AsEntity(object);
     EntityAvatarBoltHeadState& own = Fields(entity);
-    const auto& own1C0 = *static_cast<const EntityAvatarBoltHeadParams*>(params);
+    const auto& ownParams = *static_cast<const EntityAvatarBoltHeadParams*>(params);
     entity->gridEntry.skipsAutoUpdate = 1;
-    own.kind = own1C0.kind;
-    own.boltHeadId = own1C0.id;
-    own.waitTime = own1C0.waitTime;
+    own.kind = ownParams.kind;
+    own.boltHeadId = ownParams.id;
+    own.waitTime = ownParams.waitTime;
     InlineArray_Init(&own.turnedEntities, sizeof(Entity*), 0, 0);
     own.wasLockOnAccepted = 1;
     own.motion = kAtRest;
@@ -361,7 +361,7 @@ int32_t EntityAvatarBoltHead_Init(Object* object, const ObjCreateParams* params)
     own.wantedTurns = 0.0f;
     own.shownTurnShare = 0.0f;
     own.proximityRange = 5.0f;
-    own.indicatorType = HudIndicators_FindTypeByName(own1C0.indicatorName);
+    own.indicatorType = HudIndicators_FindTypeByName(ownParams.indicatorName);
     own.heldAnimState = kAnimHeld;
     own.isHeld = 0;
     return 1;

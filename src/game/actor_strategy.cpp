@@ -33,11 +33,11 @@ namespace
 constexpr uint32_t kSearchOutsideShapes = 0x8000; // in ActorStrategy::searchFlags
 constexpr uint32_t kSearchKeepsToShape = 0x20000; // likewise, a target that leaves targetShape is dropped
 constexpr uint32_t kSearchMultiplayer = 0x80000;
-constexpr uint32_t kSearchFlag8 = 8;
+constexpr uint32_t kSearchUntargetable = 8;
 constexpr uint32_t kSearchForPath = 0x20;
 constexpr uint32_t kAllCounters = 63;
 constexpr uint16_t kDroneQueueSize = 12;
-constexpr uint32_t kEmitterFlag8 = 8;
+constexpr uint32_t kEmitterFlagEndWhenDone = 8;
 constexpr float kDegreesThreshold = 5.0f;
 
 constexpr uint8_t kBodyDroneAppear = 0x10; // in ActorBodyFlags::flags0
@@ -258,7 +258,7 @@ int32_t actorStrategy_Init(Object* object, const ObjCreateParams* createParams)
     strategy->targetObjectType = ObjType_FindByName(params->targetTypeName);
     strategy->maxTargetPursuers = params->maxTargetPursuers;
     strategy->searchRadius = params->searchRadius;
-    strategy->engageRange = params->unk270;
+    strategy->engageRange = params->engageRange;
     strategy->findsNoTarget = 0;
     strategy->mayAttack = 1;
     if (params->team)
@@ -331,7 +331,7 @@ void actorStrategy_HandleMessage(Object* object, void* message)
         if (!asset)
             break;
         strategy->scriptedGoals = *asset;
-        strategy->repeatsScriptedGoals = static_cast<int32_t>(action->unk48);
+        strategy->repeatsScriptedGoals = static_cast<int32_t>(action->repeatsGoals);
         actorStrategy_SetState(strategy, kActorStrategyScriptedAction);
         break;
     }
@@ -344,7 +344,7 @@ void actorStrategy_HandleMessage(Object* object, void* message)
         break;
     case kObjMsgActorMindTargetLost:
         if (!entity->world->isTearingDown && Entity_IsGroupReleased(entity) && actorStrategy_CanChangeStrategy(strategy))
-            actorStrategy_SetState(strategy, static_cast<const WorldMessageTargetLost*>(message)->unk04
+            actorStrategy_SetState(strategy, static_cast<const WorldMessageTargetLost*>(message)->wasHidden
                                                  ? strategy->targetHiddenStrategy
                                                  : strategy->targetLostStrategy);
         break;
@@ -366,7 +366,7 @@ void actorStrategy_HandleMessage(Object* object, void* message)
         {
             WorldMessage ended;
             WorldMessage_Init(&ended, kObjMsgActorActionEnd);
-            static_cast<WorldEntityObject*>(entity)->vf3(&ended);
+            static_cast<WorldEntityObject*>(entity)->HandleMessage(&ended);
         }
         else
         {
@@ -501,7 +501,7 @@ TargetBox* actorStrategy_FindAnyTarget(ActorStrategy* strategy)
     if (strategy->findsNoTarget)
         return nullptr;
     Entity* const entity = strategy->entity;
-    const uint32_t flags = (strategy->searchFlags & ~kSearchForPath) | kSearchFlag8;
+    const uint32_t flags = (strategy->searchFlags & ~kSearchForPath) | kSearchUntargetable;
     float distance;
     if (!entity->targetShape || (strategy->searchFlags & kSearchOutsideShapes))
         return TargetSearch_FindNearest(&entity->world->targets, entity, FLT_MAX, &distance, strategy->targetKinds, flags,
@@ -707,7 +707,7 @@ void actorStrategy_OnActionEnabled(ActorStrategy* strategy)
     strategy->stallTime = 0.0f;
     if (!Entity_GetDroneActionKind(entity))
         return;
-    TargetBox* const target = static_cast<WorldEntityObject*>(entity)->vf14();
+    TargetBox* const target = static_cast<WorldEntityObject*>(entity)->GetTarget();
     if (!target)
         return;
     ActorMind* const mind = entity->mind;
@@ -874,7 +874,7 @@ int32_t World_SpawnParticlesAt(GameWorld* world, const AssetId* asset, const Vec
     ParticleManager* const emitters = &world->particles;
     const int32_t handle = ParticleManager_SpawnFromAsset(emitters, asset, &params);
     if (handle != -1)
-        emitters->tables[(handle >> 8) & 0xFF]->entries[handle & 0xFF]->flags |= kEmitterFlag8;
+        emitters->tables[(handle >> 8) & 0xFF]->entries[handle & 0xFF]->flags |= kEmitterFlagEndWhenDone;
     return handle;
 }
 

@@ -57,29 +57,29 @@ public:
 
     LiveSearchCall() = default;
     virtual ~LiveSearchCall(); // 0x826C6C08, the deleting destructor; the body is 0x826C6C60
-    virtual void vf1();        // 0x826C6D00, polls the running call
-    virtual void vf2();        // 0x826C72F0, drops the results, or has them dropped once the call ends
-    virtual int32_t vf3() const; // 0x826C7350, the results; 0 until they're in
-    virtual const XUserProperty* vf4(int32_t index, uint32_t id) const; // 0x826C7370, null for none
-    virtual int32_t vf5(int32_t index, uint32_t id, bool* found) const; // 0x826C73D0, an int32 property
-    virtual int64_t vf6(int32_t index, uint32_t id, bool* found) const; // 0x826C7450, an int64 property
-    virtual const char16_t* vf7(int32_t index, uint32_t id, bool* found) const; // 0x826C74D0, a string property
-    virtual uint32_t vf8(int32_t index, uint32_t id, bool* found) const; // 0x826C7550, a context's value
-    virtual const XSessionSearchResult* vf9(int32_t index) const; // 0x826C75D0
-    virtual const XnKey* vf10(int32_t index) const;  // 0x826C75E8
-    virtual const XnAddr* vf11(int32_t index) const; // 0x826C7600
-    virtual uint32_t vf12(int32_t index) const; // 0x826C7618, the private slots taken
-    virtual uint32_t vf13(int32_t index) const; // 0x826C7630, the private slots open
-    virtual uint32_t vf14(int32_t index) const; // 0x826C7648, the private slots
-    virtual uint32_t vf15(int32_t index) const; // 0x826C7698, the public slots taken
-    virtual uint32_t vf16(int32_t index) const; // 0x826C76B0, the public slots open
-    virtual uint32_t vf17(int32_t index) const; // 0x826C76C8, the public slots
-    virtual uint32_t vf18(int32_t index) const; // 0x826C7718, the slots taken
-    virtual uint32_t vf19(int32_t index) const; // 0x826C7768, the slots open
-    virtual uint32_t vf20(int32_t index) const; // 0x826C77B8, all the slots
-    virtual void vf21(uint32_t size); // 0x826C7808, allocates the results
-    virtual void vf22();              // 0x826C7840, frees them
-    virtual void vf23() {}            // 0x824E3AD0, told once the results are in
+    virtual void Update();        // 0x826C6D00, polls the running call
+    virtual void DropResults();        // 0x826C72F0, drops the results, or has them dropped once the call ends
+    virtual int32_t GetResultCount() const; // 0x826C7350, the results; 0 until they're in
+    virtual const XUserProperty* FindProperty(int32_t index, uint32_t id) const; // 0x826C7370, null for none
+    virtual int32_t GetInt32Property(int32_t index, uint32_t id, bool* found) const; // 0x826C73D0, an int32 property
+    virtual int64_t GetInt64Property(int32_t index, uint32_t id, bool* found) const; // 0x826C7450, an int64 property
+    virtual const char16_t* GetStringProperty(int32_t index, uint32_t id, bool* found) const; // 0x826C74D0, a string property
+    virtual uint32_t GetContextValue(int32_t index, uint32_t id, bool* found) const; // 0x826C7550, a context's value
+    virtual const XSessionSearchResult* GetResult(int32_t index) const; // 0x826C75D0
+    virtual const XnKey* GetSessionKey(int32_t index) const;  // 0x826C75E8
+    virtual const XnAddr* GetHostAddress(int32_t index) const; // 0x826C7600
+    virtual uint32_t GetFilledPrivateSlots(int32_t index) const; // 0x826C7618, the private slots taken
+    virtual uint32_t GetOpenPrivateSlots(int32_t index) const; // 0x826C7630, the private slots open
+    virtual uint32_t GetPrivateSlots(int32_t index) const; // 0x826C7648, the private slots
+    virtual uint32_t GetFilledPublicSlots(int32_t index) const; // 0x826C7698, the public slots taken
+    virtual uint32_t GetOpenPublicSlots(int32_t index) const; // 0x826C76B0, the public slots open
+    virtual uint32_t GetPublicSlots(int32_t index) const; // 0x826C76C8, the public slots
+    virtual uint32_t GetFilledSlots(int32_t index) const; // 0x826C7718, the slots taken
+    virtual uint32_t GetOpenSlots(int32_t index) const; // 0x826C7768, the slots open
+    virtual uint32_t GetTotalSlots(int32_t index) const; // 0x826C77B8, all the slots
+    virtual void AllocateResults(uint32_t size); // 0x826C7808, allocates the results
+    virtual void FreeResults();              // 0x826C7840, frees them
+    virtual void OnResultsReady() {}            // 0x824E3AD0, told once the results are in
 
     uint8_t unk04[4];
     int32_t state = 0;   // 0x08, 0 idle, 1 running, 2 done
@@ -120,14 +120,14 @@ public:
     LiveSearch(MultiplayerSession* party, int32_t user, uint32_t procedure, uint32_t users);
     ~LiveSearch() override; // 0x826A6D00, the deleting destructor; the body is 0x826A8048
     bool vf1() override { return true; }  // 0x826B9BD0
-    bool vf2() override { return false; } // 0x826B9BC8
-    bool vf3(const std::string& context, const std::string& value) override; // 0x826A7C20
-    bool vf4(uint32_t id, int32_t value) override; // 0x826A7A28
-    bool vf5(uint32_t id, int64_t value) override; // 0x826A7AD0
-    bool vf6(uint32_t id, double value) override;  // 0x826A7B78
-    std::string vf7() const override;              // 0x826A83B8
-    void vf8(uint64_t now) override;               // 0x826A74B0
-    bool vf9() override;                           // 0x826A7CD0
+    bool IsDoneWhileRunning() override { return false; } // 0x826B9BC8
+    bool AddContextCriterion(const std::string& context, const std::string& value) override; // 0x826A7C20
+    bool AddInt32Property(uint32_t id, int32_t value) override; // 0x826A7A28
+    bool AddInt64Property(uint32_t id, int64_t value) override; // 0x826A7AD0
+    bool AddDoubleProperty(uint32_t id, double value) override;  // 0x826A7B78
+    std::string FormatHtml() const override;              // 0x826A83B8
+    void Update(uint64_t now) override;               // 0x826A74B0
+    bool Start() override;                           // 0x826A7CD0
 
     XnKid sessionId{};       // 0x4C, "SessionId", the session looked up
     int32_t userIndex;       // 0x54, "User Index"

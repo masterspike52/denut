@@ -296,7 +296,7 @@ void UppercaseIfLatin(char16_t* text)
     }
 }
 
-// Inlined into OnInit and vf6: the network and multiplayer type captions.
+// Inlined into OnInit and Update: the network and multiplayer type captions.
 void SetCaptions(MultiPlayerMenu_c* menu)
 {
     const char16_t* network = g_partyParty->mode == kLiveMode ? u"Live" : u"SystemLink";
@@ -305,7 +305,7 @@ void SetCaptions(MultiPlayerMenu_c* menu)
     XuiTextElement_SetText(menu->multiplayerTypeText, MultiPlayerMenu_c_GetMenuText(menu, type, 1));
 }
 
-// Inlined into the destructor and vf5: both parties leave and the prompts run till they have.
+// Inlined into the destructor and OnDestroy: both parties leave and the prompts run till they have.
 void LeaveParties()
 {
     MultiplayerSession* const party = g_partyParty;
@@ -320,7 +320,7 @@ void LeaveParties()
         MultiplayerSession_LeaveMode(game);
 }
 
-// Inlined into OnInit and vf5: the menu holds the frontend's multiplayer flag while it lives.
+// Inlined into OnInit and OnDestroy: the menu holds the frontend's multiplayer flag while it lives.
 void ReleaseFrontendHold()
 {
     if (g_partyBlocksPause)
@@ -330,7 +330,7 @@ void ReleaseFrontendHold()
     }
 }
 
-// Inlined into vf6: finds the named frames once, then hands the frame reached on.
+// Inlined into the menu's Update and its boxes' own: finds the named frames once, then hands the frame reached on.
 template <typename Handler>
 void FollowTimeline(void* element, int32_t& found, int32_t* frames, const char16_t* const* names, size_t count,
                     Handler handler)
@@ -531,7 +531,7 @@ int32_t MultiPlayerMenu_c::OnInit(const void*)
                                                           u"MultiPlayerMenu_StartLobby_c");
     StartLobby_SetUpGroup(this->startLobby, startLobby);
     MultiPlayerMenu_SpecificChallengeMenu_c_SetCoop(challengeMenu, UIManager_Get()->isCoop != 0);
-    this->mainMenu->vf23();
+    this->mainMenu->Open();
 
     auto* const busy = new BusyScreen;
     busy->busyScreen = busyScreenElement;
@@ -553,7 +553,7 @@ int32_t MultiPlayerMenu_c::OnInit(const void*)
 
     UIManager* const manager = UIManager_Get();
     MultiPlayerMenu_SetFriendsOrSyslinkCaption(networkMenu, (!g_demoFlag[0] && manager->allowsLive) ? 0 : 1);
-    this->mainMenu->vf28();
+    this->mainMenu->Refill();
     MultiPlayerMenu_c_UpdateMyPartyCaption(this, true);
     levelMenus = &g_uiWorld->level->menuStack;
     levelMenus->scenes[levelMenus->sceneCount++] = this;
@@ -574,7 +574,7 @@ int32_t MultiPlayerMenu_c::OnInit(const void*)
 }
 
 // 0x8256BEA8. entryInfo and loadSave are left pointing at the panels it deletes.
-void MultiPlayerMenu_c::vf5()
+void MultiPlayerMenu_c::OnDestroy()
 {
     App_CloseScene(app, &gameInfoScene, 1);
     gameInfo = nullptr;
@@ -616,7 +616,7 @@ void MultiPlayerMenu_c::vf5()
 }
 
 // 0x8256C080. Its world came back: the series is checked, random picks are put back, and the main menu takes the focus.
-void MultiPlayerMenu_c::OnPackageGone(uintptr_t world)
+void MultiPlayerMenu_c::OnWorldReturned(uintptr_t world)
 {
     if (ownerWorld != world)
         return;
@@ -650,7 +650,7 @@ void MultiPlayerMenu_c::OnPackageGone(uintptr_t world)
 }
 
 // 0x8256C1E8. Its world went: the panels are taken away and the stack falls back to the main menu.
-void MultiPlayerMenu_c::vf19(uintptr_t world)
+void MultiPlayerMenu_c::OnWorldLeft(uintptr_t world)
 {
     if (ownerWorld == world)
         isReady = 0;
@@ -731,18 +731,18 @@ void MultiPlayerMenu_c_UpdateButtonBar(MultiPlayerMenu_c* menu)
     case kModeMenu:
         kind = kBarMenu;
         if (menu->menuCount)
-            Top(menu).list->vf36(&labels, menu->buttonBarMode);
+            Top(menu).list->FillButtonBarLabels(&labels, menu->buttonBarMode);
         break;
     case kModePartyList:
-        menu->party->vf25(&labels);
+        menu->party->FillButtonBarLabels(&labels);
         kind = kBarMenu;
         break;
     case kModeFriendsList:
-        menu->friends->vf25(&labels);
+        menu->friends->FillButtonBarLabels(&labels);
         kind = kBarMenu;
         break;
     case kModeLobby:
-        menu->startLobby->vf24(&labels);
+        menu->startLobby->FillButtonBarLabels(&labels);
         kind = kBarMenu;
         noTestTrack = true;
         break;
@@ -752,7 +752,7 @@ void MultiPlayerMenu_c_UpdateButtonBar(MultiPlayerMenu_c* menu)
         kind = kBarMenu;
         break;
     case kModeLoadSave:
-        menu->loadSave->vf3(&labels, kModeLoadSave);
+        menu->loadSave->FillButtonBarLabels(&labels, kModeLoadSave);
         kind = kBarMenu;
         break;
     default:
@@ -875,7 +875,7 @@ void MultiPlayerMenu_c_UpdateFocus(MultiPlayerMenu_c* menu)
             }
             else if (previous == menu->componentMenu)
             {
-                index = current->vf12() - 1;
+                index = current->GetItemCount() - 1;
             }
             else
             {
@@ -940,7 +940,7 @@ void MultiPlayerMenu_c_UpdateFocus(MultiPlayerMenu_c* menu)
 }
 
 // 0x8256CD40
-void MultiPlayerMenu_c::vf6(float frameTime)
+void MultiPlayerMenu_c::Update(float frameTime)
 {
     // The menu's music plays over the frontend's while the menu is up.
     if (app)
@@ -1009,7 +1009,7 @@ void MultiPlayerMenu_c::vf6(float frameTime)
             MultiPlayerMenuStackEntry& top = Top(this);
             if (top.state == kStackShown && !top.isPopped)
             {
-                top.list->vf24(1);
+                top.list->Close(1);
                 if (menuCount == 2)
                     popsToMainMenu = 0;
             }
@@ -1037,8 +1037,8 @@ void MultiPlayerMenu_c::vf6(float frameTime)
         {
             MultiPlayerMenuList* const list = Top(this).list;
             if (XuiList_GetCurrentItem(list->object) >= 0)
-                tip = list->vf29();
-            title = list->vf30();
+                tip = list->GetTipKey();
+            title = list->GetTitleKey();
             break;
         }
         case kModePartyList:
@@ -1059,7 +1059,7 @@ void MultiPlayerMenu_c::vf6(float frameTime)
         case kModeEntryInfo:
             break;
         case kModeLoadSave:
-            tip = loadSave->vf2();
+            tip = loadSave->GetTipKey();
             break;
         default:
             break;
@@ -1115,7 +1115,7 @@ void MultiPlayerMenu_c::vf6(float frameTime)
         return;
     }
     if (partyListChanged && menuCount)
-        Top(this).list->vf28();
+        Top(this).list->Refill();
     if (isConfirmingLeave || buttonBarMode == kModeNone || buttonBarMode == kModeBusy || buttonBarMode == kModeHidden)
         MultiPlayerMenu_c_CloseButtonMenu(this);
     else
@@ -1137,11 +1137,11 @@ void MultiPlayerMenu_c::vf6(float frameTime)
 
     // Co-op needs two in the party: the challenge list goes back when one leaves.
     MultiPlayerMenu_c* const owner = UIManager_Get()->menu;
-    const int32_t partyCount = owner ? owner->party->vf12() : 0;
+    const int32_t partyCount = owner ? owner->party->GetItemCount() : 0;
     if (UIManager_Get()->isCoop && partyPlayerCount == 2 && partyCount < 2)
     {
         if (Top(this).list == challengeMenu)
-            challengeMenu->vf24(1);
+            challengeMenu->Close(1);
         GameEntryInfoPanel_ReleaseImage(entryInfo);
         entryInfo->isWanted = 0;
         UI_ShowMessageId(UIManager_Get(), kCoopPlayersMessage);
@@ -1205,7 +1205,7 @@ void MultiPlayerMenu_c_UpdateDlcOffers(MultiPlayerMenu_c* menu)
     {
         const MultiPlayerMenuStackEntry& top = Top(menu);
         Profile* const player = Profile_FindLocal(menu->userIndex);
-        if (top.state == kStackShown && top.list->vf34() && g_loadedDlcCount <= 0 && !(g_systemUIBlockers & 1))
+        if (top.state == kStackShown && top.list->IsCurrentItemDlc() && g_loadedDlcCount <= 0 && !(g_systemUIBlockers & 1))
         {
             const UIScene* const box = IngameView_GetMsgBoxScene(g_app->layoutStack, player);
             if (!(box && box->isInitialised))
@@ -1241,11 +1241,11 @@ void MultiPlayerMenu_c_UpdateDlcOffers(MultiPlayerMenu_c* menu)
     const bool dlc = g_loadedDlcCount > 0;
     if (menu->matchmakingMenu->choice == kDlcPlaylist && !dlc)
         menu->matchmakingMenu->choice = 0;
-    menu->matchmakingMenu->vf28();
+    menu->matchmakingMenu->Refill();
     MultiPlayerMenu_SpecificChallengeMenu_c_DropDlcChoice(menu->challengeMenu, dlc);
-    menu->challengeMenu->vf28();
+    menu->challengeMenu->Refill();
     MultiPlayerMenu_SpecificChallengeMenu_c_DropDlcChoice(menu->seriesChallengeMenu, dlc);
-    menu->seriesChallengeMenu->vf28();
+    menu->seriesChallengeMenu->Refill();
     if (!dlc)
     {
         // Without the DLC its games in the series become random picks of their category.
@@ -1260,8 +1260,8 @@ void MultiPlayerMenu_c_UpdateDlcOffers(MultiPlayerMenu_c* menu)
             entry.category = static_cast<LiveChallenge*>(entry.challenge)->category;
         }
     }
-    menu->customSeriesMenu->vf28();
-    menu->mainMenu->vf28();
+    menu->customSeriesMenu->Refill();
+    menu->mainMenu->Refill();
     menu->needsRebuild = 0;
 }
 
@@ -1284,8 +1284,8 @@ void MultiPlayerMenu_c_UpdatePartyStatusText(MultiPlayerMenu_c* menu)
     }
     XuiElementSetShow(menu->partyStatusTitle, 1);
     auto* const host = static_cast<PartyMachineFields*>(MultiplayerSession_FindHost(party)->fields);
-    const bool series = party->state == kConnected && PartyFields(party)->isSeriesRunning.vf14();
-    if (host->inCarpark.vf14() && !series)
+    const bool series = party->state == kConnected && PartyFields(party)->isSeriesRunning.GetLocalValue();
+    if (host->inCarpark.GetLocalValue() && !series)
     {
         LocTextReader_Get(&g_multiplayerText, "mpmenus_partyintesttrack", text, kTextSize, 1);
         XuiElementSetShow(menu->partyStatusDetail, 1);
@@ -1323,7 +1323,7 @@ void MultiPlayerMenu_c_UpdatePartyStatusText(MultiPlayerMenu_c* menu)
     LocTextReader_Get(&g_multiplayerText, series ? "mpmenus_partyplayingseriesfor" : "mpmenus_partyplayingfor", text,
                       kTextSize, 0);
     const float now = static_cast<float>(static_cast<double>(PartyClock_GetTime(&party->clock))) * 0.000001f;
-    const auto start = static_cast<float>(static_cast<uint32_t>(PartyFields(party)->lastGameStartTime.vf14()));
+    const auto start = static_cast<float>(static_cast<uint32_t>(PartyFields(party)->lastGameStartTime.GetLocalValue()));
     const float minutes = (now - start) * 0.016666668f;
     const float hours = minutes * 0.016666668f;
     const float days = hours * 0.016666668f;
@@ -1341,7 +1341,7 @@ void MultiPlayerMenu_c_UpdatePartyStatusText(MultiPlayerMenu_c* menu)
 }
 
 // 0x8256E7C0. Presses on the button bar's buttons and the lists; nonzero when it took the press.
-int32_t MultiPlayerMenu_c::vf13(void* source, int32_t keyCode, uint8_t user)
+int32_t MultiPlayerMenu_c::OnPressing(void* source, int32_t keyCode, uint8_t user)
 {
     const auto key = static_cast<uint32_t>(keyCode);
     if (!g_session.hasFirstPlayer)
@@ -1363,11 +1363,11 @@ int32_t MultiPlayerMenu_c::vf13(void* source, int32_t keyCode, uint8_t user)
     };
 
     if (source == upButton || source == downButton || source == dpadUpButton || source == dpadDownButton)
-        return list->vf25(XuiList_GetCurrentItem(list->object), key);
+        return list->HandleKey(XuiList_GetCurrentItem(list->object), key);
     if (source == startButton)
     {
         if (offersStart)
-            mainMenu->vf26(0);
+            mainMenu->ChooseItem(0);
         return 0;
     }
     if (source == backButton)
@@ -1413,7 +1413,7 @@ int32_t MultiPlayerMenu_c::vf13(void* source, int32_t keyCode, uint8_t user)
     {
         if (dlcMessageBox != -1)
             return 0;
-        if (cancel(kKeyB) || entryInfo->vf1(0, kKeyB) || loadSave->vf1(source, kKeyB, user))
+        if (cancel(kKeyB) || entryInfo->HandleKey(0, kKeyB) || loadSave->HandleKey(source, kKeyB, user))
             return 1;
         if (menuCount == 1)
         {
@@ -1465,7 +1465,7 @@ int32_t MultiPlayerMenu_c::vf13(void* source, int32_t keyCode, uint8_t user)
             if (list == seriesChallengeMenu)
             {
                 // The Xbox passes a register left over from the earlier calls as the cue.
-                seriesChallengeMenu->vf24(1);
+                seriesChallengeMenu->Close(1);
                 MultiPlayerMenu_PrivateCustomSeriesMenu_c_DropUnchosenEntry(customSeriesMenu);
             }
             else
@@ -1480,7 +1480,7 @@ int32_t MultiPlayerMenu_c::vf13(void* source, int32_t keyCode, uint8_t user)
         }
         else
         {
-            list->vf24(1);
+            list->Close(1);
         }
         return 1;
     }
@@ -1488,10 +1488,10 @@ int32_t MultiPlayerMenu_c::vf13(void* source, int32_t keyCode, uint8_t user)
     {
         if (!partyListMode)
             return 0;
-        return party->vf24(static_cast<uint32_t>(XuiList_GetCurrentItem(party->object)), key, user);
+        return party->HandleKey(static_cast<uint32_t>(XuiList_GetCurrentItem(party->object)), key, user);
     }
     if (source == friendsList)
-        return friends->vf24(static_cast<uint32_t>(XuiList_GetCurrentItem(friends->object)), key, user);
+        return friends->HandleKey(static_cast<uint32_t>(XuiList_GetCurrentItem(friends->object)), key, user);
     if (source == xButton || source == yButton)
     {
         if (entryInfo->state != kHidden)
@@ -1501,18 +1501,18 @@ int32_t MultiPlayerMenu_c::vf13(void* source, int32_t keyCode, uint8_t user)
         {
         case kModeMenu:
             if (menuCount)
-                Top(this).list->vf25(XuiList_GetCurrentItem(Top(this).list->object), press);
+                Top(this).list->HandleKey(XuiList_GetCurrentItem(Top(this).list->object), press);
             return 0;
         case kModePartyList:
-            return party->vf24(static_cast<uint32_t>(XuiList_GetCurrentItem(party->object)), press, user);
+            return party->HandleKey(static_cast<uint32_t>(XuiList_GetCurrentItem(party->object)), press, user);
         case kModeFriendsList:
-            return friends->vf24(static_cast<uint32_t>(XuiList_GetCurrentItem(friends->object)), press, user);
+            return friends->HandleKey(static_cast<uint32_t>(XuiList_GetCurrentItem(friends->object)), press, user);
         case kModeLobby:
             if (!startLobby->wantsGroup)
                 return 0;
             return StartLobby_HandleKey(startLobby, static_cast<int32_t>(press), user);
         case kModeLoadSave:
-            return loadSave->vf1(source, press, user);
+            return loadSave->HandleKey(source, press, user);
         default:
             return 0;
         }
@@ -1538,16 +1538,16 @@ int32_t MultiPlayerMenu_c::vf13(void* source, int32_t keyCode, uint8_t user)
             }
             return 0;
         }
-        Top(this).list->vf25(XuiList_GetCurrentItem(Top(this).list->object), kKeyShoulder);
+        Top(this).list->HandleKey(XuiList_GetCurrentItem(Top(this).list->object), kKeyShoulder);
         return 0;
     }
     if (entryInfo->state != kHidden)
         return 0;
-    if (!cancel(key) && !loadSave->vf1(source, key, user))
+    if (!cancel(key) && !loadSave->HandleKey(source, key, user))
     {
         const int32_t index = XuiList_GetCurrentItem(list->object);
         if (index >= 0)
-            list->vf26(index);
+            list->ChooseItem(index);
     }
     return 1;
 }
@@ -1577,7 +1577,7 @@ bool MultiPlayerMenu_c_OnLeaveMultiplayerConfirmed(void* menu, Profile*)
     if (g_uiWorld)
         Dialog_ClearAll(g_uiWorld->level->dialogQueue);
     if (scene->menuCount)
-        Top(scene).list->vf24(1);
+        Top(scene).list->Close(1);
     scene->isLeaving = 1;
     scene->leaveMultiplayerBox = kNoScene;
     return true;
@@ -1593,9 +1593,9 @@ bool MultiPlayerMenu_c_OnLeaveMultiplayerDismissed(void* menu, Profile*)
 }
 
 // 0x8256F170, MultiPlayerMenu_c_FilterNavigation. With no friends, the main menu and the party list lead to each other.
-void* MultiPlayerMenu_c::vf16(void* target, void* from)
+void* MultiPlayerMenu_c::OnNavigate(void* target, void* from)
 {
-    if (target == friendsList && friends->vf12() == 0)
+    if (target == friendsList && friends->GetItemCount() == 0)
     {
         if (from == partyList)
             return mainMenuList;
@@ -1671,20 +1671,20 @@ void MultiPlayerMenu_c_HandleTransitionEvent(MultiPlayerMenu_c* menu, const char
             MultiPlayerMenuList* refill = top->list;
             if (menu->showsMatchRules)
             {
-                menu->teamPlayMenu->vf28();
-                menu->vehicleTypeMenu->vf28();
+                menu->teamPlayMenu->Refill();
+                menu->vehicleTypeMenu->Refill();
                 refill = menu->componentMenu;
             }
             else if (menu->showsCustomSeries)
             {
-                menu->customSeriesMenu->vf28();
+                menu->customSeriesMenu->Refill();
                 refill = menu->customSeriesOptionsMenu;
             }
-            refill->vf28();
+            refill->Refill();
             if (menu->menuCount > 1)
                 XuiElement_FocusForUser(top->list->object, menu->userIndex);
             if (top->list == menu->matchTypeMenu && menu->matchTypeMenu->matchType == kSeriesType)
-                menu->seriesTypeMenu->vf23();
+                menu->seriesTypeMenu->Open();
         }
     }
     else if (top->state == kStackGoingOut && WString_Compare(kFrames[top->doneFrame], frame) == 0)
@@ -1696,7 +1696,7 @@ void MultiPlayerMenu_c_HandleTransitionEvent(MultiPlayerMenu_c* menu, const char
         if (menu->menuCount)
         {
             top = &Top(menu);
-            top->list->vf28();
+            top->list->Refill();
             if (menu->menuCount > 1)
                 XuiElement_FocusForUser(top->list->object, menu->userIndex);
         }
@@ -1742,9 +1742,9 @@ bool MultiPlayerMenu_c_FocusListSelection(MultiPlayerMenu_c* menu, void* const* 
     const bool hasParent = XuiElementGetParent(XuiElementGetUserFocus(menu->userIndex), &parent) == 0;
     XuiClassList* const instance = XuiClassList_c_FromHandle(*list);
     if (hasParent && parent == *list)
-        return instance->vf12() > 0;
+        return instance->GetItemCount() > 0;
     int32_t index = XuiList_GetCurrentItem(*list);
-    if (index < 0 && instance->vf12() > 0)
+    if (index < 0 && instance->GetItemCount() > 0)
     {
         XuiList_SetCurrentItem(*list, 0);
         index = 0;

@@ -43,7 +43,7 @@ constexpr float kLeastTurn = 0.008f;
 constexpr float kIdleTime = 0.5f; // without a turn for this long it goes back
 
 constexpr uint32_t kAttachmentUpdatesInstance = 0x40000000;
-constexpr uint32_t kAttachmentHeld = 0x08000000;
+constexpr uint32_t kAttachmentHidden = 0x08000000;
 
 constexpr int32_t kActionMemoryClass = 41;
 constexpr int32_t kPhantomMemoryClass = 49;
@@ -830,7 +830,7 @@ void EntityAvatarShowDownTownCraneSmall_HandleMessage(Object* object, void* mess
         const void* const cutscene = static_cast<const WorldMessageObject*>(message)->object;
         if (cutscene == own.playingReleaseCutscene)
         {
-            own.attachment->flags &= ~kAttachmentHeld;
+            own.attachment->flags &= ~kAttachmentHidden;
             if (own.blocksAvatar)
             {
                 if (Entity* const avatar = World_GetLocalPlayerActor(entity->world))
@@ -1131,7 +1131,7 @@ void EntityAvatarShowDownTownCraneSmall_SetState(Entity* entity, int32_t state)
         own.playingReleaseCutscene = CutscenePlayer_Play(entity->world->cutscenePlayer, &own.releaseCutscene, 1, 0, 1);
         if (own.playingReleaseCutscene)
         {
-            own.attachment->flags |= kAttachmentHeld;
+            own.attachment->flags |= kAttachmentHidden;
             if (own.crate)
             {
                 Hide(own.crate);

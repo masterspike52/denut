@@ -113,7 +113,7 @@ int32_t WarpPadMenu::OnInit(const void* data)
 }
 
 // 0x825D6F08. Back closes the menu at the next frame; a pad is picked and warped to.
-int32_t WarpPadMenu::vf13(void* source, int32_t, uint8_t)
+int32_t WarpPadMenu::OnPressing(void* source, int32_t, uint8_t)
 {
     if (source == backButton)
     {
@@ -132,7 +132,7 @@ int32_t WarpPadMenu::vf13(void* source, int32_t, uint8_t)
 }
 
 // 0x825D6FD8. Once back was pressed, the pad closes the menu unless a pad was picked meanwhile.
-void WarpPadMenu::vf6(float)
+void WarpPadMenu::Update(float)
 {
     if (isLeaving && warpPad->warpPad.state != kPadPicked)
         EntityAvatarShowDownTownWarpPad_SetState(warpPad, kPadClosing);
@@ -172,7 +172,7 @@ int32_t WarpPadMenu_ListWarpPads::HandleMessage(XuiMessage* message)
 }
 
 // 0x825D70A0. The pad's name, keyed by its number, which it prints into 3 bytes.
-int32_t WarpPadMenu_ListWarpPads::vf10(int32_t index, GameListItem* item)
+int32_t WarpPadMenu_ListWarpPads::FillItem(int32_t index, GameListItem* item)
 {
     char key[3];
     char16_t text[kPadNameSize] = {};
@@ -182,8 +182,8 @@ int32_t WarpPadMenu_ListWarpPads::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t WarpPadMenu_ListWarpPads::vf12()
+// 0x82CC58A8, shared
+int32_t WarpPadMenu_ListWarpPads::GetItemCount()
 {
     return itemCount;
 }

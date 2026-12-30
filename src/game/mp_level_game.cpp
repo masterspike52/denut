@@ -104,7 +104,7 @@ void LoadStartTable(WorldLevel* level, const ChallengeGameRecord* record)
     FillTable(level, Asset_Get(record->soundTableId ? &record->soundTableId : nullptr, 0));
 }
 
-// Online, a player value only takes part while its flag is set and its network object's vf14 gives 0.
+// Online, a player value only takes part while its playersInRound is set and its network object's isAi is 0.
 bool TakesPart(const WorldLevel* level, uint32_t value)
 {
     if (!g_isOnline)
@@ -112,7 +112,7 @@ bool TakesPart(const WorldLevel* level, uint32_t value)
     if (!level->playersInRound[value])
         return false;
     MultiplayerObject* const net = NetPlayer_FindBySlot(static_cast<int32_t>(value));
-    return static_cast<uint8_t>(PlayerFields(net)->isAi()->vf14()) == 0;
+    return static_cast<uint8_t>(PlayerFields(net)->isAi()->GetLocalValue()) == 0;
 }
 } // namespace
 
@@ -322,7 +322,7 @@ void LevelGame_Start(WorldLevel* level, const AssetId* id, int32_t showStart)
     level->clockStopped = 0;
     level->clockHolds = 0;
     // With showStart set and no type 1 record, the Xbox reads the record's 0x2A0 from address 0.
-    level->unk1DE4 = showStart && StartRecord(level)->awardsBingoCard == 0 ? 1 : 0;
+    level->showsEndCountdown = showStart && StartRecord(level)->awardsBingoCard == 0 ? 1 : 0;
     g_levelFlagsOverride = 0;
     level->objectParamsId = StartRecord(level)->objectParamsId;
     level->secondObjectParamsId = StartRecord(level)->secondObjectParamsId;
@@ -426,8 +426,8 @@ constexpr uint32_t kSides = 2;
 
 struct GruntbotChallengeSetupMessage : WorldMessage
 {
-    int32_t elementMask; // 0x04, the level's gameRef
-    int32_t unk08;       // the start record's gruntbotSetup
+    int32_t gameRef; // 0x04, the level's gameRef
+    int32_t targetLimit;       // the start record's gruntbotSetup
 };
 
 // A type 2 record's fields.
@@ -576,7 +576,7 @@ void LevelGame_StepWaitForPlayersReady(WorldLevel* level)
         MultiplayerObjectCursor cursor;
         for (LocalNetPlayers_Begin(&cursor); !LocalNetPlayers_IsAtEnd(&cursor); ++cursor.current)
         {
-            if (static_cast<uint8_t>(PlayerFields(cursor.current->second)->isAi()->vf14()) == 0)
+            if (static_cast<uint8_t>(PlayerFields(cursor.current->second)->isAi()->GetLocalValue()) == 0)
                 ++ready;
         }
         if (chosen == ready)
@@ -602,15 +602,15 @@ void LevelGame_StepWaitForPlayersReady(WorldLevel* level)
     level->roundEndTime = 0;
     level->onlinePlayerCount = static_cast<uint32_t>(MultiplayerObjectMaps_Get(g_slaveParty->netObjects->objectsByClass, 1).size());
     level->fastestPlayer = 0;
-    level->unk20A0 = 1;
+    level->showsGameTime = 1;
     level->queuedTimeRunningOutDialog = 0;
     level->queuedFinishDialog = 0;
     Multiplayer_GetPlayTimer()->state = 0;
     PausableTimer_Run(Multiplayer_GetPlayTimer());
     level->gameEndlessResources = start->endlessResources;
     const uint8_t flag = start->wheelsNotDriven != 0;
-    std::fill(std::begin(level->playerEndlessResources), std::end(level->playerEndlessResources), flag);
-    level->endlessResources = flag;
+    std::fill(std::begin(level->playerControlsLocked), std::end(level->playerControlsLocked), flag);
+    level->controlsLocked = flag;
     std::fill(std::begin(level->playerFlightBlocked), std::end(level->playerFlightBlocked), uint8_t{0});
     level->flightBlocked = 0;
 
@@ -715,11 +715,11 @@ void LevelGame_StepWaitForPlayersReady(WorldLevel* level)
 
     GruntbotChallengeSetupMessage message;
     WorldMessage_Init(&message, kObjMsgBanjoActorGruntbotChallengeSetup);
-    message.elementMask = level->gameRef;
-    message.unk08 = start->gruntbotSetup;
+    message.gameRef = level->gameRef;
+    message.targetLimit = start->gruntbotSetup;
     GameWorld* const world = level->world;
     for (WorldActorEntry* entry = world->actors; entry < world->actorsEnd; ++entry)
-        entry->actor->vf3(&message);
+        entry->actor->HandleMessage(&message);
 
     if (level->isRestarting)
     {
@@ -738,10 +738,10 @@ void LevelGame_StepWaitForPlayersReady(WorldLevel* level)
 void LevelGame_LockPlayerControls(WorldLevel* level, Profile* player, uint8_t value)
 {
     if (player)
-        level->playerEndlessResources[Session_LookupPlayerValue(player)] = value;
+        level->playerControlsLocked[Session_LookupPlayerValue(player)] = value;
     else
-        std::fill(std::begin(level->playerEndlessResources), std::end(level->playerEndlessResources), value);
-    level->endlessResources = value;
+        std::fill(std::begin(level->playerControlsLocked), std::end(level->playerControlsLocked), value);
+    level->controlsLocked = value;
 }
 
 // 0x824FF118
@@ -803,9 +803,9 @@ void LevelGame_GetPlayerInfo(const WorldLevel* level, int32_t value, bool* valid
         {
             if (player)
             {
-                MultiplayerObject* const net = NetPlayer_FindByProfile(player);
-                if (net && net->vf17())
-                    *entity = static_cast<uintptr_t>(net->vf18());
+                auto* const net = static_cast<PlayerNetObject*>(NetPlayer_FindByProfile(player));
+                if (net && net->HasEntity())
+                    *entity = reinterpret_cast<uintptr_t>(net->GetEntity());
             }
         }
         else if (level->playerEntities && value >= 0 && value < level->playerCount)
@@ -836,8 +836,8 @@ void LevelGame_GetPlayerInfo(const WorldLevel* level, int32_t value, bool* valid
 
 namespace
 {
-constexpr uint16_t kElementType4 = 4;
-constexpr uint16_t kElementType21 = 21;
+constexpr uint16_t kElementPlayerSpawn = 4;
+constexpr uint16_t kElementCompetitorSpawn = 21;
 constexpr AssetId kLastStorageId = 1000; // the ids up to it are the player's own blueprints
 constexpr int32_t kObjMsgAvatarSetEnclosedArea = 59; // objMsgId_Avatar_SetEnclosedArea
 constexpr int32_t kSpawnedEntity = 2;
@@ -872,7 +872,7 @@ bool LevelGame_IsSpawnOfOnlinePlayer(GameWorld* world, Profile* player, const Le
     const LevelElementLists* const lists = world->elementLists;
     if (element->groupElementId)
     {
-        if (static_cast<uint8_t>(PlayerFields(net)->isAi()->vf14()))
+        if (static_cast<uint8_t>(PlayerFields(net)->isAi()->GetLocalValue()))
             return false;
         const auto* const owner = static_cast<const LevelElementGroup*>(LevelElements_FindById(lists, element->groupElementId));
         const auto* const ids = reinterpret_cast<const Array*>(Caff_Pointer(owner->memberIds));
@@ -880,12 +880,12 @@ bool LevelGame_IsSpawnOfOnlinePlayer(GameWorld* world, Profile* player, const Le
         {
             const auto* const other = static_cast<const LevelElementPlayerSpawn*>(
                 LevelElements_FindById(lists, *static_cast<const uint16_t*>(Array_At(ids, i))));
-            if (other->type == kElementType4 && static_cast<uint32_t>(other->spawnId) == value)
+            if (other->type == kElementPlayerSpawn && static_cast<uint32_t>(other->spawnId) == value)
                 return true;
         }
         return false;
     }
-    if (!static_cast<uint8_t>(PlayerFields(net)->isAi()->vf14()) || net->aiNumber != element->spawnId)
+    if (!static_cast<uint8_t>(PlayerFields(net)->isAi()->GetLocalValue()) || net->aiNumber != element->spawnId)
         return false;
     if (found)
         *found = net;
@@ -893,10 +893,10 @@ bool LevelGame_IsSpawnOfOnlinePlayer(GameWorld* world, Profile* player, const Le
 }
 
 // 0x82500D98. Offline with hasEntity and the start's usesPlayersVehicle set it spawns the player's own blueprint, else
-// the blueprint as it is. The Xbox doesn't check for the start record; rider to unk7 and elementId go to the spawner.
+// the blueprint as it is. The Xbox doesn't check for the start record; everything from rider on goes to the spawner.
 Entity* LevelGame_SpawnVehicle(WorldLevel* level, Profile* player, const AssetId* blueprint,
                                         bool hasEntity, const Vec4* position, const Vec4* rotation, Entity* rider,
-                                        Entity* thirdRider, Entity* secondRider, int32_t elementMask, uint8_t unk6, int32_t unk7,
+                                        Entity* thirdRider, Entity* secondRider, int32_t gameRef, uint8_t staysAfterGame, int32_t typeBits,
                                         uint16_t elementId)
 {
     Entity* vehicle = nullptr;
@@ -904,13 +904,13 @@ Entity* LevelGame_SpawnVehicle(WorldLevel* level, Profile* player, const AssetId
     {
         PlayerBlueprintSpawner spawn(level->world, position, rotation);
         spawn.player = player;
-        spawn.staysAfterGame = unk6 != 0;
+        spawn.staysAfterGame = staysAfterGame != 0;
         spawn.driver = AddressOf(rider);
         spawn.isCentred = 1;
         spawn.secondRider = AddressOf(secondRider);
         spawn.passenger = AddressOf(thirdRider);
-        spawn.gameRef = elementMask;
-        spawn.typeBits = unk7;
+        spawn.gameRef = gameRef;
+        spawn.typeBits = typeBits;
         spawn.elementId = elementId;
         spawn.blueprintId = *blueprint;
         vehicle = PlayerBlueprintSpawner_Spawn(&spawn);
@@ -927,10 +927,10 @@ Entity* LevelGame_SpawnVehicle(WorldLevel* level, Profile* player, const AssetId
         spawn.makesLooseBlocks = 1;
         spawn.isRaised = 1;
         spawn.isCentred = 1;
-        spawn.gameRef = elementMask;
-        spawn.staysAfterGame = unk6 != 0;
+        spawn.gameRef = gameRef;
+        spawn.staysAfterGame = staysAfterGame != 0;
         spawn.player = player;
-        spawn.typeBits = unk7;
+        spawn.typeBits = typeBits;
         spawn.elementId = elementId;
         spawn.driver = AddressOf(rider);
         spawn.secondRider = AddressOf(secondRider);
@@ -961,7 +961,7 @@ void LevelGame_PlacePlayer(WorldLevel* level, Entity* entity, uint32_t value, En
         WorldMessageSetEnclosedArea message;
         WorldMessage_Init(&message, kObjMsgAvatarSetEnclosedArea);
         message.area = element->areaId;
-        reinterpret_cast<WorldActorObject*>(entity)->vf3(&message);
+        reinterpret_cast<WorldActorObject*>(entity)->HandleMessage(&message);
         if (!element->areaId)
             EnclosedAreas_RemoveEntity(&EntityWorld(entity)->enclosedAreas, entity);
     }
@@ -1001,7 +1001,7 @@ void Vehicle_HoldAt(Entity* vehicle, const Vec4& position, const float* angles)
     vehicle->movesToTarget = 1;
     vehicle->turnsToTarget = 1;
     vehicle->targetLinearDamping = 1.0f;
-    vehicle->unk5E4 = 0.0f;
+    vehicle->targetLinearSmoothing = 0.0f;
     vehicle->targetLinearPeriod = 0.2f;
     vehicle->targetAngularDamping = 1.0f;
     vehicle->targetTorqueSmoothing = 0.0f;
@@ -1108,7 +1108,7 @@ void LevelGame_StepInitialiseObjects(WorldLevel* level)
                 g_deferredRun = 0;
             }
             LevelGame_InitialiseObjects(level);
-            if (g_isOnline && g_lobby && g_lobby->vf26() && SlaveParty_IsHosting())
+            if (g_isOnline && g_lobby && g_lobby->DefersLevelElements() && SlaveParty_IsHosting())
             {
                 g_runsDeferredElements = 1;
                 LevelElements_RunDeferred(world);
@@ -1231,7 +1231,7 @@ void LevelGame_SpawnPlayerVehicles(WorldLevel* level, bool placeEntities)
         float angles[3] = {0.0f, 0.0f, 0.0f};
 
         LevelElementCompetitorSpawn* element = nullptr;
-        uint16_t id = LevelElements_FindIdByType(lists, kElementType21, true, mask, false);
+        uint16_t id = LevelElements_FindIdByType(lists, kElementCompetitorSpawn, true, mask, false);
         while (id)
         {
             element = static_cast<LevelElementCompetitorSpawn*>(LevelElements_FindById(lists, id));
@@ -1239,7 +1239,7 @@ void LevelGame_SpawnPlayerVehicles(WorldLevel* level, bool placeEntities)
                                             : static_cast<uint32_t>(element->spawnId) == value;
             if (mine)
                 break;
-            id = LevelElements_FindNextIdByType(lists, id, kElementType21, true, mask);
+            id = LevelElements_FindNextIdByType(lists, id, kElementCompetitorSpawn, true, mask);
         }
 
         if (id)
@@ -1247,13 +1247,13 @@ void LevelGame_SpawnPlayerVehicles(WorldLevel* level, bool placeEntities)
             LevelElements_GetPosition(lists, id, &position);
             LevelElements_GetAngles(lists, id, angles);
             const LevelElement* const self = LevelElements_FindById(lists, id);
-            const auto unk30 = static_cast<uint32_t>(self ? self->typeBits : 0);
+            const auto typeBits = static_cast<uint32_t>(self ? self->typeBits : 0);
             const Vec4 rotation = Quat_Normalize(Quat_FromEuler(angles));
             const uint8_t flag = element->staysAfterGame;
             const auto spawn = [&](const uint32_t* asset, const uint32_t* secondAsset, uint16_t elementId) {
                 auto* const object = reinterpret_cast<Entity*>(World_SpawnObjectFromAsset(
                     world, &position, angles, 0.0f, asset, nullptr, *secondAsset ? secondAsset : nullptr, 0, elementId, mask, flag,
-                    unk30));
+                    typeBits));
                 if (object)
                     object->driveRulesId = element->miscAssetId;
                 return object;
@@ -1292,7 +1292,7 @@ void LevelGame_SpawnPlayerVehicles(WorldLevel* level, bool placeEntities)
                                                           Entity_IsLocalHumanPlayer(level->playerEntities[value]) != 0, &position,
                                                           &rotation, object3, object1, object2,
                                                           static_cast<int32_t>(mask), flag,
-                                                          static_cast<int32_t>(unk30), id);
+                                                          static_cast<int32_t>(typeBits), id);
                 vehicle->onlineOwner = player;
                 ChallengePlayer& placed = level->players[value];
                 placed.vehicle = vehicle;
@@ -1317,7 +1317,7 @@ namespace
 constexpr int32_t kResultPass = 1;
 constexpr int32_t kResultFail = 2;
 constexpr int32_t kObjMsgActorMoodReaction = 88; // objMsgId_Actor_MoodReaction
-constexpr uint32_t kAchievement1 = 1;
+constexpr uint32_t kAchievementPointlessCollector = 1;
 constexpr int32_t kFailCue = 24;
 constexpr int32_t kFinishedFlagSet = 4;
 constexpr float kTimeCounterScale = 10000.0f;
@@ -1338,11 +1338,11 @@ struct PlaceEntry
     uint32_t place;
 };
 
-// Shows the player's end countdown while the level has unk1DE4 set, else marks the player done straight away.
+// Shows the player's end countdown while the level has showsEndCountdown set, else marks the player done straight away.
 void ShowEndCountdown(WorldLevel* level, Profile* player, const ChallengePlayerScores& scores, bool first,
                       bool byScore)
 {
-    if (!level->unk1DE4 || !player || player->isAI)
+    if (!level->showsEndCountdown || !player || player->isAI)
     {
         level->playersDone[Session_LookupPlayerValue(player)] = 1;
         return;
@@ -1359,7 +1359,7 @@ void SendMood(Entity* entity, int32_t mood)
     message.mood = mood;
     message.unk08 = 1;
     message.actsOut = 1;
-    reinterpret_cast<WorldActorObject*>(entity)->vf3(&message);
+    reinterpret_cast<WorldActorObject*>(entity)->HandleMessage(&message);
 }
 } // namespace
 
@@ -1372,7 +1372,7 @@ void LevelGame_OnResultCountdownDone(GameWorld* context, Profile* player)
 // 0x825536E0. Replaces the player's countdown with the end one, style 4 for a first place and 5 otherwise. The
 // fifth argument, r7, is unused and the params' replayGame is left unset.
 void LevelGame_ShowResultCountdown(Profile* player, bool first, WorldLevel* level, int32_t medal, bool byScore,
-                                const char* name, int32_t unk2, float value)
+                                const char* name, int32_t showsMedals, float value)
 {
     if (IngameView_GetCountdownScene(g_app->layoutStack, player))
         IngameView_HideCountdown(g_app->layoutStack, player, 1);
@@ -1385,7 +1385,7 @@ void LevelGame_ShowResultCountdown(Profile* player, bool first, WorldLevel* leve
     params.result = value;
     params.isScore = byScore;
     params.nameKey = name;
-    params.unk20 = unk2;
+    params.showsMedals = showsMedals;
     params.endsByItself = g_isOnline != 0;
     IngameView_HideScoreTimeAward(player);
     IngameView_ShowCountdown(g_app->layoutStack, player, &params);
@@ -1633,7 +1633,7 @@ void LevelGame_StepGiveResults(WorldLevel* level)
     AssetId id;
     NamedAssets_Find("pointless_collecting", &id);
     if (Movie_SameAsset(&level->gameId, &id))
-        Player_AwardAchievement(level->playerEntities[0]->player, kAchievement1);
+        Player_AwardAchievement(level->playerEntities[0]->player, kAchievementPointlessCollector);
     level->isRestarting = 0;
     if (level->gameState != 15)
         level->gameState = 15;
@@ -1657,8 +1657,8 @@ const ObjectiveGroupLink* FindFollow(const WorldLevel* level, int32_t group)
     return nullptr;
 }
 
-// Raises the world's groups again when the start record's holdsGroupsAtCountdown lowered them.
-void RaiseGroups(WorldLevel* level)
+// Lets the world's groups go when the start record's holdsGroupsAtCountdown had them held.
+void ReleaseGroups(WorldLevel* level)
 {
     if (StartRecord(level)->holdsGroupsAtCountdown && level->holdsWorldGroups)
     {
@@ -1744,7 +1744,7 @@ void LevelGame_StartNextGroup(WorldLevel* level, ObjectiveGroup* group)
                         message.mood = group->results[value] == kResultPass ? 2 : 3;
                         message.unk08 = 1;
                         message.actsOut = 0;
-                        reinterpret_cast<WorldActorObject*>(entity)->vf3(&message);
+                        reinterpret_cast<WorldActorObject*>(entity)->HandleMessage(&message);
                     }
                 }
             }
@@ -1810,12 +1810,12 @@ void LevelGame_StartNextGroup(WorldLevel* level, ObjectiveGroup* group)
         level->gameState = 12;
 }
 
-// 0x82502A90. The countdown a group start waited on is over: raises the groups again, restarts the group's clock,
+// 0x82502A90. The countdown a group start waited on is over: lets the groups go again, restarts the group's clock,
 // plays cue 25 and goes back to the state the group started in.
 void LevelGame_OnGroupCountdownDone(GameWorld* context, Profile*)
 {
     auto* const level = reinterpret_cast<WorldLevel*>(context);
-    RaiseGroups(level);
+    ReleaseGroups(level);
     // The Xbox uses the group unchecked.
     LevelGame_FindObjectiveGroup(level, level->currentGroupId)->startTime =
         static_cast<int64_t>(PausableTimer_GetElapsed(Multiplayer_GetPlayTimer()));
@@ -1850,7 +1850,7 @@ void LevelGame_OnStartCountdownDone(GameWorld* context, Profile*)
             LevelScript_OnLoaded(script);
         }
     }
-    RaiseGroups(level);
+    ReleaseGroups(level);
     if (level->world)
         LevelGame_PlayCue(level, level->world, kCueGroupStart);
 }
@@ -1866,7 +1866,7 @@ void LevelGame_ShowScoreTime(WorldLevel* level, Profile* player)
     for (uint32_t i = 0; i < level->groupLinkCount; ++i)
         limited = limited || level->groupLinks[i].timeLimit > 0.0f;
     const float time = g_isOnline ? 0.0f : start->timeLimit;
-    bool second = start->unk2DC != 0;
+    bool second = start->showsScore != 0;
     if (g_isOnline)
     {
         if (Multiplayer_Get()->category == 3)
@@ -1881,10 +1881,10 @@ void LevelGame_ShowScoreTime(WorldLevel* level, Profile* player)
         kind = 0;
     else if (start->timeUpRule == 2)
         kind = 2;
-    const int32_t shown = start->unk2E8 ? start->unk2E8 : start->passScore;
+    const int32_t shown = start->shownPassScore ? start->shownPassScore : start->passScore;
     IngameView_ShowScoreTimeAward(player, limited, second, static_cast<uint32_t>(level->showsMedals),
-                                  static_cast<uint32_t>(start->unk2BC), static_cast<uint32_t>(start->unk2C0),
-                                  &start->unk2C4, static_cast<uint32_t>(start->rankMode), static_cast<uint32_t>(shown),
+                                  static_cast<uint32_t>(start->scoreIsPosition), static_cast<uint32_t>(start->showsHealth),
+                                  &start->scoreIcon, static_cast<uint32_t>(start->rankMode), static_cast<uint32_t>(shown),
                                   time, static_cast<uint32_t>(kind), reinterpret_cast<const uint32_t*>(level->medalMarks),
                                   level->shownLowerIsBetter == 1, g_isOnline);
     level->players[Session_LookupPlayerValue(player)].scoreTimeShown = 1;
@@ -1973,8 +1973,8 @@ void LevelGame_TearDown(WorldLevel* level)
 {
     level->gameId = 0;
     level->gameEndlessResources = 0;
-    std::fill(std::begin(level->playerEndlessResources), std::end(level->playerEndlessResources), uint8_t{0});
-    level->endlessResources = 0;
+    std::fill(std::begin(level->playerControlsLocked), std::end(level->playerControlsLocked), uint8_t{0});
+    level->controlsLocked = 0;
     std::fill(std::begin(level->playerFlightBlocked), std::end(level->playerFlightBlocked), uint8_t{0});
     level->flightBlocked = 0;
     if (level->hasTransitionHold && --g_transitionHolds == 0)
@@ -2313,7 +2313,7 @@ constexpr int32_t kStampBits = 30;
 uint32_t ReadStamp(const NetMachine* machine)
 {
     uint8_t bytes[4] = {};
-    machine->fields->seedOrTime()->vf15(bytes);
+    machine->fields->seedOrTime()->CopyLocalBytes(bytes);
     BitStream stream = {0, 0, bytes, sizeof(bytes), bytes, sizeof(bytes)};
     return BitStream_ReadBits(&stream, kStampBits);
 }
@@ -2326,7 +2326,7 @@ void LevelGame_RecordOnlineResults(WorldLevel* level)
     const ChallengeGameRecord* const record = StartRecord(level);
     MultiplayerResults_Get()->gameResults = new MatchResults(level->isTeamGame, static_cast<uint32_t>(record->rankMode),
                                                        static_cast<uint32_t>(record->lowerIsBetter), record->sideScoreRule,
-                                                       record->sidePlaceRule, record->unk2B8 != 0);
+                                                       record->sidePlaceRule, record->showsDnf != 0);
     for (int32_t i = 0; i < 8; ++i)
     {
         if (!level->playerScores[i].isPlaying)
@@ -2378,7 +2378,7 @@ void LevelGame_RecordOnlineResults(WorldLevel* level)
         const uint64_t local = SystemClock_GetInstance()->GetMilliseconds() - static_cast<uint64_t>(lag);
         NetField* const field = g_slaveParty->localMachine->fields->seedOrTime();
         uint8_t bytes[4] = {};
-        field->vf15(bytes);
+        field->CopyLocalBytes(bytes);
         BitStream stream = {0, 0, bytes, sizeof(bytes), bytes, sizeof(bytes)};
         BitStream_WriteBits(&stream, static_cast<uint32_t>(stamp), kStampBits);
         NetField_SetBytes4(field, bytes);

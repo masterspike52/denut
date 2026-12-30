@@ -49,7 +49,7 @@ struct PendingChallengeSection
 struct ChallengeAwardParams : AvatarParams
 {
     uint8_t unk1C0[0xEC];
-    uint32_t unk2AC; // 0x2AC
+    uint32_t timesOut; // 0x2AC
     uint32_t owner;  // 0x2B0, an entity, as a 32-bit address
 };
 
@@ -186,7 +186,7 @@ void EntityGroupPauses_SendToGroups(EntityGroupPauses* block, void* message, con
         {
             const Entity* const entity = AsEntity(entry->actor);
             if (EntityGroup(entity) == group && !entity->removalLink.prev)
-                entry->actor->vf3(message);
+                entry->actor->HandleMessage(message);
         }
     }
 }
@@ -217,7 +217,7 @@ void Entity_MoveToPosition(Entity* entity, const Vec4* position, const float* an
         Entity_GetWorldAngles(entity, message.angles);
     message.movesResetPlace = movesResetPlace;
     message.cameraGroup = cameraGroup;
-    AsTarget(entity)->vf3(&message);
+    AsTarget(entity)->HandleMessage(&message);
     LevelScript_RecordTransformWithChild(entity);
 }
 
@@ -235,7 +235,7 @@ void Entity_MoveToPositionWithVelocity(Entity* entity, const Vec4* position, con
     message.velocity = *velocity;
     message.angularVelocity = *turn;
     message.keepsCameraGroup = keepsCameraGroup;
-    AsTarget(entity)->vf3(&message);
+    AsTarget(entity)->HandleMessage(&message);
 }
 
 // 0x823D5288. The countdown's callback: makes the jiggy or bingo card params object and opens the dialog.
@@ -266,7 +266,7 @@ void FinishedGame_OnResultsClosed(GameWorld* world, Profile* player)
                 NamedAssets_Find(section->awardsBingoCard ? "bingocard_params" : "jiggy_params", &id);
                 auto* const params = static_cast<ChallengeAwardParams*>(Asset_AllocCopy(&id));
                 params->takesBodyFromAsset = 0;
-                params->unk2AC = 1;
+                params->timesOut = 1;
                 params->owner = Caff_Address(owner);
                 params->worldAddress = Caff_Address(CurrentWorld());
                 Object_Create(ObjectTypes_Find(ObjCreateParams_ClassName(params)), params, nullptr);
@@ -315,7 +315,7 @@ void WorldLevel_EndGameAndGivePrize(WorldLevel* level)
     NamedAssets_Find(record->awardsBingoCard ? "bingocard_params" : "jiggy_params", &id);
     auto* const params = static_cast<ChallengeAwardParams*>(Asset_AllocCopy(&id));
     params->takesBodyFromAsset = 0;
-    params->unk2AC = 1;
+    params->timesOut = 1;
     GameWorld* const world = level->world;
     Entity* owner = nullptr;
     if (const ChallengeStartPlace* const found = WorldTypeSettings_FindChallengeStartPlace(&world->typeSettings, &level->gameId))
@@ -343,14 +343,14 @@ void IngameView_ShowStartCountdown(Profile* player, CountdownCallback callback, 
     params.result = 0.0f;
     params.isScore = 0;
     params.nameKey = "";
-    params.unk20 = 0;
+    params.showsMedals = 0;
     params.endsByItself = 1;
     IngameView_ShowCountdown(g_app->layoutStack, player, &params);
 }
 
 // 0x825537B8. Replaces the player's countdown with one that calls FinishedGame_OnResultsClosed.
 void IngameView_ShowFinishedGameResults(Profile* player, GameWorld* world, int32_t rating, int32_t isScore,
-                                 const void* nameKey, int32_t unk4, const uint32_t* replayGame, float result)
+                                 const void* nameKey, int32_t showsMedals, const uint32_t* replayGame, float result)
 {
     if (IngameView_GetCountdownScene(g_app->layoutStack, player))
         IngameView_HideCountdown(g_app->layoutStack, player, 1);
@@ -363,7 +363,7 @@ void IngameView_ShowFinishedGameResults(Profile* player, GameWorld* world, int32
     params.result = result;
     params.isScore = isScore;
     params.nameKey = nameKey;
-    params.unk20 = unk4;
+    params.showsMedals = showsMedals;
     params.endsByItself = 0;
     params.replayGame = *replayGame;
     IngameView_ShowCountdown(g_app->layoutStack, player, &params);
@@ -403,7 +403,7 @@ void Entity_ArriveForPendingChallenge(Entity* entity)
     {
         EntityGroupPauses_HoldOrRelease(&world->holds, kAllGroups, 0);
         IngameView_ShowFinishedGameResults(entity->player, world, g_finishedGamePlace, g_finishedGameByScore, g_finishedGameName,
-                                    dword_82E0C074, &g_finishedGameAsset, g_finishedGameValue);
+                                    g_finishedGameShowsMedals, &g_finishedGameAsset, g_finishedGameValue);
     }
 }
 

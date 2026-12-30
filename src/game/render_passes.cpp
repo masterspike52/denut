@@ -559,7 +559,7 @@ RenderFrameMessage PassMessage(DrawContext* context, int32_t mode, const Rendere
     message.viewport = static_cast<uint32_t>(viewport);
     message.color = Vec4{1.0f, 1.0f, 1.0f, 1.0f};
     message.skipsAttachments = 1;
-    message.unk24 = 0.0f;
+    message.tintPulse = 0.0f;
     message.drawFlags = 0;
     return message;
 }
@@ -927,8 +927,8 @@ void WaterSurfacePass::Run()
     RenderCommandBuffer_End(commands, device);
 }
 
-// 0x8237DEE0. Marks the world's objects shown in the viewport by its frustum and their draw distance, then hands each
-// shown one stepped for the buffer's index vf2.
+// 0x8237DEE0. Marks the world's objects shown in the viewport by its frustum and their draw distance, then calls
+// PrepareDraw on each shown one stepped for the buffer's index.
 void WorldObjectsPass::Run()
 {
     const int32_t viewport = this->viewport;
@@ -972,7 +972,7 @@ void WorldObjectsPass::Run()
         {
             WorldObject* const object = WorldObject::FromLink(link);
             if (Shown(object, viewport) && object->isStepped[index])
-                object->vf2(&message, index);
+                object->PrepareDraw(&message, index);
         }
     }
     RenderCommandBuffer_End(commands, device);
@@ -1140,12 +1140,12 @@ float Distance3(const Vec4& a, const Vec4& b)
 }
 
 // The float 8 bytes before levelDistances[levelCount], the second last level's start. With under two levels the Xbox
-// reads unkA8, or itemCount's bits.
+// reads waveFrequency, or itemCount's bits.
 float PatchFarLimit(const ScatterPatch& patch)
 {
     if (patch.levelCount >= 2)
         return patch.levelDistances[patch.levelCount - 2];
-    return patch.levelCount == 1 ? std::bit_cast<float>(patch.itemCount) : patch.unkA8;
+    return patch.levelCount == 1 ? std::bit_cast<float>(patch.itemCount) : patch.waveFrequency;
 }
 
 // Bits 23 and 24 of the sampler's fetch word 3 to 1.
@@ -1321,9 +1321,9 @@ void ScatterPatches_Draw(const InlineArray& patches, DrawContext* context, const
             device->vertexConstant118[2] = 0.0f;
             device->vertexConstant118[3] = 0.0f;
             device->dirtyVertexConstants |= 1ull << 34;
-            context->animationSpeed = patch->unkA4;
-            context->unkA864 = patch->unkA0;
-            context->unkA868 = patch->unkA8;
+            context->animationSpeed = patch->animationSpeed;
+            context->swayAmount = patch->waveAmplitude;
+            context->waveScale = patch->waveFrequency;
             DrawContext_SetWindConstants(context);
         }
         for (int32_t level = 0; level < patch->levelCount - 1; ++level)

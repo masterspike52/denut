@@ -45,7 +45,7 @@ constexpr int kModelBoundsSlot = 5;   // ModelChunks 0x14
 constexpr int kModelBonesSlot = 6;    // ModelChunks 0x18
 constexpr int kModelSphereSlot = 10;  // ModelChunks 0x28
 constexpr uint32_t kSphereTarget = 2; // an entry's flag: the body is a target
-constexpr uint32_t kFlagGroup63 = 63;
+constexpr uint32_t kAllCounters = 63;
 constexpr uint32_t kHumanProperty = 0x200D; // the Havok property of an actor's body
 constexpr uint32_t kAssetStateSize = sizeof(ActorBodyStateEntry);
 static_assert(kAssetStateSize == 0x88);
@@ -64,7 +64,7 @@ const float kBoneSpinAxes[13][3] = {{0.0f, 1.0f, 0.0f},      {1.0f, 0.0f, 0.0f},
 class BodySpinHook final : public AnimBoneHook
 {
 public:
-    void vf0(const RenderGraph* graph, uint32_t bone, void* context, const Matrix44* parent,
+    void PlaceBone(const RenderGraph* graph, uint32_t bone, void* context, const Matrix44* parent,
              const Matrix44* local, Matrix44* out) const override; // 0x821CF560
 };
 const BodySpinHook kBodySpinHook{}; // 0x82D9E134
@@ -129,7 +129,7 @@ void KillDizzyEffect(ActorBody* body)
         return;
     WorldMessage message;
     WorldMessage_Init(&message, kObjMsgEffectKill);
-    body->dizzyEffect->vf6(&message);
+    body->dizzyEffect->HandleMessage(&message);
     body->dizzyEffect = nullptr;
 }
 
@@ -186,7 +186,7 @@ int32_t AlertState(const ActorBody* body, int32_t alert, int32_t other)
 } // namespace
 
 // 0x821CF560
-void BodySpinHook::vf0(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
+void BodySpinHook::PlaceBone(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
                        Matrix44* out) const
 {
     const auto* const spin = static_cast<const float*>(context); // spinAxis, then spinBone, spinSpeed and spinAngle
@@ -307,7 +307,7 @@ int32_t actorBody_Init(Object* object, const ObjCreateParams* createParams)
     body->freezePhase = 0;
     body->thawSpeed = 1.0f;
     body->animationSpeedBefore = -1.0f;
-    body->unk454 = 1;
+    body->hasRecoveredFromHit = 1;
     if (params->hitReactionsAsset)
         body->hitReactions = static_cast<ActorHitReactions*>(Asset_Get(&params->hitReactionsAsset, 0));
     body->attackPoints = actorBody_CreateAttackPoints(entity);
@@ -653,7 +653,7 @@ void actorBody_EndStep(Object* object, Entity* entity, GameWorld* world)
     {
         body->invulnerableReleaseDelay = CountDown(body->invulnerableReleaseDelay, ownStep);
         if (body->invulnerableReleaseDelay == 0.0f)
-            actorBody_RemoveInvulnerability(body, kFlagGroup63);
+            actorBody_RemoveInvulnerability(body, kAllCounters);
     }
     body->recentHitTime -= entity->frameTime;
     if (body->recentHitTime < 0.0f)
@@ -672,7 +672,7 @@ void actorBody_EndStep(Object* object, Entity* entity, GameWorld* world)
             body->counterHoldTimeLeft = CountDown(body->counterHoldTimeLeft, ownStep);
         if (body->counterHoldTimeLeft == 0.0f)
         {
-            actorBody_RemoveInvulnerability(body, kFlagGroup63);
+            actorBody_RemoveInvulnerability(body, kAllCounters);
             body->holdsCounters = 0;
         }
     }
@@ -711,7 +711,7 @@ void actorBody_EndStep(Object* object, Entity* entity, GameWorld* world)
         body->health = std::min(entity->frameTime * rate + body->health, body->maxHealth);
         if (body->isRecovering && body->health == body->maxHealth)
         {
-            actorBody_RemoveInvulnerability(body, kFlagGroup63);
+            actorBody_RemoveInvulnerability(body, kAllCounters);
             body->isRecovering = 0;
         }
     }

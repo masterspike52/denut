@@ -76,7 +76,7 @@ class VehicleCastHitCollector final : public HavokCdPointCollector
 public:
     // 0x825EC828, the deleting destructor
     ~VehicleCastHitCollector() override = default;
-    void vf1(const HavokCdPoint* point) override;
+    void AddCdPoint(const HavokCdPoint* point) override;
 
     uint32_t hitCount = 0;      // 0x14, the hits kept
     Entity* skippedVehicle = nullptr;      // 0x1A0, a vehicle whose hits are skipped
@@ -88,7 +88,7 @@ public:
 class PlacementOverlapCollector final : public HavokCdBodyPairCollector
 {
 public:
-    void vf1(const HavokCdBody* body, const HavokCdBody* other) override;
+    void AddCdBodyPair(const HavokCdBody* body, const HavokCdBody* other) override;
 
     const HavokCdBody* bodyRoot = nullptr;  // 0x08, the root of the body tested
     uint32_t bodyShapeKey = 0;              // 0x0C, its shape key
@@ -107,7 +107,7 @@ const HavokCdBody* Root(const HavokCdBody* body)
 } // namespace
 
 // 0x825EC7A0
-void VehicleCastHitCollector::vf1(const HavokCdPoint* point)
+void VehicleCastHitCollector::AddCdPoint(const HavokCdPoint* point)
 {
     void* const body = HavokCollidable_Entity(Root(point->hitBody));
     if (!body)
@@ -120,7 +120,7 @@ void VehicleCastHitCollector::vf1(const HavokCdPoint* point)
 }
 
 // 0x8254EBF0. Bodies with property 8203 are skipped, and with 8201 those of the player's vehicles.
-void PlacementOverlapCollector::vf1(const HavokCdBody* body, const HavokCdBody* other)
+void PlacementOverlapCollector::AddCdBodyPair(const HavokCdBody* body, const HavokCdBody* other)
 {
     constexpr uint32_t kIgnored = 8203;
     constexpr uint32_t kVehicle = 8201;
@@ -446,7 +446,7 @@ void Vehicle_FillBlueprint(Entity* vehicle, VehicleBlueprint* out)
         VehicleBlockGrid_UpdateBounds(grid);
     out->blockCount = static_cast<uint16_t>(grid->blockCount);
     const VehicleDriveSummary& summary = vehicle->driveSummary;
-    out->topSpeed = summary.topSpeed - summary.wingTopSpeed >= 0.0f ? summary.topSpeed : summary.wingTopSpeed;
+    out->topSpeed = summary.topSpeed - summary.thrusterTopSpeed >= 0.0f ? summary.topSpeed : summary.thrusterTopSpeed;
     out->fuelCapacity = vehicle->fuelCapacity;
     out->ammoCapacity = vehicle->ammoCapacity;
     if (grid->centreIsStale)
@@ -624,10 +624,10 @@ int32_t World_FindRoomForVehicle(GameWorld* world, const AssetId* blueprint, Ent
         Vec4 eye = position;
         if (avatar)
         {
-            ActorBody* const mind = avatar->body;
-            skip = mind->physicsKind ? avatar->rigidBody : mind->capsule->characterBody->rigidBody;
+            ActorBody* const actorBody = avatar->body;
+            skip = actorBody->physicsKind ? avatar->rigidBody : actorBody->capsule->characterBody->rigidBody;
             player = avatar->player;
-            const ActorCapsule* const body = mind->capsule;
+            const ActorCapsule* const body = actorBody->capsule;
             if (body->flags & 1)
             {
                 eye = HavokEntity_Position(body->characterBody->rigidBody);

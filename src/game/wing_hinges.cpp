@@ -46,7 +46,7 @@ float FoldedBack(const WingHinges* hinges)
 } // namespace
 
 // 0x8254ADA0
-void WingContactListener::vf0(HavokContactPointAddedEvent* event)
+void WingContactListener::contactPointAddedCallback(HavokContactPointAddedEvent* event)
 {
     const bool isA = event->callbackBody == HavokCollidable_Entity(Root(event->bodyA));
     void* const other = HavokCollidable_Entity(Root(isA ? event->bodyB : event->bodyA));
@@ -73,7 +73,7 @@ void WingContactListener::vf0(HavokContactPointAddedEvent* event)
 }
 
 // 0x8254AF00
-void WingContactListener::vf1(void* confirmed)
+void WingContactListener::contactPointConfirmedCallback(void* confirmed)
 {
     const auto* const event = static_cast<const HavokContactPointConfirmedEvent*>(confirmed);
     if (isTouching || !(event->separatingSpeed < -minContactSpeed))
@@ -95,7 +95,7 @@ void WingContactListener::vf1(void* confirmed)
 }
 
 // 0x8222A140
-void WingContactListener::vf3(void* processed)
+void WingContactListener::contactProcessCallback(void* processed)
 {
     const auto* const event = static_cast<const HavokContactProcessEvent*>(processed);
     if (event->contacts->pointsEnd - event->contacts->points <= 0)

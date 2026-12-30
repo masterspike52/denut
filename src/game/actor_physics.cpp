@@ -47,8 +47,8 @@ constexpr int32_t kShapeTree = 11;
 constexpr int32_t kShapeMesh = 15;
 constexpr int32_t kVehicleType = 267;
 constexpr uint32_t kPropertyBodyEntry = 0x201E; // the MovingPart of a body
-constexpr uint32_t kPropertyRope = 0x200B;
-constexpr uint32_t kProperty2025 = 0x2025;
+constexpr uint32_t kPropertyCollectable = 0x200B;
+constexpr uint32_t kPropertyRopeEnd = 0x2025;
 
 // CollisionContact::flags.
 constexpr uint32_t kContactTriangle = 0x20;
@@ -188,7 +188,7 @@ void OutlineHeld(SelectEffect* outline, const ActorWrenchCarry* carry, uint32_t 
         outline->outlinedBody.bodyEntry = nullptr;
         outline->outlinedVehicle = held;
     }
-    else if (held->unk1B6[0])
+    else if (held->hasGrabJoints)
     {
         WorldMessageFindJoint find{};
         WorldMessage_Init(&find, kObjMsgBanjoAvatarGrabFindJointToCarry);
@@ -207,12 +207,12 @@ void OutlineHeld(SelectEffect* outline, const ActorWrenchCarry* carry, uint32_t 
         ClearOutline(outline);
         outline->outlinedBody.bodyEntry = part;
     }
-    else if (HavokEntity_HasProperty(body, kPropertyRope))
+    else if (HavokEntity_HasProperty(body, kPropertyCollectable))
     {
         outline->modelBody = body;
         outline->bodyModel = reinterpret_cast<ModelInstance*>(held->model);
     }
-    else if (HavokEntity_HasProperty(body, kProperty2025))
+    else if (HavokEntity_HasProperty(body, kPropertyRopeEnd))
     {
         WorldMessageFindModel find{};
         WorldMessage_Init(&find, kObjMsgBanjoAvatarGrabFindModelToCarry);
@@ -237,7 +237,7 @@ void CollisionContact_ToCastHit(const CollisionContact* contact, CastHit* hit)
 {
     hit->position = contact->point;
     hit->normal = contact->normal;
-    hit->unk20 = 0;
+    hit->bone = 0;
     hit->unk38 = 1;
     hit->unk34 = 64;
     if (contact->flags & kContactTriangle)
@@ -371,7 +371,7 @@ void actorBody_SortCapsuleContacts(ActorCapsule* physics)
         found = true;
         ground.position = position;
         ground.normal = kUp;
-        ground.unk20 = 0;
+        ground.bone = 0;
         ground.isHit = 1;
         ground.surface = 0;
         ground.surfaceFlags = 4;
@@ -508,7 +508,7 @@ void actorBody_UpdateCarryEffects(ActorCapsule* physics)
     constexpr uint32_t kCarryFits = 0x20;
     constexpr uint32_t kCarryOwnPosition = 0x40;
     constexpr uint32_t kCarrySecondBeam = 0x80;
-    constexpr uint32_t kCarry100 = 0x100;
+    constexpr uint32_t kCarryHeld = 0x100;
 
     ActorWrenchCarry* const carry = physics->carry;
     if (!carry)
@@ -556,7 +556,7 @@ void actorBody_UpdateCarryEffects(ActorCapsule* physics)
         }
     }
     carry->ontoVehicle = nullptr;
-    carry->flags &= ~(kCarryOntoVehicle | kCarrySecondBeam | kCarry100);
+    carry->flags &= ~(kCarryOntoVehicle | kCarrySecondBeam | kCarryHeld);
 }
 
 // 0x82256720

@@ -414,7 +414,7 @@ void Transitions_DrawModel(ModelInstance* model, DrawContext* context, const Vec
         message.drawContext = context;
         message.drawMode = mode;
         message.color = Vec4{kVecOne.x, kVecOne.y, kVecOne.z, kVecOne.w};
-        message.unk24 = 0.0f;
+        message.tintPulse = 0.0f;
         DrawContext_PrepareForMode(nullptr, context, mode);
         ModelInstance_Draw(model, &message, Matrix4_GetIdentity(), 1, 0, -1);
     }
@@ -476,8 +476,8 @@ void Transitions_Draw()
                 Transitions_CaptureFrame();
         }
         DrawContext* context = g_drawContexts[0];
-        const Matrix44 savedA4E0 = context->view;
-        const Matrix44 savedA560 = context->projection;
+        const Matrix44 savedView = context->view;
+        const Matrix44 savedProjection = context->projection;
         // The second vector is v77, the zero vector (kVecZero).
         Transitions_DrawModel(g_transitionModel, context, Vec4{0.0f, 0.0f, 4.7f, 0.0f}, Vec4{});
         if (g_transitionShowsLog && g_transitionAllowsLog)
@@ -487,8 +487,8 @@ void Transitions_Draw()
         }
         DrawContext_SetOwnLights(context, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                     nullptr, nullptr);
-        DrawContext_SetView(context, &savedA4E0);
-        DrawContext_SetProjection(context, &savedA560);
+        DrawContext_SetView(context, &savedView);
+        DrawContext_SetProjection(context, &savedProjection);
     }
     D3DDevice_SetViewport(g_device, &saved);
 }
@@ -518,7 +518,7 @@ void SendScriptEvent(int32_t type)
     if (!script || !script->isRecording || script->isReplay)
         return;
     uint8_t unused[4];
-    script->recorder->vf4(script, type, unused);
+    script->recorder->RecordEvent(script, type, unused);
 }
 } // namespace
 
@@ -570,7 +570,7 @@ void Transitions_UpdateFade(float frameTime)
 {
     constexpr uint32_t kHoldCue = 0x95410721;
     constexpr int32_t kTipsScene = 101;
-    constexpr int32_t kScene96 = 96;
+    constexpr int32_t kTransitionScene = 96;
     constexpr int32_t kCountdownFrames = 4;
     constexpr float kFade = 0.2f;
     constexpr int32_t kScriptEventFadeIn = 103;
@@ -599,7 +599,7 @@ void Transitions_UpdateFade(float frameTime)
         }
         g_isStartingTransition = 1;
         if (g_transitionHidesTips)
-            g_transitionScene = static_cast<int32_t>(App_OpenScene(g_app, kScene96, nullptr, g_firstPlayerPad, 0, 0,
+            g_transitionScene = static_cast<int32_t>(App_OpenScene(g_app, kTransitionScene, nullptr, g_firstPlayerPad, 0, 0,
                                                                 0, 0, 0));
         else
             g_loadingTipsScene = static_cast<int32_t>(App_OpenScene(g_app, kTipsScene, nullptr, g_firstPlayerPad,

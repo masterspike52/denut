@@ -351,7 +351,7 @@ void KlungosDLCSprite_Init(KlungosDLCSprite* sprite, D3DTexture* texture, D3DRec
     for (float& channel : sprite->colour)
         channel = 1.0f;
     sprite->isVisible = 1;
-    sprite->unkBD = 1;
+    sprite->isActive = 1;
     sprite->transformChanged = 1;
     sprite->pivotX = static_cast<float>(rect.x2 - rect.x1) * 0.5f;
     sprite->pivotY = static_cast<float>(rect.y2 - rect.y1) * 0.5f;
@@ -421,7 +421,7 @@ const Matrix44* KlungosDLCSprite_GetTransform(KlungosDLCSprite* sprite)
 }
 
 // 0x823C1458
-const char* KlungosDLCSprite::vf0()
+const char* KlungosDLCSprite::GetTypeName()
 {
     return "Sprite";
 }
@@ -1107,7 +1107,7 @@ void KlungosDLCBurst::Update(float)
 }
 
 // 0x823C4610
-bool KlungosDLC::vf2()
+bool KlungosDLC::HasQuit()
 {
     return hasQuit != 0;
 }
@@ -1186,7 +1186,7 @@ KlungosDLC::KlungosDLC(D3DTexture* sheet, const AssetId* const* levels, const ui
     gameWonDialog = *dialog0;
     levelWonDialog = *dialog1;
     creditsDialog = *dialog2;
-    unk404 = *dialog3;
+    unusedDialog = *dialog3;
     screenWidth = 320;
     screenHeight = 240;
     Profile* const player = g_session.players[0];
@@ -1330,7 +1330,7 @@ void KlungosDLC_UpdateShots(KlungosDLC* dlc, float frameTime)
 }
 
 // 0x823C5740. Draws the game into its render texture, then that and the cabinet to the screen.
-void KlungosDLC::vf1()
+void KlungosDLC::Draw()
 {
     D3DSurface* const savedTarget = renderDevice->renderTarget;
     if (savedTarget)

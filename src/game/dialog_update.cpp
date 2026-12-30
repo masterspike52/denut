@@ -145,7 +145,7 @@ void SendToObject(Dialog* dialog, int32_t type)
     WorldMessage_Init(&message, type);
     message.dialog = dialog;
     if (dialog->notifiedObject)
-        dialog->notifiedObject->vf3(&message);
+        dialog->notifiedObject->HandleMessage(&message);
 }
 } // namespace
 
@@ -173,7 +173,7 @@ void DialogManager_Update(DialogManager* dialogs)
         if (timer.timeLeft > 0.0f)
             continue;
         const uint32_t id = timer.dialogId;
-        Dialog_QueueAsset(dialogs, &id, 0, player, "", 1, nullptr, timer.unk0C, 0, 0, 0, 0, 0);
+        Dialog_QueueAsset(dialogs, &id, 0, player, "", 1, nullptr, timer.opensOwnBox, 0, 0, 0, 0, 0);
     }
 }
 
@@ -241,7 +241,7 @@ void Dialog_Start(RingQueueHolder* queue, Dialog* dialog)
             message.position = actor->position;
             message.action = kDroneActionDialog;
             message.world = world;
-            reinterpret_cast<WorldActorObject*>(actor)->vf3(&message);
+            reinterpret_cast<WorldActorObject*>(actor)->HandleMessage(&message);
             actor->unkBDD = 0;
         }
         ++actor->dialogCount;
@@ -276,7 +276,7 @@ void Dialog_Start(RingQueueHolder* queue, Dialog* dialog)
         timer.dialogId = found->followUpDelay ? found->followUpDialog : 0;
         timer.timeLeft = kTimerTimes[found->followUpDelay];
         timer.priority = found->priority;
-        timer.unk0C = found->opensOwnBox;
+        timer.opensOwnBox = found->opensOwnBox;
     }
     dialog->chosenButton = 0;
     if (dialog->holdsWorld)
@@ -495,11 +495,11 @@ int32_t Dialog_UpdateActorPairLine(DialogLine* line, float frameTime)
     message.other = line->secondActor;
     message.elementId = static_cast<int16_t>(line->firstElementId);
     message.actorsMeet = line->actorsMeet;
-    reinterpret_cast<WorldEntityObject*>(line->firstActor)->vf3(&message);
+    reinterpret_cast<WorldEntityObject*>(line->firstActor)->HandleMessage(&message);
     message.other = line->firstActor;
     message.elementId = static_cast<int16_t>(line->secondElementId);
     message.actorsMeet = line->actorsMeet;
-    reinterpret_cast<WorldEntityObject*>(line->secondActor)->vf3(&message);
+    reinterpret_cast<WorldEntityObject*>(line->secondActor)->HandleMessage(&message);
     return Dialog_WaitForActorPair(line, frameTime);
 }
 

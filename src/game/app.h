@@ -127,11 +127,11 @@ struct App : CXuiModule
     ~App() override; // 0x823B7058, its deleting form 0x8255C0A8
     int32_t RegisterXuiClasses() override;   // 0x823B7550
     int32_t UnregisterXuiClasses() override; // 0x823B75A0, XUI
-    virtual int32_t vf10() = 0; // registers the game's scene classes
-    virtual int32_t vf11() = 0; // unregisters them
+    virtual int32_t RegisterGameClasses() = 0; // registers the game's scene classes
+    virtual int32_t UnregisterGameClasses() = 0; // unregisters them
     virtual int32_t vf12(XInputKeystroke* keystroke); // 0x826B9BD0; nonzero lets LoadingScreen_PumpUi pass it on
-    virtual void vf13(); // 0x824E3AD0, after the app starts
-    virtual void vf14(); // 0x824E3AD0
+    virtual void OnStarted(); // 0x824E3AD0, after the app starts
+    virtual void OnShutdown(); // 0x824E3AD0
 
     int32_t hasSkinVisuals;     // 0x30, set once the skin's visuals loaded
     int32_t hasDefaultTypeface; // 0x34, set once the default typeface registered
@@ -151,10 +151,10 @@ struct App : CXuiModule
 // The game's app; vtable 0x8214BE70, 104 bytes on the Xbox.
 struct GameApp : App
 {
-    int32_t vf10() override; // 0x8255BFF0
-    int32_t vf11() override; // 0x8255C018
-    void vf13() override;    // 0x8255BFB0
-    void vf14() override;    // 0x8255BFB8
+    int32_t RegisterGameClasses() override; // 0x8255BFF0
+    int32_t UnregisterGameClasses() override; // 0x8255C018
+    void OnStarted() override;    // 0x8255BFB0
+    void OnShutdown() override;    // 0x8255BFB8
 
     uint8_t unk64[4];
 };
@@ -166,10 +166,10 @@ struct AssetManagerProtocol
     static void operator delete(void* block) { Mem_Free(block); }
 
     virtual void AddRef();                        // 0x823B6570
-    virtual int32_t vf1();                        // 0x823B6580, the release
+    virtual int32_t Release();                        // 0x823B6580, the release
     virtual const char16_t* GetName();            // 0x823B6598
-    virtual int32_t vf3();                        // 0x826B9BD0
-    virtual int32_t vf4();                        // 0x823B65A8
+    virtual int32_t CanRegister();                        // 0x826B9BD0
+    virtual int32_t OnRegister();                        // 0x823B65A8
     virtual int32_t Open(const char16_t* path, struct AssetStream** stream); // 0x823B6498
     virtual int32_t vf6();                        // 0x82A5A990, XUI: E_NOTIMPL
 
@@ -239,11 +239,11 @@ struct XuiTextureInfo
 {
     uint32_t width;  // 0x00, the width
     uint32_t height; // 0x04, the height
-    uint32_t unk08;  // 0x08, 1
-    uint32_t unk0C;  // 0x0C, 1
-    uint32_t unk10;  // 0x10, 0
+    uint32_t depth;  // 0x08, 1
+    uint32_t levelCount;  // 0x0C, 1
+    uint32_t usage;  // 0x10, 0
     uint32_t format; // 0x14, the D3D format
-    uint32_t unk18;  // 0x18, 3
+    uint32_t resourceType;  // 0x18, 3
 };
 
 constexpr uint32_t kNoScene = 0xFFFFFFFF;
@@ -286,25 +286,25 @@ struct UIScene
     virtual bool IsActive();                             // 0x823B3B08
     virtual ~UIScene();                                  // 0x823B2D00, its deleting form 0x823B3B30
     virtual int32_t OnInit(const void* data);            // 0x826B9BD0; the open params' initData, nonzero once set up
-    virtual void vf5();                                  // 0x824E3AD0, when its XUI object goes
-    virtual void vf6(float frameTime);                   // 0x824E3AD0, each frame it's active
+    virtual void OnDestroy();                                  // 0x824E3AD0, when its XUI object goes
+    virtual void Update(float frameTime);                   // 0x824E3AD0, each frame it's active
     virtual void OnTransitionIn();                       // 0x825BA310
     virtual void OnTransitionOut(bool destroysScene);    // 0x823B3168, true for a transition of kind 2
-    virtual void vf9();                                  // 0x824E3AD0, when it's left at state 5
-    virtual int32_t vf10();                              // 0x826B9BD0
-    virtual int32_t vf11();                              // 0x826B9BD0
-    virtual int32_t vf12(void* source, int32_t unk, uint8_t user); // 0x826B9BD0, a press notify; nonzero takes it
-    virtual int32_t vf13(void* source, int32_t unk, uint8_t user); // 0x826B9BD0, notify 7; nonzero takes it
-    virtual int32_t vf14(void* oldFocus);                 // 0x826B9BC8, once it has the focus; nonzero takes it
-    virtual int32_t vf15(void* newFocus);                 // 0x826B9BC8, once it lost the focus; nonzero takes it
-    virtual void* vf16(void* target, void* from);         // the navigation's target, which it may change; Havok's slot
-    virtual void vf17(void* message);                     // 0x824E3AD0, the world message 0x08000004 carries
-    virtual void OnPackageGone(uintptr_t world);          // 0x823B33B8
-    virtual void vf19(uintptr_t world);                   // 0x823B33D0
+    virtual void OnTransitionedOut();                                  // 0x824E3AD0, when it's left at state 5
+    virtual int32_t OnHoldStart();                              // 0x826B9BD0
+    virtual int32_t OnHoldEnd();                              // 0x826B9BD0
+    virtual int32_t OnPress(void* source, int32_t unk, uint8_t user); // 0x826B9BD0, a press notify; nonzero takes it
+    virtual int32_t OnPressing(void* source, int32_t unk, uint8_t user); // 0x826B9BD0, notify 7; nonzero takes it
+    virtual int32_t OnSetFocus(void* oldFocus);                 // 0x826B9BC8, once it has the focus; nonzero takes it
+    virtual int32_t OnKillFocus(void* newFocus);                 // 0x826B9BC8, once it lost the focus; nonzero takes it
+    virtual void* OnNavigate(void* target, void* from);         // the navigation's target, which it may change; Havok's slot
+    virtual void OnWorldMessage(void* message);                     // 0x824E3AD0, the world message 0x08000004 carries
+    virtual void OnWorldReturned(uintptr_t world);          // 0x823B33B8
+    virtual void OnWorldLeft(uintptr_t world);                   // 0x823B33D0
     virtual int32_t vf20();                               // 0x826B9BC8
     // A Mem_Alloc'd copy of its state, the scene index first.
-    virtual void* vf21();                                 // 0x826B9BC8
-    virtual void vf22(const void* state);                 // 0x824E3AD0, takes back what vf21 gave
+    virtual void* SaveState();                                 // 0x826B9BC8
+    virtual void RestoreState(const void* state);                 // 0x824E3AD0, takes back what SaveState gave
 
     void* object;   // 0x04, its XUI handle
     uintptr_t ownerWorld; // 0x08, the world it belongs to, from the open params
@@ -416,7 +416,7 @@ struct CommonSharedVideo : UIScene
     CommonSharedVideo() : UIScene(0) {}
     ~CommonSharedVideo() override;             // 0x823B5008
     int32_t OnInit(const void* data) override; // 0x823B5060
-    void vf5() override;                       // 0x823B5158
+    void OnDestroy() override;                       // 0x823B5158
 
     uint8_t unkB1[0x13];
     void* videoElement = nullptr; // 0xC4, its Video element
@@ -430,7 +430,7 @@ struct IngameView : UIScene
 {
     explicit IngameView(int32_t sceneIndex);   // 0x825B24E8; 0x825B23A8 is the same with scene index 2
     int32_t OnInit(const void* data) override; // 0x825B2628, shared with CommonSharedLoading
-    void vf5() override;                       // 0x825B2640
+    void OnDestroy() override;                       // 0x825B2640
 
     uint8_t unkB1[0xF];
     uint32_t sceneIds[30]; // 0xC0-0x134, scene ids IngameView_CloseViewportScenes closes
@@ -478,7 +478,7 @@ struct IngameViewSP : UIScene
 {
     IngameViewSP() : UIScene(8) {}
     int32_t OnInit(const void* data) override; // 0x825D7D78
-    void vf5() override;                       // 0x825D7E30
+    void OnDestroy() override;                       // 0x825D7E30
 
     uint8_t unkB1[0xF];
     uint32_t containerSceneId = kNoScene; // 0xC0, its "Scene_Viewport_0" container
@@ -490,7 +490,7 @@ struct IngameViewMP : UIScene
 {
     explicit IngameViewMP(int32_t sceneIndex) : UIScene(sceneIndex) {}
     int32_t OnInit(const void* data) override; // 0x825D7978 and 0x825D7B38
-    void vf5() override;                       // 0x825D7C58, shared
+    void OnDestroy() override;                       // 0x825D7C58, shared
 
     uint8_t unkB1[0xF];
     uint32_t firstContainerSceneId = kNoScene;  // 0xC0, its "Scene_Viewport_0" container

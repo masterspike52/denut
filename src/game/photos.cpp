@@ -62,9 +62,9 @@ constexpr int32_t kLoadFailed = 2;
 constexpr int32_t kLoadDone = 3;
 
 // The first player's flags.
-constexpr uint32_t kFlagConceptArt6 = 1255;
-constexpr uint32_t kFlagConceptArt12 = 1256;
-constexpr uint32_t kFlagConceptArt13 = 1423;
+constexpr uint32_t kFlagSixConceptPictures = 1255;
+constexpr uint32_t kFlagTwelveConceptPictures = 1256;
+constexpr uint32_t kFlagAllConceptPictures = 1423;
 constexpr uint32_t kFlagUploadMenuSeen = 1448;
 
 // The frontend sounds.
@@ -483,11 +483,11 @@ int32_t Photos_CreateInstance(void* object, void** instance)
 int32_t Photos::ProcessMessage(XuiMessage* message)
 {
     constexpr uint32_t kMessageNotify = 14;
-    constexpr int32_t kNotify4 = 4;
+    constexpr int32_t kNotifyFocusMoved = 4;
     if (message->id == kMessageNotify)
     {
         const auto* const notify = static_cast<const XuiNotifyData*>(message->payload);
-        if (notify->kind == kNotify4)
+        if (notify->kind == kNotifyFocusMoved)
             return Photos_OnSelectionChanged(this, notify->source, static_cast<const int32_t*>(notify->payload));
     }
     return UIScene::ProcessMessage(message);
@@ -603,7 +603,7 @@ void PhotoImage_Destroy(PhotoImage* image)
 }
 
 // 0x82591E98
-void Photos::vf5()
+void Photos::OnDestroy()
 {
     if (textReader.data)
     {
@@ -654,9 +654,9 @@ int32_t Photos::OnInit(const void* data)
     XuiElementGetChildById(object, u"myPhotosIcon", &myPhotosIcon);
 
     Profile* const player = g_session.players[0];
-    hasSixPictures = FlagSet(player, kFlagConceptArt6);
-    hasTwelvePictures = FlagSet(player, kFlagConceptArt12);
-    hasAllPictures = FlagSet(player, kFlagConceptArt13);
+    hasSixPictures = FlagSet(player, kFlagSixConceptPictures);
+    hasTwelvePictures = FlagSet(player, kFlagTwelveConceptPictures);
+    hasAllPictures = FlagSet(player, kFlagAllConceptPictures);
     offersConceptArt = (hasSixPictures || hasTwelvePictures || hasAllPictures) && g_loadedDlcCount > 0 && Movie_SameAsset(&g_dlcTestTrackLevelId, g_uiWorld);
 
     if (const auto* const params = static_cast<const AlbumSceneParams*>(data))
@@ -700,7 +700,7 @@ int32_t Photos::OnInit(const void* data)
 }
 
 // 0x82592678. Refreshes the browse labels, polls the profanity check and saves a downloaded photo once it's in.
-void Photos::vf6(float frameTime)
+void Photos::Update(float frameTime)
 {
     if (pressDelay > 0.0f)
         pressDelay -= frameTime;
@@ -804,7 +804,7 @@ void Photos::vf6(float frameTime)
 }
 
 // 0x82592B20
-int32_t Photos::vf13(void* source, int32_t, uint8_t user)
+int32_t Photos::OnPressing(void* source, int32_t, uint8_t user)
 {
     if (Photos_BlockPressWhileBusy(this, source))
         return 1;
@@ -878,7 +878,7 @@ int32_t Photos_HandleBrowseScreenPress(Photos* scene, void* source, uint8_t user
         Photos_SetState(scene, kStateMenu, 0);
         return 1;
     }
-    if (scene->albumList->vf12() <= 0)
+    if (scene->albumList->GetItemCount() <= 0)
         return 0;
 
     const PhotoAlbumItem* const data = CurrentData(scene->albumList);
@@ -1511,7 +1511,7 @@ void Photos_SetState(Photos* scene, int32_t state, int32_t pickMode)
         if (!keep)
             Photos_PhotoAlbum_SetSource(list, scene->showsConceptArt ? kSourceConceptArt : kSourceAlbum,
                                                scene->hasSixPictures, scene->hasTwelvePictures, scene->hasAllPictures);
-        if (list->vf12() > 0)
+        if (list->GetItemCount() > 0)
             XuiSend_XM_CONTROL_SET_ENABLE(scene->photoAlbum, 1);
         XuiElementSetShow(scene->photoAlbum, 1);
         XuiElement_FocusForUser(scene->photoAlbum, scene->userIndex);
@@ -1615,7 +1615,7 @@ void Photos_SetState(Photos* scene, int32_t state, int32_t pickMode)
                           scene->pickMode != 1;
         if (!keep)
             Photos_PhotoAlbum_SetSource(list, kSourceListing, scene->hasSixPictures, scene->hasTwelvePictures, scene->hasAllPictures);
-        if (list->vf12() > 0)
+        if (list->GetItemCount() > 0)
             XuiSend_XM_CONTROL_SET_ENABLE(scene->photoAlbum, 1);
         XuiElementSetShow(scene->photoAlbum, 1);
         XuiElement_FocusForUser(scene->photoAlbum, scene->userIndex);
@@ -1660,7 +1660,7 @@ void Photos_SetState(Photos* scene, int32_t state, int32_t pickMode)
         XuiTextElement_SetText(scene->subTitle1, text);
         if (old == kStateView)
             break;
-        // The photo isn't loaded yet: fetch it, and Photos::vf6 saves it once it's in.
+        // The photo isn't loaded yet: fetch it, and Photos::Update saves it once it's in.
         scene->state = state;
         scene->pickMode = pickMode;
         scene->isChangingState = 0;
@@ -1671,7 +1671,7 @@ void Photos_SetState(Photos* scene, int32_t state, int32_t pickMode)
         const uint32_t count = ContentManager_GetDownloadCount();
         for (uint32_t i = 0; i < count; ++i)
             ContentManager_RemoveDownload(i);
-        share->vf6(static_cast<uint32_t>(scene->savedListingEntry), PhotoImage_OnDownloaded, image);
+        share->ReadEntryAsync(static_cast<uint32_t>(scene->savedListingEntry), PhotoImage_OnDownloaded, image);
         image->isLoading = 0;
         return;
     }
@@ -2064,8 +2064,8 @@ int32_t PhotosOptionList::HandleMessage(XuiMessage* message)
     return XuiClassList_HandleMessageAndCount(this, message);
 }
 
-// The vtables hold Get32_1C_82CC58A8 itself here.
-int32_t PhotosOptionList::vf12()
+// 0x82CC58A8, shared
+int32_t PhotosOptionList::GetItemCount()
 {
     return itemCount;
 }
@@ -2086,7 +2086,7 @@ VehicleTypeList::~VehicleTypeList()
 }
 
 // 0x82596418
-int32_t VehicleTypeList::vf10(int32_t index, GameListItem* item)
+int32_t VehicleTypeList::FillItem(int32_t index, GameListItem* item)
 {
     return SetOptionText(this, kVehicleTypes[index], item);
 }
@@ -2098,7 +2098,7 @@ PictureTypeList::~PictureTypeList()
 }
 
 // 0x825964F0
-int32_t PictureTypeList::vf10(int32_t index, GameListItem* item)
+int32_t PictureTypeList::FillItem(int32_t index, GameListItem* item)
 {
     return SetOptionText(this, kPictureTypes[index], item);
 }
@@ -2206,11 +2206,11 @@ void PhotoImage_SetTexture(PhotoImage* image)
     XuiTextureInfo info{};
     info.width = desc.width;
     info.height = desc.height;
-    info.unk08 = kTextureInfo08;
-    info.unk0C = 1;
-    info.unk10 = 0;
+    info.depth = kTextureInfo08;
+    info.levelCount = 1;
+    info.usage = 0;
     info.format = desc.format;
-    info.unk18 = 3;
+    info.resourceType = 3;
     XuiTextureCache_Add(name, image->texture, &info, &image->xuiTexture);
     XuiImageElement_SetImagePath(image->imageElement, name);
     image->isWanted = 1;
@@ -2228,7 +2228,7 @@ int32_t PhotoImage_Load(PhotoImage* image, int32_t id, int32_t source, ContentCa
         image->isLoading = 1;
         image->loadCell = static_cast<PhotoImage**>(Mem_Alloc(sizeof(PhotoImage*)));
         *image->loadCell = image;
-        PhotoAlbum_Get()->vf2(static_cast<uint32_t>(id), PhotoImage_OnAlbumPhotoLoaded, image->loadCell);
+        PhotoAlbum_Get()->LoadEntryAsync(static_cast<uint32_t>(id), PhotoImage_OnAlbumPhotoLoaded, image->loadCell);
     }
     else if (source == kSourceListing)
     {
@@ -2237,7 +2237,7 @@ int32_t PhotoImage_Load(PhotoImage* image, int32_t id, int32_t source, ContentCa
         const uint32_t count = ContentManager_GetDownloadCount();
         for (uint32_t i = 0; i < count; ++i)
             ContentManager_RemoveDownload(i);
-        share->vf6(static_cast<uint32_t>(id), PhotoImage_OnDownloaded, image);
+        share->ReadEntryAsync(static_cast<uint32_t>(id), PhotoImage_OnDownloaded, image);
     }
     else if (source == kSourceConceptArt)
     {
@@ -2459,7 +2459,7 @@ int32_t Photo_Rating::HandleMessage(XuiMessage* message)
 }
 
 // 0x825974B0
-int32_t Photo_Rating::vf10(int32_t index, GameListItem* item)
+int32_t Photo_Rating::FillItem(int32_t index, GameListItem* item)
 {
     for (int32_t i = 0; i < 5; ++i)
     {
@@ -2476,8 +2476,8 @@ int32_t Photo_Rating::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t Photo_Rating::vf12()
+// 0x82CC58A8, shared
+int32_t Photo_Rating::GetItemCount()
 {
     return itemCount;
 }
@@ -2539,7 +2539,7 @@ int32_t Photos_PhotoAlbum_SetSource(Photos_PhotoAlbum* list, int32_t source, int
     list->firstItem = 0;
     if (source == kSourceListing)
     {
-        list->entryCount = static_cast<int32_t>(list->contentShare->vf0());
+        list->entryCount = static_cast<int32_t>(list->contentShare->GetEntryCount());
         list->totalCount = static_cast<int32_t>(list->contentShare->listedEnd);
         list->itemCount = list->totalCount > kPageSize ? kPageSize * 2 : kPageSize;
     }
@@ -2553,7 +2553,7 @@ int32_t Photos_PhotoAlbum_SetSource(Photos_PhotoAlbum* list, int32_t source, int
     else if (source == kSourceAlbum)
     {
         ReplayAlbum_FindSaved(list->album);
-        list->entryCount = static_cast<int32_t>(list->album->vf0());
+        list->entryCount = static_cast<int32_t>(list->album->GetEntryCount());
         list->totalCount = list->entryCount;
         list->itemCount = static_cast<int32_t>(list->album->slotCount);
     }
@@ -2703,10 +2703,10 @@ int32_t Photos_PhotoAlbum_TurnPageToItem(Photos_PhotoAlbum* list, int32_t index,
 void Photos_PhotoAlbum_ApplySearchResults(Photos_PhotoAlbum* list)
 {
     bool changed = false;
-    list->entryCount = static_cast<int32_t>(list->contentShare->vf0());
+    list->entryCount = static_cast<int32_t>(list->contentShare->GetEntryCount());
     list->totalCount = static_cast<int32_t>(list->contentShare->listedEnd);
     for (int32_t i = list->firstItem; i < list->firstItem + kPageSize; ++i)
-        list->vf10(i, list->Item(i));
+        list->FillItem(i, list->Item(i));
     if (list->firstItem >= kPageSize * 2)
     {
         Photos_PhotoAlbum_RemovePage(list, 0);
@@ -2742,7 +2742,7 @@ void Photos_PhotoAlbum_ApplySearchResults(Photos_PhotoAlbum* list)
 }
 
 // 0x82597EF0. A listing reuses the item's photo; only the page's items name an entry.
-int32_t Photos_PhotoAlbum::vf10(int32_t index, GameListItem* item)
+int32_t Photos_PhotoAlbum::FillItem(int32_t index, GameListItem* item)
 {
     PhotoAlbumItem* data = nullptr;
     if (source == kSourceListing && item->userData)
@@ -2784,7 +2784,7 @@ int32_t Photos_PhotoAlbum::vf10(int32_t index, GameListItem* item)
 }
 
 // 0x8259F048
-int32_t Photos_PhotoAlbum::vf12()
+int32_t Photos_PhotoAlbum::GetItemCount()
 {
     return itemCount;
 }
@@ -2857,7 +2857,7 @@ void Photos_PhotoAlbum_RemoveSelected(Photos_PhotoAlbum* list)
     if (SaveSlotAlbum_GetEntryAssetId(album, static_cast<uint32_t>(entry), &id, nullptr, 0))
         Storage_RemoveAssetSync(&id, g_session.players[0]);
     ReplayAlbum_FindSaved(album);
-    list->entryCount = static_cast<int32_t>(album->vf0());
+    list->entryCount = static_cast<int32_t>(album->GetEntryCount());
     list->totalCount = list->entryCount;
     for (int32_t i = index; i < list->itemCount; ++i)
     {
@@ -2910,7 +2910,7 @@ void Photos_PhotoAlbum_LoadLocalItem(Photos_PhotoAlbum* list, GameListItem* item
     data->authorXuid = owner->xuid;
     data->infoLoad = kLoadRunning;
     ++list->loadsInFlight;
-    if (!list->album->vf2(entry, PhotoAlbumItem_OnInfoLoaded, data))
+    if (!list->album->LoadEntryAsync(entry, PhotoAlbumItem_OnInfoLoaded, data))
         data->infoLoad = kLoadFailed;
     data->thumbnailLoad = kLoadRunning;
     ++list->loadsInFlight;
@@ -3098,7 +3098,7 @@ PhotoDownload_LevelList::~PhotoDownload_LevelList()
 }
 
 // 0x82598B18
-int32_t PhotoDownload_LevelList::vf10(int32_t index, GameListItem* item)
+int32_t PhotoDownload_LevelList::FillItem(int32_t index, GameListItem* item)
 {
     return SetOptionText(this, kLevels[index].key, item);
 }
@@ -3110,7 +3110,7 @@ PhotoDownload_SearchWho::~PhotoDownload_SearchWho()
 }
 
 // 0x82598BF0
-int32_t PhotoDownload_SearchWho::vf10(int32_t index, GameListItem* item)
+int32_t PhotoDownload_SearchWho::FillItem(int32_t index, GameListItem* item)
 {
     return SetOptionText(this, kSearchWho[index], item);
 }
@@ -3122,7 +3122,7 @@ PhotoDownload_Age::~PhotoDownload_Age()
 }
 
 // 0x82598CC8
-int32_t PhotoDownload_Age::vf10(int32_t index, GameListItem* item)
+int32_t PhotoDownload_Age::FillItem(int32_t index, GameListItem* item)
 {
     return SetOptionText(this, kAges[index], item);
 }
@@ -3134,7 +3134,7 @@ PhotoDownload_Rating::~PhotoDownload_Rating()
 }
 
 // 0x82598DA0
-int32_t PhotoDownload_Rating::vf10(int32_t index, GameListItem* item)
+int32_t PhotoDownload_Rating::FillItem(int32_t index, GameListItem* item)
 {
     return SetOptionText(this, kRatings[index], item);
 }

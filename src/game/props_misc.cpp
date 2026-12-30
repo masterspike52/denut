@@ -527,7 +527,7 @@ void EntityPropsRespawner_HandleMessage(Object* object, void* message)
     case kObjMsgBanjoChallengeCollectedObject:
     {
         const auto* const collected = static_cast<const WorldMessageCollectedObject*>(message);
-        if (collected->unk10 && reinterpret_cast<const Entity*>(collected->object) == entity)
+        if (collected->vanishes && reinterpret_cast<const Entity*>(collected->object) == entity)
             MakeAnother(entity, entity->world);
         break;
     }

@@ -279,7 +279,7 @@ void Phantom_ApplyTransform(void* phantom, const Matrix44* transform)
     }
     else
     {
-        g_havokError->vf3(1, 101098872, "Don't know how to transform this phantom",
+        g_havokError->Message(1, 101098872, "Don't know how to transform this phantom",
                             "D:\\Work\\Banjo\\DLC\\Ghoulies\\game\\havok\\havok_system.cpp", 1099);
     }
 }

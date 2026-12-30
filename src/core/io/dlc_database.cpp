@@ -155,7 +155,7 @@ void DlcDatabase::AddAsset(const AssetKey*, IoFile*, uintptr_t)
 {
 }
 
-void DlcDatabase::vf15(const AssetKey*)
+void DlcDatabase::RemoveAsset(const AssetKey*)
 {
 }
 
@@ -164,42 +164,42 @@ void DlcDatabase::AddIfMissing(const AssetKey*, IoFile*)
 }
 
 // 0x826B9BC8
-bool DlcDatabase::vf17()
+bool DlcDatabase::SupportsReaders()
 {
     return false;
 }
 
 // 0x826B9BC8
-AssetFileReader* DlcDatabase::vf18(IoFile*, void*, int32_t)
+AssetFileReader* DlcDatabase::CreateReader(IoFile*, void*, int32_t)
 {
     return nullptr;
 }
 
-void DlcDatabase::vf19(AssetFileReader*)
+void DlcDatabase::DestroyReader(AssetFileReader*)
 {
 }
 
 // 0x822937A0
-AssetDatabaseTask* DlcDatabase::vf20(const AssetKey* key, uintptr_t fetchContext, uint32_t, IoFile** outFile)
+AssetDatabaseTask* DlcDatabase::CreateAddTask(const AssetKey* key, uintptr_t fetchContext, uint32_t, IoFile** outFile)
 {
     *outFile = nullptr;
     return new DlcAddTask(this, key, fetchContext);
 }
 
 // 0x82297AD0
-void DlcDatabase::vf21(AssetDatabaseTask* task)
+void DlcDatabase::DestroyAddTask(AssetDatabaseTask* task)
 {
     delete task;
 }
 
 // 0x82293808
-AssetDatabaseTask* DlcDatabase::vf22(const AssetKey* key, IoFile** file)
+AssetDatabaseTask* DlcDatabase::CreateRemoveTask(const AssetKey* key, IoFile** file)
 {
     return new DlcRemoveTask(this, *file, key);
 }
 
 // 0x82297AD0
-void DlcDatabase::vf23(AssetDatabaseTask* task)
+void DlcDatabase::DestroyRemoveTask(AssetDatabaseTask* task)
 {
     delete task;
 }

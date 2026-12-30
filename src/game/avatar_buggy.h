@@ -50,7 +50,7 @@ struct AvatarBuggy : Entity
     int32_t engineSoundState;               // 0xBCC, a kBuggySound
     Entity* thrownDriver;                   // 0xBD4, the driver just thrown off, until it's pushed away
     Entity* intendedDriver;                 // 0xBD8, the gruntbot that means to drive it
-    int32_t unkBDC;                         // 0xBDC, set, a contact with flag 1 sets hasHitSomething
+    int32_t countsUnmovableContacts;                         // 0xBDC, set, a contact with flag 1 sets hasHitSomething
     int32_t countsAnyContact;               // 0xBE0, set, any contact does
     int32_t hasHitSomething;                // 0xBE4, set once it hit something that isn't a type 54
     int32_t isHeldInPlace;                  // 0xBEC, set while its actuator holds it where it was, its driver away
@@ -177,7 +177,7 @@ void entityAvatarBuggy_StepAfterPhysics(Entity* entity, GameWorld* world); // 0x
 void entityAvatarBuggy_CreateSounds(AvatarBuggy* buggy); // 0x823FEDA0, makes its sounds
 // Spawns its driver where entityAvatarBuggy_GetDriverSeat has it.
 void entityAvatarBuggy_SpawnDriver(AvatarBuggy* buggy, const AvatarBuggyParams* params); // 0x823FB328
-// Where its driver sits, in the world, and the angles there when asked for.
+// Where its driver sits, relative to the buggy, and the angles there when asked for.
 void entityAvatarBuggy_GetDriverSeat(const Entity* buggy, Vec4* position, float* angles);           // 0x823FB140
 void entityAvatarBuggy_SetActiveState(Entity* buggy, int32_t state);                     // 0x823FB228
 void entityAvatarBuggy_ThrowDriver(AvatarBuggy* buggy); // 0x823FB408, throws its driver off

@@ -44,7 +44,7 @@ MultiplayerObject::MultiplayerObject(const RemoteObjectParams* params)
     ++party->netObjects->objectCount;
     const NetObjKey key = params->key;
     NetObj_Init(this, key.classId, &key, params->machine);
-    unk5D = 1;
+    isAnnounced = 1;
     tellsLinks = 1;
     NetObj_ApplyFieldStates(this, params->fieldStates);
     if (NetMachine* const link = MultiplayerSession_FindMachineByKey(party, static_cast<uint32_t>(fields->owner->key)))
@@ -66,7 +66,7 @@ MultiplayerObject::~MultiplayerObject()
                 NetObj_SendDelete(this, machine);
         }
     }
-    unk5D = 0;
+    isAnnounced = 0;
     PartyNetObjects_Remove(party->netObjects, this);
     if (key.machineSlot == party->localMachine->peerSlot && !keepsId)
         party->netObjects->freeIds.at(key.classId).push_back(key.index);
@@ -105,7 +105,7 @@ void MultiplayerSession_AddNetObjectClass(const std::string& name, uint16_t clas
 // 0x8267B940
 void NetObj_Init(MultiplayerObject* object, uint16_t classId, const NetObjKey* key, NetMachine* machine)
 {
-    object->unk5D = 0;
+    object->isAnnounced = 0;
     if (key && key != &object->key)
         object->key = *key;
     object->syncNumber = 0;
@@ -116,7 +116,7 @@ void NetObj_Init(MultiplayerObject* object, uint16_t classId, const NetObjKey* k
     object->askTime = 0.0f;
     object->handedTime = 0.0f;
     MultiplayerSession* const party = object->party;
-    if (machine->vf4())
+    if (machine->IsLocalMachine())
         object->key = PartyNetObjects_AllocKey(party->netObjects, static_cast<uint16_t>(party->localMachine->peerSlot), classId);
 
     PartyNetObjects* const objects = party->netObjects;
@@ -155,7 +155,7 @@ void NetFieldBlock_Init(NetFieldBlock* block, NetFieldBlockDesc* desc, NetFieldS
     block->fields = count ? static_cast<NetField**>(Mem_Alloc(count * sizeof(NetField*))) : nullptr;
     if (block->fields)
         std::fill_n(block->fields, count, nullptr);
-    block->vf2();
+    block->InstallFields();
 }
 
 // 0x8267B548
@@ -180,7 +180,7 @@ void NetObj_SendDelete(MultiplayerObject* object, NetMachine* machine)
         cursor.message = peer->resendQueue.first;
     while (cursor.message)
     {
-        if (cursor.message->vf1() == kCreateNetObjMsgType)
+        if (cursor.message->GetType() == kCreateNetObjMsgType)
         {
             auto* const create = static_cast<CreateNetObjMsg_c*>(cursor.message);
             if (create->isCreate && NetObjID_Equals(&create->netObjId, &object->key))
@@ -244,7 +244,7 @@ void PartyNetObjects_AddLocal(PartyNetObjects* objects, MultiplayerObject* objec
 // 0x82680BA0
 void PartyNetObjects_AddStateSender(PartyNetObjects* objects, MultiplayerObject* object)
 {
-    if (reinterpret_cast<NetFieldBlock*>(object->vf2())->descs->clearsPeerStates)
+    if (reinterpret_cast<NetFieldBlock*>(object->GetFields())->descs->clearsPeerStates)
         objects->stateSenders.insert({object->key.classId, object});
 }
 
@@ -358,12 +358,12 @@ NetPrioritySource::~NetPrioritySource()
 void NetPriorityTable_AddSource(NetPriorityTable* table, NetPrioritySource* source)
 {
     NetFieldBlock* const block = source->object->fields;
-    if (block && block->owner && block->owner->vf4())
+    if (block && block->owner && block->owner->IsLocalMachine())
     {
         table->localSources.push_back(source);
         return;
     }
-    NetMachine* const link = source->object->fields->owner->vf2();
+    NetMachine* const link = source->object->fields->owner->AsRemote();
     const auto owner = table->links.find(link);
     NetPriorityTable::Entry* const entry =
         owner != table->links.end() ? &owner->second : NetPriorityTable_ResetLink(table, link);
@@ -407,8 +407,8 @@ void NetPriorityTable_ChooseObjectsToSend(NetPriorityTable* table, MultiplayerSe
             for (NetPrioritySource* const source : entry.sources)
             {
                 NetPriorityOrigin* const origin = NetworkSettings_GetWorldPriorityOrigin();
-                object->vf10(origin);
-                best = std::max(best, source->vf1(origin).priority);
+                object->FillPriorityOrigin(origin);
+                best = std::max(best, source->GetPriority(origin).priority);
             }
             uint64_t& sum = entry.priorities[object];
             sum += best;
@@ -436,8 +436,8 @@ void NetPriorityTable_ChooseObjectsToSend(NetPriorityTable* table, MultiplayerSe
 // 0x8269F9C8
 void NetPriorityTable_MoveObjectToNewOwner(NetPriorityTable* table, MultiplayerObject* object, NetMachine* oldOwner)
 {
-    const bool remoteToRemote = oldOwner->vf5() && !NetObj_IsLocal(object);
-    const bool localToRemote = oldOwner->vf4() && !NetObj_IsLocal(object);
+    const bool remoteToRemote = oldOwner->IsRemoteMachine() && !NetObj_IsLocal(object);
+    const bool localToRemote = oldOwner->IsLocalMachine() && !NetObj_IsLocal(object);
     std::list<NetPrioritySource*>& local = table->localSources;
     const auto listed = FindSource(local, object);
     const bool inLocal = listed != local.end();
@@ -451,7 +451,7 @@ void NetPriorityTable_MoveObjectToNewOwner(NetPriorityTable* table, MultiplayerO
         {
             if (found == entry.sources.end())
                 continue;
-            NetMachine* const link = object->fields->owner->vf3();
+            NetMachine* const link = object->fields->owner->GetLink();
             auto owner = table->links.find(link);
             NetPriorityTable::Entry* const target =
                 owner != table->links.end() ? &owner->second : NetPriorityTable_ResetLink(table, link);
@@ -464,7 +464,7 @@ void NetPriorityTable_MoveObjectToNewOwner(NetPriorityTable* table, MultiplayerO
                 local.splice(local.end(), entry.sources, found);
             continue;
         }
-        if (inLocal && object->fields->owner->vf3() == it->first)
+        if (inLocal && object->fields->owner->GetLink() == it->first)
         {
             entry.sources.splice(entry.sources.end(), local, listed);
             unplaced = false;
@@ -474,7 +474,7 @@ void NetPriorityTable_MoveObjectToNewOwner(NetPriorityTable* table, MultiplayerO
     }
     if (unplaced)
     {
-        NetPriorityTable::Entry* const entry = NetPriorityTable_ResetLink(table, object->fields->owner->vf3());
+        NetPriorityTable::Entry* const entry = NetPriorityTable_ResetLink(table, object->fields->owner->GetLink());
         entry->sources.splice(entry->sources.end(), local, listed);
     }
 }

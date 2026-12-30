@@ -192,7 +192,7 @@ class AnimClipSource
 {
 public:
     virtual uint32_t vf0() { return 0; } // 0x826B9BC8
-    virtual void vf1(AnimEventCursor*, const AnimEventRecord*, const AnimEvent*) {} // 0x824E3AD0, an event crossed
+    virtual void OnEventCrossed(AnimEventCursor*, const AnimEventRecord*, const AnimEvent*) {} // 0x824E3AD0, an event crossed
 
     const AnimAsset* clipAsset = nullptr;     // 0x04
     const AnimEventAsset* eventAsset = nullptr; // 0x08
@@ -204,7 +204,7 @@ struct AnimRef;
 class AnimClipNode : public AnimNode
 {
 public:
-    ~AnimClipNode() override;        // 0x82274570, AnimClipNode_shared; deleting 0x826CA788
+    ~AnimClipNode() override;        // 0x82274570; deleting 0x826CA788
     void Advance(float dt) override; // 0x82215318
     void Evaluate() override;        // 0x82209D30
 

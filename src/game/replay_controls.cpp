@@ -72,12 +72,12 @@ struct ReplayEndSection
     uint8_t unk10[0x20];
     uint8_t countdownParams[0x278]; // 0x30, what the countdown params' nameKey points to
     int32_t ranksByScore;           // 0x2A8
-    uint32_t lowerIsBetter;         // 0x2AC, with ranksByScore, unk2B0 and unk2B4 what the results block is made with
-    uint32_t unk2B0;                // 0x2B0
-    uint32_t unk2B4;                // 0x2B4
-    int32_t unk2B8;                 // 0x2B8, sets the results block's showsDnf
+    uint32_t lowerIsBetter;         // 0x2AC, with ranksByScore and the two rules what the results block is made with
+    uint32_t sideScoreRule;                // 0x2B0
+    uint32_t sidePlaceRule;                // 0x2B4
+    int32_t showsDnf;                 // 0x2B8, sets the results block's showsDnf
     uint8_t unk2BC[0x24];
-    int32_t unk2E0; // 0x2E0
+    int32_t hasNoMedals; // 0x2E0
 };
 
 // The first kind 1 section, or null when the list ends first.
@@ -353,7 +353,7 @@ bool Replay_ShowResults(LevelScript* script)
     prompts->isSeries = 0;
     const ReplayEndSection* const section = FindSection(data);
     prompts->gameResults = new MatchResults(script->showsSides, static_cast<uint32_t>(section->ranksByScore), section->lowerIsBetter,
-                                        section->unk2B0, section->unk2B4, section->unk2B8 != 0);
+                                        section->sideScoreRule, section->sidePlaceRule, section->showsDnf != 0);
     if (script->showsSides)
     {
         for (int32_t j = 0; j < 2; ++j)
@@ -372,8 +372,8 @@ bool Replay_ShowResults(LevelScript* script)
             continue;
         const uint32_t scores[2] = {static_cast<uint32_t>(end.firstSideScore), static_cast<uint32_t>(end.secondSideScore)};
         MultiplayerResults_RecordPlayer(MultiplayerResults_Get(), row.profile, static_cast<int32_t>(row.curveIndex),
-                                 static_cast<int32_t>(row.fillColour), end.place, end.score, scores, end.time, end.unk18,
-                                 end.unk19);
+                                 static_cast<int32_t>(row.fillColour), end.place, end.score, scores, end.time, end.hasFinished,
+                                 end.isInRound);
         recorded = true;
     }
     MultiplayerResults_RankAndAward(MultiplayerResults_Get());
@@ -594,7 +594,7 @@ void Replay_ShowEndCountdown(Profile* player, bool isFirstPlace, int32_t rating,
     params.result = value;
     params.rating = rating;
     params.nameKey = section->countdownParams;
-    params.unk20 = section->unk2E0 == 0;
+    params.showsMedals = section->hasNoMedals == 0;
     params.replayGame = *asset;
     IngameView_ShowCountdown(g_app->layoutStack, player, &params);
     Asset_Release(data);
@@ -1115,7 +1115,7 @@ void Replay_SetUpRecording(LevelScript* script)
     script->notedAssets = Array_Create(sizeof(AssetId), 10);
     script->notedBundles = Array_Create(sizeof(AssetId), 10);
     script->notedStreamBundles = Array_Create(sizeof(AssetId), 10);
-    for (uint32_t& value : script->backgroundModelIds)
+    for (uint32_t& value : script->digitModelIds)
         value = 0;
     script->replaySave = nullptr;
     script->cameraHandle = nullptr;

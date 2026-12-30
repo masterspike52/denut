@@ -53,7 +53,7 @@ constexpr int32_t kReplayKindActor = 17;
 
 constexpr uint32_t kFlagPhysicalListRemoved = 0x63; // bits of ActorBodyFlags's flags96
 constexpr uint32_t kFlagVisibleListRemoved = 0x62;
-constexpr uint8_t kFlag10 = 4; // in its flags8
+constexpr uint8_t kBodyIgnorePathFinding = 4; // in its flags8
 
 constexpr int32_t kModelValues = 6;
 constexpr int32_t kFirstModelValue = 5;
@@ -67,7 +67,7 @@ constexpr int32_t kPadUser = 3;
 constexpr int32_t kPadMerged = 4;
 constexpr int32_t kPad5 = 5;
 
-constexpr uint32_t kGridEntryFlag2 = 2; // ObjectGridEntry::typeBits
+constexpr uint32_t kGridTypeActor = 2; // ObjectGridEntry::typeBits
 constexpr uint32_t kShapeSearch = 2;    // LevelShape::flags
 constexpr uint32_t kShapeKeepOut = 4;
 constexpr uint32_t kShapeInGame = 0x80000;
@@ -76,7 +76,7 @@ constexpr int32_t kStateAppear = 69;
 
 struct MessageWord : WorldMessage // the ones with one word, 8 bytes on the Xbox
 {
-    int32_t unk04;
+    int32_t value;
 };
 struct MessageCameraCylinder : WorldMessage // objMsgId_Avatar_RequestCameraCylinder, 12 bytes on the Xbox
 {
@@ -198,7 +198,7 @@ void actor_InitClass(ActorClass* objectClass)
     objectClass->createNetObject = actor_CreateNetObject;
     objectClass->step = actor_Step;
     objectClass->stepAfterPhysics = actor_StepAfterPhysics;
-    objectClass->unk34 = [](Entity*, const ActorSlot13Arg*) -> int32_t { return 0; };
+    objectClass->isOtherScared = [](Entity*, const ActorScaredQuery*) -> int32_t { return 0; };
     objectClass->getTarget = [](Entity*) -> TargetBox* { return nullptr; };
 }
 
@@ -271,7 +271,7 @@ int32_t actor_Init(Object* object, const ObjCreateParams* createParams)
                                  reinterpret_cast<GameWorld*>(Caff_Pointer(params->worldAddress)));
     }
 
-    entity->gridEntry.typeBits |= kGridEntryFlag2;
+    entity->gridEntry.typeBits |= kGridTypeActor;
     entity->isDialogOver = 1;
     if (entity->navigation && entity->navigation->holder && entity->navigation->holder->kind == kHolderActor)
     {
@@ -334,7 +334,7 @@ void actor_HandleMessage(Object* object, void* message)
         actor_state::SetFlag(body, kFlagPhysicalListRemoved);
         break;
     case kMsgAvatarPhysicalListReturn:
-        Entity_ReturnToPhysicalList(entity, static_cast<const MessageWord*>(message)->unk04);
+        Entity_ReturnToPhysicalList(entity, static_cast<const MessageWord*>(message)->value);
         actor_state::ClearFlag(body, kFlagPhysicalListRemoved);
         break;
     case kMsgAvatarPhysicalListReturnDefault:
@@ -369,7 +369,7 @@ void actor_HandleMessage(Object* object, void* message)
         actor_state::ClearFlag(body, kFlagVisibleListRemoved);
         break;
     case kVehicleMsgSceneReplayCreateFunctional:
-        static_cast<MessageWord*>(message)->unk04 = kReplayKindActor;
+        static_cast<MessageWord*>(message)->value = kReplayKindActor;
         return;
     case kObjMsgSceneAvatarRemoved:
     {
@@ -378,8 +378,8 @@ void actor_HandleMessage(Object* object, void* message)
         {
             RemoveEntity<WorldActorEntry>(&removed->world->actorArray, entity);
             RemoveEntity<WorldPlayerActor>(&removed->world->playerActorArray, entity);
-            entity->unkBEC[0] = 0;
-            entity->unkBEC[1] = 0;
+            entity->isInWorldArrays[0] = 0;
+            entity->isInWorldArrays[1] = 0;
             actor_SetSceneMode(entity, 0);
         }
         actor_SendToParts(entity, message);
@@ -457,7 +457,7 @@ void actor_Step(Entity* entity, GameWorld* world)
     bodyClass->endStep(body, entity, world);
     body->noInputThisStep = 0;
     entity->blockedButtons = 0;
-    avatar_StepNavigation(entity, (body->flags->flags8 & kFlag10) ? 1 : 0);
+    avatar_StepNavigation(entity, (body->flags->flags8 & kBodyIgnorePathFinding) ? 1 : 0);
     Entity_UpdateCollisionSoundsAndEffects(entity);
     entity->age += entity->frameTime;
     ++entity->stepCount;
@@ -487,7 +487,7 @@ void actor_StepAfterPhysics(Entity* entity, GameWorld* world)
     avatar_StepNetObject(entity);
 
     auto* const net = static_cast<AvatarNetObj*>(entity->netObject);
-    if (net && net->linkedObject && !NetObj_IsLocal(net) && net->vf28())
+    if (net && net->linkedObject && !NetObj_IsLocal(net) && net->TakesTransform())
     {
         const Vec4 velocity = net->velocity;
         Actor_SetVelocity(net->GetEntity()->body, &velocity, true);
@@ -696,13 +696,13 @@ void actor_OnSceneBegin(Entity* entity)
                 LevelShapes_FindByFlagsContainingPoint(&world->levelShapes, &position, kShapeKeepOut, entity->tag))
             entity->avoidedShape = shape;
     }
-    else if (kind == 2 && !entity->unkBEC[1])
+    else if (kind == 2 && !entity->isInWorldArrays[1])
     {
         auto* const entry = static_cast<WorldPlayerActor*>(InlineArray_Push(&world->playerActorArray));
         entry->actor = entity;
         entry->type = entity->tag;
         entry->kind = kind;
-        entity->unkBEC[1] = 1;
+        entity->isInWorldArrays[1] = 1;
     }
 }
 

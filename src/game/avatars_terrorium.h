@@ -42,13 +42,13 @@ struct EntityAvatarTerroriumFloatberrySeedParams : AvatarParams
     float burnOutTime;          // 0x1D8
     float selfHeatTime;         // 0x1DC
     float recoverTime;          // 0x1E0
-    int32_t unk1E4;             // 0x1E4
+    int32_t hotColour;             // 0x1E4
     float unk1E8;               // 0x1E8
-    int32_t unk1EC;             // 0x1EC
-    float unk1F0;               // 0x1F0
+    int32_t coldColour;             // 0x1EC
+    float glowStrength;               // 0x1F0
     float coldScale;            // 0x1F4, its scale when cold
     float hotScale;             // 0x1F8, and hot
-    float unk1FC;               // 0x1FC
+    float pulseTime;               // 0x1FC
     int32_t endsWhenCold;       // 0x200, set, it goes once it's cold again
     int32_t isDoneWhenHot;      // 0x204, set, it's done once it's hot
     int32_t staysOnceCollected; // 0x208, set, nothing works on it once it's collected
@@ -106,7 +106,7 @@ void EntityAvatarTerroriumFungusBall_HandleMessage(Object* object, void* message
 // A squirter a switch turns on and off.
 struct EntityAvatarTerroriumLiquidSquirterParams : AvatarParams
 {
-    int32_t unk1C0;   // 0x1C0
+    int32_t projectileAsset;   // 0x1C0
     float unk1C4[16]; // 0x1C4
     uint8_t switchId; // 0x204, the switch that works it
     uint8_t unk205[3];

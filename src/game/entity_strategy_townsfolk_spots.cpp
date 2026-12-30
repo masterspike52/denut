@@ -264,7 +264,7 @@ int32_t entityStrategyTownsfolk_JoinMeeting(TownsfolkStrategy* self, Entity* ent
 // 0x824964C0. Takes a place at its spot, by the spot's kind; whether there is one.
 static int32_t entityStrategyTownsfolk_TakePlaceAtSpot(TownsfolkStrategy* self, Entity* entity, GameWorld* world)
 {
-    constexpr int32_t kState112 = 112; // the actorBodyStateId_ it needs to use the spot
+    constexpr int32_t kStateSit = 112; // the actorBodyStateId_ it needs to use the spot
     TownsfolkSpot* const spot = self->spot;
     const Vec4 point = SpotPoint(spot);
     PathEngineContext* const context = MindNavigation_Context(world->navigation.setup, entity);
@@ -278,7 +278,7 @@ static int32_t entityStrategyTownsfolk_TakePlaceAtSpot(TownsfolkStrategy* self, 
     case kSpotMeeting:
         return entityStrategyTownsfolk_JoinMeeting(self, entity, spot, world, nullptr);
     case 2:
-        if (entity->body->states.states && actorBody_FindState(&entity->body->states, kState112))
+        if (entity->body->states.states && actorBody_FindState(&entity->body->states, kStateSit))
         {
             found = MindNavigation_FindFreePlace(entity, nullptr, &point, context, -1.0f, -1.0f, 0.0f, nullptr, 0, 0,
                                                   1, &self->spotPlace);

@@ -16,7 +16,7 @@ struct VolumeCloud
 {
     uint8_t unk00[0x10];
     float driftX; // 0x10, a random offset within driftRange either way
-    float unk14;  // 0
+    float driftY;  // 0
     float driftZ; // 0x18, likewise
     uint8_t unk1C[4];
     Matrix44 transform; // 0x20
@@ -34,7 +34,7 @@ struct VolumeCloud
     float lifeMin;     // 0x94
     float lifeMax;     // 0x98
     float startTime;   // 0x9C
-    float unkA0;       // 0xA0, startTime again
+    float lastMoveTime;       // 0xA0, startTime again
     float driftRange;  // 0xA4
     D3DVertexBuffer* vertexBuffers[3]; // 0xA8, 2560 bytes each
     D3DTexture* texture;       // 0xB4, the D3DX texture
@@ -59,7 +59,7 @@ struct VolumeCloudsFlatCloud
     float startTime;    // 0x68, the world time it started
     float lastMoveTime; // 0x6C, the world time it last moved
     float driftX;       // 0x70, its x drift, a random value within driftRange either way
-    float unk74;        // 0
+    float driftY;        // 0
     float driftZ;       // 0x78, its z drift, likewise
     uint8_t unk7C[4];
     float driftRange;    // 0x80

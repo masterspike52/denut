@@ -30,7 +30,7 @@ constexpr int kPadKindUser = 3;
 constexpr uint32_t kFlagCameraXFlip = 0x3E;   // Player_SetFlag's set 1; flips the camera stick's x
 constexpr int kCameraDistanceCounter = 5;     // the profile's game state counter that picks the distance
 constexpr uint32_t kStickButton = 0x80;       // the right stick's press
-constexpr int32_t kLevelScriptEvent51 = 51;   // replay event 51: the camera's new target
+constexpr int32_t kLevelScriptEventCameraTarget = 51;   // replay event 51: the camera's new target
 constexpr float kReplayStep = 0.04f;          // flt_821004F4
 constexpr float kJumpDistance = 30.0f;        // flt_821024E0
 constexpr float kFlickTime = 0.4f;            // flt_82100528
@@ -46,7 +46,7 @@ constexpr uint32_t kMaterialExcludable = 0xFEF1BFFF;
 constexpr uint32_t kMaterialRequired = 0x10E4000;
 constexpr uint32_t kPropertySkippedNear = 8228; // skipped when the target has type 385 and is inside its box
 constexpr uint32_t kPropertySmall = 8209;       // uses the probe's minSmallVolume for the smallest volume
-constexpr uint32_t kPropertyNoCamera = 8203;    // never blocks the camera
+constexpr uint32_t kPropertyCollectable = 8203;    // never blocks the camera
 constexpr int32_t kShapeTriangle = 4;
 constexpr int32_t kShapeBvTree = 11;
 constexpr int32_t kShapeExtendedMesh = 15;
@@ -162,7 +162,7 @@ int32_t PlayerCameraProbe_RecordHit(PlayerCameraProbe* probe, CastHit* hit, Enti
     hit->surface = material;
     hit->surfaceFlags = flags;
     hit->position = point;
-    hit->unk20 = 0;
+    hit->bone = 0;
     hit->normal = normal;
     hit->shapeKind = shape.shapeKind;
     hit->unk34 = shape.unk04;
@@ -183,7 +183,7 @@ int32_t PlayerCameraProbe_RecordHit(PlayerCameraProbe* probe, CastHit* hit, Enti
 class ProbeRayCollector final : public HavokRayHitCollector
 {
 public:
-    void vf0(const HavokCdBody* body, const HavokRayHit* hit) override;
+    void AddRayHit(const HavokCdBody* body, const HavokRayHit* hit) override;
 
     Vec4 from{};                        // 0x10, from
     Vec4 to{};                          // 0x20, to
@@ -197,7 +197,7 @@ public:
 class ProbeCastCollector final : public HavokCdPointCollector
 {
 public:
-    void vf1(const HavokCdPoint* point) override;
+    void AddCdPoint(const HavokCdPoint* point) override;
 
     uint32_t includedFlags = 0;         // 0x10, the material flags it takes
     uint32_t excludedFlags = 0;         // 0x14, those it excludes
@@ -213,7 +213,7 @@ public:
 
 // 0x821C73D8. Records the nearest hit the probe lets block it: a point off most shapes, or an extended mesh's
 // triangle whose material passes (its corners untransformed).
-void ProbeRayCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
+void ProbeRayCollector::AddRayHit(const HavokCdBody* body, const HavokRayHit* hit)
 {
     void* const entity = RootEntity(body);
     if (!entity || !(hit->hitFraction < earlyOutFraction))
@@ -235,7 +235,7 @@ void ProbeRayCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
         const HavokMeshMaterial* const material = hkpExtendedMeshShape_getMeshMaterial(mesh, HavokCdBody_ShapeKey(body));
         // Written before the material is tested.
         record->surface = material->surface;
-        record->unk20 = 0;
+        record->bone = 0;
         record->surfaceFlags = material->flags;
         if (!MaterialPasses(material->flags, includedFlags, excludedFlags))
             return;
@@ -257,7 +257,7 @@ void ProbeRayCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
         record->normal = hit->normal;
         record->surfaceFlags = 4;
         record->surface = 0;
-        record->unk20 = 0;
+        record->bone = 0;
         record->shapeKind = 5;
         record->unk34 = 64;
         record->unk38 = 1;
@@ -275,9 +275,9 @@ void ProbeRayCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
     record->isHit = 1;
 }
 
-// 0x821F3DB8 (DataRef_82000C64). Records every hit the probe lets block it, a triangle's corners in world space;
+// 0x821F3DB8. Records every hit the probe lets block it, a triangle's corners in world space;
 // once one is recorded, each later point it is shown pulls the cast's distance in.
-void ProbeCastCollector::vf1(const HavokCdPoint* point)
+void ProbeCastCollector::AddCdPoint(const HavokCdPoint* point)
 {
     const HavokCdBody* const body = point->hitBody;
     const int32_t type = BodyShapeType(body);
@@ -473,7 +473,7 @@ bool PlayerCameraProbe_IsBlockedBy(PlayerCameraProbe* probe, Entity* userData, v
         if (!probe->ignoresSkipDistance && Dot3(offset, offset) < probe->skipDistance * probe->skipDistance)
             return false;
     }
-    return !HavokEntity_HasProperty(entity, kPropertyNoCamera);
+    return !HavokEntity_HasProperty(entity, kPropertyCollectable);
 }
 
 // 0x822BF768. Whether the cast, grown by the radius, fits the phantom's box.
@@ -710,7 +710,7 @@ void PlayerCamera_RecordTarget(PlayerCamera* camera, Entity* target)
     if (const ScriptHandle* const entry = ScriptHandles_Find(&script->handles, target, 0))
     {
         const uint32_t event[4] = {entry->id};
-        script->recorder->vf4(script, kLevelScriptEvent51, event);
+        script->recorder->RecordEvent(script, kLevelScriptEventCameraTarget, event);
     }
 }
 

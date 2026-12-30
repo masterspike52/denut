@@ -62,7 +62,7 @@ constexpr int32_t kConnected = 5;
 constexpr int32_t kLeaveForMenu = 35;   // the menu asked to leave
 constexpr int32_t kLeaveForGuest = 25;  // the guest prompt stopped the step
 constexpr int32_t kMessageWaitingAlone = 62;
-constexpr int32_t kMessageLeft = 39;
+constexpr int32_t kMessageMatchmakingFailed = 39;
 constexpr int32_t kSeriesListBusy = 3;
 constexpr uint32_t kStartItem = 2;      // the main menu item that needs the party's local machine to host
 constexpr int32_t kLocalPlayers = 4;
@@ -79,11 +79,11 @@ constexpr uint32_t kStopped = 14;
 
 // Start blockers in MultiPlayerMenu_c::startBlockers.
 constexpr uint32_t kBlockNotHost = 1;
-constexpr uint32_t kBlockMatchmaking = 2;
+constexpr uint32_t kBlockNoSeriesGames = 2;
 constexpr uint32_t kBlockTooFew = 4;
 constexpr uint32_t kBlockStepping = 8;
 constexpr uint32_t kBlockUnsent = 0x10;
-constexpr uint32_t kBlockClassOne = 0x20;
+constexpr uint32_t kBlockGuest = 0x20;
 constexpr uint32_t kBlockTooMany = 0x40;
 
 // dword_82144690 and dword_82144654.
@@ -99,11 +99,11 @@ constexpr int32_t kSlaveWidths[15] = {1, 1, 1, 16};
 constexpr int32_t kSkillWidths[4] = {1, 6, 16, 16};
 constexpr float kSkillScale = 0.0001f;
 constexpr int32_t kSearchCriteria = 10;
-constexpr int32_t kFirstTeamFlag = 1610;
-constexpr int32_t kLastTeamFlag = 1615;
-constexpr float kBigTeamProgress = 0.48f;
-constexpr int32_t kSmallTeam = 3;
-constexpr int32_t kBigTeam = 7;
+constexpr int32_t kFirstBucketFlag = 1610;
+constexpr int32_t kLastBucketFlag = 1615;
+constexpr float kLaterBucketsProgress = 0.48f;
+constexpr int32_t kHighestEarlyBucket = 3;
+constexpr int32_t kHighestBucket = 7;
 constexpr const char* kGameModeContext = "Game Mode";
 constexpr uint32_t kNoticeDelay = 4000; // milliseconds
 constexpr size_t kMaxNoticeNames = 4;
@@ -145,7 +145,7 @@ constexpr uint64_t kJoinWait = 2500;   // milliseconds between tries at joining 
 constexpr uint64_t kHostWait = 1000;   // and at hosting one
 constexpr int32_t kLeaveBlocked = 0x1C;
 constexpr int32_t kLeaveForMatch = 0x1D; // a "Party" machine is in a match that isn't ours
-constexpr uint16_t kElementType4 = 4;    // where 824CFF48 puts a pad's avatar
+constexpr uint16_t kElementPlayerSpawn = 4;    // where 824CFF48 puts a pad's avatar
 constexpr uint32_t kPlayerClass = 1;
 // dword_821447BC and dword_82144780: the "Party" party's session vars, the match its host takes it to. 3 is set
 // while the move is pending.
@@ -203,11 +203,11 @@ void Shuffle(std::vector<T>& items)
     }
 }
 
-// A session's search counts as done at 2 or 3, or at 1 when its vf2 says so.
+// A session's search counts as done at 2 or 3, or at 1 when its IsDoneWhileRunning says so.
 bool SearchDone(MatchSearch* session)
 {
     const auto search = static_cast<uint32_t>(session->searchState);
-    return search == 1 ? session->vf2() : search == 2 || search == 3;
+    return search == 1 ? session->IsDoneWhileRunning() : search == 2 || search == 3;
 }
 
 // A match's QoS score; anything that isn't 0 to 1 counts as 0.
@@ -236,7 +236,7 @@ template <uint32_t Size>
 uint32_t ReadPacked(NetField* field, uint32_t offset, int32_t width)
 {
     uint8_t bytes[16];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     uint8_t* const start = bytes + (offset >> 3);
     BitStream stream{0, 0, start, Size, start, Size};
     if (const uint32_t skip = offset & 7)
@@ -248,7 +248,7 @@ template <uint32_t Size>
 void WritePacked(NetField* field, uint32_t value, uint32_t offset, int32_t width)
 {
     uint8_t bytes[16];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     uint8_t* const start = bytes + (offset >> 3);
     BitStream stream{0, 0, start, Size, start, Size};
     if (const uint32_t skip = offset & 7)
@@ -321,7 +321,7 @@ void SetLobbyMode(UIManager* manager, int32_t mode, uint32_t count)
 // the lobby's mode follows the search.
 void ShowWaiting(UIManager* manager, uint32_t size)
 {
-    manager->menu->startLobby->vf23();
+    manager->menu->startLobby->RefreshRows();
     MultiPlayerMenu_c* menu = manager->menu;
     if (!menu->showsLobby)
     {
@@ -430,9 +430,9 @@ void StopWaiting(UIManager* manager)
         return;
     const MultiplayerSession* const party = manager->party;
     if (party->state == kConnected && IsHost(party))
-        MultiplayerPrompts_FailMM(UIManager_Get()->matchmaking, kMessageLeft);
+        MultiplayerPrompts_FailMM(UIManager_Get()->matchmaking, kMessageMatchmakingFailed);
     else
-        UI_ShowMessageId(manager, kMessageLeft);
+        UI_ShowMessageId(manager, kMessageMatchmakingFailed);
 }
 
 // What keeps the host from starting, in MultiPlayerMenu_c::startBlockers; the start item follows it.
@@ -452,18 +452,18 @@ void UpdateStartBlockers(UIManager* manager, uint32_t size)
     if (!sent)
         flags |= kBlockUnsent;
     if (Multiplayer_GetInfo()->isSeries && !Multiplayer_GetInfo()->seriesGames)
-        flags |= kBlockMatchmaking;
+        flags |= kBlockNoSeriesGames;
     if (manager->isCoop)
     {
-        const uint32_t count = manager->menu ? manager->menu->party->vf12() : 0;
+        const uint32_t count = manager->menu ? manager->menu->party->GetItemCount() : 0;
         if (count < 2)
             flags |= kBlockTooFew;
     }
     if (size == 0)
     {
         if (UIManager_HasGuestInParty(manager))
-            flags |= kBlockClassOne;
-        const uint32_t count = manager->menu ? manager->menu->party->vf12() : 0;
+            flags |= kBlockGuest;
+        const uint32_t count = manager->menu ? manager->menu->party->GetItemCount() : 0;
         if (count > 4)
             flags |= kBlockTooMany;
     }
@@ -475,7 +475,7 @@ void UpdateStartBlockers(UIManager* manager, uint32_t size)
     if (g_mainMenuItemsEnabled[kStartItem] != allowed)
     {
         g_mainMenuItemsEnabled[kStartItem] = allowed;
-        menu->mainMenu->vf28();
+        menu->mainMenu->Refill();
     }
 }
 
@@ -603,7 +603,7 @@ void MultiPlayerMenu_MainMenu_c_EnableItems(MultiPlayerMenu_MainMenu_c* menu, bo
     g_mainMenuItemsEnabled[4] = value;
     g_mainMenuItemsEnabled[5] = value;
     g_mainMenuItemsEnabled[7] = value;
-    menu->vf28();
+    menu->Refill();
     menu->itemsEnabled = value;
     menu->wasHost = host;
     menu->needsEnableRefresh = 0;
@@ -615,7 +615,7 @@ bool MultiplayerPrompts_IsMatchmaking(const MatchmakingState* ui)
     const MultiplayerSession* const party = ui->manager->party;
     if (party->state != kConnected)
         return false;
-    const auto state = static_cast<uint8_t>(party->localMachine->fields->stateOrInfo()->vf14());
+    const auto state = static_cast<uint8_t>(party->localMachine->fields->stateOrInfo()->GetLocalValue());
     return state != 0 && state < 3;
 }
 
@@ -626,7 +626,7 @@ uint32_t MultiplayerPrompts_GetMMState(const MatchmakingState* ui)
     if (party->state != kConnected)
         return 0;
     uint8_t bytes[16];
-    PartyFields(party)->autoMatchState.vf15(bytes);
+    PartyFields(party)->autoMatchState.CopyLocalBytes(bytes);
     BitStream stream{0, 0, bytes, 1, bytes, 1};
     return static_cast<uint8_t>(BitStream_ReadBits(&stream, 4));
 }
@@ -643,7 +643,7 @@ bool NeedsToPickTeams(const MatchmakingState* ui)
 {
     if (!Multiplayer_IsTeamGame())
         return false;
-    const auto teams = static_cast<uint8_t>(PartyFields(ui->manager->party)->matchType.vf14());
+    const auto teams = static_cast<uint8_t>(PartyFields(ui->manager->party)->matchType.GetLocalValue());
     if (teams == 2)
         return true;
     if (teams != 3)
@@ -692,8 +692,8 @@ uint8_t MultiplayerPrompts_GetHostMachineMMState(const MatchmakingState* ui)
 {
     MultiplayerSession* const party = ui->manager->party;
     NetMachine* const host = MultiplayerSession_FindHost(party);
-    NetMachineFields* const block = host->vf5() ? host->vf3()->fields : party->localMachine->fields;
-    return static_cast<uint8_t>(block->stateOrInfo()->vf14());
+    NetMachineFields* const block = host->IsRemoteMachine() ? host->GetLink()->fields : party->localMachine->fields;
+    return static_cast<uint8_t>(block->stateOrInfo()->GetLocalValue());
 }
 
 // 0x824D0BC0. Whether the first world's menu stack has its top menu hidden; the Xbox reads the world unchecked.
@@ -735,7 +735,7 @@ void MultiplayerPrompts_UpdateMMAndMachineState(MatchmakingState* ui)
     const bool hosting = mode && mode == party->mode && party->state == kConnected && IsHost(party) &&
                          g_session.hasFirstPlayer;
     if (!hosting && MultiplayerPrompts_IsHostingMM(ui))
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
     MultiplayerPrompts_UpdateMatchmaking(ui);
     MultiplayerPrompts_UpdateClientMMState(ui);
 }
@@ -755,13 +755,13 @@ void MultiplayerPrompts_UpdateClientMMState(MatchmakingState* ui)
     if (IsHost(party))
         return;
     NetField* const state = party->localMachine->fields->stateOrInfo();
-    const auto current = static_cast<uint8_t>(state->vf14());
+    const auto current = static_cast<uint8_t>(state->GetLocalValue());
     if (!current)
     {
         if (!g_isOnline || !ui->manager->isInLobby)
             return;
         party = ui->manager->party;
-        if (static_cast<uint8_t>(PartyFields(party)->isSeriesRunning.vf14()))
+        if (static_cast<uint8_t>(PartyFields(party)->isSeriesRunning.GetLocalValue()))
         {
             const MultiplayerInfo* const info = Multiplayer_GetInfo();
             if (!info->isSeries || !info->isSeriesRunning)
@@ -811,7 +811,7 @@ void MultiplayerPrompts_SetMMState(MatchmakingState* ui, uint32_t state)
         return;
     NetField* const field = &PartyFields(party)->autoMatchState;
     uint8_t bytes[16];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream{0, 0, bytes, 1, bytes, 1};
     BitStream_WriteBits(&stream, static_cast<uint8_t>(state), 4);
     NetField_SetPackedByte(field, bytes);
@@ -843,7 +843,7 @@ void MultiplayerPrompts_UpdateMatchmaking(MatchmakingState* ui)
     if (current != 0 && current != kStopped && !IsHost(ui->manager->party))
     {
         PushStatus(ui, u"INTERNAL Failed MM as we're in a bad state");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
     }
     switch (MultiplayerPrompts_GetMMState(ui))
     {
@@ -901,7 +901,7 @@ void MultiplayerPrompts_MMBeginSearch(MatchmakingState* ui)
     {
         PushStatus(ui, u"Failing MM as we have no main profile");
     }
-    MultiplayerPrompts_FailMM(ui, kMessageLeft);
+    MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
 }
 
 // 0x824D1D80
@@ -920,8 +920,8 @@ void MultiplayerPrompts_ResetMM(MatchmakingState* ui, bool leave)
     if (leave)
         MultiplayerSession_RequestLeave(g_slaveParty, 37);
     MatchSearchRefs_Clear(&slave->searches);
-    PartyMatchProbes_Reset(ui->manager->party->vf12());
-    PartyMover* const block = ui->manager->party->vf10();
+    PartyMatchProbes_Reset(ui->manager->party->GetMatchProbes());
+    PartyMover* const block = ui->manager->party->GetMover();
     if (block->state)
     {
         PartyMover_SetStep(block, 0);
@@ -939,14 +939,14 @@ void MultiplayerPrompts_ResetMM(MatchmakingState* ui, bool leave)
 int32_t Player_GetHighestMatchBucket(const Profile* player)
 {
     const uint8_t* const bits = player->flags->data;
-    int32_t flag = kFirstTeamFlag;
-    while (flag <= kLastTeamFlag && (bits[flag >> 3] & (1 << (flag & 7))))
+    int32_t flag = kFirstBucketFlag;
+    while (flag <= kLastBucketFlag && (bits[flag >> 3] & (1 << (flag & 7))))
         ++flag;
     const float progress =
-        std::clamp((static_cast<float>(flag - 1) - (kFirstTeamFlag - 1)) * (1.0f / 6.0f), 0.0f, 1.0f);
-    if (progress < kBigTeamProgress)
-        return kSmallTeam;
-    return kBigTeam + (g_loadedDlcCount > 0);
+        std::clamp((static_cast<float>(flag - 1) - (kFirstBucketFlag - 1)) * (1.0f / 6.0f), 0.0f, 1.0f);
+    if (progress < kLaterBucketsProgress)
+        return kHighestEarlyBucket;
+    return kHighestBucket + (g_loadedDlcCount > 0);
 }
 
 // 0x824CA6A0. The Xbox's XSessionCalculateSkill (0x82A05900) is done in place.
@@ -985,11 +985,11 @@ void MatchmakingCriteria_Fill(MatchmakingCriteria* out, UIManager* manager, Prof
         out->skillSigma = std::sqrt(scale * squares);
     }
 
-    out->isRanked = static_cast<uint8_t>(PartyFields(party)->matchType.vf14()) == 0;
-    const int32_t wanted = static_cast<uint8_t>(PartyFields(party)->buckets.vf14());
+    out->isRanked = static_cast<uint8_t>(PartyFields(party)->matchType.GetLocalValue()) == 0;
+    const int32_t wanted = static_cast<uint8_t>(PartyFields(party)->buckets.GetLocalValue());
     const int32_t most = Player_GetHighestMatchBucket(player);
     const bool flagged = Session_HasContentRestrictedPlayer();
-    if (flagged && wanted >= 1 && wanted <= kSmallTeam)
+    if (flagged && wanted >= 1 && wanted <= kHighestEarlyBucket)
     {
         out->rangeLow = wanted;
         out->rangeHigh = wanted;
@@ -997,10 +997,10 @@ void MatchmakingCriteria_Fill(MatchmakingCriteria* out, UIManager* manager, Prof
     else if (flagged)
     {
         out->rangeLow = 1;
-        out->rangeHigh = kSmallTeam;
+        out->rangeHigh = kHighestEarlyBucket;
         if (most < 1)
             out->rangeLow = most;
-        if (most < kSmallTeam)
+        if (most < kHighestEarlyBucket)
             out->rangeHigh = most;
     }
     else if (wanted == 0)
@@ -1016,7 +1016,7 @@ void MatchmakingCriteria_Fill(MatchmakingCriteria* out, UIManager* manager, Prof
             out->isRangeWidened = 1;
         if (lo <= 0)
             lo = 1;
-        const int32_t limit = kBigTeam + 1 + (g_loadedDlcCount > 0);
+        const int32_t limit = kHighestBucket + 1 + (g_loadedDlcCount > 0);
         if (hi >= limit)
             hi = limit - 1;
         out->rangeLow = lo;
@@ -1049,22 +1049,22 @@ bool MultiplayerPrompts_CreateMMSearch(MatchmakingState* ui, Profile* player, ui
     MatchSearch* const session = search.search;
     if (!session)
         return false;
-    session->vf4(kPropertyVersion, static_cast<int32_t>(g_currentNetworkSettings->protocolVersion));
-    session->vf4(kPropertyParty, slave->partyId);
+    session->AddInt32Property(kPropertyVersion, static_cast<int32_t>(g_currentNetworkSettings->protocolVersion));
+    session->AddInt32Property(kPropertyParty, slave->partyId);
     ui->wasRanked = criteria.isRanked;
-    session->vf3("Game Type", criteria.isRanked ? "Ranked" : "Standard");
+    session->AddContextCriterion("Game Type", criteria.isRanked ? "Ranked" : "Standard");
     if (criteria.hasSkill)
     {
-        session->vf6(kPropertyMu, criteria.skillMu);
-        session->vf6(kPropertySigma, criteria.skillSigma);
+        session->AddDoubleProperty(kPropertyMu, criteria.skillMu);
+        session->AddDoubleProperty(kPropertySigma, criteria.skillSigma);
     }
-    session->vf4(kPropertyRangeLow, criteria.rangeLow);
-    session->vf4(kPropertyRangeHigh, criteria.rangeHigh);
-    session->vf3("Game Mode", "Multiplayer");
+    session->AddInt32Property(kPropertyRangeLow, criteria.rangeLow);
+    session->AddInt32Property(kPropertyRangeHigh, criteria.rangeHigh);
+    session->AddContextCriterion("Game Mode", "Multiplayer");
     if (session->searchState)
         session->searchState = 3;
     else
-        session->vf9();
+        session->Start();
     MatchSearchRefs_Add(&slave->searches, &search);
     return true;
 }
@@ -1074,7 +1074,7 @@ uint8_t UIManager_GetSessionVariableFlags(const UIManager* manager)
 {
     MultiplayerSession* const party = manager->party;
     uint8_t bits = 0;
-    if (party->state == kConnected && static_cast<uint8_t>(PartyFields(party)->isPartyLocked.vf14()))
+    if (party->state == kConnected && static_cast<uint8_t>(PartyFields(party)->isPartyLocked.GetLocalValue()))
         bits = 1;
     if (Session_HasContentRestrictedPlayer())
         bits |= 2;
@@ -1104,7 +1104,7 @@ void Carpark_RemovePlayersAndVehicles()
 uint32_t MatchField_ReadValue(NetField* field, uint32_t index)
 {
     uint8_t bytes[kMatchBuffer];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = MatchStream(bytes, index);
     return BitStream_ReadBitsOrZero(&stream, kMatchWidths[index]);
 }
@@ -1113,7 +1113,7 @@ uint32_t MatchField_ReadValue(NetField* field, uint32_t index)
 void MatchField_ReadBytes(NetField* field, uint32_t index, void* out, int32_t count)
 {
     uint8_t bytes[kMatchBuffer];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = MatchStream(bytes, index);
     BitStream_ReadBytes(&stream, out, count);
 }
@@ -1122,7 +1122,7 @@ void MatchField_ReadBytes(NetField* field, uint32_t index, void* out, int32_t co
 void MatchField_WriteValue(NetField* field, uint32_t value, uint32_t index)
 {
     uint8_t bytes[kMatchBuffer];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = MatchStream(bytes, index);
     BitStream_WriteBits(&stream, value, kMatchWidths[index]);
     NetField_SetBytes62(field, bytes);
@@ -1132,7 +1132,7 @@ void MatchField_WriteValue(NetField* field, uint32_t value, uint32_t index)
 void MatchField_WriteBytes(NetField* field, uint32_t index, const void* data, int32_t count)
 {
     uint8_t bytes[kMatchBuffer];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = MatchStream(bytes, index);
     BitStream_WriteBytes(&stream, data, count);
     NetField_SetBytes62(field, bytes);
@@ -1214,11 +1214,11 @@ bool UIManager_IsMachineInCarpark(UIManager* manager, NetMachine* link)
 {
     if (manager->party->state != kConnected)
         return true;
-    while (!link->vf4())
+    while (!link->IsLocalMachine())
     {
-        NetMachine* const remote = link->vf3();
+        NetMachine* const remote = link->GetLink();
         if (remote->party->partyId != manager->slaveParty->partyId)
-            return static_cast<uint8_t>(link->fields->isInCarpark()->vf14()) != 0;
+            return static_cast<uint8_t>(link->fields->isInCarpark()->GetLocalValue()) != 0;
         NetMachine* const next = MultiplayerSession_FindLinkByAddress(g_partyParty, remote->address);
         if (!next || manager->party->state != kConnected)
             return true;
@@ -1231,8 +1231,8 @@ bool UIManager_IsMachineInCarpark(UIManager* manager, NetMachine* link)
 void Carpark_GetSpawnPoints(std::vector<Vec4>* out)
 {
     const LevelElementLists* const lists = FirstWorld()->elementLists;
-    for (uint16_t id = LevelElements_FindIdByType(lists, kElementType4, true, 0, false); id;
-         id = LevelElements_FindNextIdByType(lists, id, kElementType4, true, 0))
+    for (uint16_t id = LevelElements_FindIdByType(lists, kElementPlayerSpawn, true, 0, false); id;
+         id = LevelElements_FindNextIdByType(lists, id, kElementPlayerSpawn, true, 0))
     {
         Vec4 position{};
         LevelElements_GetPosition(lists, id, &position);
@@ -1257,9 +1257,9 @@ void UIManager_UpdateCarpark(UIManager* manager)
     {
         for (const auto& [key, machine] : manager->party->activeMachines)
         {
-            if (machine->vf4())
+            if (machine->IsLocalMachine())
                 break;
-            NetMachine* const link = machine->vf3();
+            NetMachine* const link = machine->GetLink();
             XSessionInfo candidate;
             MatchSlots slots;
             if (MatchField_ReadSession(link->fields->session(), &candidate, &slots))
@@ -1291,7 +1291,7 @@ void UIManager_UpdateCarpark(UIManager* manager)
     MultiplayerSession* const party = manager->party;
     bool blocked = manager->blocksMatch || party->mode != manager->slaveParty->mode || party->state != kConnected ||
                    MultiplayerPrompts_IsMatchmaking(manager->matchmaking) ||
-                   MultiplayerPrompts_IsHostingMM(manager->matchmaking) || party->vf10()->step;
+                   MultiplayerPrompts_IsHostingMM(manager->matchmaking) || party->GetMover()->step;
     if (!blocked)
     {
         const MultiplayerInfo* const info = Multiplayer_GetInfo();
@@ -1427,7 +1427,7 @@ void UIManager_UpdateCarpark(UIManager* manager)
 uint32_t PartyMoveField_ReadValue(NetField* field, uint32_t index)
 {
     uint8_t bytes[kMatchBuffer];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = MoveStream(bytes, index);
     return BitStream_ReadBitsOrZero(&stream, kMoveWidths[index]);
 }
@@ -1436,7 +1436,7 @@ uint32_t PartyMoveField_ReadValue(NetField* field, uint32_t index)
 void PartyMoveField_WriteValue(NetField* field, uint32_t value, uint32_t index)
 {
     uint8_t bytes[kMatchBuffer];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = MoveStream(bytes, index);
     BitStream_WriteBits(&stream, value, kMoveWidths[index]);
     NetField_SetBytes64(field, bytes);
@@ -1446,7 +1446,7 @@ void PartyMoveField_WriteValue(NetField* field, uint32_t value, uint32_t index)
 void PartyMoveField_WriteBytes(NetField* field, uint32_t index, const void* data, int32_t count)
 {
     uint8_t bytes[kMatchBuffer];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = MoveStream(bytes, index);
     BitStream_WriteBytes(&stream, data, count);
     NetField_SetBytes64(field, bytes);
@@ -1456,7 +1456,7 @@ void PartyMoveField_WriteBytes(NetField* field, uint32_t index, const void* data
 void PartyMoveField_ReadBytes(NetField* field, uint32_t index, void* data, int32_t count)
 {
     uint8_t bytes[kMatchBuffer];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = MoveStream(bytes, index);
     BitStream_ReadBytes(&stream, data, count);
 }
@@ -1849,8 +1849,8 @@ void UIManager_SyncMenusToJoin(UIManager* manager)
         if (type->menu)
             MultiPlayerMenu_MatchTypeMenu_c_UpdateOtherMenus(type, 1);
     }
-    manager->menu->matchTypeMenu->vf28();
-    manager->menu->mainMenu->vf28();
+    manager->menu->matchTypeMenu->Refill();
+    manager->menu->mainMenu->Refill();
     join.updatesMenus = 0;
 }
 
@@ -2065,7 +2065,7 @@ void UIManager_UpdateFriendSessions(UIManager* manager)
                 if (lookup->searchState)
                     lookup->searchState = 3;
                 else
-                    lookup->vf9();
+                    lookup->Start();
                 entry.lookupState = 1;
             }
             else
@@ -2481,12 +2481,12 @@ void MultiPlayerMenu_c_OnPlayersChanged(MultiPlayerMenu_c* menu)
         MultiPlayerMenu_MatchMakingOptionsMenu_c* const options = menu->matchmakingMenu;
         if (Session_HasContentRestrictedPlayer() && options->choice > 3)
             options->choice = 0;
-        menu->matchmakingMenu->vf28();
+        menu->matchmakingMenu->Refill();
         MultiPlayerMenu_VehicleTypeMenu_c* const vehicles = menu->vehicleTypeMenu;
         if (Session_HasContentRestrictedPlayer())
             vehicles->choice = 2;
-        menu->vehicleTypeMenu->vf28();
-        menu->mainMenu->vf28();
+        menu->vehicleTypeMenu->Refill();
+        menu->mainMenu->Refill();
     }
     menu->needsRebuild = 1;
 }
@@ -2545,7 +2545,7 @@ void SetMatchProperties(MultiplayerSession* party, int32_t user)
 void UIManager_SyncMatchSettings(UIManager* manager)
 {
     const Profile* const first = g_session.players[0];
-    PartyMover* const block = manager->party->vf10();
+    PartyMover* const block = manager->party->GetMover();
     block->joinUser = PlayerUser(first);
     if (block->state == 3)
         manager->isBusy = 1;
@@ -2559,7 +2559,7 @@ void UIManager_SyncMatchSettings(UIManager* manager)
             Profile* const local = Profile_FindLocal(sponsor);
             if (!MultiplayerSession_FindPlayerByUserIndex(manager->party, static_cast<uint32_t>(sponsor)))
             {
-                NetObj_SendCreateToAll(manager->party->vf2(local, false));
+                NetObj_SendCreateToAll(manager->party->CreatePlayer(local, false));
                 made = true;
             }
         }
@@ -2568,7 +2568,7 @@ void UIManager_SyncMatchSettings(UIManager* manager)
             static_cast<uint32_t>(SystemClock_GetInstance()->GetMilliseconds() - manager->leaveAcceptTime) > 1000)
         {
             made = true;
-            NetObj_SendCreateToAll(manager->party->vf2(player, false));
+            NetObj_SendCreateToAll(manager->party->CreatePlayer(player, false));
         }
         if (made && manager->party->netObjects->localObjectsByClass.at(kPlayerClass).size() == 2)
             UI_ShowMessageId(manager, player->isSignedOut ? 44 : 43);
@@ -2601,13 +2601,13 @@ void UIManager_SyncMatchSettings(UIManager* manager)
         return;
     }
 
-    const uint32_t type = static_cast<uint8_t>(fields->matchType.vf14());
-    const uint32_t series = static_cast<uint8_t>(fields->privateMatchType.vf14());
+    const uint32_t type = static_cast<uint8_t>(fields->matchType.GetLocalValue());
+    const uint32_t series = static_cast<uint8_t>(fields->privateMatchType.GetLocalValue());
     LiveChallengeChoice sent;
     NetField_GetChallengeChoice(&sent, &fields->gameType);
-    const uint32_t vehicles = static_cast<uint8_t>(fields->vehicleMode.vf14());
-    const uint32_t teams = static_cast<uint8_t>(fields->teamMode.vf14());
-    const uint32_t matchmaking = static_cast<uint8_t>(fields->buckets.vf14());
+    const uint32_t vehicles = static_cast<uint8_t>(fields->vehicleMode.GetLocalValue());
+    const uint32_t teams = static_cast<uint8_t>(fields->teamMode.GetLocalValue());
+    const uint32_t matchmaking = static_cast<uint8_t>(fields->buckets.GetLocalValue());
     const bool quiet = manager->isCoop != 0;
     bool changed = false;
     auto show = [manager](const std::u16string& label, const std::u16string& value) {
@@ -2664,7 +2664,7 @@ void UIManager_SyncMatchSettings(UIManager* manager)
         changed = true;
         if (!quiet)
         {
-            const std::u16string label = menu->vehicleTypeMenu->vf37();
+            const std::u16string label = menu->vehicleTypeMenu->GetSettingName();
             show(label, MenuText(menu->vehicleTypeMenu->menu, KeyFor(kVehicleTypeKeys, vehicles)));
         }
     }
@@ -2675,7 +2675,7 @@ void UIManager_SyncMatchSettings(UIManager* manager)
         changed = true;
         if (!quiet)
         {
-            const std::u16string label = menu->teamPlayMenu->vf37();
+            const std::u16string label = menu->teamPlayMenu->GetSettingName();
             show(label, MenuText(menu->teamPlayMenu->menu, KeyFor(kTeamPlayKeys, teams)));
         }
     }
@@ -2691,7 +2691,7 @@ void UIManager_SyncMatchSettings(UIManager* manager)
         }
     }
     if (changed)
-        menu->mainMenu->vf28();
+        menu->mainMenu->Refill();
 }
 
 // 0x824C7618. Drops the "Slave" party's Live sessions unless both parties share a mode with the "Party" party
@@ -2746,7 +2746,7 @@ void UIManager_RefreshFriends(UIManager* manager)
             if (&manager->friends != found)
                 manager->friends.friends = found->friends;
             MultiPlayerMenu_c* const menu = manager->menu;
-            menu->partyListChanged = menu->partyListChanged || menu->friends->vf23();
+            menu->partyListChanged = menu->partyListChanged || menu->friends->RefreshRows();
         }
         manager->friendsTime = SystemClock_GetInstance()->GetMilliseconds();
         return;
@@ -2876,10 +2876,10 @@ void UIManager_UpdatePartySession(UIManager* manager)
     if (manager->party->mode == kModeOnline)
         UIManager_RefreshFriends(manager);
     MultiPlayerMenu_c* const menu = manager->menu;
-    const bool parties = menu->party->vf23();
+    const bool parties = menu->party->RefreshRows();
     if (parties && menu->matchTypeMenu->matchType == kCoopMatch)
-        menu->mainMenu->vf28();
-    const bool friends = menu->friends->vf23();
+        menu->mainMenu->Refill();
+    const bool friends = menu->friends->RefreshRows();
     menu->partyListChanged = menu->partyListChanged || parties || friends;
 }
 
@@ -2980,7 +2980,7 @@ bool UIManager_UpdateFrontend(UIManager* manager)
         if (vehicles->choice != 2)
         {
             vehicles->choice = 2;
-            vehicles->vf28();
+            vehicles->Refill();
         }
     }
     if (manager->isBusy)
@@ -3060,7 +3060,7 @@ bool PartyMove_Start(PartyMove* ui)
         bool drop = false;
         for (const auto& [key, other] : matches)
         {
-            if (!it->second.machine->vf9(other.machine))
+            if (!it->second.machine->CanReach(other.machine))
             {
                 drop = true;
                 break;
@@ -3072,7 +3072,7 @@ bool PartyMove_Start(PartyMove* ui)
         return false;
 
     const SlaveMatch first = matches.begin()->second;
-    if (first.machine->vf4())
+    if (first.machine->IsLocalMachine())
     {
         ui->isMoving = 1;
         std::memcpy(ui->targetSession, &ui->party->session->sessionInfo.sessionId, sizeof(ui->targetSession));
@@ -3231,7 +3231,7 @@ void UIManager_JoinFoundMatch(UIManager* manager, std::shared_ptr<FoundMatch> ma
                            static_cast<uint32_t>(MultiplayerSession_CountActivePlayers(party)), gameType == 0,
                            &match->slots, forced, bits);
     LiveContext* const context = SlaveNetParty_FindLiveContextByName(slave, kGameModeContext);
-    PartyMover_StartMove(party->vf10(), LiveSearch_FindValueByName(context, mode)->id);
+    PartyMover_StartMove(party->GetMover(), LiveSearch_FindValueByName(context, mode)->id);
 }
 
 // 0x824C4A60. Ranked and social matches pick a challenge by the skill criteria, the rest take the party's. Past co-op
@@ -3244,7 +3244,7 @@ void UIManager_CreateMatch(UIManager* manager)
         return;
     Profile* const first = g_session.players[0];
     std::srand(static_cast<unsigned>(SystemClock_GetInstance()->GetMicroseconds()));
-    const auto type = static_cast<uint8_t>(PartyFields(party)->matchType.vf14());
+    const auto type = static_cast<uint8_t>(PartyFields(party)->matchType.GetLocalValue());
 
     bool rankedMatch = false;
     bool socialMatch = false;
@@ -3298,7 +3298,7 @@ void UIManager_CreateMatch(UIManager* manager)
             teamGame = MultiplayerResults_Get()->seriesResults->hasSides;
         else
         {
-            const auto choice = static_cast<uint8_t>(PartyFields(party)->teamMode.vf14());
+            const auto choice = static_cast<uint8_t>(PartyFields(party)->teamMode.GetLocalValue());
             if (choice == 0) // 1 is without teams, 2 is with them
             {
                 std::srand(static_cast<unsigned>(SystemClock_GetInstance()->GetMicroseconds()));
@@ -3322,7 +3322,7 @@ void UIManager_CreateMatch(UIManager* manager)
             mode = 1;
         else
         {
-            const auto choice = static_cast<uint8_t>(PartyFields(party)->vehicleMode.vf14());
+            const auto choice = static_cast<uint8_t>(PartyFields(party)->vehicleMode.GetLocalValue());
             if (choice == 0)
             {
                 std::srand(static_cast<unsigned>(SystemClock_GetInstance()->GetMicroseconds()));
@@ -3341,7 +3341,7 @@ void UIManager_CreateMatch(UIManager* manager)
     if (challenge->maxPlayers < static_cast<uint32_t>(MultiplayerSession_CountPlayers(party)))
         return;
     const auto* const options = reinterpret_cast<const ComponentOptionsVDT*>(
-        Caff_Pointer(static_cast<uint32_t>(PartyFields(party)->componentOptions.vf14())));
+        Caff_Pointer(static_cast<uint32_t>(PartyFields(party)->componentOptions.GetLocalValue())));
     if (options && privateMatch)
     {
         auto* const copy = new ComponentOptionsVDT;
@@ -3351,7 +3351,7 @@ void UIManager_CreateMatch(UIManager* manager)
     else
     {
         if (g_componentOptions)
-            g_componentOptions->vf4(1);
+            g_componentOptions->Destroy(1);
         g_componentOptions = nullptr;
     }
 
@@ -3396,7 +3396,7 @@ void UIManager_CreateMatch(UIManager* manager)
     default:
         break;
     }
-    PartyMover_StartMove(party->vf10(), gameMode);
+    PartyMover_StartMove(party->GetMover(), gameMode);
 
     MultiplayerInfo* const info = Multiplayer_GetInfo();
     if (type == kPrivateSeries && info->isSeries && info->isSeriesRunning)
@@ -3419,10 +3419,10 @@ bool MultiplayerPrompts_StartMM(MatchmakingState* ui, Profile* player)
     MatchmakingCriteria_Fill(&params, ui->manager, player, 0);
     const size_t capacity = ui->manager->party->netObjects->objectsByClass.at(1).size();
     const bool full = static_cast<size_t>(MultiplayerSession_CountRemainingPlayers(ui->manager->party)) == capacity;
-    const bool classOneReady = UIManager_HasGuestInParty(ui->manager);
+    const bool hasGuest = UIManager_HasGuestInParty(ui->manager);
     if (!full)
         return false;
-    if (params.isRanked && classOneReady)
+    if (params.isRanked && hasGuest)
     {
         UI_ShowMessageId(ui->manager, 31);
         return false;
@@ -3577,7 +3577,7 @@ void MultiplayerPrompts_MMUpdateSearch(MatchmakingState* ui, bool first)
     if (missing)
     {
         PushStatus(ui, u"INTERNAL Failed MM as 'someThingFailed == true part 2'");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
         return;
     }
     if (!done)
@@ -3636,7 +3636,7 @@ void MultiplayerPrompts_MMUpdateSearch(MatchmakingState* ui, bool first)
         line += u" matches, starting off a qos to them";
         PushStatus(ui, line);
         StartLobby_PushStatusLineUnique(ui->manager->menu->startLobby, u"AutoQOSState = None part 2");
-        PartyMatchProbes_Start(ui->manager->party->vf12());
+        PartyMatchProbes_Start(ui->manager->party->GetMatchProbes());
         MultiplayerPrompts_SetMMState(ui, first ? 3 : 7);
     }
     else
@@ -3654,17 +3654,17 @@ void MultiplayerPrompts_MMUpdateQos(MatchmakingState* ui, bool first)
 {
     if (!first && !ui->manager->slaveParty->state)
     {
-        PartyMatchProbes_Reset(ui->manager->party->vf12());
+        PartyMatchProbes_Reset(ui->manager->party->GetMatchProbes());
         MatchSearchRefs_Clear(&ui->manager->slaveParty->searches);
         MultiplayerPrompts_SetMMState(ui, kWaitingForOthers);
         return;
     }
     MultiPlayerMenu_StartLobby_c* const lobby = ui->manager->menu->startLobby;
-    const auto qos = static_cast<uint32_t>(ui->manager->party->vf12()->state);
+    const auto qos = static_cast<uint32_t>(ui->manager->party->GetMatchProbes()->state);
     if (qos == 0)
     {
-        PartyMatchProbes_Reset(ui->manager->party->vf12());
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        PartyMatchProbes_Reset(ui->manager->party->GetMatchProbes());
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
         return;
     }
     if (qos == 1)
@@ -3680,11 +3680,11 @@ void MultiplayerPrompts_MMUpdateQos(MatchmakingState* ui, bool first)
     if (qos != 3)
     {
         PushStatus(ui, u"INTERNAL Failed MM as QOS state invalid");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
         return;
     }
     StartLobby_PushStatusLineUnique(ui->manager->menu->startLobby, u"AutoQOSState = Done");
-    PartyMatchProbes* const block = ui->manager->party->vf12();
+    PartyMatchProbes* const block = ui->manager->party->GetMatchProbes();
     if (block->state == 3)
     {
         block->state = 0;
@@ -3693,7 +3693,7 @@ void MultiplayerPrompts_MMUpdateQos(MatchmakingState* ui, bool first)
     if (!MultiplayerSession_HasSearch(ui->manager->slaveParty))
     {
         PushStatus(ui, u"INTERNAL Failed MM as search handle no longer valid");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
         return;
     }
     MatchSearchRef ref;
@@ -3730,7 +3730,7 @@ void MultiplayerPrompts_MMUpdateQos(MatchmakingState* ui, bool first)
     else
     {
         PushStatus(ui, u"INTERNAL Failed MM as searches not done when QOS is");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
     }
     MatchSearchRef_Set(&ref, nullptr);
 }
@@ -3798,7 +3798,7 @@ void MatchSearchRefs_Free(std::vector<MatchSearchRef>* refs)
 // is left; once the join block is done it waits for others.
 void MultiplayerPrompts_MMUpdateJoinMatches(MatchmakingState* ui)
 {
-    PartyMover* const block = ui->manager->party->vf10();
+    PartyMover* const block = ui->manager->party->GetMover();
     const int32_t join = block->state;
     if (join != 0)
     {
@@ -3807,11 +3807,11 @@ void MultiplayerPrompts_MMUpdateJoinMatches(MatchmakingState* ui)
         if (static_cast<uint32_t>(join) >= 3)
         {
             PushStatus(ui, u"INTERNAL Failed MM as party join system handle invalid during join");
-            MultiplayerPrompts_FailMM(ui, kMessageLeft);
+            MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
             return;
         }
         PushStatus(ui, u"All party members joined ok, now waiting for others");
-        PartyMover* const done = ui->manager->party->vf10();
+        PartyMover* const done = ui->manager->party->GetMover();
         if (done->state)
         {
             PartyMover_SetStep(done, 0);
@@ -3823,7 +3823,7 @@ void MultiplayerPrompts_MMUpdateJoinMatches(MatchmakingState* ui)
     if (!MultiplayerSession_HasSearch(ui->manager->slaveParty))
     {
         PushStatus(ui, u"INTERNAL Failed MM as search handle invalid during join");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
         return;
     }
     MatchSearchRef ref;
@@ -3861,13 +3861,13 @@ void MultiplayerPrompts_MMUpdateJoinMatches(MatchmakingState* ui)
 // for others when there's no search phase.
 void MultiplayerPrompts_MMUpdateCreateMatch(MatchmakingState* ui)
 {
-    const int32_t join = ui->manager->party->vf10()->state;
+    const int32_t join = ui->manager->party->GetMover()->state;
     if (join == 1)
         return;
     if (join != 2)
     {
         PushStatus(ui, u"INTERNAL Failed MM as party join system handle invalid during create");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
         return;
     }
     PushStatus(ui, u"All party members joined ok");
@@ -3876,7 +3876,7 @@ void MultiplayerPrompts_MMUpdateCreateMatch(MatchmakingState* ui)
     if (!player)
     {
         PushStatus(ui, u"Failing MM as we have no main profile");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
         return;
     }
     if (MultiplayerPrompts_HasNoSearchPhase(ui))
@@ -3888,10 +3888,10 @@ void MultiplayerPrompts_MMUpdateCreateMatch(MatchmakingState* ui)
     if (!MultiplayerPrompts_CreateMMSearch(ui, player, nullptr))
     {
         PushStatus(ui, u"INTERNAL Failed MM as we couldn't create a valid search handle");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
         return;
     }
-    PartyMover* const block = ui->manager->party->vf10();
+    PartyMover* const block = ui->manager->party->GetMover();
     if (block->state)
     {
         PartyMover_SetStep(block, 0);
@@ -3908,7 +3908,7 @@ void MultiplayerPrompts_MMDropUnusableMatches(MatchmakingState* ui)
     MultiplayerSession* const slave = ui->manager->slaveParty;
     if (slave->state != kConnected)
     {
-        PartyMatchProbes_Reset(ui->manager->party->vf12());
+        PartyMatchProbes_Reset(ui->manager->party->GetMatchProbes());
         MatchSearchRefs_Clear(&ui->manager->slaveParty->searches);
         MultiplayerPrompts_SetMMState(ui, kWaitingForOthers);
         return;
@@ -3941,7 +3941,7 @@ void MultiplayerPrompts_MMDropUnusableMatches(MatchmakingState* ui)
 void MultiplayerPrompts_MMUpdateCreatedButJoining(MatchmakingState* ui)
 {
     constexpr int32_t kNoMatchReason = 44;
-    const int32_t join = ui->manager->party->vf10()->state;
+    const int32_t join = ui->manager->party->GetMover()->state;
     if (join == 0)
     {
         MatchSearchRef ref;
@@ -3982,7 +3982,7 @@ void MultiplayerPrompts_MMUpdateCreatedButJoining(MatchmakingState* ui)
     else
     {
         PushStatus(ui, u"INTERNAL Failed MM as party join system handle invalid during join");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
     }
 }
 
@@ -4035,17 +4035,16 @@ void MultiplayerPrompts_MMUpdateReadyToStart(MatchmakingState* ui)
     if (ui->manager->slaveParty->state != kConnected)
     {
         PushStatus(ui, u"Failed MM as we're no longer in a session which we'd like to start");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
         return;
     }
     if (elapsed > 10000)
     {
         PushStatus(ui, u"Failed MM as we timed out during ready to start game");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
         return;
     }
-    if (SlaveParty_IsHosting() && Lobby_IsReadyToStart() && g_lobby &&
-        static_cast<uint8_t>(g_lobby->vf18()))
+    if (SlaveParty_IsHosting() && Lobby_IsReadyToStart() && g_lobby && g_lobby->IsReady())
     {
         LobbyNetObject_AdvanceState(g_lobby, true);
         MultiplayerPrompts_SetMMState(ui, 13);
@@ -4059,10 +4058,10 @@ void MultiplayerPrompts_MMUpdateInGame(MatchmakingState* ui)
     if (ui->manager->slaveParty->state != kConnected)
     {
         PushStatus(ui, u"Failed MM as we're no longer in a session when we're 'in game'");
-        MultiplayerPrompts_FailMM(ui, kMessageLeft);
+        MultiplayerPrompts_FailMM(ui, kMessageMatchmakingFailed);
         return;
     }
-    if (static_cast<uint8_t>(LobbyFields(g_lobby)->allRemotesStarted.vf14()))
+    if (static_cast<uint8_t>(LobbyFields(g_lobby)->allRemotesStarted.GetLocalValue()))
     {
         PushStatus(ui, u"Everybody has started to load the game, resetting auto-mm");
         MultiplayerPrompts_ResetMM(ui, false);
@@ -4078,7 +4077,7 @@ uint32_t MultiplayerPrompts_GetMostSearchesMade(const MatchmakingState* ui)
     uint32_t most = 4 - ui->searchesLeft;
     for (const auto& [key, machine] : slave->activeLinks)
     {
-        const auto searches = static_cast<uint32_t>(SlaveFields(slave)->matchmakingRetryInfo.vf13(machine));
+        const auto searches = static_cast<uint32_t>(SlaveFields(slave)->matchmakingRetryInfo.GetValueForMachine(machine));
         if (most <= searches)
             most = searches;
     }
@@ -4107,7 +4106,7 @@ void MultiplayerPrompts_PublishCountdown(MatchmakingState* ui, uint32_t seconds)
 void NetField2_WriteField(NetField* field, uint32_t value, uint32_t index)
 {
     uint8_t bytes[16];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     uint8_t* const start = bytes + (kSearchOffsets[index] >> 3);
     BitStream stream{0, 0, start, 2, start, 2};
     if (const uint32_t skip = kSearchOffsets[index] & 7)
@@ -4122,7 +4121,7 @@ bool UIManager_HasGuestInParty(const UIManager* manager)
     const MultiplayerObjectMap& objects = manager->party->netObjects->objectsByClass.at(1);
     for (const auto& [key, object] : objects)
     {
-        if (static_cast<uint8_t>(PlayerFields(object)->isGuest()->vf14()))
+        if (static_cast<uint8_t>(PlayerFields(object)->isGuest()->GetLocalValue()))
             return true;
     }
     return false;
@@ -4175,7 +4174,7 @@ void UIManager_SharePartyInfo(UIManager* manager)
     }
     // The Xbox writes flag 1 twice; the second value stands.
     PartyInfo_WriteField(shared, IsHost(manager->party), 1);
-    const bool listed = !manager->party->vf10()->state || manager->party->vf10()->state == 2;
+    const bool listed = !manager->party->GetMover()->state || manager->party->GetMover()->state == 2;
     PartyInfo_WriteField(shared, listed, 1);
 }
 
@@ -4213,7 +4212,7 @@ uint32_t PartyInfo_ReadField(NetField* field, uint32_t index)
 void TrueSkillField_Read(NetField* field, bool* has, uint32_t* games, float* mu, float* sigma)
 {
     uint8_t bytes[16];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream{0, 0, bytes, 5, bytes, 5};
     uint32_t values[4] = {};
     for (int32_t i = 0; i < 4; ++i)
@@ -4558,7 +4557,7 @@ bool MultiplayerPrompts_OnHostStartingMatchReject(void*, Profile*)
     return true;
 }
 
-// 0x824D2768. A declined Live start of a ranked team match first asks to rejoin the party's session.
+// 0x824D2768. Declining the Live start of a private series (match type 3) first asks to rejoin the party's session.
 void MultiplayerPrompts_AnswerHostStartingMatch(MatchmakingState* ui, bool confirm)
 {
     if (ui->startDialogShown)
@@ -4575,7 +4574,7 @@ void MultiplayerPrompts_AnswerHostStartingMatch(MatchmakingState* ui, bool confi
             uint8_t answer = kStartAccepted;
             if (!confirm)
             {
-                if (party->mode == kLiveMode && static_cast<uint8_t>(PartyFields(party)->matchType.vf14()) == 3)
+                if (party->mode == kLiveMode && static_cast<uint8_t>(PartyFields(party)->matchType.GetLocalValue()) == 3)
                     UIManager_RejoinParty(UIManager_Get());
                 answer = kStartDeclined;
                 party = ui->manager->party;
@@ -4661,7 +4660,7 @@ bool MultiplayerPrompts_OnBootPlayerConfirm(void* key, Profile*)
         NetMachine* const machine = MultiplayerSession_FindMachineByKey(party, id);
         if (machine)
         {
-            NetMachine* const link = machine->vf3();
+            NetMachine* const link = machine->GetLink();
             if (link)
                 MultiplayerSession_BootLink(party, link);
         }
@@ -4675,7 +4674,7 @@ void UIManager_TogglePartyLock(UIManager* manager)
     MultiplayerSession* const party = manager->party;
     if (party->state != kConnected || !IsHost(party))
         return;
-    const auto locked = static_cast<uint8_t>(PartyFields(party)->isPartyLocked.vf14());
+    const auto locked = static_cast<uint8_t>(PartyFields(party)->isPartyLocked.GetLocalValue());
     NetField_SetBool(&PartyFields(manager->party)->isPartyLocked, locked == 0);
     UIManager_ApplySessionVariableFlags(manager);
 }

@@ -36,7 +36,7 @@ constexpr int32_t kSphereSize = 32;
 constexpr int32_t kTranslateShapeSize = 48;
 constexpr int32_t kListShapeSize = 112;
 constexpr uint8_t kMotionFixed = 7;      // an hkpMotion's type
-constexpr uint8_t kMotionType9 = 9;      // likewise
+constexpr uint8_t kMotionCharacter = 9;      // likewise
 constexpr uint32_t kFilterModelShape = 20;
 constexpr uint32_t kFilterSphere = 9;
 constexpr uint32_t kFilterBody = 2;
@@ -163,7 +163,7 @@ void actorBody_CreateMover(ActorBody* body, const ActorBodyParams* params)
     own->rotationDashpot = nullptr;
     own->hasGoalRotation = 0;
     own->goalRotation = kIdentityRotation;
-    own->springStrength = params->unk1F0;
+    own->springStrength = params->springStrength;
     own->positionSpring = nullptr;
     own->hasGoalPosition = 0;
     own->goalPosition = kZero;
@@ -244,7 +244,7 @@ void actorBody_ReleaseRigidBody(ActorBody* body)
 {
     Entity* const entity = body->entity;
     ActorRigidMover* const own = body->mover;
-    if (entity->rigidBody && HavokEntity_MotionType(entity->rigidBody) != kMotionType9)
+    if (entity->rigidBody && HavokEntity_MotionType(entity->rigidBody) != kMotionCharacter)
         hkReferencedObject_removeReference(entity->rigidBody);
     entity->rigidBody = nullptr;
     Release(own->listShape);

@@ -42,8 +42,8 @@ struct LoadVehicleDisplay_ListCategories : XuiClassList
     LoadVehicleDisplay_ListCategories();                      // inline in its CreateInstance
     ~LoadVehicleDisplay_ListCategories() override;            // 0x825C6538, its deleting form 0x825C64E8
     int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_HandleMessageAndCount
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825C65E8
-    int32_t vf12() override;                                  // Get32_1C_82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825C65E8
+    int32_t GetItemCount() override;                                  // 0x82CC58A8
 
     int32_t itemCount = 0;  // 0x1C, how many categories it lists
     InlineArray categories; // 0x20, LoadVehicleCategory entries
@@ -73,8 +73,8 @@ struct LoadVehicleDisplay_ListVehicles : XuiClassList
     LoadVehicleDisplay_ListVehicles();                        // inline in its CreateInstance
     ~LoadVehicleDisplay_ListVehicles() override;              // 0x825C54A8, its deleting form 0x825C5458
     int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_HandleMessageAndCount
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825C56B0
-    int32_t vf12() override;                                  // Get32_1C_82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825C56B0
+    int32_t GetItemCount() override;                                  // 0x82CC58A8
 
     int32_t itemCount = 0;                          // 0x1C, how many vehicles it lists
     Profile* player = nullptr;                      // 0x20, the player
@@ -98,8 +98,8 @@ struct LoadVehicleDisplay_ListComponents : XuiClassList
     LoadVehicleDisplay_ListComponents();                      // inline in its CreateInstance
     ~LoadVehicleDisplay_ListComponents() override;            // 0x825C60D8, its deleting form 0x825C6088
     int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_HandleMessageAndCount
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825C6128
-    int32_t vf12() override;                                  // Get32_1C_82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825C6128
+    int32_t GetItemCount() override;                                  // 0x82CC58A8
 
     int32_t itemCount = 0;     // 0x1C, how many block types it lists
     InlineArray components;    // 0x20, LoadVehicleComponent entries
@@ -135,7 +135,7 @@ LoadVehicleDisplay_ListComponents* LoadVehicleDisplay_ListComponents_c_FromHandl
 LoadVehicleDisplay_ListCategories* LoadVehicleDisplay_ListCategories_c_FromHandle(void* object); // 0x825C2DB8
 IngameLoadVehicleDisplay* IngameLoadVehicleDisplay_c_FromHandle(void* object);                   // 0x825C2EC0
 
-// The lowest free blueprint slot of the player's from 1 to 1000, or 0 when all are taken.
+// The slot after the player's highest saved blueprint's, or the first gap once that's past 1000; 0 without one.
 uint32_t Profile_FindFreeBlueprintSlot(Profile* player); // 0x8254C3D0
 int LoadVehicleComponent_CompareOrder(const void* a, const void* b); // 0x8254FA90, by order
 

@@ -155,7 +155,7 @@ const int32_t kBucketQueriesWorld[kWorldObjectBuckets] = {
     0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
-// 0x8225A2A0. Calls vf5 on the flagged buckets' objects, then on pending objects bound for one.
+// 0x8225A2A0. Calls QueryWorld on the flagged buckets' objects, then on pending objects bound for one.
 void WorldObjectHolder_QueryWorld(WorldObjectHolder* objects)
 {
     WorldObjects* lists = objects->objects;
@@ -164,13 +164,13 @@ void WorldObjectHolder_QueryWorld(WorldObjectHolder* objects)
         if (!kBucketQueriesWorld[bucket])
             continue;
         for (WorldLink* link = lists->buckets[bucket].next; link; link = link->next)
-            WorldObject::FromLink(link)->vf5();
+            WorldObject::FromLink(link)->QueryWorld();
     }
     for (WorldLink* link = lists->pending.next; link; link = link->next)
     {
         WorldObject* object = WorldObject::FromLink(link);
         if (kBucketQueriesWorld[object->bucket])
-            object->vf5();
+            object->QueryWorld();
     }
 }
 
@@ -193,7 +193,7 @@ void World_SendToObjects(GameWorld* world, void* message)
     {
         if (pump)
             LoadingScreen_KeepAlive();
-        entry->object->vf3(message);
+        entry->object->HandleMessage(message);
     }
 }
 
@@ -362,7 +362,7 @@ void UpdatePlaying(GameWorld* world)
         message.end = shapes->brokenParts + shapes->brokenPartCount;
         for (WorldObjectEntry* it = InlineArray_Begin<WorldObjectEntry>(world->objects);
              it < InlineArray_End<WorldObjectEntry>(world->objects); ++it)
-            it->object->vf3(&message);
+            it->object->HandleMessage(&message);
         shapes->brokenPartCount = 0;
     }
     if (world->gravityChanged && world->gravityWorld->physics.havokWorld)
@@ -379,7 +379,7 @@ void UpdatePlaying(GameWorld* world)
     {
         SceneListObject* object = SceneListObject::FromLink(link);
         link = link->next;
-        object->vf6(world->messageWorld);
+        object->LateStep(world->messageWorld);
     }
     WorldObjectHolder_QueryWorld(world->objectHolder);
     UpdateEnclosedAreas(world);
@@ -398,7 +398,7 @@ void UpdateSceneObjects(GameWorld* world)
     while (WorldLink* link = world->steppedSceneObjects.next)
     {
         UnlinkWorldLink(link);
-        SceneListObject::FromUpdateLink(link)->vf5(owner, ownerTime);
+        SceneListObject::FromUpdateLink(link)->Step(owner, ownerTime);
     }
 
     if (actors.end != actors.data)
@@ -412,7 +412,7 @@ void UpdateSceneObjects(GameWorld* world)
                 continue;
             actor->stepTime = actor->timeScale * WorldFrameTime(actorWorld);
             // The game doesn't set f1 for this call, so it holds whatever was there; stepTime is the nearest.
-            actor->vf5(actorWorld, actor->stepTime);
+            actor->Step(actorWorld, actor->stepTime);
         }
         actors.count = 0;
         actors.end = actors.data;
@@ -610,7 +610,7 @@ void EnclosedArea_AddEntity(EnclosedArea* group, Entity* entity)
     WorldMessage_Init(&message, kObjMsgAvatarInEnclosedAccessPoint);
     message.group = group;
     message.box = nullptr;
-    reinterpret_cast<WorldActorObject*>(entity)->vf3(&message);
+    reinterpret_cast<WorldActorObject*>(entity)->HandleMessage(&message);
 }
 
 // 0x8238B1C8. The split vehicle joins each group the vehicle is in and each box holding it, told of each in turn.
@@ -630,7 +630,7 @@ void EnclosedAreas_AddSplitVehicle(InlineArray* groups, Entity* vehicle, Entity*
             WorldMessage_Init(&message, kObjMsgAvatarInEnclosedAccessPoint);
             message.group = group;
             message.box = nullptr;
-            target->vf3(&message);
+            target->HandleMessage(&message);
             break;
         }
         for (EnclosedAreaBox* box = InlineArray_Begin<EnclosedAreaBox>(group->boxes);
@@ -648,7 +648,7 @@ void EnclosedAreas_AddSplitVehicle(InlineArray* groups, Entity* vehicle, Entity*
                 WorldMessage_Init(&message, kObjMsgAvatarInEnclosedAccessPoint);
                 message.group = group;
                 message.box = box;
-                target->vf3(&message);
+                target->HandleMessage(&message);
                 break;
             }
         }
@@ -695,7 +695,7 @@ void EnclosedAreaBox_Update(GameWorld* world, EnclosedArea* group,
                     WorldMessageLeftEnclosedArea message;
                     WorldMessage_Init(&message, kObjMsgAvatarLeftEnclosedArea);
                     message.box = box;
-                    reinterpret_cast<WorldActorObject*>(object)->vf3(&message);
+                    reinterpret_cast<WorldActorObject*>(object)->HandleMessage(&message);
                     InlineArray_Remove(&box->occupants, item);
                     item[-1].overlapState = 2; // already 2, or in front of the array for the first item
                     continue;
@@ -739,7 +739,7 @@ void EnclosedAreaBox_Update(GameWorld* world, EnclosedArea* group,
             WorldMessage_Init(&message, kObjMsgAvatarInEnclosedAccessPoint);
             message.group = group;
             message.box = box;
-            reinterpret_cast<WorldActorObject*>(object)->vf3(&message);
+            reinterpret_cast<WorldActorObject*>(object)->HandleMessage(&message);
         }
     }
 
@@ -819,12 +819,12 @@ void World_RemoveObject(GameWorld* world, WorldEntityObject* object)
              other < InlineArray_End<WorldObjectEntry>(scene->objects); ++other)
         {
             if (other->object != object)
-                other->object->vf3(&removed);
+                other->object->HandleMessage(&removed);
         }
     }
     WorldMessages_Post(scene, &removed);
     WorldObjectHolder_SendMessage(scene->objectHolder, &removed);
-    object->vf3(&removed);
+    object->HandleMessage(&removed);
     object->sceneState = 5;
     if (object->isDialogActor)
     {
@@ -899,7 +899,7 @@ void TreeNode_RemovePromoteChildren(EntityNode* node)
 // 0x82B48C00
 void Audio_StopEntitySoundsInWorkspace(const Entity* entity, uint32_t workspace)
 {
-    R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->vf16(entity);
+    R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->StopEntitySounds(entity);
 }
 
 // 0x82301340
@@ -933,7 +933,7 @@ LinkedWorldObject::~LinkedWorldObject()
             if (script->isRecording)
             {
                 uint32_t id = entry->id;
-                script->recorder->vf4(script, kLevelScriptEvent82, &id);
+                script->recorder->RecordEvent(script, kLevelScriptEventStopWorldEffect, &id);
             }
             ScriptHandles_Remove(handles, entry);
         }
@@ -1371,8 +1371,8 @@ void World_OnActivated(GameWorld* world)
         void* const block = Mem_Alloc(sizeof(WorldRenderer));
         world->renderer = block ? WorldRenderer_Init(static_cast<WorldRenderer*>(block), world) : nullptr;
     }
-    if (world->objectHolder->unk68[0])
-        Render_DrawSharedEnvMapFaces(world->objectHolder->unk68);
+    if (world->objectHolder->sharedEnvMapFaceIds[0])
+        Render_DrawSharedEnvMapFaces(world->objectHolder->sharedEnvMapFaceIds);
     Render_ResetDeviceState();
     World_PrepareForLoad();
     StreamedTextures_ReleaseTops();
@@ -1922,7 +1922,7 @@ void World_InsertArrivingSceneObjects(GameWorld* world, GameWorld* insertWorld)
         last->next = &object->updateLink;
         object->updateLink.next = nullptr;
         object->updateLink.prev = last;
-        object->vf3(&message);
+        object->HandleMessage(&message);
     }
 }
 
@@ -1946,7 +1946,7 @@ void World_InsertArrivingObjects(GameWorld* world)
         if (pump)
             LoadingScreen_KeepAlive();
         object->sceneState = 1;
-        object->vf3(&insert);
+        object->HandleMessage(&insert);
         object->sceneState = 2;
         UnlinkWorldLink(link);
         auto* entry = static_cast<WorldObjectEntry*>(InlineArray_Push(&world->objects));
@@ -1955,7 +1955,7 @@ void World_InsertArrivingObjects(GameWorld* world)
         *static_cast<WorldEntityObject**>(InlineArray_Push(&world->updatedObjects)) = object;
 
         inserted.object = object;
-        object->vf3(&inserted);
+        object->HandleMessage(&inserted);
         bool post = true;
         if (object->elementId || (object->stateFlags & 8))
         {
@@ -1967,7 +1967,7 @@ void World_InsertArrivingObjects(GameWorld* world)
                  other < InlineArray_End<WorldObjectEntry>(scene->objects); ++other)
             {
                 if (other->object != object)
-                    other->object->vf3(&inserted);
+                    other->object->HandleMessage(&inserted);
             }
         }
         if (post)
@@ -2075,7 +2075,7 @@ void WorldObjects_Update(WorldObjects* objects, float frameTime, int32_t index)
         for (WorldLink* link = bucket.next; link;)
         {
             WorldObject* object = WorldObject::FromLink(link);
-            const int32_t retired = object->vf1(frameTime, index);
+            const int32_t retired = object->Update(frameTime, index);
             object->isStepped[index] = 1;
             link = link->next;
             if (retired)
@@ -2090,7 +2090,7 @@ void WorldObjects_Update(WorldObjects* objects, float frameTime, int32_t index)
     for (WorldLink* link = objects->pending.next; link;)
     {
         WorldObject* object = WorldObject::FromLink(link);
-        const int32_t retired = object->vf1(frameTime, index);
+        const int32_t retired = object->Update(frameTime, index);
         object->isStepped[index] = 1;
         link = link->next;
         UnlinkWorldLink(&object->link);
@@ -2126,7 +2126,7 @@ void WorldEnvironment_SwitchLights(WorldEnvironment* environment, int32_t id, in
             if (script && script->isRecording && !script->isReplay)
             {
                 const int32_t event[2] = {id, value};
-                script->recorder->vf4(script, kEvent, event);
+                script->recorder->RecordEvent(script, kEvent, event);
             }
         }
         light.isOn = value;
@@ -2161,9 +2161,9 @@ SortedBoxes* ParticlePool_Init(SortedBoxes* pool)
     pool->usedCount = 0;
     pool->boxes = nullptr;
     pool->unk10 = nullptr;
-    pool->unk14 = 1024;
-    pool->unk18 = 0;
-    pool->unk1C = nullptr;
+    pool->pairCapacity = 1024;
+    pool->pairCount = 0;
+    pool->pairs = nullptr;
     for (int axis = 0; axis < 3; ++axis)
     {
         pool->ends[axis] = nullptr;
@@ -2174,7 +2174,7 @@ SortedBoxes* ParticlePool_Init(SortedBoxes* pool)
     pool->boxes = static_cast<SortedBox*>(Mem_Alloc(sizeof(SortedBox) * kSlots));
     std::memset(pool->boxes, 0, sizeof(SortedBox) * static_cast<uint32_t>(pool->capacity));
     pool->unk10 = static_cast<uint32_t*>(Mem_Alloc(sizeof(uint32_t) * static_cast<uint32_t>(pool->capacity)));
-    pool->unk1C = static_cast<uint64_t*>(Mem_Alloc(sizeof(uint64_t) * static_cast<uint32_t>(pool->unk14)));
+    pool->pairs = static_cast<uint64_t*>(Mem_Alloc(sizeof(uint64_t) * static_cast<uint32_t>(pool->pairCapacity)));
     for (SortedBoxEnd*& ends : pool->ends)
         ends = static_cast<SortedBoxEnd*>(
             Mem_Alloc(sizeof(SortedBoxEnd) * 2 * static_cast<uint32_t>(pool->capacity)));
@@ -2187,7 +2187,7 @@ SortedBoxes* ParticlePool_Init(SortedBoxes* pool)
 void SortedBoxes_Destroy(SortedBoxes* pool)
 {
     for (void* block : {static_cast<void*>(pool->boxes), static_cast<void*>(pool->unk10),
-                        static_cast<void*>(pool->unk1C), static_cast<void*>(pool->ends[0]),
+                        static_cast<void*>(pool->pairs), static_cast<void*>(pool->ends[0]),
                         static_cast<void*>(pool->ends[1]), static_cast<void*>(pool->ends[2]),
                         static_cast<void*>(pool->endIndices[0]), static_cast<void*>(pool->endIndices[1]),
                         static_cast<void*>(pool->endIndices[2])})
@@ -2272,7 +2272,7 @@ void SortedBoxes_Remove(SortedBoxes* block, int32_t index)
             --block->slotsEnd;
         while (!block->boxes[block->slotsEnd - 1].isUsed);
     }
-    block->unk18 = 0;
+    block->pairCount = 0;
     block->needsSorting = 1;
 }
 
@@ -2290,7 +2290,7 @@ Vec4 BoxMax(const Vec4& center, float radius)
 } // namespace
 
 // 0x823533A0. Takes the first free slot from lowestFreeSlot on; the box's ends get sorted in later.
-int32_t SortedBoxes_Add(SortedBoxes* block, const Vec4& center, int32_t kind, int32_t unk2, int32_t handle,
+int32_t SortedBoxes_Add(SortedBoxes* block, const Vec4& center, int32_t kind, int32_t pairMask, int32_t handle,
                              float radius)
 {
     if (block->usedCount == block->capacity)
@@ -2305,10 +2305,10 @@ int32_t SortedBoxes_Add(SortedBoxes* block, const Vec4& center, int32_t kind, in
     entry.highCorner = BoxMax(center, radius);
     entry.userValues[1] = kind;
     entry.userValues[0] = 0;
-    entry.userValues[2] = unk2;
+    entry.userValues[2] = pairMask;
     entry.userValues[3] = handle;
     entry.isUsed = 1;
-    block->unk18 = 0;
+    block->pairCount = 0;
     block->lowestFreeSlot = slot + 1;
     ++block->usedCount;
     if (block->slotsEnd < slot + 1)
@@ -2769,7 +2769,7 @@ bool World_PlayPreopenedMovie(GameWorld* world, int32_t flag, bool loop)
         return false;
     if (movie.movie)
         World_StopMovie(world);
-    Display_SetShaderGprPreset(2);
+    Display_SetPresentPreset(2);
     movie.renderFlags = flag ? 2 : 0;
     --movie.openedCount;
     movie.movie = movie.openedMovies[0];
@@ -2805,7 +2805,7 @@ void World_StartMoviePlayback(GameWorld* world, int32_t intro, int32_t skip)
     movie.state = 2;
     movie.skipPromptShown = 0;
     if (g_app)
-        AudioListener_Attach(g_app->layoutStack, g_uiWorld, 1);
+        ViewportLayoutStack_SetLayout(g_app->layoutStack, g_uiWorld, 1);
     if (skip && g_session.hasFirstPlayer)
     {
         IngameView_ShowSkipPrompt(g_session.players[0]);
@@ -2854,7 +2854,7 @@ void World_StopMovie(GameWorld* world)
 }
 
 // 0x82393EF0. Takes the playing movie from state 1 to 3, and from 2 or 3 to 4 once its player reports state 3 and
-// its vf22 succeeds.
+// pausing it succeeds.
 void World_PauseMovie(GameWorld* world)
 {
     WorldMovie& movie = world->movie;
@@ -2874,7 +2874,7 @@ void World_PauseMovie(GameWorld* world)
         movie.state = 4;
 }
 
-// 0x82393F98. Takes the playing movie from state 3 or 4 back to 2; from 4 its player gets vf23 while it reports
+// 0x82393F98. Takes the playing movie from state 3 or 4 back to 2; from 4 its player is resumed if it reports
 // state 5, and the movie's isStarting is set.
 void World_ResumeMovie(GameWorld* world)
 {
@@ -2974,9 +2974,9 @@ void World_UpdateMovie(GameWorld* world)
 }
 
 // 0x82384028. Makes the object the asset's params describe in the world, at the position (zero without one) with
-// the angles (zero without them); unk10C is only set when given.
+// the angles (zero without them); without bodyStartsActive the asset's own is kept.
 Object* World_CreateObjectAt(GameWorld* world, const AssetId* id, const Vec4* position, const float* angles,
-                             float scale, uint32_t gameRef, uint32_t staysAfterGame, uint32_t unk10C)
+                             float scale, uint32_t gameRef, uint32_t staysAfterGame, uint32_t bodyStartsActive)
 {
     auto* const params = static_cast<AvatarParams*>(Asset_AllocCopy(id));
     if (!params)
@@ -2995,8 +2995,8 @@ Object* World_CreateObjectAt(GameWorld* world, const AssetId* id, const Vec4* po
     params->anglesAndScale[3] = scale;
     params->gameRef = gameRef;
     params->staysAfterGame = staysAfterGame;
-    if (unk10C)
-        params->unk10C = unk10C;
+    if (bodyStartsActive)
+        params->bodyStartsActive = bodyStartsActive;
     Object* const object = Object_Create(ObjectTypes_Find(ObjCreateParams_ClassName(params)), params, nullptr);
     Mem_Free(params);
     return object;
@@ -3074,7 +3074,7 @@ void World_RemoveMatchingObjects(GameWorld* world, uint32_t groups, uint32_t typ
         const WorldLevel* const slot = blocks->world->level;
         Entity** const end = InlineArray_End<Entity*>(slot->vehicles);
         for (Entity** it = InlineArray_Begin<Entity*>(slot->vehicles); it < end; ++it)
-            reinterpret_cast<WorldEntityObject*>(*it)->vf3(&message);
+            reinterpret_cast<WorldEntityObject*>(*it)->HandleMessage(&message);
         entry->block->drawFlags |= 0x10;
         vehicleBlock_UnregisterAndFree(entry->block);
         InlineArray_RemoveUnordered(&blocks->blocks, entry);
@@ -3098,7 +3098,7 @@ void Entity_QueueRemoval(Entity* entity)
     {
         WorldMessage message;
         WorldMessage_Init(&message, kObjMsgSceneEnd);
-        object->vf3(&message);
+        object->HandleMessage(&message);
     }
     if (object->removalLink.prev)
         return;
@@ -3164,7 +3164,7 @@ void WorldMessages_Post(GameWorld* world, void* message)
     {
         SceneListObject* object = SceneListObject::FromLink(link);
         link = link->next;
-        object->vf3(message);
+        object->HandleMessage(message);
     }
     App_BroadcastWorldMessage(message);
 }
@@ -3177,7 +3177,7 @@ void SceneListObject_QueueDestroy(SceneListObject* object)
         return;
     WorldMessage message;
     WorldMessage_Init(&message, kObjMsgSceneEnd);
-    object->vf3(&message);
+    object->HandleMessage(&message);
     if (object->destroyLink.prev)
         return;
     WorldLink* last = &object->world->sceneObjectsToDestroy;
@@ -3195,13 +3195,13 @@ void WorldPath_Destroy(WorldPath* entry)
     for (auto** it = InlineArray_Begin<WorldPathPart*>(entry->points);
          it < InlineArray_End<WorldPathPart*>(entry->points); ++it)
     {
-        (*it)->vf0(0);
+        (*it)->Destroy(0);
         Mem_Free(*it);
     }
     for (auto** it = InlineArray_Begin<WorldPathPart*>(entry->segments);
          it < InlineArray_End<WorldPathPart*>(entry->segments); ++it)
     {
-        (*it)->vf0(0);
+        (*it)->Destroy(0);
         Mem_Free(*it);
     }
     for (void** it = InlineArray_Begin<void*>(entry->followers); it < InlineArray_End<void*>(entry->followers); ++it)
@@ -3214,7 +3214,7 @@ void WorldPath_Destroy(WorldPath* entry)
     message.object = entry;
     GameWorld* const world = entry->world;
     for (WorldActorEntry* it = world->actors; it < world->actorsEnd; ++it)
-        it->actor->vf3(&message);
+        it->actor->HandleMessage(&message);
     // The game links the first entry back to the world's 0x53C as if it were an entry, so its previous is never null.
     if (entry->previous)
         entry->previous->next = entry->next;
@@ -3234,7 +3234,7 @@ void World_SendToObjectsOfType(GameWorld* world, void* message, int32_t type)
          entry < InlineArray_End<WorldObjectEntry>(world->objects); ++entry)
     {
         if (entry->type == type)
-            entry->object->vf3(message);
+            entry->object->HandleMessage(message);
     }
 }
 
@@ -3408,7 +3408,7 @@ void WorldScriptRequests_NoteStartedScript(WorldScriptRequests* block, void* scr
     if (level->isRecording && !level->isReplay)
     {
         AssetId value = *id;
-        level->recorder->vf4(level, kLevelScriptEvent76, &value);
+        level->recorder->RecordEvent(level, kLevelScriptEventPushWorldScript, &value);
     }
 }
 
@@ -3776,7 +3776,7 @@ void WorldSetup_FinishLoad(WorldSetup* block, GameWorld* world)
     for (WorldPendingTaskLink* link = g_pendingTasks.next; link; link = link->next)
     {
         auto* const task = static_cast<WorldPendingTask*>(link);
-        if (task->levelNumber == world->unk15A8->levelNumber)
+        if (task->levelNumber == world->pendingTaskWorld->levelNumber)
         {
             world->pendingTask = task;
             break;
@@ -3894,7 +3894,7 @@ namespace
 struct BackgroundParams : AvatarParams
 {
     uint8_t unk1C0[4];
-    float unk1C4[5]; // 0x1C4, WorldBackground's unk14
+    float boundsAndTint[5]; // 0x1C4, WorldBackground's boundsAndTint
 };
 static_assert(sizeof(BackgroundParams) == 0x1D8);
 } // namespace
@@ -3918,15 +3918,15 @@ void World_CreateBackgroundObject(WorldBackground* background, const AssetId* mo
         local.size = sizeof(BackgroundParams);
         ObjCreateParams_SetTag(&local, 8);
         local.animationId = 0;
-        local.unk1C4[0] = 0.0f;
-        local.unk1C4[1] = 0.0f;
-        local.unk1C4[2] = 1.0f;
-        local.unk1C4[3] = 1.0f;
-        local.unk1C4[4] = 1.0f;
+        local.boundsAndTint[0] = 0.0f;
+        local.boundsAndTint[1] = 0.0f;
+        local.boundsAndTint[2] = 1.0f;
+        local.boundsAndTint[3] = 1.0f;
+        local.boundsAndTint[4] = 1.0f;
         params = &local;
     }
     for (int i = 0; i < 5; ++i)
-        params->unk1C4[i] = background->unk14[i];
+        params->boundsAndTint[i] = background->boundsAndTint[i];
     params->anglesAndScale[3] = 1.0f;
     params->worldAddress = Caff_Address(background->world);
     if (*model)
@@ -4034,7 +4034,7 @@ void World_CreateNuttyAcresBackgroundCollision(GameWorld* world)
     part.vertices = g_triangleVertices;
     part.vertexStride = 3 * sizeof(float);
     part.vertexCount = 3;
-    part.unk20 = Vec4{0.0f, 0.0f, 0.0f, 0.0f};
+    part.extrusion = Vec4{0.0f, 0.0f, 0.0f, 0.0f};
     part.indices = g_triangleIndices;
     part.indexStride = 3 * sizeof(uint16_t);
     part.indexKind = 1;
@@ -4150,7 +4150,7 @@ void World_BeginSceneObjects(GameWorld* world)
     WorldMessage message;
     WorldMessage_Init(&message, kObjMsgSceneBegin);
     for (WorldLink* link = world->steppedSceneObjects.next; link; link = link->next)
-        SceneListObject::FromUpdateLink(link)->vf3(&message);
+        SceneListObject::FromUpdateLink(link)->HandleMessage(&message);
 }
 
 // 0x82394308. Hands objMsgId_Scene_Begin to the 0x888 actors without skipsUpdate; the game passes world + 0x7F8.
@@ -4165,7 +4165,7 @@ void World_BeginObjects(GameWorld* world)
          it < reinterpret_cast<WorldUpdatedObject**>(actors.end); ++it)
     {
         if (!(*it)->skipsUpdate)
-            (*it)->vf3(&message);
+            (*it)->HandleMessage(&message);
     }
     if (actors.count > 5)
         WorldPhysics_SplitIslands(&world->objectsWorld->physics);
@@ -4181,7 +4181,7 @@ void World_PrepareObjects(GameWorld* world)
     WorldMessage_Init(&message, kObjMsgScenePrepare);
     for (auto** it = reinterpret_cast<WorldUpdatedObject**>(actors.data);
          it < reinterpret_cast<WorldUpdatedObject**>(actors.end); ++it)
-        (*it)->vf3(&message);
+        (*it)->HandleMessage(&message);
 }
 
 // 0x8238B010. Hands the message to every object: the buckets, then the retired and the pending list.
@@ -4191,12 +4191,12 @@ void WorldObjectHolder_SendMessage(WorldObjectHolder* objects, void* message)
     for (WorldLink& bucket : lists->buckets)
     {
         for (WorldLink* link = bucket.next; link; link = link->next)
-            WorldObject::FromLink(link)->vf6(message);
+            WorldObject::FromLink(link)->HandleMessage(message);
     }
     for (WorldLink* link = lists->retired.next; link; link = link->next)
-        WorldObject::FromLink(link)->vf6(message);
+        WorldObject::FromLink(link)->HandleMessage(message);
     for (WorldLink* link = lists->pending.next; link; link = link->next)
-        WorldObject::FromLink(link)->vf6(message);
+        WorldObject::FromLink(link)->HandleMessage(message);
 }
 
 // 0x8238B0E8. Holds the asset for three more world steps before it's released.
@@ -4585,13 +4585,13 @@ void BreakOffPartsRegistry::operator delete(void* p)
 int32_t BreakOffPartsRegistry::BreakOffSubPart(const HavokBreakOffEvent* event, std::vector<uint32_t>* keys,
                                                HavokPhysicsSystem* system)
 {
-    constexpr uint32_t kProperty201C = 0x201C; // a touching body with it breaks nothing off
+    constexpr uint32_t kPropertyBreaksNothingOff = 0x201C; // a touching body with it breaks nothing off
     void* const body = event->body;
     std::vector<uint32_t> seen;
     for (int32_t i = 0; i < event->pointCount; ++i)
     {
         const HavokBreakOffPoint& point = event->points[i];
-        if (point.body && HavokEntity_HasProperty(point.body, kProperty201C))
+        if (point.body && HavokEntity_HasProperty(point.body, kPropertyBreaksNothingOff))
             continue;
         const uint32_t key = point.shapeKey;
         const bool repeated = std::find(seen.begin(), seen.end(), key) != seen.end();
@@ -4762,7 +4762,7 @@ void hkpCharacterRigidBody_setLinearVelocity(HavokCharacterRigidBody* body, cons
     hkpRigidBody_setLinearVelocity(body->rigidBody, target);
 }
 
-// 0x82394418. Walks the entity tree: each entity's vf6, then its grid entry moves when its world box has.
+// 0x82394418. Walks the entity tree: each entity's StepAfterPhysics, then its grid entry moves when its world box has.
 void EntityNode_LateStepTree(EntityNode* node, GameWorld* world)
 {
     const auto withinBound = [](const Vec4& a, const Vec4& b) {
@@ -4776,7 +4776,7 @@ void EntityNode_LateStepTree(EntityNode* node, GameWorld* world)
         Entity* const entity = Entity_FromNode(node);
         if (!entity->removalLink.prev)
         {
-            reinterpret_cast<WorldActorObject*>(entity)->vf6(world);
+            reinterpret_cast<WorldActorObject*>(entity)->StepAfterPhysics(world);
             if (!entity->gridEntry.skipsAutoUpdate && !entity->keepsGridBox)
             {
                 Vec4 min;
@@ -4901,7 +4901,7 @@ void LevelGame_StepWaitForPlayersDone(WorldLevel* level)
     for (uint32_t i = 0; i < level->sessionPlayerCount; ++i)
     {
         const uint32_t value = Session_LookupPlayerValue(g_session.players[i]);
-        if (!g_isOnline && level->unk1DE4)
+        if (!g_isOnline && level->showsEndCountdown)
         {
             Entity* const entity = level->playerEntities[value];
             if (Entity_IsLocalHumanPlayer(entity))
@@ -4952,7 +4952,7 @@ void LevelGame_StepWaitForEndCountdowns(WorldLevel* level)
 // value (online none matches), and its score block keeps the start. The game hands it the level's 0x1B60.
 void LevelGame_SpawnPlayers(WorldLevel* level)
 {
-    constexpr uint16_t kElementType4 = 4;
+    constexpr uint16_t kElementPlayerSpawn = 4;
     GameWorld* const world = level->world;
     LevelElementLists* const lists = world->elementLists;
     for (uint32_t i = 0; i < level->sessionPlayerCount; ++i)
@@ -4962,19 +4962,19 @@ void LevelGame_SpawnPlayers(WorldLevel* level)
         if (g_isOnline)
         {
             MultiplayerObject* const net = NetPlayer_FindBySlot(static_cast<int32_t>(value));
-            if (static_cast<uint8_t>(PlayerFields(net)->isAi()->vf14()))
+            if (static_cast<uint8_t>(PlayerFields(net)->isAi()->GetLocalValue()))
                 continue;
         }
         if (player && !player->isAI && static_cast<uint32_t>(player->padIndex) < 4 &&
             world->players[player->padIndex].entity)
             continue;
-        uint16_t id = LevelElements_FindIdByType(lists, kElementType4, false, 0, false);
+        uint16_t id = LevelElements_FindIdByType(lists, kElementPlayerSpawn, false, 0, false);
         while (id)
         {
             if (!g_isOnline &&
                 static_cast<uint32_t>(static_cast<LevelElementPlayerSpawn*>(LevelElements_FindById(lists, id))->spawnId) == value)
                 break;
-            id = LevelElements_FindNextIdByType(lists, id, kElementType4, false, 0);
+            id = LevelElements_FindNextIdByType(lists, id, kElementPlayerSpawn, false, 0);
         }
         if (!id)
             continue;
@@ -5482,8 +5482,8 @@ void TurningParts_TurnModel(TurningParts* block, const AssetId* id, float value,
     item->kind = kQueuedTurn;
     item->assetId = *id;
     item->speed = value;
-    item->unk0C = bone;
-    item->unk10 = axis;
+    item->bone = bone;
+    item->axis = axis;
 }
 
 // 0x82397758. Runs the items on the block's queuedMotions, then frees them.
@@ -5495,7 +5495,7 @@ void TurningParts_RunQueuedMotions(TurningParts* block, GameWorld* world)
         if (item->kind == kQueuedMotor)
             World_ApplyVelocityMotorToNamedConstraints(world, item->constraintName, item->speed, item->motorForce);
         else if (item->kind == kQueuedTurn)
-            QueueTurns(block, &item->assetId, item->speed, item->unk0C, item->unk10);
+            QueueTurns(block, &item->assetId, item->speed, item->bone, item->axis);
     }
     InlineArray_Free(&block->queuedMotions);
 }
@@ -5583,15 +5583,15 @@ void avatar_RemovePhysicsPartsById(Entity* entity, const ModelInstanceAttachment
 // 0, else hands the effect to Effect_Activate. Only while the world has an effect manager.
 void ModelEffects_StartByName(GameWorld* world, ModelInstance* model, const char* name, float unk)
 {
-    constexpr int32_t kParam5 = 5;
-    constexpr int32_t kParam7 = 7;
+    constexpr int32_t kParamRestart = 5;
+    constexpr int32_t kParamDuration = 7;
     if (!world->effectManager)
         return;
     for (EffectInstance* effect = LocatorList_FindInstanceByName(&model->effects, name); effect;)
     {
-        effect->vf1(kParam5, 0);
+        effect->SetParameter(kParamRestart, 0);
         if (unk > 0.0f)
-            effect->vf1(kParam7, std::bit_cast<uint32_t>(unk));
+            effect->SetParameter(kParamDuration, std::bit_cast<uint32_t>(unk));
         else
             Effect_Activate(effect->ownerEffect);
         Effect* const next = LocatorList_FindNextByName(&model->effects, name, effect->ownerEffect);
@@ -5804,7 +5804,7 @@ void LevelPusher_UpdatePlacement(LevelPusher* object)
 LevelPusher* LevelPusher_Create(WorldLevel* level, int32_t unk, float strength,
                                                      float length, float nearRadius, float farRadius, Entity* entity,
                                                      void* body, const Vec4& position, const Vec4& rotation,
-                                                     int32_t isActive, int32_t unk8, int32_t unk9)
+                                                     int32_t isActive, int32_t isKept, int32_t unk9)
 {
     constexpr uint32_t kDirections = 13;
     auto* const object =
@@ -5836,7 +5836,7 @@ LevelPusher* LevelPusher_Create(WorldLevel* level, int32_t unk, float strength,
     object->nextRotation = rotation;
     LevelPusher_UpdatePlacement(object);
     object->axis = Quat_Rotate(object->rotation, Vec4{kVecUnitZ.x, kVecUnitZ.y, kVecUnitZ.z, 0.0f});
-    InlineArray* const list = unk8 ? &level->keptPushers : &level->pushers;
+    InlineArray* const list = isKept ? &level->keptPushers : &level->pushers;
     *static_cast<LevelPusher**>(InlineArray_Push(list)) = object;
     return object;
 }
@@ -5856,8 +5856,8 @@ public:
     explicit LevelPusherPhantom(const Vec4* aabb);
     ~LevelPusherPhantom() override;
     static void operator delete(void* p, std::size_t size);
-    void vf7(const HavokCdBody* collidable) override;
-    void vf9(const HavokCdBody* collidable) override;
+    void AddOverlappingCollidable(const HavokCdBody* collidable) override;
+    void RemoveOverlappingCollidable(const HavokCdBody* collidable) override;
 
     Entry* Find(const void* body);
 
@@ -5927,7 +5927,7 @@ LevelPusherPhantom::Entry* LevelPusherPhantom::Find(const void* body)
 }
 
 // 0x82350E48. A body other than referenceBody starts overlapping: it's added, or kept if it was leaving.
-void LevelPusherPhantom::vf7(const HavokCdBody* collidable)
+void LevelPusherPhantom::AddOverlappingCollidable(const HavokCdBody* collidable)
 {
     RecursiveLock_Enter(&lock, 1, GetCurrentThreadId() + 1);
     void* const body = HavokCollidable_Entity(collidable);
@@ -5944,12 +5944,12 @@ void LevelPusherPhantom::vf7(const HavokCdBody* collidable)
             entries[entryCount++] = Entry{body, nullptr, 0};
         }
     }
-    HavokAabbPhantom::vf7(collidable);
+    HavokAabbPhantom::AddOverlappingCollidable(collidable);
     RecursiveLock_Leave(&lock);
 }
 
 // 0x82350F60. A body other than referenceBody stops overlapping: it's marked to go at the next purge.
-void LevelPusherPhantom::vf9(const HavokCdBody* collidable)
+void LevelPusherPhantom::RemoveOverlappingCollidable(const HavokCdBody* collidable)
 {
     RecursiveLock_Enter(&lock, 1, GetCurrentThreadId() + 1);
     void* const body = HavokCollidable_Entity(collidable);
@@ -5958,7 +5958,7 @@ void LevelPusherPhantom::vf9(const HavokCdBody* collidable)
         if (Entry* const entry = Find(body))
             entry->hasLeft = 1;
     }
-    HavokAabbPhantom::vf9(collidable);
+    HavokAabbPhantom::RemoveOverlappingCollidable(collidable);
     RecursiveLock_Leave(&lock);
 }
 
@@ -6490,8 +6490,8 @@ void LevelPushers_Update(WorldLevel* level)
     }
 }
 
-// 0x825376C8. Tests the span from 0.7 to 0.7 + castLength along the point's current direction against the water. With
-// its top under the surface, pushes the entity along it where the water meets it, scaled by nextStrength and the place.
+// 0x825376C8. Tests the span from 0.7 to 0.7 + castLength along the pusher's current direction against the water.
+// With its end under the surface, the entity makes a splash, scaled by nextStrength and the place they meet.
 void LevelPusher_SplashWater(LevelPusher* object)
 {
     constexpr float kOffset = 0.7f;     // flt_8210050C
@@ -6628,7 +6628,7 @@ void EntityNode_StepTree(EntityNode* node, GameWorld* world)
         if (!entity->removalLink.prev)
         {
             entity->frameTime = entity->timeScale * WorldFrameTime(world);
-            reinterpret_cast<WorldActorObject*>(entity)->vf5(world);
+            reinterpret_cast<WorldActorObject*>(entity)->Step(world);
         }
         if (node->firstChild)
             EntityNode_StepTree(node->firstChild, world);
@@ -6655,7 +6655,7 @@ void World_LateStepEntities(GameWorld** block)
         }
     }
     if (world->background)
-        static_cast<WorldActorObject*>(world->background)->vf6(world);
+        static_cast<WorldActorObject*>(world->background)->StepAfterPhysics(world);
     EntityNode_LateStepTree(world->entityRoot, world);
 }
 
@@ -6800,14 +6800,14 @@ void WorldLevel_OnWorldStep(void* world)
     {
         SceneListObject* const object = SceneListObject::FromLink(link);
         link = link->next;
-        object->vf5(owner, ownerTime);
+        object->Step(owner, ownerTime);
     }
 
     Entity* const avatar = static_cast<Entity*>(w->background);
     if (avatar && !avatar->removalLink.prev)
     {
         avatar->frameTime = avatar->timeScale * WorldFrameTime(w);
-        reinterpret_cast<WorldActorObject*>(avatar)->vf5(w);
+        reinterpret_cast<WorldActorObject*>(avatar)->Step(w);
     }
     g_canPumpNetwork = 0;
     EntityNode_StepTree(w->entityRoot, w);
@@ -6828,7 +6828,7 @@ void WorldLevel_OnWorldStep(void* world)
         LevelFillers_FillRegionsAround(&fillers, &level->fillPosition);
     }
     Vec4 point;
-    if (static_cast<uint32_t>(++fillers.unk48) > 2 && LevelFillers_GetViewerPosition(&fillers, &point))
+    if (static_cast<uint32_t>(++fillers.stepsSinceQueued) > 2 && LevelFillers_GetViewerPosition(&fillers, &point))
     {
         int32_t budget = 1;
         auto* const end = InlineArray_End<LevelElementFillerRegionEntry>(fillers.regions);
@@ -6895,7 +6895,7 @@ void VehicleParams_LoadAssets(LevelTubes* params, GameWorld* world)
     // The sizes on the Xbox are 272, 64, 76, 68, 8, 4, 160 and 80.
     InlineArray_Init(&lists->wheels, sizeof(VehicleWheelEntry), 10, 1);
     InlineArray_Init(&lists->engines, sizeof(VehicleEngineEntry), 10, 1);
-    InlineArray_Init(&lists->wings, sizeof(VehicleWingEntry), 10, 1);
+    InlineArray_Init(&lists->thrusters, sizeof(VehicleThrusterEntry), 10, 1);
     InlineArray_Init(&lists->surfaces, sizeof(VehicleSurfaceEntry), 10, 1);
     InlineArray_Init(&lists->boatEntries, sizeof(VehicleBoatEntry), 20, 1);
     InlineArray_Init(&lists->aircushionIds, sizeof(uint32_t), 10, 1);
@@ -6953,7 +6953,7 @@ void VehicleParams_ReleaseAssets(LevelTubes* params)
     {
         InlineArray_Free(&lists->engines);
         InlineArray_Free(&lists->wheels);
-        InlineArray_Free(&lists->wings);
+        InlineArray_Free(&lists->thrusters);
         InlineArray_Free(&lists->surfaces);
         InlineArray_Free(&lists->boatEntries);
         InlineArray_Free(&lists->aircushionIds);
@@ -7190,7 +7190,7 @@ WorldLevel* WorldLevel_Create(GameWorld* world)
     level->boundsLow = Vec4{0.0f, 0.0f, 0.0f, 0.0f};
     fillers.usesPlayerPosition = 1;
     level->boundsHigh = Vec4{0.0f, 0.0f, 0.0f, 0.0f};
-    fillers.unk48 = 2;
+    fillers.stepsSinceQueued = 2;
     level->fillPosition = Vec4{0.0f, 0.0f, 0.0f, 0.0f};
     fillers.maxFillers = 50;
     InlineArray_Init(&fillers.regions, sizeof(LevelElementFillerRegionEntry), 0, 0);
@@ -7423,10 +7423,10 @@ void WorldLevel_Destroy(GameWorld* world, WorldLevel* level)
         Asset_Release(const_cast<float*>(level->timeOfDay.hourlyScales));
         level->timeOfDay.hourlyScales = nullptr;
     }
-    if (level->challenges)
+    if (level->garage)
     {
-        Garage_Destroy(level->challenges);
-        level->challenges = nullptr;
+        Garage_Destroy(level->garage);
+        level->garage = nullptr;
     }
     if (DialogManager* const dialogs = level->dialogQueue)
     {
@@ -7512,7 +7512,7 @@ void WorldLevel_OnStoppedStep(void* world)
     EntityNode_UpdateTreeModelLights(w->entityRoot, w);
 }
 
-// 0x821BDCE8. While a replay plays, runs every replay object's vf10; then steps the level's 0x1B34 block.
+// 0x821BDCE8. While a replay plays, updates every replay object's body; then steps the level's 0x1B34 block.
 void WorldLevel_OnUpdateStart(void* world)
 {
     WorldLevel* const level = static_cast<GameWorld*>(world)->level;
@@ -7570,9 +7570,9 @@ void WorldLevel_OnUpdateEnd(void* world)
     {
         if (UIScene* const scene = IngameView_GetFullViewportScene(g_app->layoutStack, g_session.players[0]))
         {
-            if (scene->sceneIndex == kFullViewportScene33)
+            if (scene->sceneIndex == kFullViewportBoggysGym)
                 BoggysGym_FrameBoggy(scene);
-            else if (scene->sceneIndex == kFullViewportScene75)
+            else if (scene->sceneIndex == kFullViewportCommonShop)
                 CommonShop_FrameShopkeeper(scene);
         }
     }

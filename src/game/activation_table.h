@@ -15,16 +15,17 @@ struct ModelInstanceAttachment;
 struct HavokPhysicsChunk : HavokPackfileChunk
 {
     uint32_t partKeys; // 0x10, per body, its part's shape keys: their data and count, 8 bytes each
-    uint32_t unk14;
+    uint32_t partCount;
     uint32_t indices;     // 0x18, what each part holds up, for BreakOffPartsRegistry_AddParts
     uint32_t indexCount;  // 0x1C, their count
     uint32_t bodyRecords; // 0x20, HavokBodyRecord records
-    uint32_t unk24;
+    uint32_t bodyRecordCount;
     uint32_t bodyRecordIndices; // 0x28, per body, its bodyRecords entry, negative for none
-    uint32_t unk2C;
+    uint32_t bodyRecordIndexCount;
     uint32_t constraintNames; // 0x30, 64-byte names of g_interactSounds entries
-    uint32_t unk34;
+    uint32_t constraintNameCount;
     uint32_t constraintNameIndices; // 0x38, per constraint, its constraintNames entry, negative for none
+    uint32_t constraintNameIndexCount; // 0x3C
 };
 // 192 bytes each: what a body sounds like, how it takes to water ("float" or "sink") and its effects.
 struct HavokBodyRecord

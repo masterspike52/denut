@@ -55,10 +55,10 @@ struct VehicleEngineOutput
     float rpm;    // 0x04, the rpm
 };
 
-// What the brake hands back, 28 bytes on the Xbox; Class82115AAC_vf3_helper frees its arrays.
+// What the brake hands back, 28 bytes on the Xbox; its destructor frees its arrays.
 struct VehicleBrakeOutput
 {
-    ~VehicleBrakeOutput(); // 0x8233F068, Class82115AAC_vf3_helper
+    ~VehicleBrakeOutput(); // 0x8233F068
 
     HavokArray wheelTorques = {nullptr, 0, kHavokArrayDontDeallocate}; // 0x00, each wheel's braking torque, floats
     HavokArray fixedWheels = {nullptr, 0, kHavokArrayDontDeallocate};  // 0x0C, each wheel's fixed flag, bytes
@@ -84,7 +84,7 @@ struct VehicleWheelContact
 class VehicleSharedPart : public HavokVehiclePart
 {
 public:
-    ~VehicleSharedPart() override = default; // 0x82532FC0, Class8214B014_dtor_deleting
+    ~VehicleSharedPart() override = default; // deleting 0x82532FC0
     static void operator delete(void* p, std::size_t size);
 };
 
@@ -92,7 +92,7 @@ public:
 class VehicleAerodynamics final : public VehicleSharedPart
 {
 public:
-    virtual void Vf3(float deltaTime, VehicleInstance* instance, Vec4* out); // 0x8233D948, Class8214B014_vf3
+    virtual void Vf3(float deltaTime, VehicleInstance* instance, Vec4* out); // 0x8233D948
 
     uint8_t unk08[8];
     Vec4 extraGravity; // 0x10, (0, -5, 0) from unk_821688C0
@@ -102,7 +102,7 @@ public:
 class VehicleCarEngine final : public VehicleSharedPart
 {
 public:
-    // Class82115AE4_CalcEngineInfo, 0x8233F150
+    // 0x8233F150
     virtual void CalcEngineInfo(float deltaTime, VehicleInstance* instance,
                                 const VehicleDriverInputOutput* input, const VehicleTransmissionOutput* transmission,
                                 VehicleEngineOutput* out);
@@ -124,19 +124,19 @@ public:
 class VehicleDriverInput final : public VehicleSharedPart
 {
 public:
-    // Class82115B04_CalcDriverInput, 0x8233F578
+    // 0x8233F578
     virtual void CalcDriverInput(float deltaTime, VehicleInstance* instance,
                                  const class VehicleInputStatus* status, VehicleDriverInputOutput* out);
-    virtual bool IsReversing() const; // 0x8233F298, Class82115B04_IsReversing
-    // Class82115B04_CalcAcceleratorInput and Class82115B04_CalcBrakeInput, 0x8233F368 and 0x8233F390
+    virtual bool IsReversing() const; // 0x8233F298
+    // 0x8233F368 and 0x8233F390
     virtual float CalcAcceleratorInput(float deltaTime, VehicleInstance* instance,
                                        const VehicleInputStatus* status, VehicleDriverInputOutput* out);
     virtual float CalcBrakeInput(float deltaTime, VehicleInstance* instance,
                                  const VehicleInputStatus* status, VehicleDriverInputOutput* out);
-    // Class82115B04_UpdateReverseState, 0x8233F3C0: whether it's reversing after
+    // 0x8233F3C0: whether it's reversing after
     virtual bool UpdateReverseState(float deltaTime, VehicleInstance* instance,
                                     const VehicleInputStatus* status);
-    // Class82115B04_CalcSteeringInput, 0x8233F3B8
+    // 0x8233F3B8
     virtual float CalcSteeringInput(float deltaTime, VehicleInstance* instance,
                                     const VehicleInputStatus* status, VehicleDriverInputOutput* out);
 
@@ -150,7 +150,7 @@ public:
 class VehicleInputStatus final : public VehicleSharedPart
 {
 public:
-    virtual VehicleInputStatus* Clone() const; // 0x8233F2B8, Class82115AF4_Clone
+    virtual VehicleInputStatus* Clone() const; // 0x8233F2B8
 
     float steering;         // 0x08, the steering
     float stickY;           // 0x0C
@@ -181,7 +181,7 @@ class VehicleSteering final : public HavokVehiclePart
 public:
     ~VehicleSteering() override; // 0x8233F9E8
     static void operator delete(void* p, std::size_t size);
-    // Class82115B2C_CalcSteering, 0x8233FA80
+    // 0x8233FA80
     virtual void CalcSteering(float deltaTime, VehicleInstance* instance,
                               const VehicleDriverInputOutput* input, VehicleSteeringOutput* out);
 
@@ -212,7 +212,7 @@ class VehicleSuspension final : public HavokVehiclePart
 public:
     ~VehicleSuspension() override; // 0x825349B0
     static void operator delete(void* p, std::size_t size);
-    // Class8214B0AC_CalcSuspension, 0x8233FCB8
+    // 0x8233FCB8
     virtual void CalcSuspension(float deltaTime, VehicleInstance* instance,
                                 const VehicleWheelContact* contacts, float* forces);
 
@@ -228,17 +228,17 @@ class VehicleTransmission final : public HavokVehiclePart
 public:
     ~VehicleTransmission() override; // 0x8233FDD0
     static void operator delete(void* p, std::size_t size);
-    // Class82115B3C_CalcTransmission, 0x8233FEE0
+    // 0x8233FEE0
     virtual void CalcTransmission(float deltaTime, VehicleInstance* instance, VehicleTransmissionOutput* out);
-    // Class82115B3C_CalcMainTransmittedTorque, 0x8233FFF8
+    // 0x8233FFF8
     virtual float CalcMainTransmittedTorque(VehicleInstance* instance, VehicleTransmissionOutput* out);
-    // Class82115B3C_CalcTransmissionRPM, 0x82340038
+    // 0x82340038
     virtual float CalcTransmissionRPM(VehicleInstance* instance, VehicleTransmissionOutput* out);
-    // Class82115B3C_CalcIsReversing, 0x82340120
+    // 0x82340120
     virtual bool CalcIsReversing(VehicleInstance* instance, VehicleTransmissionOutput* out);
-    // Class82115B3C_UpdateCurrentGear, 0x823400C0
+    // 0x823400C0
     virtual void UpdateCurrentGear(float deltaTime, VehicleInstance* instance, VehicleTransmissionOutput* out);
-    // Class82115B3C_GetCurrentRatio, 0x8233FE88
+    // 0x8233FE88
     virtual float GetCurrentRatio(VehicleInstance* instance, VehicleTransmissionOutput* out);
 
     float downshiftRpm;           // 0x08, the rpm to shift down below
@@ -264,7 +264,7 @@ class VehicleBrake final : public HavokVehiclePart
 public:
     ~VehicleBrake() override; // 0x82340148
     static void operator delete(void* p, std::size_t size);
-    // Class82115B70_CalcBrakingInfo, 0x823401D8
+    // 0x823401D8
     virtual void CalcBrakingInfo(float deltaTime, VehicleInstance* instance,
                                  const VehicleDriverInputOutput* input, VehicleBrakeOutput* out);
 
@@ -276,7 +276,7 @@ class VehicleData final : public HavokVehicleData
 {
 public:
     VehicleData() = default;
-    ~VehicleData() override; // 0x8233D968, Class82115A90_Dtor; 0x8233D9F0 deletes
+    ~VehicleData() override; // 0x8233D968; 0x8233D9F0 deletes
     static void operator delete(void* p, std::size_t size);
 };
 
@@ -299,7 +299,7 @@ struct VehicleWheelCollideWheel
 class VehicleWheelRayCollector final : public HavokClosestRayHitCollector
 {
 public:
-    void vf0(const HavokCdBody* body, const HavokRayHit* hit) override; // 0x82341700
+    void AddRayHit(const HavokCdBody* body, const HavokRayHit* hit) override; // 0x82341700
 };
 
 // What the wheel collide's phantom listens with (vtable 0x82115BAC): the chassis' own collidables are rejected.
@@ -307,8 +307,8 @@ class VehicleWheelCollideListener final : public HavokPhantomOverlapListener
 {
 public:
     ~VehicleWheelCollideListener() override = default;  // 0x82341708
-    void vf0(HavokCollidableAddedEvent* event) override; // 0x82341750
-    void vf1(HavokCollidableAddedEvent* event) override; // DoNothing on the Xbox
+    void CollidableAddedCallback(HavokCollidableAddedEvent* event) override; // 0x82341750
+    void CollidableRemovedCallback(HavokCollidableAddedEvent* event) override; // DoNothing on the Xbox
 
     void* chassis = nullptr; // 0x04, the chassis
 };
@@ -317,23 +317,23 @@ public:
 class VehicleWheelCollide final : public HavokVehiclePart
 {
 public:
-    // Class82115B80_Ctor, 0x823404C0; wheels is an hkArray of n VehicleWheelCollideWheel.
+    // 0x823404C0; wheels is an hkArray of n VehicleWheelCollideWheel.
     VehicleWheelCollide(const HavokArray* wheels, LevelWater* water);
     ~VehicleWheelCollide() override; // 0x823403B0
     static void operator delete(void* p, std::size_t size);
-    // Class82115B80_CollideWheels, 0x82340CC8
+    // 0x82340CC8
     virtual void CollideWheels(float deltaTime, VehicleInstance* instance, VehicleWheelContact* out);
-    virtual void Init(VehicleInstance* instance);       // 0x823408C8, Class82115B80_Init
+    virtual void Init(VehicleInstance* instance);       // 0x823408C8
     virtual void GetPhantoms(HavokArray* phantoms);              // 0x82340970
     virtual void* Vf6();                                         // ReturnZero on the Xbox
     virtual void CalcWheelsAabb(VehicleInstance* instance, Vec4* aabb); // 0x823409E0, aabb is {min, max}
     virtual void UpdateBeforeCollisionDetection(VehicleInstance* instance); // 0x82340A98
 
-    // Class82115B80_GetHitMaterial, 0x82340AE0
+    // 0x82340AE0
     void GetHitMaterial(const HavokClosestRayHitCollector* hit, float* friction, uint8_t* material, uint32_t* flags,
                         uint32_t* key);
 
-    uint8_t isReady = 0;                 // 0x08, set once the instance's vf8 has run
+    uint8_t isReady = 0;                 // 0x08, set at the end of the instance's Init
     uint32_t filterInfo = 8;             // 0x0C, the phantom's and cylinders' filter info
     HavokAabbPhantom* phantom = nullptr; // 0x10
     VehicleInstance* instance = nullptr; // 0x14
@@ -367,9 +367,9 @@ class VehicleInstance : public HavokVehicleInstance
 {
 public:
     explicit VehicleInstance(void* chassis);
-    ~VehicleInstance() override; // 0x8233F648, Class82115AAC_DeletingDtor
+    ~VehicleInstance() override; // deleting 0x8233F648
     static void operator delete(void* p, std::size_t size);
-    void ApplyAction(const HavokStepInfo* step) override; // 0x8233DA50, Class82115AAC_ApplyVehicleAction
+    void ApplyAction(const HavokStepInfo* step) override; // 0x8233DA50
 
     float leastFriction;      // 0xD4, the least friction while hasLeastFriction is set
     float leastViscosity;     // 0xD8, the least viscosity
@@ -386,10 +386,10 @@ public:
 class VehicleCar final : public VehicleInstance
 {
 public:
-    // Class820037CC_Ctor, 0x8233F6B8; materials is the world's physics.surfaceMaterials.
+    // 0x8233F6B8; materials is the world's physics.surfaceMaterials.
     VehicleCar(void* chassis, const struct MeshMaterialPhysics* materials, float topSpeed);
-    void ApplyAction(const HavokStepInfo* step) override; // 0x8233F9C0, Class820037CC_ApplyAction
-    void Init() override;                                 // 0x8233F800, Class820037CC_vf8
+    void ApplyAction(const HavokStepInfo* step) override; // 0x8233F9C0
+    void Init() override;                                 // 0x8233F800
 
     uint8_t isEnabled;  // 0x360, steps only while set; any car with it set sets the vehicle's vehicleState bit 0x20000
     uint8_t unk361[3];
@@ -437,7 +437,7 @@ class VehicleSpringRayCollector final : public HavokClosestRayHitCollector
 {
 public:
     ~VehicleSpringRayCollector() override; // 0x8233B508, shared with the wheels' collector
-    void vf0(const HavokCdBody* body, const HavokRayHit* hit) override; // 0x8233B3D8, DataRef_82115A14
+    void AddRayHit(const HavokCdBody* body, const HavokRayHit* hit) override; // 0x8233B3D8
 
     uint32_t shapeKey = 0xFFFFFFFFu; // 0x70, the shape key
     void* skippedEntity = nullptr;   // 0x74, the entity skipped
@@ -455,12 +455,12 @@ struct VehicleSpringContact
 class VehicleSpringArray final : public HavokUnaryAction
 {
 public:
-    explicit VehicleSpringArray(GameWorld* world); // 0x8233B550, Class821159F4_Ctor
-    ~VehicleSpringArray() override;                          // 0x8233B320, Class821159F4_DeletingDtor
+    explicit VehicleSpringArray(GameWorld* world); // 0x8233B550
+    ~VehicleSpringArray() override;                          // deleting 0x8233B320
     static void operator delete(void* p, std::size_t size);
-    void ApplyAction(const HavokStepInfo* step) override; // 0x8233B858, Class821159F4_ApplySpringArrayAction
+    void ApplyAction(const HavokStepInfo* step) override; // 0x8233B858
 
-    // Class821159F4_CalcPhantomAabb, 0x8233B6E8; aabb is {min, max}, -1 to 1 without an entity.
+    // 0x8233B6E8; aabb is {min, max}, -1 to 1 without an entity.
     void CalcPhantomAabb(Vec4* aabb);
     // Makes the springs pushing on any of the contacts, from contact to end, let go of it.
     void ClearMatchingContacts(const VehicleSpringContact* contact, const VehicleSpringContact* end); // 0x8233B610
@@ -509,18 +509,18 @@ int32_t Vehicle_BuildPhysicsFromBlocks(GameWorld* world, LevelTubes* params,
 Vec4 Vehicle_GetGridCentreOffset(Entity* vehicle); // 0x82534210
 
 // The builder's steps; index is a wheel group's.
-int32_t VehicleWingEntry_CompareTopSpeed(const void* a, const void* b); // 0x825341B0, the wings by topSpeed
-int32_t VehicleWingEntry_CompareForceShare(const void* a, const void* b); // 0x825341E0, the wings by forceShares[0]
+int32_t VehicleThrusterEntry_CompareTopSpeed(const void* a, const void* b); // 0x825341B0, greatest topSpeed first
+int32_t VehicleThrusterEntry_CompareForceShare(const void* a, const void* b); // 0x825341E0, by forceShares[0]
 int32_t VehicleEngineEntry_CompareTopSpeed(const void* a, const void* b); // 0x82534490, the engines by topSpeed
 void VehiclePhysicsLists_FillBoatFloats(VehiclePhysicsLists* lists, VehicleBoat* boat); // 0x82533B08
 // The game passes &params->flightFixedParams; 0x825338E8.
 void Vehicle_SetUpFlight(const LevelTubes* params, VehiclePhysicsLists* lists,
                                   Entity* vehicle);
 void VehiclePhysicsLists_AddThrustSurfaces(VehiclePhysicsLists* lists, VehicleFlight* flight,
-                                  Entity* vehicle); // 0x82533ED0, the wings' surfaces
+                                  Entity* vehicle); // 0x82533ED0, the jet, lift and sail blocks' surfaces
 void VehiclePhysicsLists_AddWingSurfaces(VehiclePhysicsLists* lists, VehicleFlight* flight,
-                                  Entity* vehicle); // 0x82533BC0, the blocks' surfaces
-void VehiclePhysicsLists_BlendThrust(VehiclePhysicsLists* lists); // 0x82534018, blends the wings
+                                  Entity* vehicle); // 0x82533BC0, the wing blocks' surfaces
+void VehiclePhysicsLists_BlendThrust(VehiclePhysicsLists* lists); // 0x82534018, blends the thrusters
 void VehiclePhysicsLists_BlendEngines(VehiclePhysicsLists* lists); // 0x825342E0, blends the engines
 // The vehicle's springs, from the lists' springs; 0x82532E70.
 void Vehicle_CreateHavokSprings(GameWorld* world, VehiclePhysicsLists* lists, Entity* vehicle);

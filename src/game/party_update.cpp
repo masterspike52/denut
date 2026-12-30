@@ -60,7 +60,7 @@ constexpr int32_t kStepJoined = 6;
 constexpr int32_t kStepLeave = 7;
 constexpr uint32_t kMovePending = 3; // the move field's values
 constexpr uint32_t kMoveGo = 4;
-constexpr int32_t kFollowAnswerYes = 0; // MultiplayerSession::vf13
+constexpr int32_t kFollowAnswerYes = 0; // MultiplayerSession::GetFollowAnswer
 constexpr int32_t kFollowAnswerNo = 1;
 constexpr int32_t kModeSystemLink = 1;
 constexpr int32_t kModeLive = 2;
@@ -115,17 +115,17 @@ float PartyTimeout_GetSeconds(int32_t kind)
 }
 
 // 0x826ADAA8. Has the library list the friends again whenever they changed.
-void MultiplayerSession_DrainFriendNotifications(MultiplayerSession* party)
+void MultiplayerSession_DrainXboxPartyNotifications(MultiplayerSession* party)
 {
-    constexpr uint32_t kFriendsChanged = 0x0E040002;
-    if (!party->friendsListener)
+    constexpr uint32_t kXboxPartyMembersChanged = 0x0E040002;
+    if (!party->xboxPartyListener)
         return;
     uint32_t id = 0;
     uintptr_t param = 0;
-    while (XNotifyGetNext(party->friendsListener, 0, &id, &param))
+    while (XNotifyGetNext(party->xboxPartyListener, 0, &id, &param))
     {
-        if (id == kFriendsChanged)
-            SharedVf0_util_82C0B3C8(party->listedFriends);
+        if (id == kXboxPartyMembersChanged)
+            XPartyGetUserList(party->xboxParty);
     }
 }
 
@@ -214,7 +214,7 @@ void MultiplayerSession_Update(MultiplayerSession* party, float step)
         NetVoiceRoute_SendPackets(route);
     if (party->arbitration)
         SessionArbitration_Step(party->arbitration);
-    MultiplayerSession_DrainFriendNotifications(party);
+    MultiplayerSession_DrainXboxPartyNotifications(party);
 
     for (uint32_t user = 0; user < kUserCount; ++user)
     {
@@ -231,7 +231,7 @@ void MultiplayerSession_Update(MultiplayerSession* party, float step)
     }
 
     if (party->session)
-        party->session->vf1();
+        party->session->Update();
     MultiplayerSession_UpdateSearches(party);
 
     // Once synced, a client asks the host for its clock again every 15 minutes.
@@ -258,10 +258,10 @@ void MultiplayerSession_Update(MultiplayerSession* party, float step)
     {
         NetMachine* const machine = it->second;
         ++it;
-        machine->vf6(step);
+        machine->Update(step);
         if (!party->localMachine)
             continue;
-        NetMachine* const link = machine->vf3();
+        NetMachine* const link = machine->GetLink();
         if (!link || !party->localMachine->isHost)
             continue;
         if (link->linkState == kLinkLeft)
@@ -270,7 +270,7 @@ void MultiplayerSession_Update(MultiplayerSession* party, float step)
             bool drop = peer == -1;
             if (!drop)
             {
-                link->vf4();
+                link->IsLocalMachine();
                 drop = XNetGetConnectStatus(Network_FindPeer(peer)->socketAddress.address) == kConnectionLost;
             }
             if (!drop)
@@ -284,7 +284,7 @@ void MultiplayerSession_Update(MultiplayerSession* party, float step)
         else if (!link->linkState && link->isConnectionOk)
         {
             link->linkState = kLinkActive;
-            link->vf7();
+            link->BecomeActive();
             link->linkStateTime = SystemClock_GetInstance()->GetSeconds();
             for (const auto& [key, other] : party->links)
             {
@@ -315,11 +315,11 @@ void MultiplayerSession_Update(MultiplayerSession* party, float step)
 
     MultiplayerSession_StepState(party);
     MultiplayerSession_DestroyMarkedObjects(party);
-    if (party->vf6())
+    if (party->BalancesObjectOwners())
         MultiplayerSession_BalanceObjectOwners(party);
-    if (PartyMover* const block = party->vf10())
+    if (PartyMover* const block = party->GetMover())
         PartyMover_Step(block);
-    if (PartyMatchProbes* const block = party->vf12())
+    if (PartyMatchProbes* const block = party->GetMatchProbes())
         PartyMatchProbes_Step(block);
     party->isUpdating = 0;
 }
@@ -329,7 +329,7 @@ void MultiplayerSession_DestroyMarkedObjects(MultiplayerSession* party)
 {
     constexpr int32_t kGlobalObjectReason = 14;
     PartyNetObjects* const objects = party->netObjects;
-    objects->objectList.remove_if([](MultiplayerObject* object) { return object->vf3(); });
+    objects->objectList.remove_if([](MultiplayerObject* object) { return object->TryFinishSetup(); });
     objects->settlingObjects.remove_if(NetObj_SettleOwnership);
     const uint64_t now = SystemClock_GetInstance()->GetMilliseconds();
     for (auto it = objects->objectsToDestroy.begin(); it != objects->objectsToDestroy.end();)
@@ -338,7 +338,7 @@ void MultiplayerSession_DestroyMarkedObjects(MultiplayerSession* party)
         const uint64_t marked = it->second;
         ++it;
         const float seconds = static_cast<float>(static_cast<uint32_t>(now - marked)) * 0.001f;
-        if (seconds < object->vf6())
+        if (seconds < object->GetDestroyDelay())
             continue;
         if (!object->key.classId)
         {
@@ -350,7 +350,7 @@ void MultiplayerSession_DestroyMarkedObjects(MultiplayerSession* party)
         if (object->objectClass->destroy)
             object->objectClass->destroy(object);
         else
-            object->vf0(1);
+            object->Destroy(1);
     }
 }
 
@@ -360,7 +360,7 @@ int32_t MultiplayerSession_CountMachinesInGame(MultiplayerSession* party)
     int32_t count = 0;
     for (const auto& [key, machine] : party->machines)
     {
-        const NetMachine* const remote = machine->vf2();
+        const NetMachine* const remote = machine->AsRemote();
         if (remote ? remote->linkState == kLinkActive : party->state == kConnected)
             ++count;
     }
@@ -373,8 +373,8 @@ int32_t Math_RoundHalfAwayFromZero(float value)
     return static_cast<int32_t>(value >= 0.0f ? value + 0.5f : value - 0.5f);
 }
 
-// 0x82690CB0. load less 4 * (2 * (pickCount + load) + reached), where a reached machine's load is its count and any
-// other's is 1.
+// 0x82690CB0. The link's capacity less 4 * (2 * (pickCount + load) + reached), where load adds up each reached
+// machine's count and 1 for any other.
 uint32_t NetMachine_GetSpareCapacity(const NetMachine* link)
 {
     if (!link->hasMachineStatuses)
@@ -393,7 +393,7 @@ uint32_t NetMachine_GetSpareCapacity(const NetMachine* link)
             ++load;
         }
     }
-    const uint32_t room = link->load << 12;
+    const uint32_t room = link->upstreamCapacity << 12;
     const uint32_t used = (2 * (static_cast<uint32_t>(link->pickCount) + load) + reached) << 14;
     if (used >= room)
         return 0;
@@ -427,9 +427,9 @@ void MultiplayerSession_BalanceObjectOwners(MultiplayerSession* party)
         float bestValue = 0.0f;
         for (const auto& [key, object] : objects->localObjectsByClass.at(i))
         {
-            if (!object->vf8().isAllowed)
+            if (!object->GetOwnershipPermission().isAllowed)
                 continue;
-            const float value = object->vf11().handoverPriority;
+            const float value = object->GetHandoverPriority().handoverPriority;
             if (value > bestValue && value > 0.0f &&
                 now - static_cast<uint32_t>(object->createTime) > kSettleMilliseconds)
             {
@@ -468,7 +468,7 @@ void MultiplayerSession_BalanceObjectOwners(MultiplayerSession* party)
     }
 }
 
-// 0x826BFC08. The host clears a move left over; another machine asks the party's vf13 about a move posted and not
+// 0x826BFC08. The host clears a move left over; another machine asks GetFollowAnswer about a move posted and not
 // yet said to go, and on a yes leaves the "Slave" party's match to join it.
 void PartyMover_UpdateIdle(PartyMover* block)
 {
@@ -485,7 +485,7 @@ void PartyMover_UpdateIdle(PartyMover* block)
     }
     if (!block->hasAnswer)
     {
-        const int32_t answer = block->leader->vf13();
+        const int32_t answer = block->leader->GetFollowAnswer();
         if (answer == kFollowAnswerYes)
         {
             block->mayMove = 1;
@@ -510,8 +510,8 @@ void PartyMover_UpdateIdle(PartyMover* block)
     PartyMover_SetStep(block, kStepJoin);
 }
 
-// 0x826BFFC0. The host waits for every machine of the party to be in the "Slave" party's match, or for its vf2 to
-// let it go without them, then says go.
+// 0x826BFFC0. The host waits for every machine of the party to be in the "Slave" party's match, or for
+// CanLeaveBehind to let it go without them, then says go.
 void PartyMover_GatherMachines(PartyMover* block)
 {
     constexpr float kGatherSeconds = 20.0f;
@@ -540,7 +540,7 @@ void PartyMover_GatherMachines(PartyMover* block)
     if (!go)
     {
         expired = SystemClock_GetInstance()->GetSeconds() > block->stepTime + kGatherSeconds;
-        go = block->vf2(&missing, expired);
+        go = block->CanLeaveBehind(&missing, expired);
     }
     if (go)
     {
@@ -631,18 +631,18 @@ void PartyMover_JoinMatch(PartyMover* block)
     const std::string mode =
         LiveSearch_FindValueById(SlaveNetParty_FindLiveContextByName(block->follower, "Game Mode"), gameMode)->name;
     block->isMoveWanted = 0;
-    bool flag2 = false;
-    bool flag4 = false;
-    bool flag8 = false;
-    bool flag10 = false;
-    bool flag100 = false;
-    bool flag200 = false;
-    bool flag400 = false;
+    bool usesPresence = false;
+    bool usesStats = false;
+    bool usesMatchmaking = false;
+    bool usesArbitration = false;
+    bool disablesInvites = false;
+    bool disablesPresenceJoin = false;
+    bool disablesJoinInProgress = false;
     const int32_t players = block->leader->localMachine->playerCount;
-    block->vf1(rankedMatch, socialMatch, &flag2, &flag4, &flag8, &flag10, &flag100, &flag200, &flag400);
+    block->PrepareToJoin(rankedMatch, socialMatch, &usesPresence, &usesStats, &usesMatchmaking, &usesArbitration, &disablesInvites, &disablesPresenceJoin, &disablesJoinInProgress);
     MultiplayerSession_SetLiveContext(block->follower, static_cast<uint32_t>(block->joinUser), "Game Mode", mode);
     MultiplayerSession_TryJoin(block->follower, block->joinUser, players, players, static_cast<int32_t>(heldSlotId), &id, &key, &host,
-                            rankedMatch, socialMatch, live, flag2, flag4, flag8, flag10, flag100, flag200, flag400, &slots, constantFlags,
+                            rankedMatch, socialMatch, live, usesPresence, usesStats, usesMatchmaking, usesArbitration, disablesInvites, disablesPresenceJoin, disablesJoinInProgress, &slots, constantFlags,
                             0, force);
     block->wasToldToGo = 0;
     PartyMover_SetStep(block, kStepJoining);
@@ -903,13 +903,13 @@ SyncMachinesMsg_c::SyncMachinesMsg_c(const NetMachine* machine)
 SyncMachinesMsg_c::~SyncMachinesMsg_c() = default;
 
 // 0x82A6AA10, shared
-int32_t SyncMachinesMsg_c::vf1()
+int32_t SyncMachinesMsg_c::GetType()
 {
     return 8;
 }
 
 // 0x826B52F8
-void SyncMachinesMsg_c::vf20(BitStream* stream)
+void SyncMachinesMsg_c::WriteFields(BitStream* stream)
 {
     BitStream_WriteBits(stream, static_cast<uint32_t>(syncType), 2);
     if (syncType == kReplySingleRemote)
@@ -934,7 +934,7 @@ void SyncMachinesMsg_c::vf20(BitStream* stream)
 }
 
 // 0x826B5430
-void SyncMachinesMsg_c::vf21(BitStream* stream)
+void SyncMachinesMsg_c::ReadFields(BitStream* stream)
 {
     syncType = static_cast<int32_t>(BitStream_ReadBitsOrZero(stream, 2));
     isConnected = 0;
@@ -959,7 +959,7 @@ void SyncMachinesMsg_c::vf21(BitStream* stream)
 }
 
 // 0x826B5680
-std::string SyncMachinesMsg_c::vf24(int32_t unk)
+std::string SyncMachinesMsg_c::FormatMessageText(int32_t unk)
 {
     std::ostringstream text;
     text << "SyncMachinesMsg_c - msg type {" << kSyncMachinesTypes[syncType];
@@ -978,7 +978,7 @@ std::string SyncMachinesMsg_c::vf24(int32_t unk)
 }
 
 // 0x826B5290
-bool SyncMachinesMsg_c::vf27()
+bool SyncMachinesMsg_c::HandleForParty()
 {
     return MultiplayerSession_HandleSyncMachinesMessage(party, peer, syncType, address, &party->session->sessionInfo.sessionId, peerSlot, machineKey,
                                          isConnected != 0, playerCount, &machineName);

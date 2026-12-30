@@ -138,7 +138,7 @@ constexpr int32_t kVoiceNone = 0;
 constexpr int32_t kVoiceQuiet = 1;
 constexpr int32_t kVoiceSpeaking = 2;
 constexpr int32_t kVoiceMuted = 3;
-constexpr int32_t kMuteUnknown = 0;
+constexpr int32_t kOnMuteList = 0;
 constexpr int32_t kInMuteSet = 1;
 constexpr int32_t kNotMuted = 2;
 
@@ -463,16 +463,16 @@ int32_t Pause_CreateInstance(void* object, void** instance)
     return 0;
 }
 
-// 0x8258B6C0. Notify 4 goes to vf1_helper, and the lists' text asks get a placeholder.
+// 0x8258B6C0. Notify 4 goes to Pause_OnSelectionChanged, and the lists' text asks get a placeholder.
 int32_t Pause::ProcessMessage(XuiMessage* message)
 {
     constexpr uint32_t kMessageNotify = 14;
     constexpr uint32_t kMessageListText = 2015;
-    constexpr int32_t kNotify4 = 4;
+    constexpr int32_t kNotifyFocusMoved = 4;
     if (message->id == kMessageNotify)
     {
         const auto* const notify = static_cast<const XuiNotifyData*>(message->payload);
-        if (notify->kind == kNotify4)
+        if (notify->kind == kNotifyFocusMoved)
             return Pause_OnSelectionChanged(this, notify->source, static_cast<const int32_t*>(notify->payload));
     }
     if (message->id == 0)
@@ -597,7 +597,7 @@ Pause::Pause() : UIScene(kPauseScene)
 }
 
 // 0x8258BE08. Lets the game and the timer go, closes its child scenes and boxes, and pops its music.
-void Pause::vf5()
+void Pause::OnDestroy()
 {
     isClosing = 1;
     if (holdsGamePaused)
@@ -774,7 +774,7 @@ int32_t Pause::OnInit(const void*)
 }
 
 // 0x8258C7C0. Keeps the players' page and a replay save's box up to date.
-void Pause::vf6(float frameTime)
+void Pause::Update(float frameTime)
 {
     if (currentPage == kPagePlayers)
         Pause_PlayerList_Refresh(playerList);
@@ -811,7 +811,7 @@ void Pause::OnTransitionOut(bool)
 
 // 0x8258C948. Back or start closes the menu outside a held replay, left and right turn the page, and the rest goes
 // to the page.
-int32_t Pause::vf13(void* source, int32_t key, uint8_t user)
+int32_t Pause::OnPressing(void* source, int32_t key, uint8_t user)
 {
     if (g_isPauseMessageOpen)
         return 1;
@@ -1053,7 +1053,7 @@ int32_t Pause_ToolBarList::HandleMessage(XuiMessage* message)
 }
 
 // 0x8258D3A8. The page's icon.
-int32_t Pause_ToolBarList::vf10(int32_t index, GameListItem* item)
+int32_t Pause_ToolBarList::FillItem(int32_t index, GameListItem* item)
 {
     AssetId icon = 0;
     NamedAssets_Find(kToolbar[g_pausePages[index]].icon, &icon);
@@ -1061,8 +1061,8 @@ int32_t Pause_ToolBarList::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t Pause_ToolBarList::vf12()
+// 0x82CC58A8, shared
+int32_t Pause_ToolBarList::GetItemCount()
 {
     return itemCount;
 }
@@ -1473,6 +1473,7 @@ bool Pause_OnLeaveMatchConfirmed(void*, Profile* owner)
 // 0x8258E7A0. The leave box's no puts the button bar back.
 bool Pause_OnLeaveMatchCancelled(void* data, Profile*)
 {
+    g_isPauseMessageOpen = 0;
     ButtonBar_SetShown(static_cast<Pause*>(data)->buttonBarScene, 1);
     return true;
 }
@@ -1502,7 +1503,7 @@ int32_t Pause_GameSettingsMenuList::HandleMessage(XuiMessage* message)
 }
 
 // 0x8258E8F8. The entry's text, its icon in column 1, and every other row checked.
-int32_t Pause_GameSettingsMenuList::vf10(int32_t index, GameListItem* item)
+int32_t Pause_GameSettingsMenuList::FillItem(int32_t index, GameListItem* item)
 {
     const MenuEntry& entry = kGameSettings[g_pauseGameSettings[index]];
     char16_t text[kTextSize] = {};
@@ -1515,8 +1516,8 @@ int32_t Pause_GameSettingsMenuList::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t Pause_GameSettingsMenuList::vf12()
+// 0x82CC58A8, shared
+int32_t Pause_GameSettingsMenuList::GetItemCount()
 {
     return itemCount;
 }
@@ -1554,7 +1555,7 @@ void Pause_ShowPhotosAndVideosMenu(Pause* scene)
     int32_t count = 0;
     g_pausePhotoEntries[count++] = kTakePhoto;
     g_pausePhotoEntries[count++] = kOpenPhotoAlbum;
-    if (!Movie_SameAsset(&g_startIntroLevelId, world) && world->levelNumber != 1 && !level->challenges)
+    if (!Movie_SameAsset(&g_startIntroLevelId, world) && world->levelNumber != 1 && !level->garage)
         g_pausePhotoEntries[count++] = kSaveVideo;
     if (!level->gameId && !Movie_SameAsset(&g_garageLevelId, world))
         g_pausePhotoEntries[count++] = kOpenCinema;
@@ -1844,7 +1845,7 @@ int32_t Pause_PhotosAndVideosMenuList::HandleMessage(XuiMessage* message)
 }
 
 // 0x8258FB28. The entry's text, and its icon in column 1.
-int32_t Pause_PhotosAndVideosMenuList::vf10(int32_t index, GameListItem* item)
+int32_t Pause_PhotosAndVideosMenuList::FillItem(int32_t index, GameListItem* item)
 {
     const MenuEntry& entry = kPhotos[g_pausePhotoEntries[index]];
     char16_t text[kTextSize] = {};
@@ -1856,8 +1857,8 @@ int32_t Pause_PhotosAndVideosMenuList::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t Pause_PhotosAndVideosMenuList::vf12()
+// 0x82CC58A8, shared
+int32_t Pause_PhotosAndVideosMenuList::GetItemCount()
 {
     return itemCount;
 }
@@ -1882,7 +1883,7 @@ int32_t Pause_PlayerList::HandleMessage(XuiMessage* message)
 
 // 0x8258FD28. The row's name, voice icon and colour; its games played show in ranked games. A remote
 // player's profile isn't checked for being there.
-int32_t Pause_PlayerList::vf10(int32_t index, GameListItem* item)
+int32_t Pause_PlayerList::FillItem(int32_t index, GameListItem* item)
 {
     void* control = XuiList_GetItemControl(object, index);
     PausePlayerListEntry& entry = entries.at(static_cast<size_t>(index));
@@ -1890,7 +1891,7 @@ int32_t Pause_PlayerList::vf10(int32_t index, GameListItem* item)
     if (MultiplayerObject* const player = PartyNetObjects_Find(ListedParty(this)->netObjects, &entry.playerKey))
     {
         entry.xuid = NetPlayer_GetXuid(player);
-        entry.hasGamercard = entry.hasGamercard && PlayerFields(player)->hasGamercard()->vf14();
+        entry.hasGamercard = entry.hasGamercard && PlayerFields(player)->hasGamercard()->GetLocalValue();
         if (entry.hasColour)
         {
             uint32_t colour = 0;
@@ -1921,8 +1922,8 @@ int32_t Pause_PlayerList::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t Pause_PlayerList::vf12()
+// 0x82CC58A8, shared
+int32_t Pause_PlayerList::GetItemCount()
 {
     return itemCount;
 }
@@ -2006,7 +2007,7 @@ int32_t NetPlayer_GetVoiceIcon(MultiplayerObject* player)
         return kVoiceNone;
     if (!NetObj_IsLocal(player) && NetPlayer_IsMuted(player, nullptr))
         return kVoiceMuted;
-    if (!PlayerFields(player)->hasHeadset()->vf14())
+    if (!PlayerFields(player)->hasHeadset()->GetLocalValue())
         return kVoiceNone;
     return NetPlayer_IsHeardTalking(player) ? kVoiceSpeaking : kVoiceQuiet;
 }
@@ -2044,7 +2045,7 @@ int32_t Pause_PlayerList::HandleItemAction(int32_t index, int32_t key, uint8_t u
     PlaySound(kSelectSound);
     switch (Profile_GetMuteStateForPad(user, &entry.xuid))
     {
-    case kMuteUnknown:
+    case kOnMuteList:
         UI_ShowMessageId(UIManager_Get(), kNotConnectedMessage);
         break;
     case kInMuteSet:
@@ -2085,7 +2086,7 @@ void Pause_PlayerList_GetButtonPrompts(Pause_PlayerList* list, uint8_t user, con
             }
             const Profile* const profile = user != kAnyUser ? Profile_FindLocal(user) : nullptr;
             if (g_session.hasFirstPlayer && profile && !g_isSignOutPending && !profile->profileViewingPrivilege &&
-                PlayerFields(player)->hasGamercard()->vf14())
+                PlayerFields(player)->hasGamercard()->GetLocalValue())
                 *y = "mpfrontend_gamercard";
         }
     }
@@ -2120,13 +2121,13 @@ void FrontendLoadVehicleDisplay_Open(Profile* player, uint8_t slot, const AssetI
 }
 
 // 0x8255B710. Not in a world whose levelNumber is 1 or a game's level; offline it needs flag 1699, online the
-// level's challenges.
+// level's garage.
 bool World_CanBuildVehicle(GameWorld* world)
 {
     const WorldLevel* const level = world->level;
-    const bool challenges = level->challenges && g_isOnline;
+    const bool hasOnlineGarage = level->garage && g_isOnline;
     if ((!FlagSet(kFlagBuildVehicle) && !g_isOnline) || world->levelNumber == 1 || level->gameId ||
-        (g_isOnline && !challenges))
+        (g_isOnline && !hasOnlineGarage))
         return false;
     const BlueprintSaveState* const state = entityStateSaveBlueprint_GetState();
     for (const void* const block : state->blueprints)

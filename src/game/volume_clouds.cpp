@@ -98,9 +98,9 @@ VolumeCloudsCommandBuffer* CreateCommandBuffer()
         return nullptr;
     }
     buffer->memory = data;
-    buffer->unk00 = 0x500009;
-    buffer->unk04 = 1;
-    buffer->unk14 = 0xFFFF0000;
+    buffer->magic = 0x500009;
+    buffer->references = 1;
+    buffer->baseFlush = 0xFFFF0000;
     buffer->memorySize = 0x20000;
     return buffer;
 }
@@ -295,8 +295,8 @@ void VolumeClouds_Init(VolumeClouds* clouds)
     clouds->viewport.maxZ = viewport[5];
     clouds->blendSurface = g_tileColourTarget;
     clouds->blendDepthSurface = g_tileDepthTarget;
-    clouds->unk100 = g_screenColourTarget;
-    clouds->unk104 = g_screenDepthTarget;
+    clouds->screenSurface = g_screenColourTarget;
+    clouds->screenDepthSurface = g_screenDepthTarget;
     clouds->clouds = nullptr;
     clouds->scriptClouds = nullptr;
     clouds->cloudTextures = nullptr;
@@ -354,14 +354,14 @@ VolumeCloud* VolumeClouds_AddCloud(VolumeClouds* clouds, const AssetId* id, cons
     cloud->normalTexture = nullptr;
     if (clouds->shapeNormalMap)
         TextureResource_D3DTexture(clouds->shapeNormalMap, &cloud->normalTexture);
-    cloud->unk14 = 0.0f;
+    cloud->driftY = 0.0f;
     cloud->driftX = RandomBetween(-f9, f9);
     cloud->driftRange = f9;
     cloud->driftZ = RandomBetween(-f9, f9);
     cloud->lifeMin = f10;
     cloud->next = nullptr;
     cloud->lifeMax = f11;
-    cloud->unkA0 = f12;
+    cloud->lastMoveTime = f12;
     cloud->startTime = f12;
     cloud->life = RandomBetween(f10, f11);
     for (D3DVertexBuffer*& buffer : cloud->vertexBuffers)
@@ -391,7 +391,7 @@ VolumeCloudsFlatCloud* VolumeClouds_AddFlatCloud(VolumeClouds* clouds, const Ass
     cloud->halfHeight = f2 * 0.5f;
     cloud->fade = 0.0f;
     cloud->shadowTexture = id ? VolumeClouds_GetCachedTexture(clouds, id) : nullptr;
-    cloud->unk74 = 0.0f;
+    cloud->driftY = 0.0f;
     cloud->driftX = RandomBetween(-f7, f7);
     cloud->driftRange = f7;
     cloud->driftZ = RandomBetween(-f7, f7);
@@ -492,8 +492,8 @@ void VolumeClouds_Render(D3DDevice* device, VolumeClouds* clouds, const Matrix44
     const bool custom = clouds->hasShadowSettings != 0;
     const float constants[28] = {
         p.r[2].z, -p.r[3].z, -p.r[2].w, p.r[3].w,
-        1.0f / p.r[0].x, 1.0f / p.r[1].y, custom ? clouds->unk144 : kShadowDefaults[0],
-        custom ? clouds->unk148 : kShadowDefaults[1],
+        1.0f / p.r[0].x, 1.0f / p.r[1].y, custom ? clouds->shadowStrength : kShadowDefaults[0],
+        custom ? clouds->darkestShadow : kShadowDefaults[1],
         v.r[0].x, v.r[0].y, v.r[0].z, -(v.r[3].x * v.r[0].x + (v.r[3].z * v.r[0].z + v.r[3].y * v.r[0].y)),
         v.r[1].x, v.r[1].y, v.r[1].z, -(v.r[1].z * v.r[3].z + (v.r[1].x * v.r[3].x + v.r[1].y * v.r[3].y)),
         v.r[2].x, v.r[2].y, v.r[2].z, -(v.r[2].z * v.r[3].z + (v.r[2].x * v.r[3].x + v.r[2].y * v.r[3].y)),

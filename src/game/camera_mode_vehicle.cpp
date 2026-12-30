@@ -128,7 +128,7 @@ struct CameraModeVehicleTarget
     int32_t staysBelowLimit;   // 0x4C, 0; set, from above
     float heightLimit;         // 0x50, 0
     float turnRate;            // 0x54, how fast it turns
-    int32_t unk58;             // 0x58, 0
+    int32_t turnsToFaceTarget;             // 0x58, 0
     int32_t isSeenFromFurther; // 0x5C, 0
     float height;              // 0x60, its height
     float depth;               // 0x64, its depth
@@ -290,7 +290,7 @@ void cameraModeVehicle_ReadTarget(CameraModeVehicle* self, PlayerCamera* camera,
     out->horizontalSpeed = std::sqrt(out->velocity.x * out->velocity.x + out->velocity.z * out->velocity.z);
     out->turnRate = WrapPi(out->angles[1] - state.lastTargetAngles[1]) * (1.0f / dt);
     out->isSeenFromFurther = 0;
-    out->unk58 = 0;
+    out->turnsToFaceTarget = 0;
     if (camera->viewJumped || camera->modeJumped || camera->lastTarget != target)
     {
         state.targetDepth = out->depth;
@@ -451,7 +451,7 @@ void cameraModeVehicle_StepFollow(const CameraModeVehiclePreset* preset, int32_t
         state->sideways *= settings.slideLag;
         state->height += closed * (height - state->height);
     }
-    if (target->unk58)
+    if (target->turnsToFaceTarget)
     {
         const float yaw = Math_Atan2(target->middle.x - state->position.x, state->position.z + target->middle.z);
         wantedYaw = WrapTwoPi(WrapPi(yaw - wantedYaw) * (1.0f - state->leadShare) + wantedYaw);
@@ -461,7 +461,7 @@ void cameraModeVehicle_StepFollow(const CameraModeVehiclePreset* preset, int32_t
     const float roll = gap * settings.rollPerYawGap;
     const float turn = Clamp(Closed(settings.yawLag, dt) * gap, -(dt * kPi), dt * kPi);
     const float yaw = WrapTwoPi(oldYaw + turn);
-    if (std::fabs(turn) > settings.leadTurnLimit * dt || target->unk58)
+    if (std::fabs(turn) > settings.leadTurnLimit * dt || target->turnsToFaceTarget)
         state->leadShareSpeed -= dt * kBlendRate;
     else
         state->leadShareSpeed += dt * kBlendRate;
@@ -469,7 +469,7 @@ void cameraModeVehicle_StepFollow(const CameraModeVehiclePreset* preset, int32_t
     state->leadShare = Clamp(state->leadShareSpeed * dt + state->leadShare, 0.0f, 1.0f);
 
     float lead = Clamp(target->turnRate, -2.0f, 2.0f) * (settings.leadPerTurn * state->leadShare);
-    if (target->unk58)
+    if (target->turnsToFaceTarget)
         lead *= state->leadShare;
     if (!state->snapsToGoal)
         lead = WrapTwoPi(Closed(0.9979199767112732, dt) * WrapPi(lead - state->leadYaw) + state->leadYaw);

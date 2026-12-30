@@ -304,7 +304,7 @@ void Garage_FinishLeaveForTestDriveOrMultiplayer(PitStopGarage* garage, Profile*
     PlaceAvatar(slot);
     slot.benchVehicle = nullptr;
     ClearDrivingFlag(slot);
-    slot.isLeavingToMultiplayer = 0;
+    slot.isLeavingForTestDriveOrMultiplayer = 0;
     RestoreWorld(garage, player);
 }
 
@@ -327,7 +327,7 @@ void Garage_FinishLeaveIntoDlcTestTrack(PitStopGarage* garage, Profile* player)
         Garage_TakeBackOtherVehicles(garage, player);
     PlaceAvatar(slot);
     ClearDrivingFlag(slot);
-    slot.isLeavingToTestTrack = 0;
+    slot.isLeavingIntoDlcTestTrack = 0;
     slot.placesBenchVehicle = 1;
     RestoreWorld(garage, player);
 }

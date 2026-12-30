@@ -112,15 +112,15 @@ void LevelWater_BuildWhenDelayEnds(LevelWater* water)
         return;
     water->skipsBodies = -1;
     LevelWater* const current = water->world->water;
-    if (void* const avatar = current->world->background)
-        LevelWater_BuildFromBackground(current, static_cast<Entity*>(avatar));
+    if (void* const background = current->world->background)
+        LevelWater_BuildFromBackground(current, static_cast<Entity*>(background));
     water->skipsBodies = 0;
 }
 
 // 0x82385678. A grid of another entry first flushes the sheet as a body of its own.
-void LevelWater_BuildFromBackground(LevelWater* water, Entity* avatar)
+void LevelWater_BuildFromBackground(LevelWater* water, Entity* background)
 {
-    const auto* const model = reinterpret_cast<const ModelInstance*>(avatar->model);
+    const auto* const model = reinterpret_cast<const ModelInstance*>(background->model);
     ModelAsset* const asset = model ? model->asset : nullptr;
     const auto* sheet = static_cast<const LevelWaterSheetChunk*>(Model_FindChunk(asset, 24));
     const auto* const grids = static_cast<const LevelWaterGridChunk*>(Model_FindChunk(asset, 38));
@@ -367,9 +367,9 @@ void LevelWaterSheet_LoadTextures(LevelWaterSheet* entry, bool sheet)
     entry->waveTextureSize = Width(entry->waveTexture);
     entry->swellVolumeSize = Width(entry->swellVolume);
     entry->holeMaskSize = Width(entry->holeMask);
-    entry->unk78 = GetTexture(&entry->textureAssets[1]);
-    entry->unk7C = GetTexture(&entry->textureAssets[2]);
-    entry->unk80 = GetTexture(&entry->textureAssets[3]);
+    entry->swellNormals = GetTexture(&entry->textureAssets[1]);
+    entry->skyColours = GetTexture(&entry->textureAssets[2]);
+    entry->foamTexture = GetTexture(&entry->textureAssets[3]);
 }
 
 // 0x82385EC8. Each ripple frame's green, a byte a texel.
@@ -427,7 +427,7 @@ void LevelWaterSheet_ReadHoleMaskTexels(LevelWaterSheet* entry)
     D3DTexture* const texture = TextureOf(entry->holeMask);
     entry->holeMaskStride = width;
     entry->holeMaskRowCount = height;
-    entry->unkBC = 1;
+    entry->holeMaskLayerCount = 1;
     entry->holeMaskTexels = static_cast<uint8_t*>(Mem_Alloc(static_cast<uint32_t>(height * width)));
     const uint8_t* const blocks = LockSlice(texture, 0, 0);
     for (int32_t y = 0; y < height; ++y)
@@ -535,9 +535,9 @@ void LevelWater_ReleaseSheets(LevelWater* water)
         if (entry->rippleFrameBlocks)
             Mem_Free(entry->rippleFrameBlocks);
         entry->rippleFrameBlocks = nullptr;
-        ReleaseAsset(entry->unk78);
-        ReleaseAsset(entry->unk7C);
-        ReleaseAsset(entry->unk80);
+        ReleaseAsset(entry->swellNormals);
+        ReleaseAsset(entry->skyColours);
+        ReleaseAsset(entry->foamTexture);
         if (entry->currentFalloffBlocks)
             Mem_Free(entry->currentFalloffBlocks);
         entry->currentFalloffBlocks = nullptr;

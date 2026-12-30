@@ -91,14 +91,14 @@ void MultiplayerSceneStack_Update(MultiplayerSceneStack* stack)
 
     const BlueprintSaveState* const save = entityStateSaveBlueprint_GetState();
     const bool saving = save->blueprints[0] || save->blueprints[1];
-    bool challenged = false;
+    bool isInGarage = false;
     const WorldLevel* const level = stack->world ? stack->world->level : nullptr;
-    if (PitStopGarage* const challenges = level ? level->challenges : nullptr)
+    if (PitStopGarage* const garage = level ? level->garage : nullptr)
     {
-        for (uint32_t slot = 0; slot < 2 && !challenged; ++slot)
+        for (uint32_t slot = 0; slot < 2 && !isInGarage; ++slot)
         {
             Profile* const player = Session_GetLocalPlayerInSlot(slot, false);
-            challenged = player && Garage_IncludesPlayer(challenges, player);
+            isInGarage = player && Garage_IncludesPlayer(garage, player);
         }
     }
 
@@ -108,7 +108,7 @@ void MultiplayerSceneStack_Update(MultiplayerSceneStack* stack)
         if (!player)
             continue;
         const bool shown = IngameView_GetReturnUIScene(owner, player) != nullptr;
-        if (challenged || saving)
+        if (isInGarage || saving)
         {
             if (shown)
                 IngameView_HideReturnUI(owner, player, 1);

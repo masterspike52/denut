@@ -127,20 +127,20 @@ int32_t EntityAvatarWeightSwitch_Init(Object* object, const ObjCreateParams* par
 {
     Entity* const entity = AsEntity(object);
     EntityAvatarWeightSwitchState& own = Fields(entity);
-    const auto& own1C0 = *static_cast<const EntityAvatarWeightSwitchParams*>(params);
-    own.requiredWeight = own1C0.requiredWeight;
-    own.switchId = own1C0.switchId;
-    own.modelValueSlot = own1C0.modelValueSlot;
-    own.modelValue = own1C0.modelValue;
-    own.unk08 = own1C0.unk1C8;
-    own.unk0C = own1C0.unk1CC;
-    own.unk58 = own1C0.unk1D0;
-    own.unk60 = own1C0.unk1D4;
-    own.minDownTime = own1C0.minDownTime;
-    own.unk5C = own1C0.unk1DC;
-    own.startHeight = own1C0.startHeight;
-    own.travelDown = own1C0.travelDown;
-    own.springDamping = own1C0.springDamping;
+    const auto& ownParams = *static_cast<const EntityAvatarWeightSwitchParams*>(params);
+    own.requiredWeight = ownParams.requiredWeight;
+    own.switchId = ownParams.switchId;
+    own.modelValueSlot = ownParams.modelValueSlot;
+    own.modelValue = ownParams.modelValue;
+    own.unk08 = ownParams.unk1C8;
+    own.unk0C = ownParams.unk1CC;
+    own.unk58 = ownParams.unk1D0;
+    own.unk60 = ownParams.unk1D4;
+    own.minDownTime = ownParams.minDownTime;
+    own.unk5C = ownParams.unk1DC;
+    own.startHeight = ownParams.startHeight;
+    own.travelDown = ownParams.travelDown;
+    own.springDamping = ownParams.springDamping;
     own.sceneTime = 0.0f;
     own.unk1C = 0.0f;
     own.currentWeight = 0.0f;
@@ -150,11 +150,11 @@ int32_t EntityAvatarWeightSwitch_Init(Object* object, const ObjCreateParams* par
     own.unk18 = 2;
     own.placedPosition = entity->position;
     own.placedRotation = entity->rotation;
-    own.staysDown = own1C0.staysDown;
-    own.placedAsset = own1C0.placedAsset;
+    own.staysDown = ownParams.staysDown;
+    own.placedAsset = ownParams.placedAsset;
     own.changeDelay = 2.5f;
-    own.badge = own1C0.badge;
-    own.indicatorType = HudIndicators_FindTypeByName(own1C0.indicatorName);
+    own.badge = ownParams.badge;
+    own.indicatorType = HudIndicators_FindTypeByName(ownParams.indicatorName);
     own.phantomBounds[0] = kBoxMin;
     own.phantomBounds[1] = kBoxMax;
     own.phantom = NewPhantom(kBoxMin, kBoxMax, kPhantomFilter);
@@ -244,7 +244,7 @@ void EntityAvatarWeightSwitch_Step(Entity* entity, GameWorld* world)
     own.unk1C = std::max(own.unk1C - entity->frameTime, 0.0f);
     const int32_t contacts = entity->collisionInfo.contacts.count;
     if (contacts != own.lastContactCount)
-        own.unk88 = 1;
+        own.haveContactsChanged = 1;
     own.lastContactCount = contacts;
     avatar_Step(entity, world);
 }
@@ -387,7 +387,7 @@ void EntityAvatarWeightSwitch_OnButtonPressed(Entity* entity)
     const ModelInstanceEffects* const effects = &Model(own.placedEntity)->effects;
     for (EffectInstance* effect = LocatorList_FindInstanceByName(effects, kPressedEffect); effect;)
     {
-        effect->vf1(kEffectParameter, 0);
+        effect->SetParameter(kEffectParameter, 0);
         Effect_Activate(effect->ownerEffect);
         const Effect* const next = LocatorList_FindNextByName(effects, kPressedEffect, effect->ownerEffect);
         effect = next ? next->instance : nullptr;

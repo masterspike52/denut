@@ -17,10 +17,10 @@ public:
     static void* operator new(size_t size) noexcept { return Mem_Alloc(static_cast<uint32_t>(size)); }
     static void operator delete(void* block) { Mem_Free(block); }
 
-    void vf0(HavokContactPointAddedEvent* event) override; // 0x8254ADA0, turns down what's past the wing's own space
-    void vf1(void* event) override;                        // 0x8254AF00
-    void vf2(void*) override {}                            // DoNothing
-    void vf3(void* event) override;                        // 0x8222A140
+    void contactPointAddedCallback(HavokContactPointAddedEvent* event) override; // 0x8254ADA0, turns down what's past the wing's own space
+    void contactPointConfirmedCallback(void* event) override;                        // 0x8254AF00
+    void contactPointRemovedCallback(void*) override {}                            // DoNothing
+    void contactProcessCallback(void* event) override;                        // 0x8222A140
 
     void* Touched() const { return isTouching ? touchedBody : nullptr; }
     void Forget();

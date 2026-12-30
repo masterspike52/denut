@@ -196,7 +196,7 @@ void Mem_FreeIfNotNull(void* block)
 uint32_t Mem_BlockSize(void* block, int32_t attributes)
 {
     if (attributes < 0)
-        return j_MmQueryAllocationSize(block);
+        return XPhysicalSize(block);
     const MemoryHeap* const heap = HeapByIndex(Mem_FindHeapOfBlock(block));
     return RtlSizeHeap(heap->heap, 0, block) - 4;
 }

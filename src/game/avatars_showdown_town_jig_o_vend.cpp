@@ -44,7 +44,7 @@ constexpr int32_t kCounterSpecial = 61;  // its cutscene hides the player
 constexpr int32_t kSavedPerMachine = 50; // element ids each machine's jiggies can have
 
 constexpr int32_t kTypeJiggy = 327;
-constexpr int32_t kTypeHidden = 385;
+constexpr int32_t kTypePlayerVehicle = 385;
 constexpr uint16_t kPointDigits = 0x10;
 constexpr uint16_t kPointSquares = 0x25;
 constexpr const char* kLocator = "jiggySpawnLocator";
@@ -678,7 +678,7 @@ void EntityAvatarShowDownTownJigOVend_HidePlayerAndVehicle(GameWorld* world, int
     auto* const end = InlineArray_End<WorldObjectEntry>(world->objects);
     for (auto* entry = InlineArray_Begin<WorldObjectEntry>(world->objects); entry < end; ++entry)
     {
-        if (entry->type == kTypeHidden)
+        if (entry->type == kTypePlayerVehicle)
         {
             hidden = reinterpret_cast<Entity*>(entry->object);
             break;

@@ -64,7 +64,7 @@ struct EntitySceneControlBanjoXGateController : SceneControlObj
     InlineArray bodies; // 0x78, Entry list
     uint8_t unk8C[4];
     Vec4 moveOffset;          // 0x90, the offset, turned by each body's rotation
-    Vec4 unkA0;               // 0xA0, a rotation from the params' angles
+    Vec4 moveRotation;               // 0xA0, a rotation from the params' angles
     uint32_t challengeGroups; // 0xB0, the level groups whose challenges it works for
     uint32_t bodyId;          // 0xB4, the property 0x2012 of the bodies it moves, while findsBodiesById is set
     char bodyName[0x40];      // 0xB8, else their name
@@ -79,7 +79,7 @@ struct EntitySceneControlBanjoXGateControllerParams : SceneControlObjParams
 {
     float moveTime;           // 0xA4
     float moveOffset[3];      // 0xA8
-    float unkB4[3];           // 0xB4
+    float moveAngles[3];           // 0xB4
     uint32_t challengeGroups; // 0xC0
     int32_t unkC4;            // 0xC4
     int32_t findsBodiesById;  // 0xC8

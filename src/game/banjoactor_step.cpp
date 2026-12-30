@@ -315,12 +315,12 @@ void banjoactor_Step(Entity* entity, GameWorld* world)
     entity->boardingVehicle = nullptr;
     entity->boardingSeat = nullptr;
     entity->boardingPlace = 0;
-    entity->unkCAA_actor = 0;
+    entity->boardingHasSecondPlace = 0;
     entity->boardsAtOnce = 0;
-    if (entity->talkTarget)
+    if (entity->nearBoltHead)
     {
-        entity->lastTalkTarget = static_cast<Entity*>(entity->talkTarget);
-        entity->talkTarget = nullptr;
+        entity->lastBoltHead = static_cast<Entity*>(entity->nearBoltHead);
+        entity->nearBoltHead = nullptr;
     }
     if (Entity_IsLocalHumanPlayer(entity) && entity->player)
     {
@@ -335,7 +335,7 @@ void banjoactor_Step(Entity* entity, GameWorld* world)
             sphere.velocity = entity->velocity;
         }
     }
-    if (entity->isGarageSpawn && Garage_BeginEntering(world->level->challenges, entity, entity->player, 0))
+    if (entity->isGarageSpawn && Garage_BeginEntering(world->level->garage, entity, entity->player, 0))
         entity->isGarageSpawn = 0;
     if (entity->isDriveOffPath)
         banjoactor_ReturnToPath(entity);
@@ -375,11 +375,11 @@ void banjoactor_StepAfterPhysics(Entity* entity, GameWorld* world)
     }
 
     banjoactor_FindObstaclesAhead(entity, world);
-    if (entity->lastTalkTarget)
+    if (entity->lastBoltHead)
     {
-        const bool seen = banjoactor_CanSeeTalkTarget(entity, entity->body, world);
-        entity->standingTalkTarget = seen ? entity->lastTalkTarget : nullptr;
-        entity->lastTalkTarget = nullptr;
+        const bool seen = banjoactor_CanSeeBoltHead(entity, entity->body, world);
+        entity->seenBoltHead = seen ? entity->lastBoltHead : nullptr;
+        entity->lastBoltHead = nullptr;
     }
     if (entity->indicatorKind)
     {
@@ -393,8 +393,8 @@ void banjoactor_StepAfterPhysics(Entity* entity, GameWorld* world)
 // 0x823CF970
 void banjoactor_TryWarp(Entity* entity)
 {
-    constexpr int32_t kPart4 = 4; // VehiclePart::kind
-    constexpr int32_t kPart16 = 16;
+    constexpr int32_t kGunnerPart = 4; // VehiclePart::kind
+    constexpr int32_t kGrenadeGunnerPart = 16;
     constexpr uint32_t kMadeFlag = 0x20; // Entity::drawFlags
     GameWorld* const world = entity->world;
     ActorBody* const body = entity->body;
@@ -412,9 +412,9 @@ void banjoactor_TryWarp(Entity* entity)
         if (entity->warpRemakesVehicle)
         {
             blueprint = &ride->spawnBlueprintId;
-            other = PartPassenger(ride, kPart4);
+            other = PartPassenger(ride, kGunnerPart);
             if (!other)
-                other = PartPassenger(ride, kPart16);
+                other = PartPassenger(ride, kGrenadeGunnerPart);
         }
     }
     else if (entity->buggy)
@@ -614,11 +614,11 @@ uint16_t LevelPlaces_FindNearestFree(const InlineArray* spots, int32_t tag, cons
 }
 
 // 0x823D0478
-bool banjoactor_CanSeeTalkTarget(const Entity* entity, const ActorBody* body, GameWorld* world)
+bool banjoactor_CanSeeBoltHead(const Entity* entity, const ActorBody* body, GameWorld* world)
 {
     constexpr uint32_t kLayers = 26;
     constexpr uint32_t kMask = 4;
-    const Entity* const target = entity->lastTalkTarget;
+    const Entity* const target = entity->lastBoltHead;
     const Entity* const own = body->entity;
     const float height = own->modelScale * own->scaleY * body->height * 0.5f;
     Vec4 from = own->position;
@@ -830,7 +830,7 @@ void CastHit_SetFlatSurface(CastHit* hit, const Vec4* point, uint8_t surface)
     hit->shapePoints[2].z += 1.0f;
     hit->surface = surface;
     hit->surfaceFlags = 0;
-    hit->unk20 = 0;
+    hit->bone = 0;
     hit->isHit = 1;
 }
 
@@ -927,9 +927,9 @@ void banjoactor_UpdateLeaderHologram(Entity* entity, GameWorld* world)
 void banjoactor_MarkSuperUser(Entity* entity)
 {
     constexpr int32_t kModeLocal = 3; // MultiplayerSession::mode
-    constexpr int32_t kStatusUnknown = 2;
+    constexpr int32_t kStatusSuperUser = 2;
     constexpr uint8_t kModelValue = 3;
-    if (entity->isFriendChecked || g_slaveParty->mode == kModeLocal)
+    if (entity->isSuperUserChecked || g_slaveParty->mode == kModeLocal)
         return;
     const Profile* const player = entity->player;
     if (!player)
@@ -937,12 +937,12 @@ void banjoactor_MarkSuperUser(Entity* entity)
     if ((!player->isLocal || !player->isAI) && !player->isSignedOut)
     {
         const auto status = static_cast<uint32_t>(UserStatusCache_Query(UserStatusCache_Get(), player->xuid));
-        if (status > kStatusUnknown)
+        if (status > kStatusSuperUser)
             return;
-        if (status == kStatusUnknown)
+        if (status == kStatusSuperUser)
             Entity_SetModelValue(entity, kModelValue, 1, false);
     }
-    entity->isFriendChecked = 1;
+    entity->isSuperUserChecked = 1;
 }
 
 // 0x823D4958

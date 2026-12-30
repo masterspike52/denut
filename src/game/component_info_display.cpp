@@ -35,7 +35,7 @@ namespace
 constexpr int32_t kEOutOfMemory = static_cast<int32_t>(0x8007000Eu);
 constexpr int32_t kComponentInfoScene = 18;
 constexpr uint32_t kMessageNotify = 14;
-constexpr int32_t kNotify4 = 4;
+constexpr int32_t kNotifyFocusMoved = 4;
 constexpr int32_t kTextSize = 2048;
 constexpr size_t kKeySize = 64;
 constexpr uint32_t kAllGroups = 0xFFFF;
@@ -188,7 +188,7 @@ int32_t ComponentInfoDisplay::ProcessMessage(XuiMessage* message)
     if (message->id == kMessageNotify)
     {
         const auto* const notify = static_cast<const XuiNotifyData*>(message->payload);
-        if (notify->kind == kNotify4)
+        if (notify->kind == kNotifyFocusMoved)
             return ComponentInfoDisplay_c_OnItemFocused(this, notify->source);
     }
     return UIScene::ProcessMessage(message);
@@ -365,7 +365,7 @@ int32_t ComponentInfoDisplay::OnInit(const void* data)
 }
 
 // 0x825B0E38. Spins the model, two radians a second, and runs the frame callback while the scene shows.
-void ComponentInfoDisplay::vf6(float frameTime)
+void ComponentInfoDisplay::Update(float frameTime)
 {
     DialogSceneView* const view = modelView;
     modelAngles[1] += frameTime * 2.0f;
@@ -377,7 +377,7 @@ void ComponentInfoDisplay::vf6(float frameTime)
     XuiElementSetShow(notesHeader, canPick);
 }
 
-// 0x825B0DA0. Lowers the world's groups while it shows.
+// 0x825B0DA0. Holds the world's groups while it shows.
 void ComponentInfoDisplay::OnTransitionIn()
 {
     if (g_uiWorld)
@@ -387,14 +387,14 @@ void ComponentInfoDisplay::OnTransitionIn()
 }
 
 // 0x825B0E08
-void ComponentInfoDisplay::vf9()
+void ComponentInfoDisplay::OnTransitionedOut()
 {
     if (g_uiWorld)
         EntityGroupPauses_HoldOrRelease(&g_uiWorld->holds, kAllGroups, 1);
 }
 
 // 0x825B0EE8. Back closes it, the toggle swaps the lists, and a component or setting picked goes to the callback.
-int32_t ComponentInfoDisplay::vf13(void* source, int32_t, uint8_t user)
+int32_t ComponentInfoDisplay::OnPressing(void* source, int32_t, uint8_t user)
 {
     Profile* const player = user == kSharedSceneSlot ? g_session.players[0] : Profile_FindLocal(user);
     if (source == backButton)
@@ -492,7 +492,7 @@ int32_t ComponentInfoDisplay_RemoveComponentAndRefresh(ComponentInfoDisplay* sce
     if (component)
         Array_RemoveElement(scene->components, component);
     ComponentInfoDisplay_ListComponents_c_SetItems(list, scene->components);
-    const int32_t count = list->vf12();
+    const int32_t count = list->GetItemCount();
     int32_t index = selected < 0 ? 0 : selected;
     if (index >= count)
         index = count;
@@ -501,7 +501,7 @@ int32_t ComponentInfoDisplay_RemoveComponentAndRefresh(ComponentInfoDisplay* sce
         XuiList_SetCurrentItem(scene->componentsList, scene->selectedComponent);
     else
         XuiList_SetCurrentItemInView(scene->componentsList, scene->selectedComponent);
-    if (list->vf12())
+    if (list->GetItemCount())
         return 1;
     if (XuiClassDynamicTexture* const texture = XuiClass_DynamicTexture_c_FromHandle(scene->blockPreview))
     {
@@ -674,7 +674,7 @@ int32_t ComponentInfoDisplay_ListCategories::HandleMessage(XuiMessage* message)
 }
 
 // 0x825B19B0. The property's name, then its level.
-int32_t ComponentInfoDisplay_ListCategories::vf10(int32_t index, GameListItem* item)
+int32_t ComponentInfoDisplay_ListCategories::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     const ComponentInfoCategory& category = InlineArray_Begin<ComponentInfoCategory>(categories)[index];
@@ -688,8 +688,8 @@ int32_t ComponentInfoDisplay_ListCategories::vf10(int32_t index, GameListItem* i
     return 1;
 }
 
-// The vtable holds Get32_1C itself here.
-int32_t ComponentInfoDisplay_ListCategories::vf12()
+// 0x8291DFD8, shared
+int32_t ComponentInfoDisplay_ListCategories::GetItemCount()
 {
     return itemCount;
 }
@@ -743,7 +743,7 @@ int32_t ComponentInfoDisplay_ListSettings::HandleMessage(XuiMessage* message)
 }
 
 // 0x825B1D00
-int32_t ComponentInfoDisplay_ListSettings::vf10(int32_t index, GameListItem* item)
+int32_t ComponentInfoDisplay_ListSettings::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     GameText_GetIngame(settings[index].textKey, text, kTextSize, 1);
@@ -751,8 +751,8 @@ int32_t ComponentInfoDisplay_ListSettings::vf10(int32_t index, GameListItem* ite
     return 1;
 }
 
-// The vtable holds Get32_1C itself here.
-int32_t ComponentInfoDisplay_ListSettings::vf12()
+// 0x8291DFD8, shared
+int32_t ComponentInfoDisplay_ListSettings::GetItemCount()
 {
     return itemCount;
 }
@@ -792,7 +792,7 @@ int32_t ComponentInfoDisplay_ListComponents::HandleMessage(XuiMessage* message)
 }
 
 // 0x825B1EC0. The block's name, with its count when showsCountInName asks; then its count or its price.
-int32_t ComponentInfoDisplay_ListComponents::vf10(int32_t index, GameListItem* item)
+int32_t ComponentInfoDisplay_ListComponents::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     char16_t name[kTextSize] = {};
@@ -825,8 +825,8 @@ int32_t ComponentInfoDisplay_ListComponents::vf10(int32_t index, GameListItem* i
     return 1;
 }
 
-// The vtable holds Get32_1C itself here.
-int32_t ComponentInfoDisplay_ListComponents::vf12()
+// 0x8291DFD8, shared
+int32_t ComponentInfoDisplay_ListComponents::GetItemCount()
 {
     return itemCount;
 }

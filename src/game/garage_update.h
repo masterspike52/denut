@@ -26,7 +26,7 @@ struct ChallengesParams
     AssetId takeBackEffect;         // 0x18, 0x138
     AssetId showsBlockGoal;         // 0x1C, 0x13C
     AssetId blueprintSpawnEffect;   // 0x20, 0x140
-    int32_t unk24[3];               // 0x24, 0x18C before it's packed
+    int32_t garageSize[3];               // 0x24, 0x18C before it's packed
     AssetId hints;                  // 0x30, the hints
     AssetId firstVisitDialog;       // 0x34, 0x124
     AssetId secondVisitDialog;      // 0x38, 0x128
@@ -95,7 +95,7 @@ void UIManager_DeleteLocalVehicleObjects(UIManager* manager); // 0x824D0C48, del
 // Leaving the garage (garage_leave.cpp).
 bool Garage_PromptLeaveDiscardVehicleNoSeat(PitStopGarage* garage, Profile* player); // 0x824ED348
 void Garage_FinishLeaveToLevel(PitStopGarage* garage, Profile* player);              // 0x824EE388, for the level it came from
-void Garage_FinishLeaveForTestDriveOrMultiplayer(PitStopGarage* garage, Profile* player); // 0x824EE710, for the same world
+void Garage_FinishLeaveForTestDriveOrMultiplayer(PitStopGarage* garage, Profile* player); // 0x824EE710, the car park when online
 void Garage_FinishLeaveIntoDlcTestTrack(PitStopGarage* garage, Profile* player);     // 0x824EEC60, with the vehicle still to place
 bool Garage_OnLeaveDiscardVehicleConfirm(PitStopGarage* garage, Profile* player);  // 0x824EF098
 bool Garage_PromptLeaveDiscoMultiplayer(PitStopGarage* garage, Profile* player);   // 0x824EF0C8

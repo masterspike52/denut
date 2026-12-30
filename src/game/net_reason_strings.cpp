@@ -4,7 +4,7 @@
 
 #include "game/multiplayer.h"
 
-// Texts of g_currentNetworkSettings's slots 3 and 4: why an ownership change was refused, and why a session was left.
+// The texts of the network settings' reasons: why an ownership change was refused, and why a session was left.
 
 namespace
 {
@@ -142,7 +142,7 @@ std::string NetworkSettings_GetWorldOwnershipReasonText(uint32_t reason)
 }
 
 // 0x824BC218
-std::string NetworkSettings::vf3(uint32_t reason) const
+std::string NetworkSettings::GetOwnershipReasonText(uint32_t reason) const
 {
     if (reason < kFirstGameOwnershipReason)
         return NetworkSettings_GetWorldOwnershipReasonText(reason);
@@ -164,7 +164,7 @@ std::string NetworkSettings_GetWorldLeaveReasonText(uint32_t reason)
 }
 
 // 0x824BC368
-std::string NetworkSettings::vf4(uint32_t reason) const
+std::string NetworkSettings::GetLeaveReasonText(uint32_t reason) const
 {
     if (reason < kFirstGameLeaveReason)
         return NetworkSettings_GetWorldLeaveReasonText(reason);

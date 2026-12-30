@@ -135,7 +135,7 @@ struct XuiClassMessageBox : UIScene
 {
     XuiClassMessageBox() : UIScene(105) {}
     int32_t OnInit(const void* data) override; // 0x823B3B80
-    void vf5() override;                       // 0x823B3BB0
+    void OnDestroy() override;                       // 0x823B3BB0
 };
 int32_t XuiClass_MessageBox_CreateInstance(void* object, void** instance); // 0x823AEF48
 int32_t XuiClass_Scene_CreateInstance(void* object, void** instance);      // 0x823AEED0

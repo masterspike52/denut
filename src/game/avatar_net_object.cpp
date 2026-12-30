@@ -24,6 +24,7 @@
 #include "game/script_conditions.h"
 #include "game/session.h"
 #include "game/state_attack.h"
+#include "game/vehicle_block_net_object.h"
 #include "game/vehicle_net_object.h"
 #include "game/world_effects.h"
 #include "game/worlds.h"
@@ -106,11 +107,11 @@ Vec4 ThroughMatrix(const Vec4& point, const Matrix44& matrix)
     return AddScaled(out, matrix.r[0], point.x);
 }
 
-// Inlined in vf9 and vf19: whether another machine's object moves its entity through the actuator, which is put to
-// rest when it doesn't.
+// Inlined in OnOwnerChanged and OnObjectLinked: whether another machine's object moves its entity through the
+// actuator, which is put to rest when it doesn't.
 bool UpdateActuator(AvatarNetObj* net, Entity* entity)
 {
-    const bool follows = !NetObj_IsLocal(net) && net->vf29();
+    const bool follows = !NetObj_IsLocal(net) && net->MovesThroughActuator();
     entity->followsNet = follows ? 1 : 0;
     if (!follows)
     {
@@ -148,7 +149,7 @@ AvatarNetObj::~AvatarNetObj()
 
 // 0x822B1018
 // 0x822B7D78, from the 0x68 sub-object
-void AvatarNetObj::vf0(int32_t flags)
+void AvatarNetObj::Destroy(int32_t flags)
 {
     this->~AvatarNetObj();
     if (flags & 1)
@@ -156,13 +157,13 @@ void AvatarNetObj::vf0(int32_t flags)
 }
 
 // 0x826B9BC8
-bool AvatarNetObj::vf5()
+bool AvatarNetObj::CanPassToHost()
 {
     return false;
 }
 
 // 0x822B3FD8
-bool AvatarNetObj::vf7()
+bool AvatarNetObj::CanRequestOwnership()
 {
     bool keepsOwner = false;
     bool hidden = false;
@@ -173,7 +174,7 @@ bool AvatarNetObj::vf7()
 }
 
 // 0x822B4028
-NetObjOwnershipPermission AvatarNetObj::vf8()
+NetObjOwnershipPermission AvatarNetObj::GetOwnershipPermission()
 {
     if (isResetting)
         return {0, 6};
@@ -195,7 +196,7 @@ NetObjOwnershipPermission AvatarNetObj::vf8()
 }
 
 // 0x822B2EB0
-void AvatarNetObj::vf9(NetMachine*)
+void AvatarNetObj::OnOwnerChanged(NetMachine*)
 {
     Entity* const entity = GetEntity();
     if (entity)
@@ -224,14 +225,14 @@ void AvatarNetObj::vf9(NetMachine*)
 }
 
 // 0x822B30C0
-void AvatarNetObj::vf10(NetPriorityOrigin* origin)
+void AvatarNetObj::FillPriorityOrigin(NetPriorityOrigin* origin)
 {
     std::fill(std::begin(origin->position), std::end(origin->position), 0.0f);
     NetField_ReadPosition(&Fields()->position, origin->position);
 }
 
 // 0x822B3480
-NetObjHandoverPriority AvatarNetObj::vf11()
+NetObjHandoverPriority AvatarNetObj::GetHandoverPriority()
 {
     constexpr float kFurthest = 22500.0f; // 150 squared
     constexpr float kInverse = 0.000044444445f;
@@ -243,10 +244,10 @@ NetObjHandoverPriority AvatarNetObj::vf11()
     MultiplayerObjectCursor cursor;
     for (LocalNetPlayers_Begin(&cursor); !LocalNetPlayers_IsAtEnd(&cursor); ++cursor.current)
     {
-        MultiplayerObject* const player = cursor.current->second;
-        if (!player->vf17())
+        auto* const player = static_cast<PlayerNetObject*>(cursor.current->second);
+        if (!player->HasEntity())
             continue;
-        const auto* const ride = reinterpret_cast<const Entity*>(player->vf18());
+        const auto* const ride = reinterpret_cast<const Entity*>(player->GetEntity());
         const Vec4 offset = Subtract(ride->position, position);
         nearest = std::min(nearest, Dot3(offset, offset));
     }
@@ -256,30 +257,30 @@ NetObjHandoverPriority AvatarNetObj::vf11()
 }
 
 // 0x826B9BC8
-bool AvatarNetObj::vf12()
+bool AvatarNetObj::TakesNearbyObjects()
 {
     return false;
 }
 
 // 0x826B6478
-uint16_t AvatarNetObj::vf14()
+uint16_t AvatarNetObj::GetClassId()
 {
     return kAvatarObjectClass;
 }
 
 // 0x822B3108
-bool AvatarNetObj::vf16()
+bool AvatarNetObj::CanBeSent()
 {
     return GetEntity()->world != nullptr;
 }
 
 // 0x822B1388
-bool AvatarNetObj::vf17()
+bool AvatarNetObj::CreateLinkedObject()
 {
     if (!g_canMakeNetEntities)
         return false;
     AvatarNetFields* const fields = Fields();
-    const auto slotValue = static_cast<uint8_t>(fields->sceneId.vf14());
+    const auto slotValue = static_cast<uint8_t>(fields->sceneId.GetLocalValue());
     GameWorld* world = nullptr;
     for (const WorldSlot& slot : g_worldSlots)
     {
@@ -292,33 +293,32 @@ bool AvatarNetObj::vf17()
     if (!world || world->state == kUnloading)
         return false;
 
-    const AssetId id = g_networkEnumAssets.at(static_cast<uint32_t>(fields->assetHash.vf14()));
+    const AssetId id = g_networkEnumAssets.at(static_cast<uint32_t>(fields->assetHash.GetLocalValue()));
     Vec4 position{};
     Vec4 rotation = kIdentityRotation;
     NetField_ReadPosition(&fields->position, &position.x);
     NetField_ReadRotation(&fields->rotation, &rotation);
-    Object* const made = AvatarNetObj_CreateEntity(world, &id, this, &position, &rotation, fields->gameRef.vf14(),
-                                                   static_cast<uint8_t>(fields->isGlobal.vf14()));
+    Object* const made = AvatarNetObj_CreateEntity(world, &id, this, &position, &rotation, fields->gameRef.GetLocalValue(),
+                                                   static_cast<uint8_t>(fields->isGlobal.GetLocalValue()));
     if (!made)
         return false;
-    const int32_t player = fields->creatorPlayerId.vf14();
+    const int32_t player = fields->creatorPlayerId.GetLocalValue();
     if (player != kNoPlayer)
         reinterpret_cast<Entity*>(made)->onlineOwner = Session_FindPlayerByValue(player);
     return true;
 }
 
 // 0x822B15B8
-intptr_t AvatarNetObj::vf18()
+void AvatarNetObj::DestroyLinkedObject()
 {
     if (Entity* const entity = GetEntity())
         Entity_RemoveWithChildren(entity, 0);
-    return 0;
 }
 
 // 0x822B15D0. It needs its entity.
-bool AvatarNetObj::vf19()
+void AvatarNetObj::OnObjectLinked()
 {
-    ObjNetObj::vf19();
+    ObjNetObj::OnObjectLinked();
     Entity* const entity = GetEntity();
     AvatarNetFields* const fields = Fields();
     if (NetObj_IsLocal(this) && entity->onlineOwner)
@@ -372,73 +372,58 @@ bool AvatarNetObj::vf19()
     }
     NetField_ReadPosition(&fields->position, &netPosition.x);
     NetField_ReadRotation(&fields->rotation, &netRotation);
-    return true;
-}
-
-void AvatarNetObj::vf20()
-{
-    AvatarNetObj_IsCreatedOnAllLinks(this);
-}
-
-// 0x824E3AD0. An empty function: it returns whatever is in r3, the object itself.
-int32_t AvatarNetObj::vf24()
-{
-    return 0;
-}
-
-// 0x826B9BD0
-uint32_t AvatarNetObj::vf25()
-{
-    return 1;
 }
 
 // 0x824E3AD0
-bool AvatarNetObj::vf26()
+void AvatarNetObj::OnTouchedByPlayer(Profile*) {}
+
+// 0x826B9BD0
+bool AvatarNetObj::WarpsOnFarMoves()
 {
-    return false;
+    return true;
 }
 
 // 0x824E3AD0
-void AvatarNetObj::vf24(Profile*) {}
+void AvatarNetObj::OnWarped() {}
 
 // 0x826B9BD0
-bool AvatarNetObj::vf27()
+bool AvatarNetObj::SendsTransform()
 {
     return true;
 }
 
 // 0x826B9BD0
-bool AvatarNetObj::vf28()
+bool AvatarNetObj::TakesTransform()
 {
     return true;
 }
 
 // 0x826B9BD0
-bool AvatarNetObj::vf29()
+bool AvatarNetObj::MovesThroughActuator()
 {
     return true;
 }
 
 // 0x826B9BC8
-bool AvatarNetObj::vf30()
+bool AvatarNetObj::ExtrapolatesFromLastSample()
 {
     return false;
 }
 
 // 0x826B9BC8
-bool AvatarNetObj::vf31()
+bool AvatarNetObj::ClaimsWhenTouched()
 {
     return false;
 }
 
 // 0x826B9BC8
-bool AvatarNetObj::vf32()
+bool AvatarNetObj::UsesSentVelocity()
 {
     return false;
 }
 
 // 0x822B4100
-void AvatarNetObj::vf33(const Vec4& position)
+void AvatarNetObj::MoveEntityTo(const Vec4& position)
 {
     Entity* const entity = GetEntity();
     entity->translation = Entity_GetParentKind(entity) ? ThroughMatrix(position, entity->attachment->inverseParentFrame) : position;
@@ -457,7 +442,7 @@ bool AvatarNetObj_IsCreatedOnAllLinks(AvatarNetObj* net)
 {
     bool all = true;
     for (const auto& [key, machine] : net->party->links)
-        all = all && machine->linkState == kLinkUp && static_cast<uint8_t>(net->Fields()->createdCorrectly.vf13(machine));
+        all = all && machine->linkState == kLinkUp && static_cast<uint8_t>(net->Fields()->createdCorrectly.GetValueForMachine(machine));
     return all;
 }
 
@@ -506,9 +491,9 @@ void AvatarNetObj_ResetSyncState(AvatarNetObj* net)
 void NetObj_OnTouchedByPlayer(MultiplayerObject* object, Profile* player)
 {
     if (auto* const net = dynamic_cast<AvatarNetObj*>(object))
-        net->vf24(player);
-    else
-        object->vf24();
+        net->OnTouchedByPlayer(player);
+    else if (auto* const block = dynamic_cast<VehicleBlockNetObject*>(object))
+        block->SignalFire();
 }
 
 // 0x822B1A20
@@ -523,7 +508,7 @@ void AvatarNetObj_Step(MultiplayerObject* object)
         if (NetObj_IsLocal(net))
             NetField_SetUIntInRange(&fields->flags, net->linkedObject->typeBits);
         else
-            net->linkedObject->typeBits = static_cast<uint32_t>(fields->flags.vf14());
+            net->linkedObject->typeBits = static_cast<uint32_t>(fields->flags.GetLocalValue());
     }
     AvatarNetObj_UpdateTouches(net);
     Entity* const entity = net->GetEntity();
@@ -534,7 +519,7 @@ void AvatarNetObj_Step(MultiplayerObject* object)
     {
         const Vec4 position = entity->position;
         const Vec4 rotation = entity->rotation;
-        if (!net->isResetting && net->vf27())
+        if (!net->isResetting && net->SendsTransform())
         {
             NetField_WritePosition(&fields->position, &position.x);
             NetField_WriteRotation(&fields->rotation, &rotation);
@@ -543,7 +528,7 @@ void AvatarNetObj_Step(MultiplayerObject* object)
             NetField_WriteVec3Mag7(&fields->linearVelocity, &velocity.x);
             const uint32_t packed = NetVec3Mag6_Pack(&turnRate.x);
             uint8_t bytes[kTurnRateBytes];
-            fields->angularVelocity.vf15(bytes);
+            fields->angularVelocity.CopyLocalBytes(bytes);
             BitStream stream{0, 0, bytes, kTurnRateBytes, bytes, kTurnRateBytes};
             BitStream_WriteBits(&stream, packed, kTurnRateBits);
             NetField_SetBytes3(&fields->angularVelocity, bytes);
@@ -554,7 +539,7 @@ void AvatarNetObj_Step(MultiplayerObject* object)
         {
             // The next warp signal, back to the first past the greatest.
             const uint32_t count = fields->warpSignal.desc->maxWord + 1;
-            uint32_t signal = static_cast<uint32_t>(fields->warpSignal.vf14()) + 1;
+            uint32_t signal = static_cast<uint32_t>(fields->warpSignal.GetLocalValue()) + 1;
             if (signal >= count)
                 signal -= count;
             NetField_SetUIntInRange(&fields->warpSignal, signal);
@@ -579,7 +564,7 @@ void AvatarNetObj_Step(MultiplayerObject* object)
     {
         ReadMotion(net, &motion);
     }
-    if (!net->vf28())
+    if (!net->TakesTransform())
     {
         net->easingStarted = 0;
     }
@@ -612,7 +597,7 @@ void AvatarNetObj_UpdateTouches(AvatarNetObj* net)
         }
     }
     AvatarNetObj_HandOverToNearVehicle(net);
-    if (net->vf31())
+    if (net->ClaimsWhenTouched())
         AvatarNetObj_ClaimWhenTouched(net);
 }
 
@@ -635,9 +620,9 @@ void AvatarNetObj_ClaimWhenTouched(AvatarNetObj* net)
             message.player = nullptr;
             Send(other, &message);
             if (message.wasAnswered)
-                net->vf24(message.player);
+                net->OnTouchedByPlayer(message.player);
         }
-        if (other->netObject && !NetObj_IsLocal(net) && IsLocal(other) && other->netObject->vf12() && entity->netObject)
+        if (other->netObject && !NetObj_IsLocal(net) && IsLocal(other) && other->netObject->TakesNearbyObjects() && entity->netObject)
             NetObj_RequestOwnership(entity->netObject);
     }
 }
@@ -673,12 +658,12 @@ void AvatarNetObj_EaseEntity(AvatarNetObj* net)
     uint64_t interval = now - net->lastSampleTime;
 
     const Vec4 offset = Subtract(net->easedPosition, position);
-    if (std::sqrt(Dot3(offset, offset)) > kWarpDistance && net->vf25() &&
+    if (std::sqrt(Dot3(offset, offset)) > kWarpDistance && net->WarpsOnFarMoves() &&
         AvatarNetObj_WarpEntity(net, net->linkedObject, &position, &rotation))
     {
         net->easedPosition = position;
         net->lastEaseTime = now;
-        net->vf26();
+        net->OnWarped();
         net->samples.clear();
         net->lastSampleTime = now;
         net->isEasing = 0;
@@ -705,7 +690,7 @@ void AvatarNetObj_EaseEntity(AvatarNetObj* net)
         net->positionChangedBefore = net->positionChanged;
         net->positionChanged = 0;
         net->samples.push_back({position, rotation, now, interval});
-        if (net->vf32())
+        if (net->UsesSentVelocity())
         {
             NetField_ReadVec3Mag7(&fields->linearVelocity, &net->velocity.x);
         }
@@ -723,7 +708,7 @@ void AvatarNetObj_EaseEntity(AvatarNetObj* net)
         {
             // Nothing new in time: guess where it is by now.
             const float seconds = static_cast<float>(interval) * kSecondsPerMillisecond;
-            const Vec4 from = net->vf30() && !net->samples.empty() ? net->samples.back().position : position;
+            const Vec4 from = net->ExtrapolatesFromLastSample() && !net->samples.empty() ? net->samples.back().position : position;
             net->samples.push_back({AddScaled(from, net->velocity, seconds), rotation, now, interval});
             net->lastSampleTime = now;
         }
@@ -766,7 +751,7 @@ void AvatarNetObj_EaseEntity(AvatarNetObj* net)
     }
     else
     {
-        net->vf33(net->easedPosition);
+        net->MoveEntityTo(net->easedPosition);
         entity->hasTransform = 0;
         entity->rotation = Quat_Normalize(net->easedRotation);
         entity->wantedRotation = entity->rotation;
@@ -786,8 +771,8 @@ void AvatarNetObj_HandOverToNearVehicle(AvatarNetObj* net)
     const uint64_t now = Now();
     const auto age = static_cast<uint32_t>(now - net->createTime);
     const auto touched = static_cast<uint32_t>(now - net->lastLocalTouchTime);
-    const bool free = net->vf8().isAllowed != 0;
-    if (!NetObj_IsLocal(net) || !free || net->vf12() || !objects->classes.at(net->vf14()).handsOverObjects)
+    const bool free = net->GetOwnershipPermission().isAllowed != 0;
+    if (!NetObj_IsLocal(net) || !free || net->TakesNearbyObjects() || !objects->classes.at(net->GetClassId()).handsOverObjects)
         return;
     if (age <= kSettled || touched <= kUntouched)
         return;
@@ -798,7 +783,7 @@ void AvatarNetObj_HandOverToNearVehicle(AvatarNetObj* net)
     NetMachine* owner = nullptr;
     for (const auto& [key, other] : g_netObjects)
     {
-        if (!other->vf12() || NetObj_IsLocal(other))
+        if (!other->TakesNearbyObjects() || NetObj_IsLocal(other))
             continue;
         Vec4 otherPosition{};
         Vec4 otherVelocity{};
@@ -826,7 +811,7 @@ void AvatarNetObj_HandOverToNearVehicle(AvatarNetObj* net)
 void NetObj_ReadStateBits(MultiplayerObject* net, bool* keepsOwner, bool* hidden, bool* vanished, bool* scored)
 {
     uint8_t bytes[1];
-    FieldsOf(net)->hide.vf15(bytes);
+    FieldsOf(net)->hide.CopyLocalBytes(bytes);
     BitStream stream{0, 0, bytes, 1, bytes, 1};
     bool values[4];
     for (bool& value : values)

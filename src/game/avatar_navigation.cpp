@@ -138,9 +138,9 @@ int32_t Navigation_EnsureAgent(GameWorld* world, Navigation* navigation)
         return 0;
     if (holder->agent)
         return 1;
-    if (!WorldClock_CountDown(&world->clock, &navigation->unk14))
+    if (!WorldClock_CountDown(&world->clock, &navigation->agentRetryDelay))
         return 0;
-    navigation->unk14 = 1.0f;
+    navigation->agentRetryDelay = 1.0f;
     if (holder->kind != kHolderActor)
         return 0;
     Entity* const entity = navigation->entity;

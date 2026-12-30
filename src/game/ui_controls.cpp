@@ -51,7 +51,7 @@ constexpr uint32_t kMessageUpdate = 0x08000001;
 constexpr uint32_t kMessageRelease = 0x08000002;
 constexpr uint32_t kMessagePress = 0x08000003;
 constexpr uint32_t kMessageWorld = 0x08000004;
-constexpr int32_t kWorldMessage163 = 163;
+constexpr int32_t kWorldMessageReleaseKeys = 163;
 constexpr int32_t kEOutOfMemory = static_cast<int32_t>(0x8007000Eu);
 
 constexpr uint32_t kFirstPadKey = 0x5800;
@@ -241,7 +241,7 @@ Button::~Button()
     }
 }
 
-// The vtable holds UIScene's ObjectProc, which hands the message to slot 1.
+// The vtable holds UIScene's ObjectProc, which hands the message to HandleMessage.
 int32_t Button::ObjectProc(XuiMessage* message)
 {
     return HandleMessage(message);
@@ -335,7 +335,7 @@ bool Button_StartPress(Button* button, uint32_t key, uint8_t user, int32_t taken
     if (state.isTaken)
         return false;
     UIScene* const scene = XuiElement_GetOwnerScene(button);
-    const int32_t took = scene->IsActive() ? scene->vf13(button->object, static_cast<int32_t>(key), user) : 1;
+    const int32_t took = scene->IsActive() ? scene->OnPressing(button->object, static_cast<int32_t>(key), user) : 1;
     state.isTaken = took == 0;
     if (took)
     {
@@ -457,7 +457,7 @@ int32_t Button_OnUpdate(Button* button, XuiMessage* message, int32_t* handled)
             {
                 UIScene* const scene = XuiElement_GetOwnerScene(button);
                 if (scene->IsActive())
-                    scene->vf10();
+                    scene->OnHoldStart();
             }
             continue;
         }
@@ -466,7 +466,7 @@ int32_t Button_OnUpdate(Button* button, XuiMessage* message, int32_t* handled)
         {
             UIScene* const scene = XuiElement_GetOwnerScene(button);
             if (scene->IsActive())
-                scene->vf12(button->object, static_cast<int32_t>(VkPad_FromButtonIndex(i)),
+                scene->OnPress(button->object, static_cast<int32_t>(VkPad_FromButtonIndex(i)),
                             static_cast<uint8_t>(button->user));
             g_pressedButton = nullptr;
         }
@@ -484,7 +484,7 @@ void Button_EndHold(Button* button, ButtonKey* key, int32_t, int32_t force)
         return;
     UIScene* const scene = XuiElement_GetOwnerScene(button);
     if (scene->IsActive())
-        scene->vf11();
+        scene->OnHoldEnd();
     if (button == g_pressedButton)
         g_pressedButton = nullptr;
 }
@@ -493,7 +493,7 @@ void Button_EndHold(Button* button, ButtonKey* key, int32_t, int32_t force)
 int32_t Button_OnWorldMessage(Button* button, XuiMessage* message)
 {
     const auto* const world = static_cast<const WorldMessage*>(reinterpret_cast<XuiWorldMessage*>(message)->worldMessage);
-    if (world->type != kWorldMessage163)
+    if (world->type != kWorldMessageReleaseKeys)
         return 0;
     int32_t first;
     int32_t end;
@@ -586,7 +586,7 @@ XuiClassDynamicTexture::~XuiClassDynamicTexture()
     XuiBrush_Delete(brush);
 }
 
-// The vtable holds UIScene's ObjectProc, which hands the message to slot 1.
+// The vtable holds UIScene's ObjectProc, which hands the message to HandleMessage.
 int32_t XuiClassDynamicTexture::ObjectProc(XuiMessage* message)
 {
     return HandleMessage(message);
@@ -665,9 +665,9 @@ void XuiClass_DynamicTexture_c_Render(XuiClassDynamicTexture* texture)
     D3DDevice* const device = g_device;
     const D3DViewport viewport{0, 0, texture->width, texture->height, 1.0f, 0.0f};
     Render_SaveTargetsAndClear(&texture->rect);
-    const uint32_t savedBit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t saved2E6C = device->depthEnabled;
-    const uint32_t saved2E70 = device->stencilEnabled;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedDepthTest = device->depthEnabled;
+    const uint32_t savedStencilTest = device->stencilEnabled;
     D3DDevice_SetRenderTarget(device, 0, texture->colourSurface);
     D3DDevice_SetDepthStencilSurface(device, texture->depthSurface);
     D3DDevice_SetSeparateAlphaBlendEnable(device, 1);
@@ -720,9 +720,9 @@ void XuiClass_DynamicTexture_c_Render(XuiClassDynamicTexture* texture)
     D3DDevice_SetBlendOpAlpha(device, 0);
     D3DDevice_SetDestBlendAlpha(device, 0);
     Render_ResolveAndRestoreTargets(texture->texture);
-    SetDepthWrite(device, savedBit2934);
-    SetDepthTest(device, saved2E6C);
-    SetStencilTest(device, saved2E70);
+    SetDepthWrite(device, savedDepthWrite);
+    SetDepthTest(device, savedDepthTest);
+    SetStencilTest(device, savedStencilTest);
 }
 
 // 0x8255EDA0
@@ -760,7 +760,7 @@ FaceButtonMenuControl::FaceButtonMenuControl()
     load("outofammobuttonoverlay", &noAmmoOverlay, &noAmmoBrush);
 }
 
-// The vtable holds UIScene's ObjectProc, which hands the message to slot 1.
+// The vtable holds UIScene's ObjectProc, which hands the message to HandleMessage.
 int32_t FaceButtonMenuControl::ObjectProc(XuiMessage* message)
 {
     return HandleMessage(message);
@@ -853,7 +853,7 @@ Slider::~Slider()
     }
 }
 
-// The vtable holds UIScene's ObjectProc, which hands the message to slot 1.
+// The vtable holds UIScene's ObjectProc, which hands the message to HandleMessage.
 int32_t Slider::ObjectProc(XuiMessage* message)
 {
     return HandleMessage(message);
@@ -943,7 +943,7 @@ int32_t XuiClassMessageBox::OnInit(const void*)
 }
 
 // 0x823B3BB0
-void XuiClassMessageBox::vf5()
+void XuiClassMessageBox::OnDestroy()
 {
     OnTransitionOut(true);
 }

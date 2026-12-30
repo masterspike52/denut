@@ -142,9 +142,9 @@ void vehicleBlockGyroscope_DetachFromVehicle(VehicleBlock* block, Entity* vehicl
                                              GameWorld* world);                    // 0x8260EC50
 void vehicleBlockGyroscope_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x8260ECE0
 void vehicleBlockGyroscope_Fire(VehicleBlock* block, Entity* vehicle,
-                                                       int32_t index); // 0x8260EED8, slot 18
+                                                       int32_t index); // 0x8260EED8
 void vehicleBlockGyroscope_StopFire(VehicleBlock* block, Entity* vehicle,
-                                                       int32_t index); // 0x8260EF10, slot 19
+                                                       int32_t index); // 0x8260EF10
 void vehicleBlockGyroscope_SetSpinSlider(BlockSoundHandle* handle, int32_t index, VehicleBlock* block,
                                          Vec4* position); // 0x8260EF38
 

@@ -22,16 +22,16 @@ struct ActorHit // 0x823CD070
     Vec4 direction; // 0x30, a step of 1 the way it was hit from
     Entity* hitter;   // 0x40, the attacker, three times
     Entity* attacker; // 0x44
-    Entity* unk48;    // 0x48
+    Entity* blamedEntity;    // 0x48
     uint8_t unk4C[4];
-    int32_t unk50;         // 0x50
+    int32_t knocksDown;         // 0x50
     int32_t tellsAttacker; // 0x54, 1
     int32_t damageRow;     // 0x58, the attacker's ActorBody::attackDamageRow
     float damageScale;     // 0x5C, 1
     uint8_t surface;       // 0x60, the surface
     uint8_t unk61[0xF];
     uint8_t attackKind; // 0x70, the attack's type
-    uint8_t hitBone;    // 0x71, the first hit's unk20
+    uint8_t hitBone;    // 0x71, the first hit's bone
     uint8_t unk72[2];
     int32_t unk74;              // 0x74, 2 for an attack of type 2, else 1
     int32_t countsKnockDown;    // 0x78, set, a knock-down by it counts in ActorBody::knockDownsInARow

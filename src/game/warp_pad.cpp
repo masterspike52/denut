@@ -80,21 +80,21 @@ Matrix44 Translation(float x, float y, float z)
 
 void Send(Entity* entity, void* message)
 {
-    reinterpret_cast<WorldEntityObject*>(entity)->vf3(message);
+    reinterpret_cast<WorldEntityObject*>(entity)->HandleMessage(message);
 }
 
-// Lets the player's mind go while it holds them.
-void ReleaseMind(EntityAvatarWarpPadState& warp)
+// Has the player's body let go of the leave place while it holds it.
+void ReleaseLeavePlace(EntityAvatarWarpPadState& warp)
 {
-    if (!warp.mindHoldsLeavePlace)
+    if (!warp.bodyHoldsLeavePlace)
         return;
-    ActorBody* const mind = warp.player->body;
-    if (mind->placesCamera)
+    ActorBody* const body = warp.player->body;
+    if (body->placesCamera)
     {
-        mind->cameraJumps = 1;
-        mind->releasesCamera = 1;
+        body->cameraJumps = 1;
+        body->releasesCamera = 1;
     }
-    warp.mindHoldsLeavePlace = 0;
+    warp.bodyHoldsLeavePlace = 0;
 }
 
 void StartWarp(Entity* pad, int32_t reverse)
@@ -163,7 +163,7 @@ WarpPadEffect::~WarpPadEffect()
 
 // 0x8249F260. Steps the time and drives the blur by it, then poses each entity's models for the slot: scaled about
 // the driven entry's position, or turned to targetPoint and pulled onto it. Once the time runs out the end is handled.
-int32_t WarpPadEffect::vf1(float frameTime, int32_t index)
+int32_t WarpPadEffect::Update(float frameTime, int32_t index)
 {
     bool done = false;
     if (!isReversed)
@@ -274,7 +274,7 @@ int32_t WarpPadEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x8249FD38
-void WarpPadEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void WarpPadEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     Values& values = slotValues[slot];
     if (values.modelCount)
@@ -282,7 +282,7 @@ void WarpPadEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x8249FDB8. A removed entity's entry takes the last one's place; a removed pad is let go.
-void WarpPadEffect::vf6(void* message)
+void WarpPadEffect::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type != kObjMsgSceneAvatarRemoved)
@@ -343,7 +343,7 @@ void EntityAvatarShowDownTownWarpPad_Destroy(Entity* pad)
 }
 
 // 0x82427F48. Unlocks the pad for the first player; the first and second unlocked queue their dialog, which is
-// true. The pad stands in as the dialog's object: its class's slot 3 is its HandleMessage.
+// true. The pad stands in as the dialog's object, which gets messages through its class's HandleMessage.
 bool EntityAvatarShowDownTownWarpPad_Unlock(Entity* pad, GameWorld* world)
 {
     EntityAvatarWarpPadState& warp = pad->warpPad;
@@ -438,8 +438,8 @@ void EntityAvatarShowDownTownWarpPad_SetWarpTargetMode(Entity* pad, uint32_t mod
         WorldLevel* const level = pad->world->level;
         EntityAvatarShowDownTownWarpPad_MoveWarped(pad);
         LevelFillers_FillRegionsAround(&level->fillers, nullptr);
-        if (warp.unk48)
-            warp.unk48->isWarping = 1;
+        if (warp.blur)
+            warp.blur->isWarping = 1;
         StartWarp(pad, 1);
         Entity_RunCallouts(pad, kCalloutTurnOff, 0);
     }
@@ -472,7 +472,7 @@ void EntityAvatarShowDownTownWarpPad_SetState(Entity* pad, int32_t state)
         lower = true;
         break;
     case kStateIdle:
-        ReleaseMind(warp);
+        ReleaseLeavePlace(warp);
         warp.player = nullptr;
         break;
     case kStatePrompt:

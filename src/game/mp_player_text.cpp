@@ -97,7 +97,7 @@ int32_t MPPlayerText::OnInit(const void* data)
 }
 
 // 0x825C8E80. Its entities are gone.
-void MPPlayerText::vf5()
+void MPPlayerText::OnDestroy()
 {
     params.entity = nullptr;
     params.replayEntity = nullptr;
@@ -137,7 +137,7 @@ bool MPPlayerText_ProjectPoint(const Vec4* point, float* screen, int32_t* onScre
 
 // 0x825C9100. Floats the tag over the entity's head, or its ride's, through its viewport's camera; it fades out
 // near the viewport's edges, close up and far off, and hides without a camera.
-void MPPlayerText::vf6(float)
+void MPPlayerText::Update(float)
 {
     if (!params.entity && !params.replayEntity)
         return;
@@ -215,7 +215,7 @@ void MPPlayerText::vf6(float)
 }
 
 // The vtable holds UIScene_SaveSceneIndex itself.
-void* MPPlayerText::vf21()
+void* MPPlayerText::SaveState()
 {
     return UIScene_SaveSceneIndex(this);
 }

@@ -13,6 +13,7 @@
 #include "game/vehicle_block_common.h"
 #include "game/vehicle_block_grid.h"
 #include "game/vehicle_block_math.h"
+#include "game/vehicle_block_net_object.h"
 #include "game/vehicle_core.h"
 
 using namespace BlockMath;
@@ -27,7 +28,7 @@ constexpr int32_t kTurningState = 1;
 constexpr int32_t kStillState = 3;
 constexpr uint32_t kEnergyShieldEffect = 15; // the effect manager's type
 
-// What the shield effect's vf1 takes.
+// What the shield effect's SetParameter takes.
 constexpr int32_t kEffectSize = 10;
 constexpr int32_t kEffectCharge = 16;
 constexpr int32_t kEffectBreak = 17;
@@ -36,7 +37,7 @@ class EnergyShieldBoneHook final : public AnimBoneHook
 {
 public:
     // 0x8260CFA8
-    void vf0(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
+    void PlaceBone(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
              Matrix44* out) const override
     {
         Matrix44 move, rotation, own;
@@ -85,7 +86,7 @@ const ObjectClass* vehicleBlockEnergyShield_GetClass()
     return VehicleBlockTable_Get<vehicleBlockEnergyShield_InitClass>();
 }
 
-// 0x8260C2B8. 0x8260C708, the slot 17 there, only jumps to vehicleBlockEnergyShield_RestoreCharge.
+// 0x8260C2B8. 0x8260C708, the Refill there, only jumps to vehicleBlockEnergyShield_RestoreCharge.
 void vehicleBlockEnergyShield_InitClass(VehicleBlockTable* table)
 {
     vehicleBlock_InitClass(table);
@@ -291,7 +292,7 @@ void vehicleBlockEnergyShield_AbsorbDamage(VehicleBlock* shield, Entity* vehicle
         RemoveCharged(vehicle, self);
         vehicle->activeShield = nullptr;
         if (vehicle->shieldEffectInstance)
-            vehicle->shieldEffectInstance->vf1(kEffectBreak, 0);
+            vehicle->shieldEffectInstance->SetParameter(kEffectBreak, 0);
     }
 
     const float whole = 1.0f / self->fullCharge;
@@ -307,7 +308,7 @@ void vehicleBlockEnergyShield_AbsorbDamage(VehicleBlock* shield, Entity* vehicle
     }
     self->spinTimeLeft = std::min(damage * kTimeForDamage + self->spinTimeLeft, kMostTime);
     if (self->netObject && NetObj_IsLocal(self->netObject))
-        self->netObject->vf26();
+        static_cast<VehicleBlockNetObject*>(self->netObject)->SignalPairChange();
 }
 
 // 0x825E9128
@@ -346,6 +347,6 @@ void Vehicle_ShowShieldHit(Entity* vehicle, GameWorld* world, float damage)
     const int32_t y = VehicleBlockGrid_GetSize(&vehicle->blockGrid, 1);
     const int32_t z = VehicleBlockGrid_GetSize(&vehicle->blockGrid, 2);
     const float radius = static_cast<float>(std::sqrt(static_cast<double>(x * x + y * y + z * z))) * 0.5f + 1.0f;
-    vehicle->shieldEffectInstance->vf1(kEffectSize, std::bit_cast<uint32_t>(radius));
-    vehicle->shieldEffectInstance->vf1(kEffectCharge, std::bit_cast<uint32_t>(damage));
+    vehicle->shieldEffectInstance->SetParameter(kEffectSize, std::bit_cast<uint32_t>(radius));
+    vehicle->shieldEffectInstance->SetParameter(kEffectCharge, std::bit_cast<uint32_t>(damage));
 }

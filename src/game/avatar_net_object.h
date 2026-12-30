@@ -31,31 +31,29 @@ public:
     explicit AvatarNetObj(const RemoteObjectParams* params);   // 0x822B1160, a remote one
     ~AvatarNetObj();                                           // 0x822B1250
 
-    void vf0(int32_t flags) override;              // 0x822B1018
-    bool vf5() override;                           // 0x826B9BC8
-    bool vf7() override;                           // 0x822B3FD8, whether its second state bit is clear
-    NetObjOwnershipPermission vf8() override;          // 0x822B4028, whether it may change owner, and why not
-    void vf9(NetMachine* oldOwner) override;       // 0x822B2EB0
-    void vf10(NetPriorityOrigin* origin) override; // 0x822B30C0, puts its position there
-    NetObjHandoverPriority vf11() override;        // 0x822B3480, 0 to 100 by how near the nearest local player is
-    bool vf12() override;                          // 0x826B9BC8
-    uint16_t vf14() override;                      // 0x826B6478, 3
-    bool vf16() override;                          // 0x822B3108, whether its entity is in a world
-    bool vf17() override;                          // 0x822B1388, makes the entity from its fields
-    intptr_t vf18() override;                      // 0x822B15B8, takes the entity out of its world
-    bool vf19() override;                          // 0x822B15D0
-    void vf20() override;                          // 0x822B3120, AvatarNetObj_IsCreatedOnAllLinks without its answer
-    int32_t vf24() override;                       // 0x824E3AD0
-    uint32_t vf25() override;                      // 0x826B9BD0, 1: whether a far move warps it
-    bool vf26() override;                          // 0x824E3AD0, called once it has warped
-    virtual void vf24(Profile* player);            // 0x824E3AD0, the player controlling something that touches it
-    virtual bool vf27();                           // 0x826B9BD0, true: whether its transform is sent
-    virtual bool vf28();                           // 0x826B9BD0, true: whether the fields move the entity
-    virtual bool vf29();                           // 0x826B9BD0, true: whether that goes through its actuator
-    virtual bool vf30();                           // 0x826B9BC8, false
-    virtual bool vf31();                           // 0x826B9BC8, false: whether it minds what it touches
-    virtual bool vf32();                           // 0x826B9BC8, false: whether the velocity field is used
-    virtual void vf33(const Vec4& position);       // 0x822B4100, moves the entity there
+    void Destroy(int32_t flags) override;              // 0x822B1018
+    bool CanPassToHost() override;                           // 0x826B9BC8
+    bool CanRequestOwnership() override;                           // 0x822B3FD8, whether its second state bit is clear
+    NetObjOwnershipPermission GetOwnershipPermission() override;          // 0x822B4028, whether it may change owner, and why not
+    void OnOwnerChanged(NetMachine* oldOwner) override;       // 0x822B2EB0
+    void FillPriorityOrigin(NetPriorityOrigin* origin) override; // 0x822B30C0, puts its position there
+    NetObjHandoverPriority GetHandoverPriority() override;        // 0x822B3480, 0 to 100 by how far the nearest local player is
+    bool TakesNearbyObjects() override;                          // 0x826B9BC8
+    uint16_t GetClassId() override;                      // 0x826B6478, 3
+    bool CanBeSent() override;                     // 0x822B3108, whether its entity is in a world
+    bool CreateLinkedObject() override;            // 0x822B1388, makes the entity from its fields
+    void DestroyLinkedObject() override;           // 0x822B15B8, takes the entity out of its world
+    void OnObjectLinked() override;                // 0x822B15D0
+    virtual void OnTouchedByPlayer(Profile* player);            // 0x824E3AD0, the player controlling something that touches it
+    virtual bool WarpsOnFarMoves();                          // 0x826B9BD0, true: whether a far move warps it
+    virtual void OnWarped();                                 // 0x824E3AD0, called once it has warped
+    virtual bool SendsTransform();                           // 0x826B9BD0, true: whether its transform is sent
+    virtual bool TakesTransform();                           // 0x826B9BD0, true: whether the fields move the entity
+    virtual bool MovesThroughActuator();                           // 0x826B9BD0, true: whether that goes through its actuator
+    virtual bool ExtrapolatesFromLastSample();                           // 0x826B9BC8, false
+    virtual bool ClaimsWhenTouched();                           // 0x826B9BC8, false: whether it minds what it touches
+    virtual bool UsesSentVelocity();                           // 0x826B9BC8, false: whether the velocity field is used
+    virtual void MoveEntityTo(const Vec4& position);       // 0x822B4100, moves the entity there
 
     AvatarNetFields* Fields() const;
     Entity* GetEntity() const { return reinterpret_cast<Entity*>(linkedObject); }
@@ -87,14 +85,13 @@ public:
     std::deque<AvatarNetSample> samples; // 0x15C, where it was the last 300 milliseconds
 };
 
-// Its slots 20 and 21, which give a bool where MultiplayerObject's give nothing.
 // Whether every link is at 1 and has its "Created correctly" field set.
 bool AvatarNetObj_IsCreatedOnAllLinks(AvatarNetObj* net); // 0x822B3120
 bool AvatarNetObj_HasAllParts(AvatarNetObj* net); // 0x826B9BD0, true, or a vehicle's 0x825F26C8
 
 AvatarNetObj* AvatarNetObj_New(MultiplayerSession* party); // 0x822B0F28
 void AvatarNetObj_ResetSyncState(AvatarNetObj* net);            // 0x822B2108
-// Slot 24 of an object's net object with the player, which a block's has too but doesn't read.
+// OnTouchedByPlayer of an object's net object, in whose place a block's has SignalFire.
 void NetObj_OnTouchedByPlayer(MultiplayerObject* object, Profile* player);
 
 // The step of an entity's net object: sends its transform when it's local, or else moves it as the fields say.
@@ -109,9 +106,9 @@ void NetObj_ReadStateBits(MultiplayerObject* net, bool* keepsOwner, bool* hidden
 // Puts the net object's entity at the position and rotation at once, a null one keeping its own; whether it could.
 bool AvatarNetObj_WarpEntity(MultiplayerObject* net, Object* object, const Vec4* position,
                                                    const Vec4* rotation); // 0x822B2CC0
-// The hooks of its watched fields: setLocally is clear from their vf3 and set from their vf11.
+// The hooks of its watched fields: setLocally is clear from OnRemoteChanged and set from OnLocalChanged.
 void NetObj_OnBaseFieldChanged(MultiplayerObject* net, NetField* field, bool setLocally); // 0x822B3230
-// The position and rotation fields' vf5 and vf7: before set, it keeps the value that's about to be replaced.
+// The position and rotation fields' OnReceiving and OnReceived: before set, it keeps the value about to be replaced.
 void NetObj_CacheTransformField(MultiplayerObject* net, NetField* field, bool before); // 0x822B3408
 void avatar_ApplyNetHiddenState(Entity* entity, bool hidden);                          // 0x822B3370
 

@@ -427,22 +427,22 @@ void UIScene_CloseIfOfWorld(void* entry, void* context)
     App_CloseScene(instance->app, &instance->sceneId, 1);
 }
 
-// 0x823B7CE8. Hands the world to each live scene's OnPackageGone.
+// 0x823B7CE8. Hands the world to each live scene's OnWorldReturned.
 void Scene_OnWorldReturned(void* entry, void* context)
 {
     const SceneTableEntry* scene = static_cast<const SceneTableEntry*>(entry);
     if (!XuiHandleIsValid(scene->object) || scene->isRemoved)
         return;
-    UIScene_FromObject(scene->object)->OnPackageGone(reinterpret_cast<uintptr_t>(context));
+    UIScene_FromObject(scene->object)->OnWorldReturned(reinterpret_cast<uintptr_t>(context));
 }
 
-// 0x823B7D58. Hands the world to each live scene's vf19.
+// 0x823B7D58. Tells each live scene that the world was left.
 void Scene_OnWorldLeft(void* entry, void* context)
 {
     const SceneTableEntry* scene = static_cast<const SceneTableEntry*>(entry);
     if (!XuiHandleIsValid(scene->object) || scene->isRemoved)
         return;
-    UIScene_FromObject(scene->object)->vf19(reinterpret_cast<uintptr_t>(context));
+    UIScene_FromObject(scene->object)->OnWorldLeft(reinterpret_cast<uintptr_t>(context));
 }
 
 // 0x823B7DC8. Sends the message to the scene, then to its child scenes if the scene is still there.
@@ -857,7 +857,7 @@ int32_t App_BroadcastToSceneStack(SceneStacks* stacks, XuiMessage* message, uint
 }
 
 // 0x82247D88. Hands the focused scene on top of the stack a keystroke, unless a message box blocks the stack.
-// Its own keys go to the app's vf12 first, then down the stack.
+// Its own keys go to the app's FilterKeystroke first, then down the stack.
 void App_UpdateStack(App* app, uint32_t index, bool worldStopped)
 {
     SceneStacks* const stacks = app->sceneStacks;
@@ -1032,7 +1032,7 @@ constexpr int32_t kUnexpected = static_cast<int32_t>(0x8000FFFF);     // E_UNEXP
 constexpr int32_t kInvalidArgument = static_cast<int32_t>(0x80070057); // E_INVALIDARG
 constexpr int32_t kOutOfMemory = static_cast<int32_t>(0x8007000E);     // E_OUTOFMEMORY
 constexpr int32_t kNoResourcePath = static_cast<int32_t>(0x80300012);
-constexpr uint32_t kCanvasMessage = 9;
+constexpr uint32_t kSkinChangedMessage = 9;
 constexpr uint32_t kSeekSet = 1;
 constexpr uint32_t kSeekCurrent = 2;
 constexpr uint32_t kSeekEnd = 4;
@@ -1215,7 +1215,7 @@ int32_t App::RegisterXuiClasses()
     XuiHtmlRegister();
     XuiClass_Button_c_RegisterClasses();
     Common_Shared_Loading_RegisterClasses();
-    vf10();
+    RegisterGameClasses();
     return 0;
 }
 
@@ -1226,20 +1226,20 @@ int32_t App::vf12(XInputKeystroke*)
 }
 
 // 0x824E3AD0
-void App::vf13() {}
+void App::OnStarted() {}
 
 // 0x824E3AD0
-void App::vf14() {}
+void App::OnShutdown() {}
 
 // 0x8255BFF0
-int32_t GameApp::vf10()
+int32_t GameApp::RegisterGameClasses()
 {
     IngameAll_RegisterClasses();
     return MainMenu_RegisterClasses();
 }
 
 // 0x8255C018
-int32_t GameApp::vf11()
+int32_t GameApp::UnregisterGameClasses()
 {
     IngameAll_UnregisterClasses();
     return MainMenu_UnregisterClasses();
@@ -1269,7 +1269,7 @@ int32_t App::UnregisterXuiClasses()
     };
     XuiHtmlControl_UnregisterClasses();
     UnregisterXuiClassList(kNames);
-    vf11();
+    UnregisterGameClasses();
     return 0;
 }
 
@@ -1471,13 +1471,13 @@ int32_t MainMenu_UnregisterClasses()
 }
 
 // 0x8255BFB0
-void GameApp::vf13()
+void GameApp::OnStarted()
 {
     HtmlText_Init();
 }
 
 // The vtable holds HtmlText_Shutdown itself here.
-void GameApp::vf14()
+void GameApp::OnShutdown()
 {
     HtmlText_Shutdown();
 }
@@ -1568,10 +1568,10 @@ int32_t GameApp_LoadTexture(void*, const char16_t* name, XuiTextureInfo* info, D
             info->width = desc.width;
         }
     }
-    info->unk10 = 0;
-    info->unk08 = 1;
-    info->unk0C = 1;
-    info->unk18 = 3;
+    info->usage = 0;
+    info->depth = 1;
+    info->levelCount = 1;
+    info->resourceType = 3;
     return 0;
 }
 
@@ -1579,7 +1579,7 @@ int32_t GameApp_LoadTexture(void*, const char16_t* name, XuiTextureInfo* info, D
 int32_t XuiCanvas_BroadcastSkinChanged(void* canvas)
 {
     XuiMessage message;
-    XuiMessage_Init(&message, kCanvasMessage);
+    XuiMessage_Init(&message, kSkinChangedMessage);
     return XuiBroadcastMessage(canvas, &message);
 }
 
@@ -1632,7 +1632,7 @@ bool GameApp_Start(App* app)
         skin = XuiCanvas_BroadcastSkinChanged(app->canvas);
     if (app->hasSkinVisuals)
         app->awaitsSkinVisuals = 0;
-    app->vf13();
+    app->OnStarted();
     return video >= 0 && skin >= 0;
 }
 
@@ -1643,7 +1643,7 @@ void AssetManagerProtocol::AddRef()
 }
 
 // 0x823B6580
-int32_t AssetManagerProtocol::vf1()
+int32_t AssetManagerProtocol::Release()
 {
     return --refCount;
 }
@@ -1655,13 +1655,13 @@ const char16_t* AssetManagerProtocol::GetName()
 }
 
 // 0x826B9BD0
-int32_t AssetManagerProtocol::vf3()
+int32_t AssetManagerProtocol::CanRegister()
 {
     return 1;
 }
 
 // 0x823B65A8. Resets the references to one.
-int32_t AssetManagerProtocol::vf4()
+int32_t AssetManagerProtocol::OnRegister()
 {
     refCount = 0;
     AddRef();
@@ -1731,7 +1731,7 @@ AssetManagerProtocol* AssetStream::GetProtocol()
 // 0x823B6790
 int32_t AssetStream::SetProtocol(AssetManagerProtocol* protocol)
 {
-    ownerProtocol->vf1();
+    ownerProtocol->Release();
     ownerProtocol = protocol;
     protocol->AddRef();
     return 0;
@@ -1807,6 +1807,6 @@ int32_t AssetStream::vf10()
 // 0x823B66E0. Lets go of the protocol and the asset.
 AssetStream::~AssetStream()
 {
-    ownerProtocol->vf1();
+    ownerProtocol->Release();
     ReleaseMemory();
 }

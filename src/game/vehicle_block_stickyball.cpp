@@ -331,10 +331,10 @@ void PaintRope(const VehicleBlockStickyBall* self, Rope* rope)
     if (script && script->keepsHandles && !script->isReplay)
     {
         ScriptHandle* const entry = ScriptHandles_Find(&script->handles, static_cast<Entity*>(rope), 0);
-        if (entry && (!entry->entityRecord.hasRecordedColour || entry->entityRecord.recordedColour != colour))
+        if (entry && (!entry->entityRecord.hasRecordedTint || entry->entityRecord.recordedTint != colour))
         {
-            entry->entityRecord.recordedColour = colour;
-            entry->entityRecord.hasRecordedColour = 1;
+            entry->entityRecord.recordedTint = colour;
+            entry->entityRecord.hasRecordedTint = 1;
             LevelScript_RecordObjectTint(script, entry);
         }
     }
@@ -477,7 +477,7 @@ int32_t vehicleBlockStickyBall_Init(Object* object, const ObjCreateParams* creat
     self->fireRumble = params->fireRumble;
 
     VehicleBlockStickyBallWinch& winch = self->winch;
-    winch.unk00 = params->unk3C4;
+    winch.maxFrictionForce = params->maxFrictionForce;
     winch.motorForce = params->motorForce;
     winch.unk08 = params->unk3CC;
     winch.vehicle = nullptr;
@@ -1055,7 +1055,7 @@ void vehicleBlockStickyBall_CreateSlideConstraint(VehicleBlockStickyBallWinch* w
     winch->constraint = Constraint_CreatePrismatic(
         body, vehicle->rigidBody, Vec4{winch->segmentLength * -0.5f, 0.0f, 0.0f, 0.0f}, winch->localPosition, kAxisX,
         Quat_Rotate(winch->localRotation, kAxisZ), kAxisY, InverseRotate(vehicle->rotation, across), -winch->segmentLength, 0.0f,
-        winch->unk00, winch->motorForce, 1);
+        winch->maxFrictionForce, winch->motorForce, 1);
     HavokConstraint_SetMassFactors(winch->constraint, 1.0f, kRopesPart);
     hkpWorld_AddConstraint(t_threadContext.world, winch->constraint);
     winch->usesSlide = 1;

@@ -84,22 +84,22 @@ int32_t EntityAvatarIncidentalButterfly_Init(Object* object, const ObjCreatePara
 {
     Entity* const entity = AsEntity(object);
     EntityAvatarIncidentalButterflyState& own = entity->incidentalButterfly;
-    const auto& own1C0 = *static_cast<const EntityAvatarIncidentalButterflyParams*>(params);
+    const auto& ownParams = *static_cast<const EntityAvatarIncidentalButterflyParams*>(params);
     const float scale = entity->modelScale * entity->scaleZ;
-    if (own1C0.butterflyCount < 1)
+    if (ownParams.butterflyCount < 1)
         return 0;
-    own.butterflyCount = own1C0.butterflyCount;
-    own.turnShare = own1C0.turnShare;
-    own.minTurnSpeed = own1C0.turnSpeedRange[0] * kDegrees;
-    own.maxTurnSpeed = own1C0.turnSpeedRange[1] * kDegrees;
+    own.butterflyCount = ownParams.butterflyCount;
+    own.turnShare = ownParams.turnShare;
+    own.minTurnSpeed = ownParams.turnSpeedRange[0] * kDegrees;
+    own.maxTurnSpeed = ownParams.turnSpeedRange[1] * kDegrees;
     own.butterflies = static_cast<Butterfly*>(Mem_AllocZeroed(static_cast<uint32_t>(own.butterflyCount * sizeof(Butterfly))));
     for (Butterfly* butterfly = own.butterflies; butterfly < own.butterflies + own.butterflyCount; ++butterfly)
     {
-        butterfly->size = scene_control::RandomBetween(own1C0.sizeRange[0], own1C0.sizeRange[1]) * scale;
-        butterfly->stepDistance = scene_control::RandomBetween(own1C0.stepRange[0], own1C0.stepRange[1]);
-        butterfly->targetInterval = own1C0.retargetInterval;
-        butterfly->targetIntervalVariation = own1C0.retargetVariation;
-        butterfly->timeSinceTarget = own1C0.retargetInterval;
+        butterfly->size = scene_control::RandomBetween(ownParams.sizeRange[0], ownParams.sizeRange[1]) * scale;
+        butterfly->stepDistance = scene_control::RandomBetween(ownParams.stepRange[0], ownParams.stepRange[1]);
+        butterfly->targetInterval = ownParams.retargetInterval;
+        butterfly->targetIntervalVariation = ownParams.retargetVariation;
+        butterfly->timeSinceTarget = ownParams.retargetInterval;
     }
     return 1;
 }
@@ -272,21 +272,21 @@ int32_t EntityAvatarIncidentalSwarm_Init(Object* object, const ObjCreateParams* 
     constexpr uint32_t kGraphWorldAmbient = 0x80000000;
     Entity* const entity = AsEntity(object);
     EntityAvatarIncidentalSwarmState& own = entity->incidentalSwarm;
-    const auto& own1C0 = *static_cast<const EntityAvatarIncidentalSwarmParams*>(params);
+    const auto& ownParams = *static_cast<const EntityAvatarIncidentalSwarmParams*>(params);
     const float scale = entity->modelScale * entity->scaleZ;
-    if (own1C0.memberCount < 1)
+    if (ownParams.memberCount < 1)
         return 0;
-    own.memberCount = own1C0.memberCount;
-    own.swarmRadius = own1C0.swarmRadius;
-    own.minTurnSpeed = own1C0.turnSpeedRange[0] * kDegrees;
-    own.maxTurnSpeed = own1C0.turnSpeedRange[1] * kDegrees;
-    own.turnShare = own1C0.turnShare;
-    own.centreInterval = own1C0.centreMoveInterval;
-    own.centreTimeLeft = own1C0.centreMoveInterval;
-    own.centreIntervalVariation = own1C0.centreMoveVariation;
+    own.memberCount = ownParams.memberCount;
+    own.swarmRadius = ownParams.swarmRadius;
+    own.minTurnSpeed = ownParams.turnSpeedRange[0] * kDegrees;
+    own.maxTurnSpeed = ownParams.turnSpeedRange[1] * kDegrees;
+    own.turnShare = ownParams.turnShare;
+    own.centreInterval = ownParams.centreMoveInterval;
+    own.centreTimeLeft = ownParams.centreMoveInterval;
+    own.centreIntervalVariation = ownParams.centreMoveVariation;
     own.centre = entity->position;
-    own.greatestDistance = own1C0.swarmRadius;
-    own.unk58 = own1C0.unk1F0 * own1C0.unk1F0;
+    own.greatestDistance = ownParams.swarmRadius;
+    own.unk58 = ownParams.unk1F0 * ownParams.unk1F0;
     own.isHidden = 0;
     InlineArray_Init(&own.centrePoints, sizeof(Vec4), kFirstPoints, 0);
     own.members = static_cast<SwarmMember*>(Mem_AllocZeroed(static_cast<uint32_t>(own.memberCount * sizeof(SwarmMember))));
@@ -294,9 +294,9 @@ int32_t EntityAvatarIncidentalSwarm_Init(Object* object, const ObjCreateParams* 
     {
         member->position = PointAround(own.centre, own.swarmRadius, own.staysAboveCentre != 0);
         member->targetPosition = PointAround(own.centre, own.swarmRadius, own.staysAboveCentre != 0);
-        const float size = scene_control::RandomBetween(own1C0.sizeRange[0], own1C0.sizeRange[1]) * scale;
+        const float size = scene_control::RandomBetween(ownParams.sizeRange[0], ownParams.sizeRange[1]) * scale;
         member->size = Vec4{size, size, size, size};
-        member->stepDistance = scene_control::RandomBetween(own1C0.stepRange[0], own1C0.stepRange[1]);
+        member->stepDistance = scene_control::RandomBetween(ownParams.stepRange[0], ownParams.stepRange[1]);
     }
     if (ModelInstance* const model = Model(entity))
         model->renderGraph->flags |= kGraphWorldAmbient;

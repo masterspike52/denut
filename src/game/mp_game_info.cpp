@@ -213,13 +213,13 @@ int32_t MultiPlayerMenu_GameInfo_c::OnInit(const void* data)
 }
 
 // 0x82573EA8
-void MultiPlayerMenu_GameInfo_c::vf5()
+void MultiPlayerMenu_GameInfo_c::OnDestroy()
 {
     MultiPlayerMenu_GameInfo_c_ReleaseImages(this);
 }
 
 // 0x82573EB0. Shown while its page is filled and wanted; it finds its timeline's frames once, then follows them.
-void MultiPlayerMenu_GameInfo_c::vf6(float)
+void MultiPlayerMenu_GameInfo_c::Update(float)
 {
     XuiElementSetShow(object, isPageFilled && isVisible);
     if (!hasFrames)
@@ -362,12 +362,12 @@ bool MultiPlayerMenu_GameInfo_c_ShowPlaylistInfo(MultiPlayerMenu_GameInfo_c* inf
     if (!menu)
         return false;
     MultiPlayerMenu_MatchMakingOptionsMenu_c* const playlists = menu->matchmakingMenu;
-    const AssetId* const id = playlists->vf32();
+    const AssetId* const id = playlists->GetChoiceImage();
     info->imageAsset = Asset_Get(id, 0);
     const std::u16string name = TextureName(u"tex://mpGameInfoPlaylist0x", *id);
     LoadImage(info, name);
     XuiFigure_SetTexture(info->playListImage, name.c_str());
-    XuiTextElement_SetText(info->playListName, playlists->vf31());
+    XuiTextElement_SetText(info->playListName, playlists->GetChoiceText());
 
     const std::string key = std::string("mpmenus_") + kMatchMakingTips[playlists->choice];
     char16_t text[kTextSize] = {};
@@ -476,8 +476,8 @@ void MultiPlayerMenu_GameInfo_c_UpdateVehicleAndTeamTexts(MultiPlayerMenu_GameIn
         XuiTextElement_SetText(info->teamType, u"");
         return;
     }
-    const auto vehicleType = static_cast<uint8_t>(PartyFields(party)->vehicleMode.vf14());
-    const auto teamPlay = static_cast<uint8_t>(PartyFields(party)->teamMode.vf14());
+    const auto vehicleType = static_cast<uint8_t>(PartyFields(party)->vehicleMode.GetLocalValue());
+    const auto teamPlay = static_cast<uint8_t>(PartyFields(party)->teamMode.GetLocalValue());
     XuiTextElement_SetText(info->vehicleType, MultiPlayerMenu_c_GetMenuText(menu->vehicleTypeMenu->menu,
                                                                      KeyFor(kVehicleTypeKeys, vehicleType), 1));
     XuiTextElement_SetText(info->teamType,
@@ -502,11 +502,11 @@ bool MultiPlayerMenu_GameInfo_c_ShowSeriesInfo(MultiPlayerMenu_GameInfo_c* info)
         return false;
     }
     MultiPlayerMenu_PrivateSeriesTypeMenu_c* const series = menu->seriesTypeMenu;
-    XuiTextElement_SetText(info->seriesType, series->vf31());
+    XuiTextElement_SetText(info->seriesType, series->GetChoiceText());
     const std::string games = std::to_string(static_cast<uint32_t>(Multiplayer_GetInfo()->seriesGames));
     XuiTextElement_SetText(info->numSeriesGames, std::u16string(games.begin(), games.end()).c_str());
     MultiPlayerMenu_GameInfo_c_UpdateVehicleAndTeamTexts(info);
-    const AssetId* const id = series->vf32();
+    const AssetId* const id = series->GetChoiceImage();
     info->imageAsset = Asset_Get(id, 0);
     const std::u16string name = TextureName(u"tex://mpGameInfoSeries0x", *id);
     LoadImage(info, name);
@@ -524,7 +524,7 @@ int32_t MultiPlayerMenu_GameInfo_ComponentOptionsList_c::HandleMessage(XuiMessag
 }
 
 // 0x82575218. The kind's option icon, or none.
-int32_t MultiPlayerMenu_GameInfo_ComponentOptionsList_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_GameInfo_ComponentOptionsList_c::FillItem(int32_t index, GameListItem* item)
 {
     if (const AssetId* const icon = Party_GetComponentOptionIcon(componentKinds.at(index)))
         ListItem_SetImageAsset(item, 0, icon);
@@ -533,8 +533,8 @@ int32_t MultiPlayerMenu_GameInfo_ComponentOptionsList_c::vf10(int32_t index, Gam
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t MultiPlayerMenu_GameInfo_ComponentOptionsList_c::vf12()
+// 0x82CC58A8, shared
+int32_t MultiPlayerMenu_GameInfo_ComponentOptionsList_c::GetItemCount()
 {
     return itemCount;
 }

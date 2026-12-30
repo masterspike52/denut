@@ -119,7 +119,7 @@ inline void PullTo(Entity* entity, const Vec4& position, const Vec4& rotation)
     entity->movesToTarget = 1;
     entity->turnsToTarget = 1;
     entity->targetLinearDamping = 0.94f;
-    entity->unk5E4 = 0.7f;
+    entity->targetLinearSmoothing = 0.7f;
     entity->targetLinearPeriod = 1.0f;
     entity->targetAngularDamping = 0.94f;
     entity->targetTorqueSmoothing = 0.7f;
@@ -147,7 +147,7 @@ inline void SetEffects(Entity* entity, const char* name, int32_t value)
     const ModelInstanceEffects* const effects = &Model(entity)->effects;
     for (EffectInstance* effect = LocatorList_FindInstanceByName(effects, name); effect;)
     {
-        effect->vf1(0, static_cast<uintptr_t>(value));
+        effect->SetParameter(0, static_cast<uintptr_t>(value));
         const Effect* const next = LocatorList_FindNextByName(effects, name, effect->ownerEffect);
         effect = next ? next->instance : nullptr;
     }

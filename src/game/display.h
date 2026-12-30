@@ -135,7 +135,7 @@ struct D3DPresentParameters;
 void Display_BuildPresentParameters(const DisplaySettings* settings,
                                     D3DPresentParameters* parameters); // 0x823BB980
 void Display_ComputeSafeAreas(const DisplaySettings* settings);      // 0x823BBF50
-void Display_SetShaderGprPreset(int32_t preset);                     // 0x823BBE58
+void Display_SetPresentPreset(int32_t preset);                     // 0x823BBE58
 uint32_t Display_GetTileCount();                                     // 0x821F99C0
 int32_t Display_GetMultisampleType();                                 // 0x823BB1D8, the multisample type
 void Display_BeginFrame(uint32_t clearFlags);                        // 0x82246AF0

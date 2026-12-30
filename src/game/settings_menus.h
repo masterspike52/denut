@@ -23,8 +23,8 @@ struct AudioSettings : UIScene
     AudioSettings(); // 0x8255DD28's construction
     int32_t ProcessMessage(XuiMessage* message) override; // 0x8255DDD0
     int32_t OnInit(const void* data) override;            // 0x8255DE80, data is the SettingsParams
-    void vf5() override;                                  // 0x8255DFF8
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x826B9BC8
+    void OnDestroy() override;                                  // 0x8255DFF8
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x826B9BC8
 
     uint8_t unkB1[0xF];
     void* speechVolumeSlider = nullptr; // 0xC0, "speechVolumeSlider"
@@ -45,8 +45,8 @@ struct ControlSettings : XuiClassList
 {
     ~ControlSettings() override; // 0x82560528, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82560580
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82560580
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0; // 0x1C, the item count
     int32_t playerSlot;    // 0x20, the player whose flags it shows, 255 for the first
@@ -59,8 +59,8 @@ struct DisplaySettingsScene : UIScene
     DisplaySettingsScene(); // 0x825607F8's construction
     int32_t ProcessMessage(XuiMessage* message) override; // 0x825608A8
     int32_t OnInit(const void* data) override;            // 0x82560958, data is the SettingsParams
-    void vf5() override;                                  // 0x82560C28
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x82560D38, toggles the big font
+    void OnDestroy() override;                                  // 0x82560C28
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x82560D38, toggles the big font
 
     uint8_t unkB1[0xF];
     void* brightnessSlider = nullptr; // 0xC0, "displayBrightnessSlider"
@@ -82,7 +82,7 @@ struct FakePauseScreen : UIScene
 {
     FakePauseScreen(); // 0x82561018's construction
     int32_t OnInit(const void* data) override; // 0x82561108
-    void vf5() override;                       // 0x825610C8
+    void OnDestroy() override;                       // 0x825610C8
 
     uint8_t unkB1[0xF];
     void* captionText = nullptr;  // 0xC0, "fakePauseCaption"

@@ -47,13 +47,13 @@ struct HumbaShop : UIScene
 {
     HumbaShop();
     ~HumbaShop() override;                                         // 0x825CFAD8, its deleting form 0x825CFA88
-    int32_t OnInit(const void* data) override;                     // 0x825CFB30, HumbaShop_c_vf4
-    void vf5() override;                                           // 0x825CFCC8
-    void vf6(float frameTime) override;                            // 0x825CFD60
+    int32_t OnInit(const void* data) override;                     // 0x825CFB30
+    void OnDestroy() override;                                           // 0x825CFCC8
+    void Update(float frameTime) override;                            // 0x825CFD60
     void OnTransitionIn() override;                                // UIScene_PauseWorldOnTransitionIn
-    void vf9() override;                                           // 0x825CFE80
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825CFF28
-    void* vf16(void* target, void* from) override;                 // 0x825D0100
+    void OnTransitionedOut() override;                                           // 0x825CFE80
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825CFF28
+    void* OnNavigate(void* target, void* from) override;                 // 0x825D0100
 
     uint8_t unkB1[0xF];
     void* optionsTitle = nullptr;       // 0xC0, "OptionsTitle"

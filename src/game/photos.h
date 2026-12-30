@@ -42,8 +42,8 @@ struct Photos_PhotoAlbum : XuiClassList
     Photos_PhotoAlbum();            // 0x82597510
     ~Photos_PhotoAlbum() override;  // 0x82597618, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82597EF0
-    int32_t vf12() override;                                         // 0x8259F048
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82597EF0
+    int32_t GetItemCount() override;                                         // 0x8259F048
 
     int32_t unk1C = 0;
     int32_t entryCount = 0; // 0x20, the entries: the album's photos, the listing's or the concept art's
@@ -78,7 +78,7 @@ struct PhotosOptionList : XuiClassList
 {
     PhotosOptionList(); // inlined into each CreateInstance
     int32_t HandleMessage(XuiMessage* message) override; // 0x825CD220
-    int32_t vf12() override;                               // 0x82CC58A8
+    int32_t GetItemCount() override;                               // 0x82CC58A8
     void ReleaseText();
 
     int32_t itemCount = 0;    // 0x1C, the item count
@@ -88,37 +88,37 @@ struct PhotosOptionList : XuiClassList
 struct VehicleTypeList : PhotosOptionList // vtable 0x82156CF0
 {
     ~VehicleTypeList() override; // 0x825963A0, its deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82596418
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82596418
 };
 
 struct PictureTypeList : PhotosOptionList // vtable 0x82156D50
 {
     ~PictureTypeList() override; // 0x82596478, its deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825964F0
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825964F0
 };
 
 struct PhotoDownload_LevelList : PhotosOptionList // vtable 0x82157770
 {
     ~PhotoDownload_LevelList() override; // 0x82598AA0, its deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82598B18
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82598B18
 };
 
 struct PhotoDownload_SearchWho : PhotosOptionList // vtable 0x821577D0
 {
     ~PhotoDownload_SearchWho() override; // 0x82598B78, its deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82598BF0
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82598BF0
 };
 
 struct PhotoDownload_Age : PhotosOptionList // vtable 0x82157830
 {
     ~PhotoDownload_Age() override; // 0x82598C50, its deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82598CC8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82598CC8
 };
 
 struct PhotoDownload_Rating : PhotosOptionList // vtable 0x82157890
 {
     ~PhotoDownload_Rating() override; // 0x82598D28, its deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82598DA0
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82598DA0
 };
 
 // The "Photo_Rating" list (vtable 0x82157228), 40 bytes in the game: item N shows N of 5 stars.
@@ -127,8 +127,8 @@ struct Photo_Rating : XuiClassList
     Photo_Rating(); // inlined into Photo_Rating_CreateInstance
     ~Photo_Rating() override; // 0x82597458, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825974B0
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825974B0
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0;   // 0x1C, the item count
     AssetId fullStarId = 0;  // 0x20, "photo_fullratingstar"
@@ -187,9 +187,9 @@ struct Photos : UIScene
     ~Photos() override; // 0x82591B98, its deleting form
     int32_t ProcessMessage(XuiMessage* message) override;           // 0x825918A8
     int32_t OnInit(const void* data) override;                      // 0x82591ED8, data is the AlbumSceneParams
-    void vf5() override;                                            // 0x82591E98
-    void vf6(float frameTime) override;                             // 0x82592678
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x82592B20
+    void OnDestroy() override;                                            // 0x82591E98
+    void Update(float frameTime) override;                             // 0x82592678
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x82592B20
 
     uint8_t unkB1[0xF];
     void* title = nullptr;                    // 0xC0, "title"

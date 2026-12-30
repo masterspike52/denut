@@ -55,7 +55,7 @@ struct EntityAvatarTimedGateParams : AvatarParams
 {
     uint8_t levelShape; // 0x1C0, the level shape a player has to be in, 0 for none
     uint8_t unk1C1[3];
-    AssetId unk1C4;               // 0x1C4
+    AssetId cutscene;               // 0x1C4
     float waterDownTime;          // 0x1C8, how long the water stays down
     int32_t waterId;              // 0x1CC, the level's water its bolt head lets out
     float waterDrop;              // 0x1D0, how far down that goes

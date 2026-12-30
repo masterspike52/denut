@@ -142,7 +142,7 @@ bool ContentService_Start(ContentService* service)
     }
 
     if (ContentManager_Initialize(kTitleId, GetModuleHandleA(nullptr), "XNACon", service, &service->managerTask) < 0 ||
-        ContentManager_SetCallbacks(ContentService_OnTaskComplete, ContentService_NotifyListeners, nullptr) < 0)
+        ContentManager_SetCallbacks(ContentService_OnDownloadFinished, ContentService_OnUploadFinished, nullptr) < 0)
     {
         return false;
     }
@@ -151,14 +151,14 @@ bool ContentService_Start(ContentService* service)
 }
 
 // 0x824A2F40. Every listener hears of it; the task is closed unless one of them keeps it.
-int32_t ContentService_OnTaskComplete(uint32_t* task, int32_t result, uint32_t unk)
+int32_t ContentService_OnDownloadFinished(uint32_t* task, int32_t result, uint32_t unk)
 {
     Array* listeners = ContentService_Get()->listeners;
     bool kept = false;
     for (auto** it = reinterpret_cast<ContentTaskListener**>(listeners->begin);
          it < reinterpret_cast<ContentTaskListener**>(listeners->end); ++it)
     {
-        const bool keeps = (*it)->vf0(task, result, unk);
+        const bool keeps = (*it)->OnDownloadFinished(task, result, unk);
         kept = kept || keeps;
     }
     if (!kept)
@@ -167,13 +167,13 @@ int32_t ContentService_OnTaskComplete(uint32_t* task, int32_t result, uint32_t u
 }
 
 // 0x824A2FD8
-int32_t ContentService_NotifyListeners(uint32_t* task, int32_t result, uint32_t unk)
+int32_t ContentService_OnUploadFinished(uint32_t* task, int32_t result, uint32_t unk)
 {
     Array* listeners = ContentService_Get()->listeners;
     for (auto** it = reinterpret_cast<ContentTaskListener**>(listeners->begin);
          it < reinterpret_cast<ContentTaskListener**>(listeners->end); ++it)
     {
-        (*it)->vf1(task, result, unk);
+        (*it)->OnUploadFinished(task, result, unk);
     }
     return 1;
 }
@@ -210,7 +210,7 @@ void ContentService_AbortPendingTasks(ContentService* service)
         if (entry->isCancelled)
             continue;
         if (entry->handler)
-            entry->handler->vf0(kAbortResult, entry->userData);
+            entry->handler->OnTaskFinished(kAbortResult, entry->userData);
         entry->isCancelled = 1;
     }
 }
@@ -226,7 +226,7 @@ void ContentService_RetireFinishedTask(ContentService* service)
         XTS_TaskClose(it->first);
         ContentTaskEntry* entry = it->second;
         if (!entry->isCancelled && entry->handler)
-            entry->handler->vf0(status, entry->userData);
+            entry->handler->OnTaskFinished(status, entry->userData);
         Mem_Free(entry);
         service->runningTasks.erase(it);
         return;

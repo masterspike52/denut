@@ -61,7 +61,7 @@ constexpr uint32_t kStateUnderWater = 4;
 constexpr uint32_t kStateWheelsTouch = 8;
 constexpr uint32_t kStateTouchesMoving = 0x10;
 constexpr uint32_t kStateBodyTouches = 0x20;
-constexpr uint32_t kStateBody40 = 0x40;
+constexpr uint32_t kStateTouchesUnmovable = 0x40;
 constexpr uint32_t kStateCarReversing = 0x100;
 constexpr uint32_t kStateFlying = 0x1000;
 constexpr uint32_t kStateHelicopter = 0x2000;
@@ -70,7 +70,7 @@ constexpr uint32_t kStateStill = 0x8000;
 constexpr uint32_t kStateTipped = 0x10000;
 constexpr uint32_t kStateHoldMask = 0xFFE1FFFF; // all but bits 17 to 20
 constexpr uint32_t kStateHoldCutscene = 0xE0000;
-constexpr uint32_t kStateNoPull = 0x2000000;
+constexpr uint32_t kStateSpringJump = 0x2000000;
 constexpr uint32_t kStateLeftGround = 0x4000000;
 
 // Flags in a block entry's flags.
@@ -166,7 +166,7 @@ void FireBlocks(Entity* vehicle, Entity* target, const Profile* profile)
         }
         if (profile && profile->isLocal && (entry->flags & kEntryFires))
         {
-            const int32_t ready = BlockClass(block)->vf24(target);
+            const int32_t ready = BlockClass(block)->CanFire(target);
             (*vehicle->blockReadiness)[block->asset] = ready;
         }
     }
@@ -196,7 +196,7 @@ void Actuator_Disable(ActuatorHold* hold, Entity* entity, void* body, Actuator* 
     VehicleMessageInt message{};
     WorldMessage_Init(&message, kVehicleMsgFlipStop);
     Send(entity, &message);
-    if (!message.unk04 && actuator)
+    if (!message.value && actuator)
     {
         actuator->isActive = 0;
         actuator->cancelsGravityWhenOff = 0;
@@ -276,8 +276,8 @@ int32_t Vehicle_GetHitSide(Entity* vehicle, const Vec4* direction)
 // 0x821D65D8. A rider without a seat of its own takes the last free part it could sit in, or the first of its kind.
 void Vehicle_SeatWaitingRiders(Entity* vehicle)
 {
-    constexpr int32_t kKindRear = 4;
-    constexpr int32_t kKindSpare = 16;
+    constexpr int32_t kGunnerPart = 4;
+    constexpr int32_t kGrenadeGunnerPart = 16;
     if (!vehicle->riders.count)
         return;
     const VehicleRider* const end = InlineArray_End<VehicleRider>(vehicle->riders);
@@ -295,7 +295,7 @@ void Vehicle_SeatWaitingRiders(Entity* vehicle)
                     seat = part->block;
                     break;
                 }
-                if (rider->blockKind == kKindRear && part->kind == kKindSpare)
+                if (rider->blockKind == kGunnerPart && part->kind == kGrenadeGunnerPart)
                     seat = part->block;
             }
         }
@@ -305,7 +305,7 @@ void Vehicle_SeatWaitingRiders(Entity* vehicle)
         WorldMessage_Init(&message, kVehicleMsgEnterVehicle);
         message.vehicle = vehicle;
         message.seat = seat;
-        message.entersAtOnce = rider->unk0C;
+        message.entersAtOnce = rider->entersAtOnce;
         Send(rider->rider, &message);
     }
     vehicle->riders.count = 0;
@@ -319,15 +319,15 @@ void Vehicle_UpdateContactAndFlightState(Entity* vehicle)
     uint32_t& state = vehicle->vehicleState;
     const bool touches = vehicle->collisionInfo.contacts.count || vehicle->vehicleParts.touchCounts[1] > 0;
     state = touches ? state | kStateBodyTouches : state & ~kStateBodyTouches;
-    state = (vehicle->collisionInfo.flags & 0x40) ? state | kStateBody40 : state & ~kStateBody40;
+    state = (vehicle->collisionInfo.flags & 0x40) ? state | kStateTouchesUnmovable : state & ~kStateTouchesUnmovable;
     if (vehicle->pushingSpringCount && !(state & kGrounded))
     {
-        state |= kStateNoPull;
+        state |= kStateSpringJump;
         vehicle->restitutionOverride = 0.0f;
     }
-    else if ((state & kStateNoPull) && (state & kGrounded))
+    else if ((state & kStateSpringJump) && (state & kGrounded))
     {
-        state &= ~kStateNoPull;
+        state &= ~kStateSpringJump;
         vehicle->restitutionOverride = FLT_MAX;
     }
     const auto* const flight = static_cast<const VehicleFlight*>(vehicle->controllers[1]);
@@ -381,8 +381,8 @@ bool Vehicle_ConsumeResource(Entity* vehicle, int32_t resource, float amount)
     {
         const WorldLevel* const level = world->level;
         endless = level->gameState && vehicle->ownerPlayer
-                      ? level->playerEndlessResources[Session_LookupPlayerValue(vehicle->ownerPlayer)] != 0
-                      : level->endlessResources != 0;
+                      ? level->playerControlsLocked[Session_LookupPlayerValue(vehicle->ownerPlayer)] != 0
+                      : level->controlsLocked != 0;
         endless = endless || (level->gameId && level->gameEndlessResources);
     }
     if (endless || vehicle->hasUnlimitedResource[resource] || (!resource && g_isOnline && g_demoFlag[0]))
@@ -645,13 +645,13 @@ void Vehicle_StepControllersAfterPhysics(Entity* vehicle, float dt)
         if (!part)
             continue;
         if (part->activity != 0.0f)
-            part->vf7(dt);
-        part->vf8(dt);
+            part->StepAfterPhysicsWhileActive(dt);
+        part->StepAfterPhysics(dt);
     }
     if (auto* const motor = static_cast<VehicleImpulseListener*>(vehicle->probeListener))
     {
         motor->isEnabled = vehicle->hasGyroscopePower || !Vehicle_GetTravelKind(vehicle) || Vehicle_IsDriverInputBlocked(vehicle);
-        motor->isOffGround = !(vehicle->vehicleState & (kStateWheelsTouch | kStateBody40));
+        motor->isOffGround = !(vehicle->vehicleState & (kStateWheelsTouch | kStateTouchesUnmovable));
         const Vec4 none{0.0f, 0.0f, 0.0f, 0.0f};
         motor->angularPush = vehicle->hasAirControl ? vehicle->airTurn : none;
         motor->linearPush = vehicle->hasAirControl ? vehicle->airPush : none;
@@ -665,7 +665,7 @@ void Vehicle_UpdateRiderProperties(Entity* vehicle)
     constexpr uint32_t kRiderChanged = 0x1000; // in vehicleFlags
     constexpr uint32_t kPropertyPlayerIn = 8204;
     constexpr uint32_t kPropertyOtherIn = 8205;
-    constexpr uint32_t kProperty8215 = 8215;
+    constexpr uint32_t kPropertyDrivenFast = 8215;
     if (!(vehicle->vehicleFlags & kRiderChanged))
         return;
     if (void* const body = vehicle->rigidBody)
@@ -675,7 +675,7 @@ void Vehicle_UpdateRiderProperties(Entity* vehicle)
         {
             DropProperty(body, kPropertyPlayerIn);
             DropProperty(body, kPropertyOtherIn);
-            DropProperty(body, kProperty8215);
+            DropProperty(body, kPropertyDrivenFast);
         }
         else if (rider->entityKind == 2 || Entity_IsLocalHumanPlayer(rider))
         {
@@ -720,7 +720,7 @@ void Vehicle_UpdateEditorAndPickUpHold(Entity* vehicle, float dt)
     {
         if (!vehicle->lastEditorCount)
         {
-            if (vehicle->unk36C)
+            if (vehicle->isHeldByActuator)
                 Actuator_Disable(&vehicle->actuatorHold, vehicle, vehicle->rigidBody, static_cast<Actuator*>(vehicle->actuator));
             if (vehicle->world)
                 Vehicle_SetBeingEdited(vehicle, true);
@@ -763,7 +763,7 @@ void Vehicle_UpdateEditorAndPickUpHold(Entity* vehicle, float dt)
                     vehicle->isHeldPlaceNew = 0;
                 }
                 actuator->linearDamping = 0.8f;
-                actuator->unk84 = 0.8f;
+                actuator->linearSmoothing = 0.8f;
                 actuator->linearPeriod = 0.2f;
                 actuator->angularDamping = 1.0f;
                 actuator->torqueSmoothing = 0.8f;
@@ -814,7 +814,7 @@ void Vehicle_UpdateEditorAndPickUpHold(Entity* vehicle, float dt)
                 Actuator_SetTargets(actuator, vehicle->heldPosition, vehicle->heldRotation);
                 actuator->linearDamping = 1.0f;
                 actuator->angularDamping = 1.0f;
-                actuator->unk84 = 0.9f;
+                actuator->linearSmoothing = 0.9f;
                 actuator->linearPeriod = 0.05f;
                 actuator->torqueSmoothing = 0.9f;
                 actuator->angularPeriod = 0.05f;
@@ -834,7 +834,7 @@ void Vehicle_UpdateEditorAndPickUpHold(Entity* vehicle, float dt)
     vehicle->keepsAdding = 0;
 }
 
-// 0x825E73F8. How far its position is from the bottom of its middle column, turned.
+// 0x825E73F8. How far its blocks' weighted centre is from the middle of its grid, turned.
 Vec4 Vehicle_GetCentreFromGridMiddle(Entity* vehicle, const Vec4& rotation)
 {
     VehicleBlockGrid* const grid = &vehicle->blockGrid;
@@ -939,7 +939,7 @@ void Vehicle_FollowCutsceneActor(Entity* vehicle)
         if (Actuator* const actuator = EnsureActuator(vehicle))
         {
             actuator->linearDamping = s_actorLinearDamping;
-            actuator->unk84 = s_actorLinearSmoothing;
+            actuator->linearSmoothing = s_actorLinearSmoothing;
             actuator->linearPeriod = s_actorLinearPeriod;
             if (vehicle->vehicleParts.carCount && Vehicle_HasGroundUnder(vehicle, &position))
             {
@@ -1069,7 +1069,7 @@ void Vehicle_MoveKeyframedBody(Entity* vehicle)
 }
 
 // 0x825E9E50
-void VehicleBuoyancyListener::vf0(void* body, const Matrix44*, RigidBodyProbe* probe, float)
+void VehicleBuoyancyListener::AdjustForces(void* body, const Matrix44*, RigidBodyProbe* probe, float)
 {
     if (!buoyancyMode)
         return;
@@ -1080,18 +1080,18 @@ void VehicleBuoyancyListener::vf0(void* body, const Matrix44*, RigidBodyProbe* p
     const float strength = RigidBodyProbe_GetBuoyancy(probe, &sum);
     if (buoyancyMode == 1)
     {
-        InlineArray* const list = strength >= 1.0f ? probe->vf7(0) : nullptr;
+        InlineArray* const list = strength >= 1.0f ? probe->GetImpulseList(0) : nullptr;
         if (list)
             ProbeImpulse_ScaleList(list, weight / strength);
     }
     else if (buoyancyMode == 2)
     {
-        for (InlineArray* list = probe->vf7(0); list && list->count; list = probe->vf7(0))
+        for (InlineArray* list = probe->GetImpulseList(0); list && list->count; list = probe->GetImpulseList(0))
             InlineArray_Remove(list, list->data);
     }
     else if (buoyancyMode == 3)
     {
-        InlineArray* const list = strength >= 1.0f && buoyancyScale != 1.0f ? probe->vf7(0) : nullptr;
+        InlineArray* const list = strength >= 1.0f && buoyancyScale != 1.0f ? probe->GetImpulseList(0) : nullptr;
         if (list)
             ProbeImpulse_ScaleList(list, buoyancyScale);
     }
@@ -1138,14 +1138,14 @@ void Vehicle_ApplyRequestedPhysics(Entity* vehicle)
         Vehicle_CreateBuoyancyListener(vehicle);
     }
     RigidBodyProbe* const probe = Probe(vehicle);
-    if (vehicle->unk155C >= 0.0f)
+    if (vehicle->probeVolumeShareOverride >= 0.0f)
     {
-        Entity_SetProbeVolumeShare(vehicle, vehicle->unk155C);
+        Entity_SetProbeVolumeShare(vehicle, vehicle->probeVolumeShareOverride);
         if (probe)
             probe->unk4C = 1;
     }
     if (probe)
-        probe->ignoresWaterPush = vehicle->unk157C;
+        probe->ignoresWaterPush = vehicle->ignoresWaterPush;
     if (vehicle->specospyAction && vehicle->areSpecospyParamsNew)
     {
         auto* const action = static_cast<SpecospyActionBase*>(vehicle->specospyAction);
@@ -1241,9 +1241,9 @@ void Vehicle_UpdateCars(Entity* vehicle, GameWorld* world, float dt)
     bool limited = false;
     if (vehicle->vehicleState & kStateFlying)
     {
-        if (cars.unk110 <= 1.0f || !(vehicle->vehicleState & 0x400))
+        if (cars.flyingGripLoss <= 1.0f || !(vehicle->vehicleState & 0x400))
         {
-            cars.gripScale *= (1.0f - cars.unk110 / std::max(cars.unk110, 1.0f)) * 0.67f + kFlyingGrip;
+            cars.gripScale *= (1.0f - cars.flyingGripLoss / std::max(cars.flyingGripLoss, 1.0f)) * 0.67f + kFlyingGrip;
         }
         else
         {

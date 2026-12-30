@@ -40,14 +40,14 @@ struct NetFieldScope
     int32_t kind; // 0x08, 0 for the party's machineCodec, 1 for its objectCodec
 };
 
-// What slot 8 of a net object gives.
+// What a net object's GetOwnershipPermission gives.
 struct NetObjOwnershipPermission
 {
     uint8_t isAllowed; // 0x00
     int32_t refusal;   // 0x04
 };
 
-// What slot 11 of a net object gives.
+// What a net object's GetHandoverPriority gives.
 struct NetObjHandoverPriority
 {
     float handoverPriority; // 0x00
@@ -69,40 +69,28 @@ struct MultiplayerObject_VehicleFreeze
     float refreezeDelay; // 0x0C, g_refreezeDelay
 };
 
-// An object in MultiplayerSession's maps, over the net object base (vtable 0x82163874, 14 slots). Slots past 16 are
-// only in the classes that have them; only the fields the game uses here are known.
+// An object in MultiplayerSession's maps, over the net object base (vtable 0x82163874, 14 slots). Each family adds its
+// own functions past CarriesVoice; only the fields the game uses here are known.
 class MultiplayerObject
 {
 public:
-    virtual void vf0(int32_t flags) = 0; // the deleting destructor; Object_DestroyAndFree passes 1
-    virtual Object* vf1() = 0;  // fields in the base
-    virtual uint8_t* vf2() = 0; // likewise; its net state, a position field sits at 0x194
-    virtual bool vf3() = 0;
-    virtual std::string vf4(bool html) = 0; // 0x8267EE90 in the base: its text
-    virtual bool vf5() = 0;
-    virtual float vf6() = 0; // 2 in the base
-    virtual bool vf7() = 0;
-    virtual NetObjOwnershipPermission vf8() = 0; // {0, 1} in the base
-    virtual void vf9(NetMachine* oldOwner) = 0; // after the owner changed, with the one before
-    // Before its sources' priorities are taken, with g_currentNetworkSettings's vf1; 0x824E3AD0 in the base.
-    virtual void vf10(NetPriorityOrigin* origin) = 0;
-    virtual NetObjHandoverPriority vf11() = 0; // {0} in the base
-    virtual bool vf12() = 0;
-    virtual bool vf13(NetMachine* link) = 0; // whether the link gets its field updates; 0x826B9BD0 in the base
-    virtual uint16_t vf14() = 0; // its kind; objective kind 26 reads 8 and 9
-    virtual bool vf15() = 0;
-    virtual bool vf16() = 0;
-    virtual bool vf17() = 0;    // LevelGame_GetPlayerInfo only asks vf18 while it's true
-    virtual intptr_t vf18() = 0; // a "Slave" player's gives its ride's linked object, so it's pointer wide
-    virtual bool vf19() = 0;
-    virtual void vf20() = 0;
-    virtual void vf21() = 0;
-    virtual void vf22() = 0;
-    // NetObj_SetLinkedObject calls it with 1 before and 0 after. The lobby's takes nothing: whether it's at state 0.
-    virtual bool vf23(int32_t unk) = 0;
-    virtual int32_t vf24() = 0;  // the lobby's: its JoinMsg_c response, 0 or 7
-    virtual uint32_t vf25() = 0; // the lobby's: how many players a match takes
-    virtual bool vf26() = 0; // while set online, LevelElement_CanRunOnline defers elements
+    virtual void Destroy(int32_t flags) = 0; // the deleting destructor; Object_DestroyAndFree passes 1
+    virtual Object* GetConstFields() = 0;  // fields in the base
+    virtual uint8_t* GetFields() = 0; // likewise; its net state, a position field sits at 0x194
+    virtual bool TryFinishSetup() = 0;
+    virtual std::string FormatDebugString(bool html) = 0; // 0x8267EE90 in the base: its text
+    virtual bool CanPassToHost() = 0;
+    virtual float GetDestroyDelay() = 0; // 2 in the base
+    virtual bool CanRequestOwnership() = 0;
+    virtual NetObjOwnershipPermission GetOwnershipPermission() = 0; // {0, 1} in the base
+    virtual void OnOwnerChanged(NetMachine* oldOwner) = 0; // after the owner changed, with the one before
+    // Before its sources' priorities are taken, with NetworkSettings_GetWorldPriorityOrigin's; 0x824E3AD0 in the base.
+    virtual void FillPriorityOrigin(NetPriorityOrigin* origin) = 0;
+    virtual NetObjHandoverPriority GetHandoverPriority() = 0; // {0} in the base
+    virtual bool TakesNearbyObjects() = 0;
+    virtual bool ShouldSendUpdateTo(NetMachine* link) = 0; // whether the link gets its field updates; 0x826B9BD0 in the base
+    virtual uint16_t GetClassId() = 0; // its kind; objective kind 26 reads 8 and 9
+    virtual bool CarriesVoice() = 0;
 
 protected:
     // Takes the next free id of the class for the local machine and adds the object to the party's maps.
@@ -125,7 +113,7 @@ public:
     float askTime;      // 0x54, SystemClock seconds when it was asked for
     float handedTime;   // 0x58, SystemClock seconds when it was handed here
     uint8_t syncNumber; // 0x5C, the sync number its create and ownership messages carry
-    uint8_t unk5D;      // 0x5D
+    uint8_t isAnnounced;      // 0x5D
     uint8_t tellsLinks; // 0x5E, set, its destructor tells each link at 1 it's gone
     uint8_t unk5F;
     uint64_t createTime; // 0x60, SystemClock milliseconds when it was made
@@ -142,8 +130,8 @@ public:
     struct WorldLevel* level; // 0x84, the level whose multiplayer game set it up; the Xbox keeps its 0x1B60
     int32_t colour; // 0x88, a player's colour index outside a team game
     uint32_t side;  // 0x8C, its low byte goes in the level's playerSides in a team game
-    uint8_t unk90;
-    uint8_t goesBackwards; // 0x91, a player's; objective kind 1 sets it while the ride moves against its facing
+    uint8_t pickedCustomVehicle; // 0x90, a player's: set when it last picked a vehicle of the custom blueprints
+    uint8_t goesBackwards; // 0x91, likewise; objective kind 1 sets it while the ride moves against its facing
     uint8_t hasNoRide;     // 0x92, likewise, set while the player has no ride
     uint8_t unk93[0x21];
     uint8_t wasTimeoutChecked; // 0xB4, a level game's; objective kind 4's timeout check sets it after a pass
@@ -219,9 +207,9 @@ public:
     NetFieldDesc(const NetFieldDesc&) = delete;
     NetFieldDesc& operator=(const NetFieldDesc&) = delete;
     virtual ~NetFieldDesc(); // 0x8267B0B0; 0x82361DE0 deletes
-    virtual void vf1(MultiplayerSession* party, BitStream* stream, const NetFieldValue* value) = 0; // writes the value
-    virtual void vf2(MultiplayerSession* party, BitStream* stream, NetFieldValue* value) = 0;       // reads it
-    virtual std::string vf3(int32_t asHtml, const NetFieldValue* value) = 0;                        // its text
+    virtual void WriteValue(MultiplayerSession* party, BitStream* stream, const NetFieldValue* value) = 0; // writes the value
+    virtual void ReadValue(MultiplayerSession* party, BitStream* stream, NetFieldValue* value) = 0;       // reads it
+    virtual std::string FormatValue(int32_t asHtml, const NetFieldValue* value) = 0;                        // its text
 
     NetFieldValue defaultValue{0, 9, 0, 0}; // 0x04, the default value
     int32_t scopeKind = 2;                  // 0x14, its block's scope kind
@@ -283,12 +271,12 @@ public:
     static void operator delete(void* block);
 
     virtual ~NetFieldOwner() = default; // 0x82678318
-    virtual NetFieldPeers* vf1() { return nullptr; } // 0x826B9BC8 for this and slots 2 to 6
-    virtual NetFieldPeersSource* vf2() { return nullptr; }
-    virtual NetFieldDirect* vf3() { return nullptr; }
-    virtual NetFieldReceived* vf4() { return nullptr; }
-    virtual NetFieldOwnerValues* vf5() { return nullptr; }
-    virtual NetFieldOwnerValuesSource* vf6() { return nullptr; }
+    virtual NetFieldPeers* AsPeers() { return nullptr; } // 0x826B9BC8 for this and slots 2 to 6
+    virtual NetFieldPeersSource* AsPeersSource() { return nullptr; }
+    virtual NetFieldDirect* AsDirect() { return nullptr; }
+    virtual NetFieldReceived* AsReceived() { return nullptr; }
+    virtual NetFieldOwnerValues* AsOwnerValues() { return nullptr; }
+    virtual NetFieldOwnerValuesSource* AsOwnerValuesSource() { return nullptr; }
 };
 
 // vtable 0x82163500: owner kind 1 on the machine that owns the field, its state for each peer. Slot 1 and slots
@@ -296,25 +284,25 @@ public:
 class NetFieldPeers : public NetFieldOwner
 {
 public:
-    NetFieldPeers* vf1() override { return this; }
-    virtual uint8_t vf7(uint32_t peer) { return syncNumbers[peer]; } // 0x8267ABD0; the sync number a NetVarMsg_c has
-    virtual void vf8(uint32_t peer) { syncNumbers[peer] = 0; } // 0x8267ABE0
-    virtual void vf9(uint32_t peer) { ++syncNumbers[peer]; }   // 0x826ADCC8, before the peer's value is set
-    virtual void vf10(uint32_t peer, const NetFieldValue* value) {} // sets it
-    virtual void vf11(uint32_t peer, uint8_t value) {}
-    virtual void vf12(uint32_t peer, uint8_t value) {}
-    virtual void vf13(uint32_t peer, uint8_t value) {}
-    virtual void vf14(uint32_t peer, uint32_t value) {}
-    virtual void vf15(uint32_t peer, uint32_t value) {}
-    virtual void vf16(uint32_t peer, float value) {}
-    virtual uint8_t vf17(uint32_t peer) { return 0; } // 0x826B9BC8 for slots 17 to 21 and 23
-    virtual uint8_t vf18(uint32_t peer) { return 0; }
-    virtual uint8_t vf19(uint32_t peer) { return 0; }
-    virtual uint32_t vf20(uint32_t peer) { return 0; }
-    virtual uint32_t vf21(uint32_t peer) { return 0; }
-    virtual float vf22(uint32_t peer) { return 0.0f; } // 0x8267AB60
-    virtual bool vf23(uint32_t peer, const NetFieldValue* value) { return false; } // NetField_HasReachedMachine's last test
-    virtual void vf24(uint32_t peer, const NetFieldValue* value) {}
+    NetFieldPeers* AsPeers() override { return this; }
+    virtual uint8_t GetSyncNumber(uint32_t peer) { return syncNumbers[peer]; } // 0x8267ABD0; the sync number a NetVarMsg_c has
+    virtual void ResetSyncNumber(uint32_t peer) { syncNumbers[peer] = 0; } // 0x8267ABE0
+    virtual void IncrementSyncNumber(uint32_t peer) { ++syncNumbers[peer]; }   // 0x826ADCC8, before the peer's value is set
+    virtual void SetPeerValue(uint32_t peer, const NetFieldValue* value) {} // sets it
+    virtual void SetPeerBool(uint32_t peer, uint8_t value) {}
+    virtual void SetPeerSignedByte(uint32_t peer, uint8_t value) {}
+    virtual void SetPeerByte(uint32_t peer, uint8_t value) {}
+    virtual void SetPeerInt(uint32_t peer, uint32_t value) {}
+    virtual void SetPeerUInt(uint32_t peer, uint32_t value) {}
+    virtual void SetPeerFloat(uint32_t peer, float value) {}
+    virtual uint8_t GetPeerBool(uint32_t peer) { return 0; } // 0x826B9BC8 for slots 17 to 21 and 23
+    virtual uint8_t GetPeerSignedByte(uint32_t peer) { return 0; }
+    virtual uint8_t GetPeerByte(uint32_t peer) { return 0; }
+    virtual uint32_t GetPeerInt(uint32_t peer) { return 0; }
+    virtual uint32_t GetPeerUInt(uint32_t peer) { return 0; }
+    virtual float GetPeerFloat(uint32_t peer) { return 0.0f; } // 0x8267AB60
+    virtual bool PeerValueEquals(uint32_t peer, const NetFieldValue* value) { return false; } // NetField_HasReachedMachine's last test
+    virtual void SetAndIncrementPeerValue(uint32_t peer, const NetFieldValue* value) {}
 
     uint8_t pendingPeers[2] = {}; // 0x04, a bit per peer slot, set while a NetVarMsg_c to it is out; it fails
                            // NetField_HasReachedMachine
@@ -330,31 +318,31 @@ class NetFieldPeersWithValues : public NetFieldPeers
 public:
     explicit NetFieldPeersWithValues(const NetFieldDesc* desc); // 0x8267AFF8
     ~NetFieldPeersWithValues() override;                         // 0x8267AB70 deletes
-    void vf10(uint32_t peer, const NetFieldValue* value) override; // 0x8267ABF0
-    void vf11(uint32_t peer, uint8_t value) override;  // 0x8267ABF8 for slots 11 to 13
-    void vf12(uint32_t peer, uint8_t value) override;
-    void vf13(uint32_t peer, uint8_t value) override;
-    void vf14(uint32_t peer, uint32_t value) override; // 0x8267AC08 for slots 14 and 15
-    void vf15(uint32_t peer, uint32_t value) override;
-    void vf16(uint32_t peer, float value) override;    // 0x8267AC18
-    uint8_t vf17(uint32_t peer) override;              // 0x8267AC28 for slots 17 to 19
-    uint8_t vf18(uint32_t peer) override;
-    uint8_t vf19(uint32_t peer) override;
-    uint32_t vf20(uint32_t peer) override;             // 0x8267AC38 for slots 20 and 21
-    uint32_t vf21(uint32_t peer) override;
-    float vf22(uint32_t peer) override;                // 0x8267AC48
-    bool vf23(uint32_t peer, const NetFieldValue* value) override; // 0x8267AD78
-    void vf24(uint32_t peer, const NetFieldValue* value) override; // 0x8267AD80, sets it and counts its word up
+    void SetPeerValue(uint32_t peer, const NetFieldValue* value) override; // 0x8267ABF0
+    void SetPeerBool(uint32_t peer, uint8_t value) override;  // 0x8267ABF8 for slots 11 to 13
+    void SetPeerSignedByte(uint32_t peer, uint8_t value) override;
+    void SetPeerByte(uint32_t peer, uint8_t value) override;
+    void SetPeerInt(uint32_t peer, uint32_t value) override; // 0x8267AC08 for slots 14 and 15
+    void SetPeerUInt(uint32_t peer, uint32_t value) override;
+    void SetPeerFloat(uint32_t peer, float value) override;    // 0x8267AC18
+    uint8_t GetPeerBool(uint32_t peer) override;              // 0x8267AC28 for slots 17 to 19
+    uint8_t GetPeerSignedByte(uint32_t peer) override;
+    uint8_t GetPeerByte(uint32_t peer) override;
+    uint32_t GetPeerInt(uint32_t peer) override;             // 0x8267AC38 for slots 20 and 21
+    uint32_t GetPeerUInt(uint32_t peer) override;
+    float GetPeerFloat(uint32_t peer) override;                // 0x8267AC48
+    bool PeerValueEquals(uint32_t peer, const NetFieldValue* value) override; // 0x8267AD78
+    void SetAndIncrementPeerValue(uint32_t peer, const NetFieldValue* value) override; // 0x8267AD80, sets it and counts its word up
 
     NetFieldPeerValues peerValues; // 0x58
 };
 
-// vtable 0x82163400, 96 bytes in the game: owner kind 2 on the machine that owns the field, values waiting for
+// vtable 0x82163400, 96 bytes in the game: owner kind 2 on the machine that owns the field, the last value from
 // each peer. Slot 4 is 0x824E3AD0.
 struct NetFieldReceived : NetFieldOwner
 {
     ~NetFieldReceived() override; // 0x82678528 deletes
-    NetFieldReceived* vf4() override { return this; }
+    NetFieldReceived* AsReceived() override { return this; }
 
     uint8_t syncNumbers[kNetPeers] = {}; // 0x04
     NetFieldPeerValues peerValues;       // 0x14
@@ -364,7 +352,7 @@ struct NetFieldReceived : NetFieldOwner
 class NetFieldPeersSource : public NetFieldOwner
 {
 public:
-    NetFieldPeersSource* vf2() override { return this; }
+    NetFieldPeersSource* AsPeersSource() override { return this; }
 
     NetMachine* machine = nullptr; // 0x04
     uint8_t lastSync = 0;          // 0x08
@@ -374,7 +362,7 @@ public:
 class NetFieldOwnerValuesSource : public NetFieldOwner
 {
 public:
-    NetFieldOwnerValuesSource* vf6() override { return this; }
+    NetFieldOwnerValuesSource* AsOwnerValuesSource() override { return this; }
 
     NetMachine* machine = nullptr; // 0x04
     uint8_t lastSync = 0;          // 0x08
@@ -384,11 +372,11 @@ public:
 class NetFieldCounted
 {
 public:
-    virtual void vf0(void* party, BitStream* stream) = 0; // writes it
-    virtual void vf1(void* party, BitStream* stream) = 0; // reads it
-    virtual int32_t vf2() = 0;               // its type, which g_currentNetworkSettings's vf6 makes it from
-    virtual std::string vf3(int32_t html) = 0; // its text, marked up when html is set
-    virtual void vf4(int32_t flags) = 0;     // the deleting destructor
+    virtual void Write(void* party, BitStream* stream) = 0; // writes it
+    virtual void Read(void* party, BitStream* stream) = 0; // reads it
+    virtual int32_t GetType() = 0;               // its type, which NetworkSettings::MakeCountedValue makes it from
+    virtual std::string FormatText(int32_t html) = 0; // its text, marked up when html is set
+    virtual void Destroy(int32_t flags) = 0;     // the deleting destructor
 
     int32_t referenceCount; // 0x04, the count
 };
@@ -424,7 +412,7 @@ public:
     // Inlined in NetField_SendOrTakeState: the peer's value.
     NetFieldState(MultiplayerSession* party, NetField* field, const NetFieldPeerValues* values, uint32_t peer);
     virtual ~NetFieldState();            // 0x8267A9F0
-    virtual void vf1(BitStream* stream); // 0x826ADCF0, writes it
+    virtual void Write(BitStream* stream); // 0x826ADCF0, writes it
 
     MultiplayerSession* party;            // 0x04, the party
     NetField* sourceField = nullptr;      // 0x08, the field it was taken from
@@ -442,11 +430,11 @@ public:
     // Inlined in NetField_SendOrTakeState: the peer's value.
     NetVarMsg_c(NetField* field, const NetFieldPeerValues* values, uint8_t sync, int32_t peer);
     ~NetVarMsg_c() override;                   // 0x826ADDB0; 0x8267A8C0 deletes
-    int32_t vf1() override;                    // 0x82299350
-    void vf20(BitStream* stream) override;     // 0x826ADE28
-    void vf21(BitStream* stream) override;     // 0x826ADED8
-    std::string vf24(int32_t asHtml) override; // 0x826AE020
-    bool vf27() override;                      // 0x826ADFE0
+    int32_t GetType() override;                    // 0x82299350
+    void WriteFields(BitStream* stream) override;     // 0x826ADE28
+    void ReadFields(BitStream* stream) override;     // 0x826ADED8
+    std::string FormatMessageText(int32_t asHtml) override; // 0x826AE020
+    bool HandleForParty() override;                      // 0x826ADFE0
 
     NetFieldDesc* desc; // 0x50, how the value is coded
     NetField* netField; // 0x54, the field, null for one that arrived
@@ -477,12 +465,12 @@ class FWNetObjSpamMessage_c : public PartyMessage
 public:
     explicit FWNetObjSpamMessage_c(NetMachine* link = nullptr); // 0x82686980
     ~FWNetObjSpamMessage_c() override;         // 0x826C1668, shared
-    int32_t vf1() override;                    // 0x823FDB68
-    void vf20(BitStream* stream) override;     // 0x8267E860
-    void vf21(BitStream* stream) override;     // 0x8267EBB0
-    std::string vf24(int32_t asHtml) override; // 0x8267E8D8
-    bool vf27() override;                      // 0x8267EC80
-    bool vf30() override { return true; }      // 0x826B9BD0
+    int32_t GetType() override;                    // 0x823FDB68
+    void WriteFields(BitStream* stream) override;     // 0x8267E860
+    void ReadFields(BitStream* stream) override;     // 0x8267EBB0
+    std::string FormatMessageText(int32_t asHtml) override; // 0x8267E8D8
+    bool HandleForParty() override;                      // 0x8267EC80
+    bool IsStaleIfUnsent() override { return true; }      // 0x826B9BD0
 
     uint8_t updates[1024];    // 0x50, the packed updates
     uint32_t objectCount = 0; // 0x450, the objects written
@@ -508,13 +496,13 @@ void NetMachine_SendStateUpdates(NetMachine* link); // 0x8267DCB8
 bool NetObj_CanSendFieldToLink(MultiplayerObject* object, NetField* field, NetMachine* link); // 0x8267CD50
 bool Math_IsFibonacci(uint32_t value); // 0x826AEB40
 
-// Sets or clears the peer's bit in the owner's vf1 or vf5 block.
+// Sets or clears the peer's bit in the owner's AsPeers or AsOwnerValues block.
 void NetField_SetPeerPending(NetField* field, uint32_t peer, bool set); // 0x82677C18
-void NetField_SetOwnerPending(NetField* field, bool set);        // 0x82677D20, the vf3 block's isPending
-bool NetField_IsOwnerPending(const NetField* field);           // 0x826779E8, the vf3 block's isPending
+void NetField_SetOwnerPending(NetField* field, bool set);        // 0x82677D20, the AsDirect block's isPending
+bool NetField_IsOwnerPending(const NetField* field);           // 0x826779E8, the AsDirect block's isPending
 // The NetVarMsg_c for the field still queued for the machine, while its bit says one is out.
 NetVarMsg_c* NetField_FindQueuedMessageTo(NetField* field, NetMachine* machine); // 0x82677DA8
-// Likewise for the vf3 block's machine.
+// Likewise for the AsDirect block's machine.
 NetVarMsg_c* NetField_FindQueuedMessageToOwner(NetField* field); // 0x82677EC8
 // Clears the bit the message set, as it's freed.
 void NetField_ClearMessagePending(NetField* field, NetVarMsg_c* message); // 0x82679C28
@@ -535,8 +523,8 @@ class NetFieldOwnerValues : public NetFieldOwner
 {
 public:
     ~NetFieldOwnerValues() override; // 0x82678718 deletes
-    NetFieldOwnerValues* vf5() override { return this; }
-    virtual void vf7(uint32_t peer) { ++syncNumbers[peer]; } // 0x826ADCC8, before the peer's sentValues value is set
+    NetFieldOwnerValues* AsOwnerValues() override { return this; }
+    virtual void IncrementSyncNumber(uint32_t peer) { ++syncNumbers[peer]; } // 0x826ADCC8, before the peer's sentValues value is set
 
     uint8_t pendingPeers[2] = {};        // 0x04, a bit per peer slot, as NetFieldPeers' pendingPeers
     uint8_t syncNumbers[kNetPeers] = {}; // 0x06, per peer slot: the sync number a NetVarMsg_c to it carries
@@ -551,8 +539,8 @@ class NetFieldDirect : public NetFieldOwner
 {
 public:
     ~NetFieldDirect() override; // 0x826784C8 deletes
-    NetFieldDirect* vf3() override { return this; }
-    virtual void vf7() { ++syncNumber; } // 0x826ADCA0, before sentValue is set
+    NetFieldDirect* AsDirect() override { return this; }
+    virtual void IncrementSyncNumber() { ++syncNumber; } // 0x826ADCA0, before sentValue is set
 
     NetMachine* machine = nullptr; // 0x04, the owning machine
     uint8_t isPending = 0;         // 0x08, set while a NetVarMsg_c to it is out
@@ -576,7 +564,7 @@ void NetField_DeleteOwnerSide(NetField* field); // 0x82678B50
 void NetField_DropQueuedMessageTo(NetField* field, NetMachine* machine); // 0x82677FF8, kind 1 and 3
 void NetField_DropQueuedMessageToOwner(NetField* field);                      // 0x826780A8, kind 2
 void MultiplayerSession_RemoveDirtyField(MultiplayerSession* party, NetField* field); // 0x826887B8, off the dirty list
-// Whether a NetVarMsg_c for the field is still out: a peer's bit on the owning sides, the vf3 block's isPending
+// Whether a NetVarMsg_c for the field is still out: a peer's bit on the owning sides, the AsDirect block's isPending
 // elsewhere.
 bool NetField_IsAnyPending(const NetField* field); // 0x82677A80
 // Whether a remote owner's field has settled: the owner has the value it was last sent and no message is out.
@@ -595,7 +583,7 @@ void NetField_ResetPeer(NetField* field, NetMachine* machine); // 0x826797F0
 bool NetField_ReceiveValue(NetField* field, NetMachine* machine, bool checkSync, uint8_t sync,
                                        const NetFieldValue* value); // 0x82679CF8
 
-// vtable 0x82164A00, 52 bytes in the game: the descriptions of a class's net fields, which its vf1 adds.
+// vtable 0x82164A00, 52 bytes in the game: the descriptions of a class's net fields, which its AddFields adds.
 struct NetFieldBlockDesc
 {
     static void* operator new(size_t size) noexcept;
@@ -605,7 +593,7 @@ struct NetFieldBlockDesc
     NetFieldBlockDesc(const NetFieldBlockDesc&) = delete;
     NetFieldBlockDesc& operator=(const NetFieldBlockDesc&) = delete;
     virtual ~NetFieldBlockDesc(); // 0x82699C78; 0x82699C20 deletes
-    virtual void vf1() = 0;       // adds the descriptions
+    virtual void AddFields() = 0;       // adds the descriptions
 
     int32_t scopeKind = 0;           // 0x04, the scope kind its descriptions get
     uint32_t fieldCount = 0;         // 0x08, the field count
@@ -630,8 +618,8 @@ public:
     NetFieldBlock& operator=(const NetFieldBlock&) = delete;
     virtual ~NetFieldBlock(); // 0x8267B268 deletes, freeing fields
     // Asked first by NetField_SendOrTakeState; 0x826B9BD0 here.
-    virtual bool vf1(NetField*, NetMachine*) { return true; }
-    virtual void vf2() {} // 0x824E3AD0 here: makes the fields once the description is set
+    virtual bool CanSendField(NetField*, NetMachine*) { return true; }
+    virtual void InstallFields() {} // 0x824E3AD0 here: makes the fields once the description is set
 
     NetFieldScope* scope = nullptr; // 0x04, the object's scope
     NetField** fields = nullptr;    // 0x08, the fields by index
@@ -641,7 +629,7 @@ public:
     uint32_t updateWaits[kNetPeers] = {};    // 0x14
     uint32_t skippedUpdates[kNetPeers] = {}; // 0x54, per peer: updates skipped since the last one went
     uint8_t peersGetUpdates[kNetPeers] = {}; // 0x94, set when a field is sent whole; clear, the peer gets no updates
-    NetMachine* owner = nullptr;             // 0xA4, machine that owns the object; NetObj_IsLocal asks its vf4
+    NetMachine* owner = nullptr;             // 0xA4, machine that owns the object; NetObj_IsLocal asks its IsLocalMachine
     int32_t ownerPeer = 0;                   // 0xA8, its peer
     int32_t ownerKey = 0;                    // 0xAC, its key
 };
@@ -654,13 +642,13 @@ public:
     // 0x8235A3F8
     explicit NetObjectFields(MultiplayerObject* object) : NetFieldBlock(object->party), object(object) {}
     ~NetObjectFields() override; // 0x8235A460 deletes
-    bool vf1(NetField* field, NetMachine* machine) override; // 0x8267D128
+    bool CanSendField(NetField* field, NetMachine* machine) override; // 0x8267D128
 
     MultiplayerObject* object; // 0xB0, the object
 };
 // The class's 0x24 for a block of no fields.
 NetFieldBlock* NetObjectFields_Create(MultiplayerObject* object); // 0x8235F328
-// Inlined in each block's vf2, for each field: its place by the description's index, and its links.
+// Inlined in each block's InstallFields, for each field: its place by the description's index, and its links.
 void InstallField(NetFieldBlock* block, NetField* field, NetFieldDesc* desc);
 
 // vtable 0x82163390: a replicated field of a net object or machine, 56 bytes in the game. Its slots 1 to 12 are
@@ -675,22 +663,22 @@ public:
     virtual ~NetField(); // 0x826776D0; 0x826775D0 deletes
     // NetField_ReceiveValue calls 5, then 1 and 3 around a change of the value, then 7; for a
     // pending peer value it calls 6, then 2 and 4 around the change, then 8, with the machine.
-    virtual void vf1() {}
-    virtual void vf2(NetMachine*) {}
-    virtual void vf3() {}
-    virtual void vf4(NetMachine*) {}
-    virtual void vf5() {}
-    virtual void vf6(NetMachine*) {}
-    virtual void vf7() {}
-    virtual void vf8(NetMachine*) {}
-    virtual void vf9() {} // before the value changes
+    virtual void OnRemoteChanging() {}
+    virtual void OnPeerValueChanging(NetMachine*) {}
+    virtual void OnRemoteChanged() {}
+    virtual void OnPeerValueChanged(NetMachine*) {}
+    virtual void OnReceiving() {}
+    virtual void OnPeerValueReceiving(NetMachine*) {}
+    virtual void OnReceived() {}
+    virtual void OnPeerValueReceived(NetMachine*) {}
+    virtual void OnLocalChanging() {} // before the value changes
     virtual void vf10() {}
-    virtual void vf11() {} // after it changed
+    virtual void OnLocalChanged() {} // after it changed
     virtual void vf12() {}
     // Two of the kinds' own slots, declared here for callers: a scalar's 14, its value as the local machine has it,
     // which LobbyNetObject_GetLoadState asks for, and a byte array's 15, which copies its bytes out.
-    virtual int32_t vf14() { return 0; }
-    virtual void vf15(void*) {}
+    virtual int32_t GetLocalValue() { return 0; }
+    virtual void CopyLocalBytes(void*) {}
 
     NetFieldValue current;     // 0x04
     NetFieldScope* scope;      // 0x14, where its NetVarMsg_c finds it
@@ -710,14 +698,12 @@ public:
 class NetBytesField : public NetField
 {
 public:
-    using NetField::vf14;
-
     explicit NetBytesField(uint32_t bytes) : NetField(bytes) {}
-    virtual void vf13(uint8_t* out, NetMachine* machine) = 0; // its bytes as the machine has them
+    virtual void CopyBytesForMachine(uint8_t* out, NetMachine* machine) = 0; // its bytes as the machine has them
     // The size bytes from the offset, as the machine has them.
-    virtual void vf14(uint8_t* out, uint32_t offset, uint32_t size, const NetMachine* machine); // 0x824BE980
+    virtual void CopyByteRangeForMachine(uint8_t* out, uint32_t offset, uint32_t size, const NetMachine* machine); // 0x824BE980
     // Likewise as the local machine has them; 0x824BEFD8.
-    virtual void vf16(uint8_t* out, uint32_t offset, uint32_t size);
+    virtual void CopyLocalByteRange(uint8_t* out, uint32_t offset, uint32_t size);
 };
 
 // One size of byte array field; net_fields.cpp lists each instance's Xbox functions.
@@ -727,8 +713,8 @@ class NetBytesFieldOf : public NetBytesField
 public:
     NetBytesFieldOf() : NetBytesField(Bytes) {}
     ~NetBytesFieldOf() override;
-    void vf13(uint8_t* out, NetMachine* machine) override;
-    void vf15(void* out) override;
+    void CopyBytesForMachine(uint8_t* out, NetMachine* machine) override;
+    void CopyLocalBytes(void* out) override;
 };
 
 // A block's byte array field. At 0x38 the Xbox adds a sub-object of vtable 0x82124430, only a destructor, with the
@@ -752,7 +738,7 @@ class NetScalarField : public NetField
 {
 public:
     explicit NetScalarField(uint32_t kind) : NetField(0) { current.kind = kind; }
-    virtual int32_t vf13(NetMachine* machine) = 0;
+    virtual int32_t GetValueForMachine(NetMachine* machine) = 0;
 };
 
 // vtable 0x82116B04: a byte or bool net field, of value kind 2 or 0.
@@ -761,8 +747,8 @@ class NetByteField : public NetScalarField
 public:
     explicit NetByteField(uint32_t kind) : NetScalarField(kind) {}
     ~NetByteField() override;                     // 0x82362028 deletes
-    int32_t vf13(NetMachine* machine) override; // 0x8268FB00
-    int32_t vf14() override;                    // 0x8268FA50, as the local machine has it
+    int32_t GetValueForMachine(NetMachine* machine) override; // 0x8268FB00
+    int32_t GetLocalValue() override;                    // 0x8268FA50, as the local machine has it
 };
 
 // vtable 0x82116BDC: a word net field, of value kind 3, 4 or 8.
@@ -771,8 +757,8 @@ class NetWordField : public NetScalarField
 public:
     explicit NetWordField(uint32_t kind) : NetScalarField(kind) {}
     ~NetWordField() override;                     // 0x8235EBC0 deletes
-    int32_t vf13(NetMachine* machine) override; // 0x82686D40
-    int32_t vf14() override;                    // 0x8268FE98, as the local machine has it
+    int32_t GetValueForMachine(NetMachine* machine) override; // 0x82686D40
+    int32_t GetLocalValue() override;                    // 0x8268FE98, as the local machine has it
 };
 
 // A block's field with a watcher. At 0x38 the Xbox adds a sub-object (over vtable 0x82124430) holding watcher and
@@ -790,7 +776,7 @@ public:
 struct StatsUpload; // 0x823D4E10
 
 // A level's multiplayer game object, vtable 0x82122170, 0xB8 bytes in the game. Its fields at 0x68, 0x78, 0x80,
-// 0x88 and 0x94 differ from the other objects', so they're its own here.
+// 0x88, 0x90 and 0x94 differ from the other objects', so they're its own here.
 class LevelGameObject : public MultiplayerObject
 {
 public:
@@ -798,52 +784,34 @@ public:
     explicit LevelGameObject(const struct RemoteObjectParams* params); // a remote one, inlined in 0x824C0EA8
     ~LevelGameObject(); // 0x823D5688 without the free: lets go of the level and the stats uploads
 
-    void vf0(int32_t flags) override;     // 0x823D5688
-    Object* vf1() override;               // 0x824B11A0, its fields
-    uint8_t* vf2() override;              // 0x824B11A0
-    bool vf3() override;                  // 0x823D5800, LevelGameObject_LinkLevel
-    std::string vf4(bool html) override;  // 0x8267EE90
-    bool vf5() override;                  // 0x826B9BD0
-    float vf6() override;                 // 0x82356FE8
-    bool vf7() override;                  // 0x826B9BD0
-    NetObjOwnershipPermission vf8() override; // 0x824B1228
-    void vf9(NetMachine* oldOwner) override;       // 0x823D64B8, a local one sends its state
-    void vf10(NetPriorityOrigin* origin) override; // 0x824E3AD0
-    NetObjHandoverPriority vf11() override; // 0x82357AA8
-    bool vf12() override;                 // 0x826B9BC8
-    bool vf13(NetMachine* link) override; // 0x826B9BD0
-    uint16_t vf14() override;             // 0x823D5680, its class
-    bool vf15() override;                 // 0x826B9BC8
-    bool vf16() override;                 // 0x826B9BD0
-    // Slots 17 to 26 aren't in the Xbox vtable, which ends at slot 16.
-    bool vf17() override;
-    intptr_t vf18() override;
-    bool vf19() override;
-    void vf20() override;
-    void vf21() override;
-    void vf22() override;
-    bool vf23(int32_t unk) override;
-    int32_t vf24() override;
-    uint32_t vf25() override;
-    bool vf26() override;
+    void Destroy(int32_t flags) override;     // 0x823D5688
+    Object* GetConstFields() override;               // 0x824B11A0, its fields
+    uint8_t* GetFields() override;              // 0x824B11A0
+    bool TryFinishSetup() override;                  // 0x823D5800, LevelGameObject_LinkLevel
+    std::string FormatDebugString(bool html) override;  // 0x8267EE90
+    bool CanPassToHost() override;                  // 0x826B9BD0
+    float GetDestroyDelay() override;                 // 0x82356FE8
+    bool CanRequestOwnership() override;                  // 0x826B9BD0
+    NetObjOwnershipPermission GetOwnershipPermission() override; // 0x824B1228
+    void OnOwnerChanged(NetMachine* oldOwner) override;       // 0x823D64B8, a local one sends its state
+    void FillPriorityOrigin(NetPriorityOrigin* origin) override; // 0x824E3AD0
+    NetObjHandoverPriority GetHandoverPriority() override; // 0x82357AA8
+    bool TakesNearbyObjects() override;                 // 0x826B9BC8
+    bool ShouldSendUpdateTo(NetMachine* link) override; // 0x826B9BD0
+    uint16_t GetClassId() override;             // 0x823D5680, its class
+    bool CarriesVoice() override;                 // 0x826B9BC8
 
     struct WorldLevel* gameLevel; // 0x68, the level; the Xbox keeps its 0x1B60
     uint64_t deferTime;           // 0x78, a SystemClock millisecond time the deferred elements wait 2 ms past
     uint64_t lastUpsellTime;      // 0x80, the party timer's time the DLC upsell was last looked at
     uint8_t isHostReady;          // 0x88, set in state 0 from SlaveParty_IsHosting
+    uint8_t hasStartedUploads;    // 0x90, set once state 4 has started the stats uploads
     StatsUpload* statsUploads[8]; // 0x94, per player value: its stats upload
-};
-
-// A net object of a party's own: its globalObject, or a lobby.
-class MultiplayerByteSourceOwner : public MultiplayerObject
-{
-protected:
-    using MultiplayerObject::MultiplayerObject;
 };
 
 // The lobby object, vtable 0x82116168, 0x70 bytes in the game; g_lobby holds it. Its state runs 0 to 5 on
 // the local side of its LobbyNetFields, and on the remote side for a machine that didn't make it.
-class LobbyNetObject : public MultiplayerByteSourceOwner
+class LobbyNetObject : public MultiplayerObject
 {
 public:
     // Its 8 player fields get it as their watcher; class 7 of the world's, or 17 under SlaveLobby.
@@ -851,36 +819,34 @@ public:
     explicit LobbyNetObject(const struct RemoteObjectParams* params); // likewise, for a remote one
     ~LobbyNetObject(); // 0x82356FF8 without the free: clears g_lobby and asks for a leave with reason 24
 
-    void vf0(int32_t flags) override;     // 0x82356FF8
-    Object* vf1() override;               // 0x824B11A0, its fields
-    uint8_t* vf2() override;              // 0x824B11A0
-    bool vf3() override;                  // 0x826B9BD0
-    std::string vf4(bool html) override;  // 0x8267EE90
-    bool vf5() override;                  // 0x826B9BD0
-    float vf6() override;                 // 0x82356FE8
-    bool vf7() override;                  // 0x826B9BD0
-    NetObjOwnershipPermission vf8() override; // 0x82357AB8
+    void Destroy(int32_t flags) override;     // 0x82356FF8
+    Object* GetConstFields() override;               // 0x824B11A0, its fields
+    uint8_t* GetFields() override;              // 0x824B11A0
+    bool TryFinishSetup() override;                  // 0x826B9BD0
+    std::string FormatDebugString(bool html) override;  // 0x8267EE90
+    bool CanPassToHost() override;                  // 0x826B9BD0
+    float GetDestroyDelay() override;                 // 0x82356FE8
+    bool CanRequestOwnership() override;                  // 0x826B9BD0
+    NetObjOwnershipPermission GetOwnershipPermission() override; // 0x82357AB8
     // A local one sends its state; then g_tookOverLobby follows whether its owner is the local machine.
-    void vf9(NetMachine* oldOwner) override;       // 0x82357070
-    void vf10(NetPriorityOrigin* origin) override; // 0x824E3AD0
-    NetObjHandoverPriority vf11() override; // 0x82357AA8
-    bool vf12() override;                 // 0x826B9BC8
-    bool vf13(NetMachine* link) override; // 0x826B9BD0
-    uint16_t vf14() override;             // 0x826BAC58, 7
-    bool vf15() override;                 // 0x826B9BC8
-    bool vf16() override;                 // 0x826B9BD0
-    bool vf17() override;                 // 0x823570F8, deals the players out to its fields
-    intptr_t vf18() override;             // 0x82357130, whether every link has its remote side caught up
-    bool vf19() override;                 // 0x823571B0, whether its player fields reached every machine
-    void vf20() override;                 // 0x824E3AD0
-    void vf21() override;                 // 0x824E3AD0
-    void vf22() override;                 // 0x824E3AD0
-    bool vf23(int32_t unk) override;      // 0x826B9BD0
-    int32_t vf24() override;              // 0x826B9BC8
-    uint32_t vf25() override;             // 0x826B9BC8
-    bool vf26() override;                 // 0x826B9BD0
+    void OnOwnerChanged(NetMachine* oldOwner) override;       // 0x82357070
+    void FillPriorityOrigin(NetPriorityOrigin* origin) override; // 0x824E3AD0
+    NetObjHandoverPriority GetHandoverPriority() override; // 0x82357AA8
+    bool TakesNearbyObjects() override;                 // 0x826B9BC8
+    bool ShouldSendUpdateTo(NetMachine* link) override; // 0x826B9BD0
+    uint16_t GetClassId() override;             // 0x826BAC58, 7
+    bool CarriesVoice() override;                 // 0x826B9BC8
+    virtual void DealPlayers();                 // 0x823570F8, deals the players out to its fields
+    virtual bool IsReady();                     // 0x82357130, whether every link has its remote side caught up
+    virtual bool HavePlayerFieldsReachedAll();  // 0x823571B0, whether its player fields reached every machine
+    virtual void AddAiPlayers();                // 0x824E3AD0
+    virtual void LoadMatchLevel();              // 0x824E3AD0
+    virtual bool CanJoin();                     // 0x826B9BD0, whether a player may still join
+    virtual int32_t GetJoinResponse();          // 0x826B9BC8, its JoinMsg_c response, 0 or 7
+    virtual uint32_t GetMaxPlayers();           // 0x826B9BC8, how many players a match takes
+    virtual bool DefersLevelElements();         // 0x826B9BD0, while true, LevelElement_CanRunOnline defers elements
 
-    uint8_t unk68;     // 0x68, set by its vf17
+    uint8_t hasDealtPlayers;     // 0x68, set by DealPlayers
     int32_t lastState; // 0x6C, the state Lobby_Update last saw
 };
 // The world's lobby class's 0x28: a remote lobby, which goes in g_lobby.
@@ -949,14 +915,14 @@ void LevelGameObject_RecoverTeamScorer(LevelGameObject* game); // 0x823D6670
 // state 3, then hands every player the state.
 void LevelGameObject_Update(LevelGameObject* game); // 0x823D5808
 
-// vtable 0x82116D80, 628 bytes in the game: a player's fields, the block its MultiplayerObject's vf1 returns. The
-// Stats party's "Player" description, PlayerNetFieldDescs, names them.
+// vtable 0x82116D80, 628 bytes in the game: a player's fields, the block its net object's GetConstFields returns.
+// The Stats party's "Player" description, PlayerNetFieldDescs, names them.
 class PlayerNetFields : public NetObjectFields
 {
 public:
     explicit PlayerNetFields(MultiplayerObject* object); // 0x823609D0
     ~PlayerNetFields() override;                          // 0x82360788; 0x82360858 deletes
-    void vf2() override;                                 // 0x82692FF8
+    void InstallFields() override;                                 // 0x82692FF8
 
     NetBytesFieldOf<8>* xuid() { return &xuidField; }
     NetBytesFieldOf<16>* gamerTag() { return &gamerTagField; }
@@ -994,34 +960,27 @@ public:
     explicit PlayerNetObject(const RemoteObjectParams* params); // 0x82692BD8
     ~PlayerNetObject(); // 0x82692B70 without the free
 
-    void vf0(int32_t flags) override;     // 0x82692B70
-    Object* vf1() override;               // 0x824B11A0, fields
-    uint8_t* vf2() override;              // 0x824B11A0
-    bool vf3() override;                  // 0x826B9BD0
-    std::string vf4(bool html) override;  // 0x826933E8
-    bool vf5() override;                  // 0x826B9BC8
-    float vf6() override;                 // 0x8227F418
-    bool vf7() override;                  // 0x826B9BD0
-    NetObjOwnershipPermission vf8() override; // 0x82357AB8
-    void vf9(NetMachine* oldOwner) override;       // 0x824E3AD0
-    void vf10(NetPriorityOrigin* origin) override; // 0x824E3AD0
-    NetObjHandoverPriority vf11() override; // 0x82357AA8
-    bool vf12() override;                 // 0x826B9BC8
-    bool vf13(NetMachine* link) override; // 0x826B9BD0
-    uint16_t vf14() override;             // 0x826B9BD0, its class
-    bool vf15() override;                 // 0x826B9BD0
-    // Slots 16 to 26 aren't in the Xbox vtable, which ends at slot 15.
-    bool vf16() override;
-    bool vf17() override;
-    intptr_t vf18() override;
-    bool vf19() override;
-    void vf20() override;
-    void vf21() override;
-    void vf22() override;
-    bool vf23(int32_t unk) override;
-    int32_t vf24() override;
-    uint32_t vf25() override;
-    bool vf26() override;
+    void Destroy(int32_t flags) override;     // 0x82692B70
+    Object* GetConstFields() override;               // 0x824B11A0, fields
+    uint8_t* GetFields() override;              // 0x824B11A0
+    bool TryFinishSetup() override;                  // 0x826B9BD0
+    std::string FormatDebugString(bool html) override;  // 0x826933E8
+    bool CanPassToHost() override;                  // 0x826B9BC8
+    float GetDestroyDelay() override;                 // 0x8227F418
+    bool CanRequestOwnership() override;                  // 0x826B9BD0
+    NetObjOwnershipPermission GetOwnershipPermission() override; // 0x82357AB8
+    void OnOwnerChanged(NetMachine* oldOwner) override;       // 0x824E3AD0
+    void FillPriorityOrigin(NetPriorityOrigin* origin) override; // 0x824E3AD0
+    NetObjHandoverPriority GetHandoverPriority() override; // 0x82357AA8
+    bool TakesNearbyObjects() override;                 // 0x826B9BC8
+    bool ShouldSendUpdateTo(NetMachine* link) override; // 0x826B9BD0
+    uint16_t GetClassId() override;             // 0x826B9BD0, its class
+    bool CarriesVoice() override;                 // 0x826B9BD0
+    // The Xbox vtable ends before these, which only the "Party" and "Slave" parties' players have.
+    virtual void Update();              // called each frame
+    virtual bool HasEntity();           // LevelGame_GetPlayerInfo only asks for the entity while it's true
+    virtual Object* GetEntity();        // its ride's linked object
+    virtual void UpdateColourAndSide(); // called once it has a slot
 
     PlayerNetFields* Fields() { return static_cast<PlayerNetFields*>(fields); }
 };
@@ -1097,7 +1056,7 @@ struct PartyNetObjects
     uint8_t unk6C[8];
     std::list<MultiplayerObject*> objectList;      // 0x74, every object in the order made
     std::list<MultiplayerObject*> settlingObjects; // 0x90, objects whose ownership is still settling
-    // 0xAC, objects to destroy by SystemClock milliseconds when marked; each goes after its vf6 seconds.
+    // 0xAC, objects to destroy by SystemClock milliseconds when marked; each goes after its GetDestroyDelay seconds.
     std::map<MultiplayerObject*, uint64_t> objectsToDestroy;  // 0xAC
     std::multimap<uint32_t, MultiplayerObject*> stateSenders; // 0xCC, local ones whose class sends field states first
     std::vector<std::deque<uint16_t>> freeIds;     // 0xEC, per class: its free object ids
@@ -1140,10 +1099,10 @@ struct NetMachineFields : NetFieldBlock
 {
     explicit NetMachineFields(MultiplayerSession* party); // 0x823623B8
     ~NetMachineFields() override;                         // 0x82362080; 0x82362100 deletes
-    void vf2() override;                                  // 0x82362158, puts its fields in fields
+    void InstallFields() override;                                  // 0x82362158, puts its fields in fields
     // Gives its fields their owner sides, as its own machine is local or not; 0x82362218.
-    virtual void vf3(NetMachine* host);
-    virtual void vf4(bool) {} // 0x824E3AD0: told through the machines' codec
+    virtual void InitOwnerSides(NetMachine* host);
+    virtual void OnHostMigration(bool) {} // 0x824E3AD0: told through the machines' codec
 
     NetBytesMember<1> migrationStateField;  // 0xA4, "Migration state": its bits read through NetField1_ReadField
     // 0xE8, "Migration new session", 25 bytes: whether the new session is set, then its XnKid and XnKey
@@ -1152,8 +1111,8 @@ struct NetMachineFields : NetFieldBlock
     NetMachine* machine = nullptr;            // 0x12C, the machine
     // The "Party" and "Slave" blocks add fields of their own kinds at 0x130 to 0x1D8. Their constructors point
     // these at them, for the offsets the shared code reads.
-    // 0x130: 62 bytes of the "Slave" match the machine is in, as MatchField_WriteSession writes them:
-    // whether it's in one, the XSessionInfo and the public and private slots.
+    // 0x130: a session as MatchField_WriteSession writes it, 62 bytes. In the "Party" party, the "Slave" match the
+    // machine is in; in the "Slave" party, the session of the machine's own party, to party up with.
     NetField* sessionField = nullptr; // 0x130
     // 0x168: in the "Party" party, a state byte MultiplayerPrompts_IsMatchmaking reads. In the "Slave" party, three
     // flags and a 16-bit seed (PartyInfo_WriteField).
@@ -1182,7 +1141,7 @@ struct MachineLinkStatus
 };
 
 // vtable 0x82163F38: a machine in the party, the values of its machines map, and its localMachine. Its
-// constructor adds it there; the base leaves vf1 to vf5 and vf9 pure.
+// constructor adds it there; the base leaves AsLocal to IsRemoteMachine and CanReach pure.
 class NetMachine
 {
 public:
@@ -1193,16 +1152,16 @@ public:
     NetMachine(MultiplayerSession* party, int32_t peer, uint32_t slot, int32_t key, int32_t players,
                   const std::string& name); // 0x8268C180
     virtual ~NetMachine(); // 0x8268C550; 0x8268C2E0 is its deleting form
-    virtual void vf1() = 0;
-    virtual NetMachine* vf2() = 0; // likewise itself for a remote machine; MultiplayerSession_CountActivePlayers reads it
-    virtual NetMachine* vf3() = 0; // the link to it: itself for a remote machine (0x821646A0), null for the local
-    virtual bool vf4() = 0; // NetMachine_GetPeer calls it while peerId isn't -1; set for the local machine
-    virtual bool vf5() = 0; // asked before its peer's queues are searched for a NetVarMsg_c
-    virtual void vf6(float step) {} // 0x824E3AD0 in the base: its update, each party update
-    virtual void vf7(); // 0x8268C830: its activation, which makes its field block
-    virtual void vf8(); // 0x8268CA50: drops it from the party, its state going to 2
+    virtual void AsLocal() = 0;
+    virtual NetMachine* AsRemote() = 0; // likewise itself for a remote machine; MultiplayerSession_CountActivePlayers reads it
+    virtual NetMachine* GetLink() = 0; // the link to it: itself for a remote machine (0x821646A0), null for the local
+    virtual bool IsLocalMachine() = 0; // NetMachine_GetPeer calls it while peerId isn't -1; set for the local machine
+    virtual bool IsRemoteMachine() = 0; // asked before its peer's queues are searched for a NetVarMsg_c
+    virtual void Update(float step) {} // 0x824E3AD0 in the base: its update, each party update
+    virtual void BecomeActive(); // 0x8268C830: its activation, which makes its field block
+    virtual void Deactivate(); // 0x8268CA50: drops it from the party, its state going to 2
     // PartyMove_Start drops a machine for which this is false with any other in the match.
-    virtual bool vf9(NetMachine* other) = 0;
+    virtual bool CanReach(NetMachine* other) = 0;
 
     int32_t state;        // 0x04, MultiplayerSession_CanMigrateHost needs the local one at 1; 2 once dropped
     uint32_t peerSlot;    // 0x08, its peer slot
@@ -1218,7 +1177,7 @@ public:
     int32_t peerId; // 0x28, -1 for none
     std::string name; // 0x2C, its name
     NetFieldScope* fieldScope = nullptr; // 0x48, made on activation for its peer slot
-    NetMachineFields* fields = nullptr; // 0x4C, made on activation by the party's vf18
+    NetMachineFields* fields = nullptr; // 0x4C, made on activation by the party's MakeMachineFields
     MultiplayerSession* party;         // 0x50, the party
     // 0x54, its player objects; 0x82693788 adds one and 0x82693850 removes it. The Xbox's size at 0x70 is what
     // Lobby_IsReadyToStart waits to match playerCount.
@@ -1237,7 +1196,7 @@ public:
     uint8_t wasQueried;         // 0xA5, set once a ConnectionQueryMsg_c went to it
     uint8_t isReachable;        // 0xA6, RemoteNetMachine_Reroute only picks a link with it set
     uint8_t hasMachineStatuses; // 0xA7, set once machineStatuses is filled in
-    uint32_t load; // 0xA8, what NetMachine_GetSpareCapacity takes the load from
+    uint32_t upstreamCapacity; // 0xA8, its capacity: its upstream bits per second over 4096
     std::vector<MachineLinkStatus> machineStatuses; // 0xAC, the other machines as it sees them
     int32_t pickCount;        // 0xC4, RemoteNetMachine_Reroute adds one each time it picks this link
     uint8_t isTimeoutHandled; // 0xC8, set once its timeout was handled
@@ -1261,15 +1220,15 @@ public:
     RemoteNetMachine(MultiplayerSession* party, int32_t peer, uint32_t slot, int32_t key, const uint8_t* address,
                   int32_t players, const std::string& name); // 0x82690360
     ~RemoteNetMachine() override; // 0x82690448; 0x82690308 is its deleting form
-    void vf1() override {}        // 0x826B9BC8
-    RemoteNetMachine* vf2() override { return this; } // 0x824E3AD0
-    RemoteNetMachine* vf3() override { return this; } // 0x824E3AD0
-    bool vf4() override { return false; }             // 0x826B9BC8
-    bool vf5() override { return true; }              // 0x826B9BD0
-    void vf6(float step) override; // 0x82690508
-    void vf7() override;           // 0x82690BB8, counting it in the party's 0x115C
-    void vf8() override;           // 0x82690BD0
-    bool vf9(NetMachine* other) override; // 0x82691460, whether it reaches the other
+    void AsLocal() override {}        // 0x826B9BC8
+    RemoteNetMachine* AsRemote() override { return this; } // 0x824E3AD0
+    RemoteNetMachine* GetLink() override { return this; } // 0x824E3AD0
+    bool IsLocalMachine() override { return false; }             // 0x826B9BC8
+    bool IsRemoteMachine() override { return true; }              // 0x826B9BD0
+    void Update(float step) override; // 0x82690508
+    void BecomeActive() override;           // 0x82690BB8, counting it in the party's 0x115C
+    void Deactivate() override;           // 0x82690BD0
+    bool CanReach(NetMachine* other) override; // 0x82691460, whether it reaches the other
 };
 
 // vtable 0x821644CC, 120 bytes in the game: the local machine, the party's localMachine while it lives, with its host
@@ -1280,14 +1239,14 @@ public:
     LocalNetMachine(MultiplayerSession* party, int32_t peer, uint32_t slot, int32_t key, int32_t players,
                   const std::string& name); // 0x8268E950
     ~LocalNetMachine() override; // 0x8268EA40; 0x8268E9E8 is its deleting form
-    void vf1() override {}                           // 0x824E3AD0
-    NetMachine* vf2() override { return nullptr; } // 0x826B9BC8
-    NetMachine* vf3() override { return nullptr; } // 0x826B9BC8
-    bool vf4() override { return true; }             // 0x826B9BD0
-    bool vf5() override { return false; }            // 0x826B9BC8
-    void vf7() override; // 0x8268EAD0, counting it in the party's 0x1158
-    void vf8() override; // 0x8268EAE8
-    bool vf9(NetMachine* other) override; // 0x8268EB00: itself, or a machine whose link has isReachable set
+    void AsLocal() override {}                           // 0x824E3AD0
+    NetMachine* AsRemote() override { return nullptr; } // 0x826B9BC8
+    NetMachine* GetLink() override { return nullptr; } // 0x826B9BC8
+    bool IsLocalMachine() override { return true; }             // 0x826B9BD0
+    bool IsRemoteMachine() override { return false; }            // 0x826B9BC8
+    void BecomeActive() override; // 0x8268EAD0, counting it in the party's 0x1158
+    void Deactivate() override; // 0x8268EAE8
+    bool CanReach(NetMachine* other) override; // 0x8268EB00: itself, or a machine whose link has isReachable set
 };
 // The link's entry for the machine key in machineStatuses, or null.
 MachineLinkStatus* RemoteNetMachine_FindLinkStatus(NetMachine* link, int32_t key); // 0x82690BE8
@@ -1372,7 +1331,7 @@ void HostMigration_StepWaitForOthers(HostMigration* migration, uint32_t elapsed)
 void HostMigration_PublishSession(HostMigration* migration, const XnKid* id, const XnKey* key); // 0x82695E10
 // Makes the heir the host; links still in the party clear isLossReported.
 void MultiplayerSession_ChangeHost(MultiplayerSession* party, NetMachine* old, NetMachine* heir); // 0x82688A20
-void MultiplayerSession_NotifyHostMigration(MultiplayerSession* party, bool isDone); // 0x826773C0, tells both codecs through vf4
+void MultiplayerSession_NotifyHostMigration(MultiplayerSession* party, bool isDone); // 0x826773C0, tells both codecs
 // The 25-byte migration field: bit 0 is whether the session is set, then its 8-byte id and 16-byte key.
 void MigrationField_WriteFlag(NetField* field, uint32_t set);                                    // 0x826960D0
 void MigrationField_WriteBytes(NetField* field, uint32_t index, const void* data, int32_t count);      // 0x82696160
@@ -1421,40 +1380,29 @@ int32_t MultiplayerSession_CountPresentMachines(MultiplayerSession* party); // 0
 
 // vtable 0x8216529C, 104 bytes in the game: a party's "Global" net object, class 0, kept in its globalObject. Its
 // slots end at 13, as the base's do.
-class PartyGlobalObject : public MultiplayerByteSourceOwner
+class PartyGlobalObject : public MultiplayerObject
 {
 public:
-    explicit PartyGlobalObject(MultiplayerSession* party) : MultiplayerByteSourceOwner(party, 0) {}
-    explicit PartyGlobalObject(const RemoteObjectParams* params) : MultiplayerByteSourceOwner(params) {}
+    explicit PartyGlobalObject(MultiplayerSession* party) : MultiplayerObject(party, 0) {}
+    explicit PartyGlobalObject(const RemoteObjectParams* params) : MultiplayerObject(params) {}
     ~PartyGlobalObject(); // 0x8269E680 without the free: the party's globalObject goes
 
-    void vf0(int32_t flags) override;     // 0x8269E680
-    Object* vf1() override;               // 0x824B11A0, its fields
-    uint8_t* vf2() override;              // 0x824B11A0
-    bool vf3() override;                  // 0x826B9BD0
-    std::string vf4(bool html) override;  // 0x8267EE90
-    bool vf5() override;                  // 0x826B9BD0
-    float vf6() override;                 // 0x8269E778
-    bool vf7() override;                  // 0x826B9BC8
-    NetObjOwnershipPermission vf8() override; // 0x8269E760
-    void vf9(NetMachine* oldOwner) override;       // 0x824E3AD0
-    void vf10(NetPriorityOrigin* origin) override; // 0x824E3AD0
-    NetObjHandoverPriority vf11() override; // 0x82357AA8
-    bool vf12() override;                 // 0x826B9BC8
-    bool vf13(NetMachine* link) override; // 0x826B9BD0
-    uint16_t vf14() override;
-    bool vf15() override;
-    bool vf16() override;
-    bool vf17() override;
-    intptr_t vf18() override;
-    bool vf19() override;
-    void vf20() override;
-    void vf21() override;
-    void vf22() override;
-    bool vf23(int32_t unk) override;
-    int32_t vf24() override;
-    uint32_t vf25() override;
-    bool vf26() override;
+    void Destroy(int32_t flags) override;     // 0x8269E680
+    Object* GetConstFields() override;               // 0x824B11A0, its fields
+    uint8_t* GetFields() override;              // 0x824B11A0
+    bool TryFinishSetup() override;                  // 0x826B9BD0
+    std::string FormatDebugString(bool html) override;  // 0x8267EE90
+    bool CanPassToHost() override;                  // 0x826B9BD0
+    float GetDestroyDelay() override;                 // 0x8269E778
+    bool CanRequestOwnership() override;                  // 0x826B9BC8
+    NetObjOwnershipPermission GetOwnershipPermission() override; // 0x8269E760
+    void OnOwnerChanged(NetMachine* oldOwner) override;       // 0x824E3AD0
+    void FillPriorityOrigin(NetPriorityOrigin* origin) override; // 0x824E3AD0
+    NetObjHandoverPriority GetHandoverPriority() override; // 0x82357AA8
+    bool TakesNearbyObjects() override;                 // 0x826B9BC8
+    bool ShouldSendUpdateTo(NetMachine* link) override; // 0x826B9BD0
+    uint16_t GetClassId() override;
+    bool CarriesVoice() override;
 };
 // The Stats party's "Global" class's 0x28; the object goes in the party's globalObject.
 void PartyGlobalObject_Create(RemoteObjectParams* params); // 0x8235F3D0
@@ -1471,23 +1419,23 @@ public:
 
     explicit NetFieldCodec(int32_t kind) : scopeKind(kind) {}
     virtual ~NetFieldCodec() = default; // 0x826B1658
-    virtual void vf1(MultiplayerSession* party) = 0; // sizes indexBits for the descriptions it codes
-    virtual void vf2(MultiplayerSession* party) = 0; // drops the fields of each of its blocks
-    virtual void vf3(MultiplayerSession* party, NetMachine* machine) = 0; // told of a host activated here
-    virtual void vf4(MultiplayerSession* party, bool isDone) = 0; // told by MultiplayerSession_NotifyHostMigration
+    virtual void PrepareFieldDescs(MultiplayerSession* party) = 0; // sizes indexBits for the descriptions it codes
+    virtual void RemakeFields(MultiplayerSession* party) = 0; // drops the fields of each of its blocks
+    virtual void OnHostActivated(MultiplayerSession* party, NetMachine* machine) = 0; // told of a host activated here
+    virtual void OnHostMigration(MultiplayerSession* party, bool isDone) = 0; // told by MultiplayerSession_NotifyHostMigration
     virtual void vf5() {} // 0x824E3AD0
-    virtual void vf6(MultiplayerSession* party, NetMachine* machine) = 0; // told of any machine activated
-    virtual void vf7(MultiplayerSession* party, NetMachine* machine) = 0; // told of a machine that's dropped
-    virtual bool vf8(NetVarMsg_c* message); // 0x826C19F8, handles one that arrived
+    virtual void OnMachineActivated(MultiplayerSession* party, NetMachine* machine) = 0; // told of any machine activated
+    virtual void OnMachineDropped(MultiplayerSession* party, NetMachine* machine) = 0; // told of a machine that's dropped
+    virtual bool HandleMessage(NetVarMsg_c* message); // 0x826C19F8, handles one that arrived
     // The field the scope and description name, or null.
-    virtual NetField* vf9(MultiplayerSession* party, const NetFieldScope* scope, const NetFieldDesc* desc) = 0;
+    virtual NetField* FindField(MultiplayerSession* party, const NetFieldScope* scope, const NetFieldDesc* desc) = 0;
     // Writes the scope and which of its fields the description is.
-    virtual void vf10(MultiplayerSession* party, BitStream* stream, const NetFieldScope* scope, NetFieldDesc* desc) = 0;
+    virtual void WriteFieldId(MultiplayerSession* party, BitStream* stream, const NetFieldScope* scope, NetFieldDesc* desc) = 0;
     // Reads them back.
-    virtual void vf11(MultiplayerSession* party, BitStream* stream, NetFieldScope* scope, NetFieldDesc** desc) = 0;
+    virtual void ReadFieldId(MultiplayerSession* party, BitStream* stream, NetFieldScope* scope, NetFieldDesc** desc) = 0;
     // The class's description at the index; none in the base (0x826B16A0).
-    virtual void vf12(MultiplayerSession* party, uint32_t type, uint32_t index, NetFieldDesc** out);
-    virtual std::string vf13(int32_t asHtml, const NetFieldScope* scope, MultiplayerSession* party) = 0; // its text
+    virtual void FindClassFieldDesc(MultiplayerSession* party, uint32_t type, uint32_t index, NetFieldDesc** out);
+    virtual std::string FormatScope(int32_t asHtml, const NetFieldScope* scope, MultiplayerSession* party) = 0; // its text
 
     int32_t scopeKind;     // 0x04, the scope kind it codes
     int32_t indexBits = 0; // 0x08, the bits of a description's index
@@ -1498,18 +1446,18 @@ class MachineFieldCodec : public NetFieldCodec
 {
 public:
     MachineFieldCodec() : NetFieldCodec(0) {}
-    void vf1(MultiplayerSession* party) override;                      // 0x826B0FA0
-    void vf2(MultiplayerSession* party) override;                      // 0x826B1038
-    void vf3(MultiplayerSession* party, NetMachine* machine) override; // 0x826B10E8
-    void vf4(MultiplayerSession* party, bool isDone) override;         // 0x826B11B0
-    void vf6(MultiplayerSession* party, NetMachine* machine) override; // 0x826B1278
-    void vf7(MultiplayerSession* party, NetMachine* machine) override; // 0x826B1328
-    NetField* vf9(MultiplayerSession* party, const NetFieldScope* scope, const NetFieldDesc* desc) override; // 0x826B13E0
-    void vf10(MultiplayerSession* party, BitStream* stream, const NetFieldScope* scope,
+    void PrepareFieldDescs(MultiplayerSession* party) override;                      // 0x826B0FA0
+    void RemakeFields(MultiplayerSession* party) override;                      // 0x826B1038
+    void OnHostActivated(MultiplayerSession* party, NetMachine* machine) override; // 0x826B10E8
+    void OnHostMigration(MultiplayerSession* party, bool isDone) override;         // 0x826B11B0
+    void OnMachineActivated(MultiplayerSession* party, NetMachine* machine) override; // 0x826B1278
+    void OnMachineDropped(MultiplayerSession* party, NetMachine* machine) override; // 0x826B1328
+    NetField* FindField(MultiplayerSession* party, const NetFieldScope* scope, const NetFieldDesc* desc) override; // 0x826B13E0
+    void WriteFieldId(MultiplayerSession* party, BitStream* stream, const NetFieldScope* scope,
               NetFieldDesc* desc) override; // 0x826B1468
-    void vf11(MultiplayerSession* party, BitStream* stream, NetFieldScope* scope,
+    void ReadFieldId(MultiplayerSession* party, BitStream* stream, NetFieldScope* scope,
               NetFieldDesc** desc) override; // 0x826B14C8
-    std::string vf13(int32_t unk, const NetFieldScope* scope, MultiplayerSession* party) override; // 0x826B15C0
+    std::string FormatScope(int32_t unk, const NetFieldScope* scope, MultiplayerSession* party) override; // 0x826B15C0
 };
 
 // vtable 0x82165E14: the net objects' codec. A scope's key is the object's packed key.
@@ -1517,19 +1465,19 @@ class ObjectFieldCodec : public NetFieldCodec
 {
 public:
     ObjectFieldCodec() : NetFieldCodec(1) {}
-    void vf1(MultiplayerSession* party) override;                      // 0x8267C1C8
-    void vf2(MultiplayerSession* party) override;                      // 0x8267C2E0
-    void vf3(MultiplayerSession*, NetMachine*) override {}             // 0x824E3AD0
-    void vf4(MultiplayerSession*, bool) override {}                    // 0x824E3AD0
-    void vf6(MultiplayerSession* party, NetMachine* machine) override; // 0x8267C390
-    void vf7(MultiplayerSession* party, NetMachine* machine) override; // 0x8267C4C8
-    NetField* vf9(MultiplayerSession* party, const NetFieldScope* scope, const NetFieldDesc* desc) override; // 0x8267C988
-    void vf10(MultiplayerSession* party, BitStream* stream, const NetFieldScope* scope,
+    void PrepareFieldDescs(MultiplayerSession* party) override;                      // 0x8267C1C8
+    void RemakeFields(MultiplayerSession* party) override;                      // 0x8267C2E0
+    void OnHostActivated(MultiplayerSession*, NetMachine*) override {}             // 0x824E3AD0
+    void OnHostMigration(MultiplayerSession*, bool) override {}                    // 0x824E3AD0
+    void OnMachineActivated(MultiplayerSession* party, NetMachine* machine) override; // 0x8267C390
+    void OnMachineDropped(MultiplayerSession* party, NetMachine* machine) override; // 0x8267C4C8
+    NetField* FindField(MultiplayerSession* party, const NetFieldScope* scope, const NetFieldDesc* desc) override; // 0x8267C988
+    void WriteFieldId(MultiplayerSession* party, BitStream* stream, const NetFieldScope* scope,
               NetFieldDesc* desc) override; // 0x8267CB40
-    void vf11(MultiplayerSession* party, BitStream* stream, NetFieldScope* scope,
+    void ReadFieldId(MultiplayerSession* party, BitStream* stream, NetFieldScope* scope,
               NetFieldDesc** desc) override; // 0x8267CBB8
-    void vf12(MultiplayerSession* party, uint32_t type, uint32_t index, NetFieldDesc** out) override; // 0x8267CCE0
-    std::string vf13(int32_t unk, const NetFieldScope* scope, MultiplayerSession* party) override; // 0x8267CA38
+    void FindClassFieldDesc(MultiplayerSession* party, uint32_t type, uint32_t index, NetFieldDesc** out) override; // 0x8267CCE0
+    std::string FormatScope(int32_t unk, const NetFieldScope* scope, MultiplayerSession* party) override; // 0x8267CA38
 };
 
 // The key a packed value names: class in bits 13 up, machine in 9 to 12, id in 0 to 8; g_currentNetworkSettings's
@@ -1593,7 +1541,7 @@ struct NetVoiceRoute
 void MultiplayerSession_AddVoiceRoute(MultiplayerSession* party, const std::string& name); // 0x826968A0
 
 // Sizes each entry to 3 machines, 16 once the party's isMatchOver is set. Then, turning the sorted keys once per
-// machine, gives the front one the keys from place (the vf4 machine's place * that count + 1) on.
+// machine, gives the front one the keys from place (the local machine's place * that count + 1) on.
 void NetVoiceRoute_AssignTargets(NetVoiceRoute* list); // 0x826B1A58
 void VoiceRouteMachine_ResetTargets(VoiceRouteMachine* entry, uint32_t count); // 0x826C1AD0, empties it to count entries
 // The route's entry for the machine, or null.
@@ -1613,13 +1561,13 @@ class VoiceMsg_c : public PartyMessage
 {
 public:
     ~VoiceMsg_c() override;                 // 0x826BE638; 0x826BE690 is its deleting form
-    int32_t vf1() override;                 // 0x826C21E8, shared
-    void vf20(BitStream* stream) override;  // 0x826C2318
-    void vf21(BitStream* stream) override;  // 0x826C21F0
-    void vf22(BitStream* stream) override;  // 0x826C2518, the packets' bytes
-    void vf23(BitStream* stream) override;  // 0x826C2428
-    std::string vf24(int32_t unk) override; // 0x826C25F0
-    bool vf27() override;                   // 0x826C26A8, queues each packet on the party's kind 0 route
+    int32_t GetType() override;                 // 0x826C21E8, shared
+    void WriteFields(BitStream* stream) override;  // 0x826C2318
+    void ReadFields(BitStream* stream) override;  // 0x826C21F0
+    void WriteTailFields(BitStream* stream) override;  // 0x826C2518, the packets' bytes
+    void ReadTailFields(BitStream* stream) override;  // 0x826C2428
+    std::string FormatMessageText(int32_t unk) override; // 0x826C25F0
+    bool HandleForParty() override;                   // 0x826C26A8, queues each packet on the party's kind 0 route
 
     uint32_t senderSlot = 0; // 0x50, the sending machine's peer slot, 4 bits
     uint32_t routeKind = 0;  // 0x54, the route's kind, 2 bits
@@ -1635,11 +1583,11 @@ class SyncTimeMsg_c : public PartyMessage
 {
 public:
     ~SyncTimeMsg_c() override;              // 0x826C1668, shared
-    int32_t vf1() override;                 // 0x826C13C8
-    void vf20(BitStream* stream) override;  // 0x826C13D0
-    void vf21(BitStream* stream) override;  // 0x826C14F0
-    std::string vf24(int32_t unk) override; // 0x826C1630
-    bool vf27() override;                   // 0x826C11F0, answers a request; a reply sets the party's clock
+    int32_t GetType() override;                 // 0x826C13C8
+    void WriteFields(BitStream* stream) override;  // 0x826C13D0
+    void ReadFields(BitStream* stream) override;  // 0x826C14F0
+    std::string FormatMessageText(int32_t unk) override; // 0x826C1630
+    bool HandleForParty() override;                   // 0x826C11F0, answers a request; a reply sets the party's clock
 
     uint8_t isRequest = 1;           // 0x50, set for a request
     int64_t requestTime = -1;        // 0x58, when the request went out, by the requester's clock
@@ -1658,11 +1606,11 @@ public:
     SyncMachinesMsg_c() = default;
     explicit SyncMachinesMsg_c(const NetMachine* machine); // 0x826B5198, type 0 about the machine
     ~SyncMachinesMsg_c() override;          // 0x826B50B0; 0x826B5140 is its deleting form
-    int32_t vf1() override;                 // 0x82A6AA10
-    void vf20(BitStream* stream) override;  // 0x826B52F8
-    void vf21(BitStream* stream) override;  // 0x826B5430
-    std::string vf24(int32_t unk) override; // 0x826B5680
-    bool vf27() override;                   // 0x826B5290
+    int32_t GetType() override;                 // 0x82A6AA10
+    void WriteFields(BitStream* stream) override;  // 0x826B52F8
+    void ReadFields(BitStream* stream) override;  // 0x826B5430
+    std::string FormatMessageText(int32_t unk) override; // 0x826B5680
+    bool HandleForParty() override;                   // 0x826B5290
 
     int32_t syncType = 0;     // 0x50, the type, 2 bits
     uint8_t address[0x24]{};  // 0x54, the machine's address, for type 0
@@ -1680,11 +1628,11 @@ class JoinMsg_c : public PartyMessage
 {
 public:
     ~JoinMsg_c() override;                  // 0x826872E8; 0x82687378 is its deleting form
-    int32_t vf1() override;                 // 0x826B6860
-    void vf20(BitStream* stream) override;  // 0x826B6C00
-    void vf21(BitStream* stream) override;  // 0x826B6868
-    std::string vf24(int32_t unk) override; // 0x826B6E00
-    bool vf27() override;                   // 0x826B67E8, hands it to the host's party
+    int32_t GetType() override;                 // 0x826B6860
+    void WriteFields(BitStream* stream) override;  // 0x826B6C00
+    void ReadFields(BitStream* stream) override;  // 0x826B6868
+    std::string FormatMessageText(int32_t unk) override; // 0x826B6E00
+    bool HandleForParty() override;                   // 0x826B67E8, hands it to the host's party
 
     uint8_t isVersionMatched = 0; // 0x50, set when its version matched
     uint32_t protocolVersion = 0; // 0x54, the protocol version, 16 bits
@@ -1751,11 +1699,11 @@ public:
                    int32_t hostPlayers, uint32_t joinerSlot, int32_t joinerKey, const std::string& name,
                    MultiplayerSession* party); // 0x826BC5F0
     ~JoinReplyMsg_c() override;             // 0x826BBF08; 0x826BBFB0 is its deleting form
-    int32_t vf1() override;                 // 0x826BC6E0
-    void vf20(BitStream* stream) override;  // 0x826BC2C8
-    void vf21(BitStream* stream) override;  // 0x826BC008
-    std::string vf24(int32_t unk) override; // 0x826BC438
-    bool vf27() override;                   // 0x826BC580
+    int32_t GetType() override;                 // 0x826BC6E0
+    void WriteFields(BitStream* stream) override;  // 0x826BC2C8
+    void ReadFields(BitStream* stream) override;  // 0x826BC008
+    std::string FormatMessageText(int32_t unk) override; // 0x826BC438
+    bool HandleForParty() override;                   // 0x826BC580
 
     uint32_t hostSlot = 0;          // 0x50, the host's peer slot, 4 bits
     int32_t hostKey = 0;            // 0x54, the host's key, 16 bits
@@ -1784,11 +1732,11 @@ public:
     MachineKeysMsg() : requestType(0) {} // inlined in 0x826BEEB0; the Xbox leaves requestType unset
     explicit MachineKeysMsg(int32_t type) : requestType(type) {} // 0x826BCBF0
     ~MachineKeysMsg() override;             // 0x826BD2B8, the deleting destructor
-    int32_t vf1() override;                 // 0x826BCC98, shared
-    void vf20(BitStream* stream) override;  // 0x826BCCA0
-    void vf21(BitStream* stream) override;  // 0x826BCDF8
-    std::string vf24(int32_t unk) override; // 0x826BCF58
-    bool vf27() override;                   // 0x826BC6E8
+    int32_t GetType() override;                 // 0x826BCC98, shared
+    void WriteFields(BitStream* stream) override;  // 0x826BCCA0
+    void ReadFields(BitStream* stream) override;  // 0x826BCDF8
+    std::string FormatMessageText(int32_t unk) override; // 0x826BCF58
+    bool HandleForParty() override;                   // 0x826BC6E8
 
     int32_t requestType;              // 0x50, the type, 2 bits
     std::vector<int32_t> machineKeys; // 0x54, machine keys, 16 bits each
@@ -1805,21 +1753,21 @@ bool BitStream_ReadCString(BitStream* stream, char* out); // 0x826B5F30
 std::string XnAddr_ToHexString(const uint8_t* address); // 0x826B5FD8
 
 // vtable 0x821663D8, type 11, 112 bytes in the game: asks a link how it reaches the other machines (type 0), or
-// answers with its load and the machines it reaches (type 1).
+// answers with its capacity and the machines it reaches (type 1).
 class ConnectionQueryMsg_c : public PartyMessage
 {
 public:
     explicit ConnectionQueryMsg_c(int32_t type = 0) : queryType(type) {} // 0x826B9D50
     ~ConnectionQueryMsg_c() override;       // 0x826B9BD8; 0x826B9C30 is its deleting form
-    int32_t vf1() override;                 // 0x826BA128
-    void vf20(BitStream* stream) override;  // 0x826B9F10
-    void vf21(BitStream* stream) override;  // 0x826B9E00
-    std::string vf24(int32_t unk) override; // 0x826BA080
-    bool vf27() override;                   // 0x826B9C88
+    int32_t GetType() override;                 // 0x826BA128
+    void WriteFields(BitStream* stream) override;  // 0x826B9F10
+    void ReadFields(BitStream* stream) override;  // 0x826B9E00
+    std::string FormatMessageText(int32_t unk) override; // 0x826BA080
+    bool HandleForParty() override;                   // 0x826B9C88
 
     int32_t queryType;                       // 0x50, the type, 1 bit
     std::vector<MachineLinkStatus> machines; // 0x54, the machines, each with a 16-bit key and a 4-bit count
-    uint32_t load = 0;                       // 0x6C, the load, 7 bits
+    uint32_t upstreamCapacity = 0;                       // 0x6C, the sender's capacity, 7 bits
 };
 // Fills the reply in with the party's activated machines.
 void ConnectionQueryMsg_FillMachineStatuses(ConnectionQueryMsg_c* message, MultiplayerSession* party); // 0x826BA240
@@ -1832,11 +1780,11 @@ public:
     ConnectionErrorMsg_c() = default;
     explicit ConnectionErrorMsg_c(int32_t key) : machineKey(key) {} // inlined in 0x826BAED8
     ~ConnectionErrorMsg_c() override;       // 0x826C1668, shared
-    int32_t vf1() override;                 // 0x826BAC58
-    void vf20(BitStream* stream) override;  // 0x826BAA90
-    void vf21(BitStream* stream) override;  // 0x826BAAF0
-    std::string vf24(int32_t unk) override; // 0x826BABA8
-    bool vf27() override;                   // 0x826BAC40
+    int32_t GetType() override;                 // 0x826BAC58
+    void WriteFields(BitStream* stream) override;  // 0x826BAA90
+    void ReadFields(BitStream* stream) override;  // 0x826BAAF0
+    std::string FormatMessageText(int32_t unk) override; // 0x826BABA8
+    bool HandleForParty() override;                   // 0x826BAC40
 
     int32_t errorType = 0;  // 0x50, the type, 4 bits: 0 a lost connection
     int32_t machineKey = 0; // 0x54, the lost machine's key, 16 bits
@@ -1847,11 +1795,11 @@ class PingMsg_c : public PartyMessage
 {
 public:
     ~PingMsg_c() override;                  // 0x826C1668, shared
-    int32_t vf1() override;                 // 0x826BBF00
-    void vf20(BitStream* stream) override;  // 0x826BBE20, counts it in the party's pingsWritten
-    void vf21(BitStream*) override {}       // 0x824E3AD0
-    std::string vf24(int32_t unk) override; // 0x826BBE38
-    bool vf27() override;                   // 0x826BBEB0, counts it in the party's pingsHandled
+    int32_t GetType() override;                 // 0x826BBF00
+    void WriteFields(BitStream* stream) override;  // 0x826BBE20, counts it in the party's pingsWritten
+    void ReadFields(BitStream*) override {}       // 0x824E3AD0
+    std::string FormatMessageText(int32_t unk) override; // 0x826BBE38
+    bool HandleForParty() override;                   // 0x826BBEB0, counts it in the party's pingsHandled
 };
 
 
@@ -1954,22 +1902,22 @@ public:
     MatchSearch(MultiplayerSession* party, int32_t maxMatches, int32_t kind, int32_t probeMode); // 0x826A6E30
     virtual ~MatchSearch(); // 0x826A6FB0, the deleting destructor; the body is 0x826A80C8
     virtual bool vf1() = 0; // a session's matches are only folded into another's while both have it set
-    virtual bool vf2() = 0; // asked while searchState is 1: whether the search counts as done
+    virtual bool IsDoneWhileRunning() = 0; // asked while searchState is 1: whether the search counts as done
     // Search criteria, taken while it hasn't started: a context by its and its value's names, then properties.
-    virtual bool vf3(const std::string& context, const std::string& value) { return false; } // 0x826B9BC8
-    virtual bool vf4(uint32_t id, int32_t value) { return false; } // 0x826B9BC8
-    virtual bool vf5(uint32_t id, int64_t value) { return false; } // 0x826B9BC8
-    virtual bool vf6(uint32_t id, double value) { return false; } // 0x826B9BC8
-    virtual std::string vf7() const = 0; // its state as an HTML table
-    virtual void vf8(uint64_t now) = 0;  // the update: takes the matches in once the search is done
-    virtual bool vf9() = 0;              // starts it, false when it can't
+    virtual bool AddContextCriterion(const std::string& context, const std::string& value) { return false; } // 0x826B9BC8
+    virtual bool AddInt32Property(uint32_t id, int32_t value) { return false; } // 0x826B9BC8
+    virtual bool AddInt64Property(uint32_t id, int64_t value) { return false; } // 0x826B9BC8
+    virtual bool AddDoubleProperty(uint32_t id, double value) { return false; } // 0x826B9BC8
+    virtual std::string FormatHtml() const = 0; // its state as an HTML table
+    virtual void Update(uint64_t now) = 0;  // the update: takes the matches in once the search is done
+    virtual bool Start() = 0;              // starts it, false when it can't
 
     std::vector<std::shared_ptr<FoundMatch>> matches; // 0x04, the matches to try, the next first
     MultiplayerSession* party; // 0x1C, its party
     uint32_t searchNumber;     // 0x20, its number, from g_lastSessionNumber
     int32_t kind;              // 0x24, 1 a matchmaking query, 2 a look-up of one session
     int32_t probeKind;         // 0x28, its matches' QoS probes: 0 none, 1 one probe, 2 eight
-    int32_t searchState = 0;   // 0x2C, its search: 2 and 3 count as done, 1 asks vf2, the rest don't
+    int32_t searchState = 0;   // 0x2C, its search: 2 and 3 count as done, 1 asks IsDoneWhileRunning, the rest don't
     uint32_t maxMatches;       // 0x30, the most matches it asks for
     std::vector<MatchSearchRef*> references; // 0x34, the references that point at it
 };
@@ -2013,10 +1961,10 @@ class PartyMover
 public:
     virtual ~PartyMover() = default; // 0x8269A4F0 deletes
     // The XSession flags 2, 4, 8, 0x10, 0x100, 0x200 and 0x400 to join with.
-    virtual void vf1(bool unk11, bool unk12, bool* flag2, bool* flag4, bool* flag8, bool* flag10, bool* flag100,
+    virtual void PrepareToJoin(bool unk11, bool unk12, bool* flag2, bool* flag4, bool* flag8, bool* flag10, bool* flag100,
                      bool* flag200, bool* flag400) = 0;
     // Whether to move without the machines that haven't joined yet.
-    virtual bool vf2(const std::vector<NetMachine*>* missing, bool expired) = 0;
+    virtual bool CanLeaveBehind(const std::vector<NetMachine*>* missing, bool expired) = 0;
 
     uint8_t unk04[4];
     int32_t state; // 0x08, 0 idle, 1 moving, 2 moved, 3 off; at 0 or 2 UIManager_SharePartyInfo
@@ -2027,7 +1975,7 @@ public:
     MultiplayerSession* follower; // 0x18, the party made to follow it
     int32_t joinUser;             // 0x1C, the user index to join with; -1 for none
     uint8_t isMoveWanted; // 0x20, set while a move is wanted
-    uint8_t hasAnswer;    // 0x21, set once the party's vf13 answered
+    uint8_t hasAnswer;    // 0x21, set once the party's GetFollowAnswer answered
     uint8_t mayMove;      // 0x22, set when it answered to go
     uint8_t unk23;
     uint32_t gameMode;   // 0x24, the "Game Mode" value id PartyMover_StartMove sets, or the move's
@@ -2102,42 +2050,42 @@ struct MultiplayerSession
     MultiplayerSession(const MultiplayerSession&) = delete;
     MultiplayerSession& operator=(const MultiplayerSession&) = delete;
     // Starts it once: the broadcast peer, the free peer slots, the codecs and a first update.
-    virtual void vf0();         // 0x82687CA0
+    virtual void Initialise();         // 0x82687CA0
     virtual ~MultiplayerSession(); // 0x82687AE8; 0x82687A90 deletes
     // Makes the player's object, PlayerNetObject, in the session's private slots when unk is set.
-    virtual MultiplayerObject* vf2(Profile* player, bool usesPrivateSlot); // 0x826939A0
-    virtual void vf3(bool) {} // 0x824E3AD0 in the base: told by MultiplayerSession_PrepareForNewHost
+    virtual MultiplayerObject* CreatePlayer(Profile* player, bool usesPrivateSlot); // 0x826939A0
+    virtual void OnMigrationBegin(bool) {} // 0x824E3AD0 in the base: told by MultiplayerSession_PrepareForNewHost
     // Told how a host migration ended: set once it's done, clear when it failed. 0x824E3AD0 in the base.
-    virtual void vf4(bool) {}
-    virtual bool vf5() { return false; } // 0x826B9BC8: whether a host may hand the party on
-    virtual bool vf6() { return true; }  // 0x826B9BD0: set, MultiplayerSession_Update balances the objects' owners
-    virtual void vf7(int32_t, int32_t) {} // 0x824E3AD0: the MultiplayerSession_SetState phase changed
-    virtual bool vf8() { return true; }   // 0x826B9BD0: whether a system link host answers searches
+    virtual void OnMigrationEnd(bool) {}
+    virtual bool AllowsHostMigration() { return false; } // 0x826B9BC8: whether a host may hand the party on
+    virtual bool BalancesObjectOwners() { return true; }  // 0x826B9BD0: set, MultiplayerSession_Update balances the objects' owners
+    virtual void OnPhaseChange(int32_t, int32_t) {} // 0x824E3AD0: the MultiplayerSession_SetState phase changed
+    virtual bool AnswersSearches() { return true; }   // 0x826B9BD0: whether a system link host answers searches
     // The host's JoinMsg_c response for a joiner, 0 to let it in; the base's (0x826B9BD0) refuses with 1.
-    virtual int32_t vf9(int32_t, int32_t, int32_t, int32_t, uint8_t, uint8_t, uint8_t) { return 1; }
-    virtual PartyMover* vf10() { return nullptr; } // 0x826B9BC8; the "Party" party's mover (0x824B4908)
+    virtual int32_t GetJoinResponse(int32_t, int32_t, int32_t, int32_t, uint8_t, uint8_t, uint8_t) { return 1; }
+    virtual PartyMover* GetMover() { return nullptr; } // 0x826B9BC8; the "Party" party's mover (0x824B4908)
     virtual void vf11() {}                                   // 0x826B9BC8
-    virtual PartyMatchProbes* vf12() { return nullptr; } // 0x826B9BC8; the "Party" party's matchProbes (0x824B4910)
+    virtual PartyMatchProbes* GetMatchProbes() { return nullptr; } // 0x826B9BC8; the "Party" party's matchProbes (0x824B4910)
     // The "Party" party's (0x8235BE98) answers whether to follow its host into a match: 0 yes, 1 no, 2 not yet.
-    virtual int32_t vf13() { return 0; } // 0x826B9BC8
-    virtual void vf14(NetMachine*) {}    // 0x824E3AD0: a machine was activated
-    virtual void vf15(NetMachine*) {}    // 0x824E3AD0: one is being dropped
-    virtual void vf16();                    // 0x826886F0: makes machineFieldDescs, the machines' field descriptions
-    virtual NetFieldBlockDesc* vf17();      // 0x8235D098: machineFieldDescs
-    virtual void vf18(NetMachine* machine); // 0x82688750: makes the machine's fields
-    virtual void vf19(); // 0x8269E6E8: makes the "Global" object, PartyGlobalObject, as globalObject
-    virtual void vf20() = 0; // adds the net object classes
+    virtual int32_t GetFollowAnswer() { return 0; } // 0x826B9BC8
+    virtual void OnMachineActivated(NetMachine*) {}    // 0x824E3AD0: a machine was activated
+    virtual void OnMachineDropping(NetMachine*) {}    // 0x824E3AD0: one is being dropped
+    virtual void MakeMachineFieldDescs();                    // 0x826886F0: makes machineFieldDescs, the machines' field descriptions
+    virtual NetFieldBlockDesc* GetMachineFieldDescs();      // 0x8235D098: machineFieldDescs
+    virtual void MakeMachineFields(NetMachine* machine); // 0x82688750: makes the machine's fields
+    virtual void MakeGlobalObject(); // 0x8269E6E8: makes the "Global" object, PartyGlobalObject, as globalObject
+    virtual void AddNetObjectClasses() = 0; // adds the net object classes
     // A packet to the peer was acked or not; the base (0x826881C8) stamps the machine's lastReportTime, and lastAckTime
     // if acked.
-    virtual void vf21(int32_t peer, BitStream* stream, bool acked);
+    virtual void OnPacketSent(int32_t peer, BitStream* stream, bool acked);
     // One came from the peer; the base (0x82688230) stamps its machine's lastHeardTime, and the origin's.
-    virtual void vf22(int32_t from, int32_t origin, BitStream* stream);
-    // The "Slave" party's alone; the others' Xbox vtables end at slot 22.
-    virtual void vf23() = 0; // makes the lobby object
-    virtual void vf24(PartyMessage* message) = 0; // sends the message to the host
-    virtual void vf25(PartyMessage* message, Object* object) = 0; // sends it to the object's net object
-    virtual bool vf26() = 0; // whether no local player is in the current world's challenges
-    virtual void vf27() = 0; // told before a leave with reason 25 or 26; empty in the "Slave" party
+    virtual void OnPacketReceived(int32_t from, int32_t origin, BitStream* stream);
+    // The "Slave" party's alone; the others' Xbox vtables end at OnPacketReceived.
+    virtual void MakeLobby() = 0; // makes the lobby object
+    virtual void SendToHost(PartyMessage* message) = 0; // sends the message to the host
+    virtual void SendToObjectOwner(PartyMessage* message, Object* object) = 0; // sends it to the object's net object
+    virtual bool HasNoPlayerInGarage() = 0; // whether no local player is in the current world's challenges
+    virtual void OnPlayersForceLeave() = 0; // told before a leave with reason 25 or 26; empty in the "Slave" party
 
     uint8_t unk04[4];
     int32_t broadcastId;  // 0x08, its broadcast net id
@@ -2207,8 +2155,8 @@ struct MultiplayerSession
     std::set<MatchSearch*> allSearches; // 0x1F0, every session or search made for it, while it lives
     std::list<uint32_t> peersToRemove;  // 0x210, peer ids to remove at the next update, if they're still there
     uint8_t unk22C[4];
-    uint8_t listedFriends[0xF08]; // 0x230, handed to the library at 0x82C0B3C8 on notification 0x0E040002
-    void* friendsListener;        // 0x1138, the notification listener for that
+    uint8_t xboxParty[0xF08]; // 0x230, handed to the library at 0x82C0B3C8 on notification 0x0E040002
+    void* xboxPartyListener;        // 0x1138, the notification listener for that
     uint8_t mustReportLinks; // 0x113C, set till the host is told the links to the others are up
     uint8_t unk113D[3];
     std::vector<int32_t> awaitedKeys; // 0x1140, keys a SyncMachinesMsg_c reply clears
@@ -2228,7 +2176,7 @@ struct MultiplayerSession
     ObjectFieldCodec* objectCodec;   // 0x1284, the net objects'
     NetFieldBlockDesc* machineFieldDescs; // 0x1288, the machines' field descriptions
     NetField* dirtyFields; // 0x128C, the dirty net fields
-    MultiplayerByteSourceOwner* globalObject; // 0x1290, the party's own object; PartyFields and SlaveFields read it
+    PartyGlobalObject* globalObject; // 0x1290, the party's own object; PartyFields and SlaveFields read it
     std::string name; // 0x1294, the name its LiveSession copies
     std::list<NetVoiceRoute*> voiceRoutes;      // 0x12B0
     std::list<DeletedNetObject> deletedObjects; // 0x12CC, the objects deleted before their create message came
@@ -2237,25 +2185,25 @@ struct MultiplayerSession
     PartyMover* mover;             // 0x12F0, the "Party" party's
     PartyMatchProbes* matchProbes; // 0x12F4, likewise
 };
-// Asks vf20 for the net object classes, sizes the per class maps for them and makes the two codecs.
+// Asks AddNetObjectClasses for the net object classes, sizes the per class maps for them and makes the two codecs.
 void MultiplayerSession_SetUpNetObjects(MultiplayerSession* party); // 0x826B0E88
 
 // The "Stats" party, vtable 0x820043D8, whose net objects are its players and "Global". The Xbox builds it over
-// 0x82142160, the same but for a pure vf20, whose deleting destructor 0x824B4068 it shares.
+// 0x82142160, the same but for a pure AddNetObjectClasses, whose deleting destructor 0x824B4068 it shares.
 struct StatsNetParty : MultiplayerSession
 {
     using MultiplayerSession::MultiplayerSession;
     ~StatsNetParty() override; // 0x824B4068
-    void vf16() override;                    // 0x824B47F0, as the base's
-    void vf18(NetMachine* machine) override; // 0x824B4840, as the base's
-    void vf19() override;                    // 0x824B4890, as the base's
-    void vf20() override;                    // 0x8235B988
-    // Slots 23 to 27 aren't in the Xbox vtable, which ends at slot 22.
-    void vf23() override;
-    void vf24(PartyMessage* message) override;
-    void vf25(PartyMessage* message, Object* object) override;
-    bool vf26() override;
-    void vf27() override;
+    void MakeMachineFieldDescs() override;                    // 0x824B47F0, as the base's
+    void MakeMachineFields(NetMachine* machine) override; // 0x824B4840, as the base's
+    void MakeGlobalObject() override;                    // 0x824B4890, as the base's
+    void AddNetObjectClasses() override;                    // 0x8235B988
+    // These aren't in the Xbox vtable, which ends at OnPacketReceived.
+    void MakeLobby() override;
+    void SendToHost(PartyMessage* message) override;
+    void SendToObjectOwner(PartyMessage* message, Object* object) override;
+    bool HasNoPlayerInGarage() override;
+    void OnPlayersForceLeave() override;
 };
 
 // What Multiplayer_Get returns: the current game's live challenge.
@@ -2292,19 +2240,19 @@ struct MultiplayerInfo
 };
 extern MultiplayerInfo* g_multiplayerInfo;
 
-// 0x82E28820, which g_currentNetworkSettings points at once Network_InitSessions has run: the network settings. A
-// Class8214221C over Class82142238 on the Xbox; their virtual slots aren't modelled yet.
+// 0x82E28820, which g_currentNetworkSettings points at once Network_InitSessions has run: the network settings. On
+// the Xbox its vtable is 0x8214221C over a base's 0x82142238; their virtual slots aren't modelled yet.
 struct NetworkSettings
 {
     explicit NetworkSettings(uint32_t version); // 0x82699E08
     ~NetworkSettings(); // 0x824B4118 deletes
     // The text of an ownership refusal's reason and of a leave's; empty for any other. Slots 3 and 4.
-    std::string vf3(uint32_t reason) const; // 0x824BC218
-    std::string vf4(uint32_t reason) const; // 0x824BC368
-    // The game's message types, 26 to 28; any other is all zero. Class8214221C_GetMessageTypeInfo, slot 5.
-    NetMessageType vf5(int32_t type) const; // 0x824BC110
+    std::string GetOwnershipReasonText(uint32_t reason) const; // 0x824BC218
+    std::string GetLeaveReasonText(uint32_t reason) const; // 0x824BC368
+    // The game's message types, 26 to 28; any other is all zero. Slot 5.
+    NetMessageType GetMessageType(int32_t type) const; // 0x824BC110
     // A new counted value of the type, as NetDefVariable_c reads them; slot 6.
-    NetFieldCounted* vf6(int32_t type) const; // 0x824BC1F0
+    NetFieldCounted* MakeCountedValue(int32_t type) const; // 0x824BC1F0
 
     uint8_t unk00[4];
     XnAddr address{};       // 0x04, this console's addresses
@@ -2314,9 +2262,9 @@ struct NetworkSettings
     uint32_t maxPeers = 32;        // 0x30, how many peers there may be
     int32_t messageTypeCount = 29; // 0x34, how many message types there are
     uint32_t noClass = 19;         // 0x38, NetObjKey_Less's value for keys with isValid clear
-    uint32_t unk3C = 10;           // 0x3C
+    uint32_t countedTypeCount = 10;           // 0x3C
     uint32_t protocolVersion;      // 0x40, the protocol version
-    uint32_t unk44;                // 0x44, the bits unk3C needs
+    uint32_t countedTypeBits;                // 0x44, the bits unk3C needs
     uint8_t isDebugMode;           // 0x48, ReplaySaving_Update clears it
     uint8_t unk49[3];
     HuffmanTree messageTypeCode; // 0x4C, the message types' code, with the escape for type 25
@@ -2325,10 +2273,10 @@ struct NetworkSettings
     float unk98[53] = {};     // 0x98, ReplaySaving_Update clears them
     uint8_t unk16C[26] = {};  // 0x16C, likewise
 };
-// Slot 3's layers below the game's own: Class82142238's reasons, 0 to 5, then the world's, to 9.
+// GetOwnershipReasonText's layers below the game's own: the base's reasons, 0 to 5, then the world's, to 9.
 std::string NetworkSettings_GetBaseOwnershipReasonText(uint32_t reason); // 0x8269A138
 std::string NetworkSettings_GetWorldOwnershipReasonText(uint32_t reason);          // 0x8235BBA8
-// Slot 4's: Class82142238's reasons, 0 to 21, then the world's, to 27.
+// GetLeaveReasonText's: the base's reasons, 0 to 21, then the world's, to 27.
 std::string NetworkSettings_GetBaseLeaveReasonText(uint32_t reason); // 0x8269A1E0
 std::string NetworkSettings_GetWorldLeaveReasonText(uint32_t reason);                    // 0x8235BC48
 extern uint32_t g_protocolVersion; // the protocol version: the low 16 bits of the build date's asset id
@@ -2349,7 +2297,7 @@ extern uint8_t g_isOnline;
 extern LobbyNetObject* g_lobby; // with g_isOnline set, world state 2 waits for its state 4
 extern uint8_t g_partyBlocksPause; // set while online with the party connected and its activeLinks not empty; it's
                                    // counted in g_pauseBlockCount
-extern uint8_t g_tookOverLobby;   // set by SharedVf9_82357070: the lobby runs 0x82354C10 over 0x82354D00
+extern uint8_t g_tookOverLobby;   // set by LobbyNetObject::OnOwnerChanged: the lobby runs 0x82354C10 over 0x82354D00
 extern uint8_t g_makesNetObjects; // set and cleared by SlaveParty_OnStateChange
 extern uint8_t g_isLeavePending;  // set with g_leaveReason when the lobby is destroyed: a leave to make
 extern int32_t g_leaveReason;     // its reason, 24 for the lobby
@@ -2362,18 +2310,18 @@ public:
     static void operator delete(void* block);
 
     ComponentOptionsVDT();
-    void vf0(void* unk, BitStream* stream) override; // 0x824B6C40
-    void vf1(void* unk, BitStream* stream) override; // 0x824B6D20
-    int32_t vf2() override;                          // 0x826BCC98, 9
-    std::string vf3(int32_t html) override;          // 0x824B6DF0
-    void vf4(int32_t flags) override;                // 0x8227F910, the base's deleting destructor
+    void Write(void* unk, BitStream* stream) override; // 0x824B6C40
+    void Read(void* unk, BitStream* stream) override; // 0x824B6D20
+    int32_t GetType() override;                          // 0x826BCC98, 9
+    std::string FormatText(int32_t html) override;          // 0x824B6DF0
+    void Destroy(int32_t flags) override;                // 0x8227F910, the base's deleting destructor
 
     uint32_t options[5] = {}; // 0x08
 };
 ComponentOptionsVDT* ComponentOptionsVDT_Create(); // 0x824B7208, with the default options
 
 extern CurrentLiveChallenge* g_liveChallenge;
-extern MultiplayerByteSourceOwner* g_matchSettings; // the match's lobby; MatchLobbyFields reads it
+extern LobbyNetObject* g_matchSettings;             // the match's lobby; MatchLobbyFields reads it
 extern ComponentOptionsVDT* g_componentOptions;     // the options while g_matchSettings is null
 // Puts the options in g_matchSettings's 0x468 field, or without it in g_componentOptions, dropping the old ones.
 void Multiplayer_SetComponentOptions(ComponentOptionsVDT* options); // 0x824B20C8
@@ -2381,11 +2329,11 @@ extern uint8_t g_isTeamGame;   // whether it's a team game while g_matchSettings
 extern uint8_t g_isCoop;       // Multiplayer_IsCoopGame's byte while g_matchSettings is null
 extern uint32_t g_vehicleType; // Multiplayer_GetVehicleType's value while it's null
 extern uint32_t g_playerColours[8];    // per player value: the colour NetPlayer_GetColour gives
-extern uint32_t g_playerColourPaintAssets[8];     // per g_playerColours entry: its "paint_colours" entry's word at 0x20
-extern int32_t g_playerColourIndicators[8]; // per g_playerColours entry: its game flag
+extern uint32_t g_playerColourPaintAssets[8];     // per g_playerColours entry: its "paint_colours" entry's asset id
+extern int32_t g_playerColourIndicators[8]; // per g_playerColours entry: its HUD indicator type
 extern std::string g_playerColourNames[8]; // per g_playerColours entry: the colour's name for a font tag
 extern int32_t g_sideColours[2];     // per side in a team game: the player value whose colour it takes
-extern int32_t g_sideColourIndicators[2]; // per side: its game flag
+extern int32_t g_sideColourIndicators[2]; // per side: its HUD indicator type
 extern std::u16string g_banjosBearsName; // side 0's name
 extern std::u16string g_gruntysGangName; // side 1's name
 
@@ -2408,7 +2356,7 @@ struct PartyTimeout // 0x82D89310
 extern const PartyTimeout kPartyTimeouts[11];       // 0x82D89310
 float PartyTimeout_GetSeconds(int32_t kind); // 0x826A2C50
 
-void MultiplayerSession_DrainFriendNotifications(MultiplayerSession* party); // 0x826ADAA8, the 0x1138 listener's notifications
+void MultiplayerSession_DrainXboxPartyNotifications(MultiplayerSession* party); // 0x826ADAA8, the 0x1138 listener's notifications
 void MultiplayerSession_ForgetDeletedObjects(MultiplayerSession* party, float now); // 0x82257DF8, drops 0x12CC entries over 10 s
 void MultiplayerSession_UpdateInvites(MultiplayerSession* party); // 0x822527D8, invites accepted and sent, inviteTimes
 // Prunes the object lists and destroys the objects marked in netObjects's objectsToDestroy once their time is up.
@@ -2418,23 +2366,23 @@ void MultiplayerSession_FlushPendingPlayers(MultiplayerSession* party); // 0x821
 bool MultiplayerSession_IsBusy(MultiplayerSession* party); // 0x82693C28, a call is under way
 void MultiplayerSession_ApplyPendingPlayer(MultiplayerSession* party, const PendingSessionPlayer* entry); // 0x82693E60
 // For each class with handsOverObjects set and two or more local objects over its share, hands the local object with
-// the highest vf11 to the machine with the most room per object of the class.
+// the highest GetHandoverPriority to the machine with the most room per object of the class.
 void MultiplayerSession_BalanceObjectOwners(MultiplayerSession* party); // 0x8224BC58
 int32_t MultiplayerSession_CountMachinesInGame(MultiplayerSession* party); // 0x821CF210, the 0x11A4 machines in the game
 int32_t Math_RoundHalfAwayFromZero(float value); // 0x82C4F408, rounds halves away from 0
-uint32_t NetMachine_GetSpareCapacity(const NetMachine* link); // 0x82690CB0, 0 without machineStatuses; else over 0
+uint32_t NetMachine_GetSpareCapacity(const NetMachine* link); // 0x82690CB0, 0 without machineStatuses or with none left
 // With the party idle, sessionless and in state 0 and g_currentNetworkSettings's hasAddress at 1: makes its session,
 // state 2.
 bool MultiplayerSession_EnterLiveMode(MultiplayerSession* party); // 0x8268D740
-// While g_isNetworkReady is set: runs the prompts, every object's vf16 and the session's UI, then clears the
+// While g_isNetworkReady is set: runs the prompts, every player's Update and the session's UI, then clears the
 // session's playersChanged.
 void MultiplayerPrompts_Update();        // 0x821CF670
 CurrentLiveChallenge* Multiplayer_Get(); // 0x824B1FA8
 bool Multiplayer_IsTeamGame();                       // 0x824B2068
 bool Multiplayer_IsCoopGame(); // 0x8226D180, g_matchSettings's byte at 0x430, or g_isCoop without it
 uint32_t Multiplayer_GetVehicleType(); // 0x824B2008, g_matchSettings's byte at 0x3C0, or g_vehicleType without it
-// Online, past the UI manager's isInLobby, with g_lobby at state 4 or later, Multiplayer_Get's unkE0 set and
-// Multiplayer_IsCoopGame clear.
+// Online, past the UI manager's isInLobby, with g_lobby at state 4 or later, in a challenge that allows it
+// and Multiplayer_IsCoopGame clear.
 bool Multiplayer_CanRewind(); // 0x821B4CD0
 uint8_t Multiplayer_GetRound(MultiplayerInfo* info); // 0x824E4640
 MultiplayerInfo* Multiplayer_GetInfo();             // 0x824E3B80, made on first use
@@ -2452,16 +2400,16 @@ void NetFieldBlock_MakeOwnerSides(NetFieldBlock* block, bool initial); // 0x8267
 // Takes back a create message to the machine that's still queued, then sends it the object's delete.
 void NetObj_SendDelete(MultiplayerObject* object, NetMachine* machine); // 0x8267CF90
 
-// What g_currentNetworkSettings's vf1 gives: the static at 0x82E2B9C0, vtable 0x82124430, 32 bytes in the game.
+// What NetworkSettings_GetWorldPriorityOrigin gives: the static at 0x82E2B9C0, vtable 0x82124430, 32 bytes in the game.
 struct NetPriorityOrigin
 {
     float position[4] = {}; // 0x10, a position; filled from two vector registers nothing sets (v45, v77)
 };
 NetPriorityOrigin* NetworkSettings_GetWorldPriorityOrigin(); // 0x8235BB38, g_currentNetworkSettings's vf1
-// The base Class82142238's, a static of its own (0x82E2B79C) that has no position on the Xbox.
+// The base's, a static of its own (0x82E2B79C) that has no position on the Xbox.
 NetPriorityOrigin* NetworkSettings_GetBasePriorityOrigin(); // 0x8269A0B8
 
-// What a priority source's vf1 gives.
+// What a priority source's GetPriority gives.
 struct NetUpdatePriority
 {
     uint32_t priority; // 0x00, 50 to 100 for SlavePlayerPriority's, higher nearer the origin
@@ -2473,7 +2421,7 @@ class NetPrioritySource
 public:
     explicit NetPrioritySource(MultiplayerObject* object); // inlined into its makers, as SlavePlayerObject_Ctor
     virtual ~NetPrioritySource(); // 0x8269F058
-    virtual NetUpdatePriority vf1(NetPriorityOrigin* origin) = 0;
+    virtual NetUpdatePriority GetPriority(NetPriorityOrigin* origin) = 0;
 
     MultiplayerObject* object; // 0x04
 };
@@ -2519,10 +2467,11 @@ void NetPriorityTable_ResetObjectPriority(NetPriorityTable* table, MultiplayerOb
 
 // A local object counts as taken; one that may change hands asks its owner for it, once.
 void NetObj_RequestOwnership(MultiplayerObject* object); // 0x8267F188
-// Hands a local object to the link when force is set or its vf8 allows it: the other links hear of the new owner,
-// the link gets the transfer with the values it lacks, and the object's fields go to the new owner's side.
+// Hands a local object to the link, by force or while GetOwnershipPermission allows it: the others hear of the new
+// owner, the link gets the transfer and the values it lacks, and the object's fields go to the new owner's side.
 void NetObj_HandOver(MultiplayerObject* object, NetMachine* link, bool force); // 0x8267F340
-// The owner's answer to a request from the peer: a grant while it has the object there and its vf8 allows it.
+// The owner's answer to a request from the peer: a grant while it has the object there and its
+// GetOwnershipPermission allows it.
 void NetObj_HandleOwnershipRequest(MultiplayerObject* object, int32_t peer, uint8_t sync); // 0x8267F4F0
 // A transfer from the peer: a refusal marks the object refused; a grant makes it local, with the values sent.
 void NetObj_HandleOwnershipTransfer(MultiplayerObject* object, bool granted, uint32_t sync, int32_t peer,
@@ -2578,7 +2527,7 @@ void NetFieldPeerValues_SetObject(NetFieldPeerValues* values, uint32_t peer, Net
 void NetFieldValue_SetBytes(NetFieldValue* value, const uint8_t* bytes); // 0x822B7F20
 void NetFieldPeerValues_SetBytes(NetFieldPeerValues* values, uint32_t peer, const uint8_t* bytes); // 0x822B7E38
 void NetField_SetPackedByte(NetField* field, const uint8_t* bytes); // 0x822B5270, one byte
-// The field's bytes for the local peer: from the owner's vf4 or vf5 values, else its own value.
+// The field's bytes for the local peer: from the owner's AsReceived or AsOwnerValues values, else its own value.
 const uint8_t* NetField_GetBytesForMachine(const NetField* field, const NetMachine* local); // 0x8235EDD8
 const uint8_t* NetField_GetBytesForLocalMachine(const NetField* field); // 0x82356F28, likewise with its party's localMachine
 void NetField_SetBytes2(NetField* field, const uint8_t* bytes);                           // 0x823D8328
@@ -2643,7 +2592,7 @@ void NetField_SetBytes1(NetField* field, const uint8_t* bytes);             // 0
 
 // The party's phase from state: 0 at 0, 1 for 1 to 4, 2 at 5, 3 at 6 or 7, else 4.
 int32_t MultiplayerSession_GetPhase(const MultiplayerSession* party); // 0x8268BC50
-// Sets state and its time, telling the party's vf7 when the phase changed.
+// Sets state and its time, telling the party's OnPhaseChange when the phase changed.
 void MultiplayerSession_SetState(MultiplayerSession* party, int32_t state); // 0x8268C098
 NetMachine* MultiplayerSession_FindHost(MultiplayerSession* party); // 0x8268C6B8, the host, or null
 // Tells the party's 0x1280 and 0x1284 of the dropped machine.
@@ -2658,7 +2607,7 @@ bool MultiplayerSession_DropWithoutNotice(MultiplayerSession* party, int32_t rea
 // Readies the party for a match with these slots, and sets the users' context 0x800A to !rankedMatch.
 void MultiplayerSession_PrepareForMatch(MultiplayerSession* party, bool rankedMatch, bool socialMatch, bool isHosting, int32_t localPlayers, int32_t totalPlayers,
                           const MatchSlots* slots, bool isForced); // 0x82691C80
-// Readies the party and asks its session to join: a Live one through vf3, a system link one by hand.
+// Readies the party and asks its session to join: a Live one through RequestJoin, a system link one by hand.
 bool MultiplayerSession_StartJoin(MultiplayerSession* party, int32_t user, int32_t localPlayers, int32_t totalPlayers, int32_t heldSlotId,
                              const XnKid* id, const XnKey* key, const XnAddr* host, bool rankedMatch, bool socialMatch, bool live,
                              bool flag2, bool flag4, bool flag8, bool flag10, bool flag100, bool flag200,
@@ -2676,7 +2625,7 @@ bool MultiplayerSession_JoinFoundMatch(MultiplayerSession* party, const std::sha
                             bool constantFlags, uint8_t variableFlags); // 0x826924D8
 // The match's game type context (0x800A) value; false, leaving value alone, when it has none.
 bool FoundMatch_FindGameTypeContext(const FoundMatch* match, uint32_t* value); // 0x826AA840
-// Has the party's 0x12F0 block search for the "Game Mode" value while its parties are up and its own is hosted here.
+// Starts an idle mover's move with the "Game Mode" value, while the follower is up and the leader is hosted here.
 void PartyMover_StartMove(PartyMover* block, uint32_t gameMode); // 0x8269A758
 // In mode 2 with a session, online and idle, asks the session to host a match with the flags and slots; false
 // when it can't.
@@ -2692,7 +2641,7 @@ bool SyslinkCreateMatch(MultiplayerSession* party, int32_t user, int32_t players
 // Sets the user's Live property while the party has a session in a mode; whether it has one.
 bool MultiplayerSession_SetLiveProperty(MultiplayerSession* party, uint32_t user, uint32_t id, int32_t value); // 0x8268DA30
 std::string MultiplayerSession_DescribeNetworkState(const MultiplayerSession* party, const std::string& title); // 0x8268D2F0
-// With isHost set, puts nextMachineKey 10 past the highest machine key; then hands it to the party's vf3.
+// With isHost set, puts nextMachineKey 10 past the highest machine key; then hands it to the party's OnMigrationBegin.
 void MultiplayerSession_PrepareForNewHost(MultiplayerSession* party, bool isHost); // 0x82695E80
 
 // The part of a link from 0x30 that 0x82672A48 destroys.
@@ -2783,8 +2732,8 @@ float NetLinkStatsTable_GetLatency(const NetLinkStatsTable* links, uint32_t peer
 uint32_t NetLinkStatsTable_GetSendsAllowed(const NetLinkStatsTable* links, uint32_t peer);
 float NetLinkStatsTable_GetSlowestLatency(const NetLinkStatsTable* links);   // 0x82672E68, the greatest latency, at least 0
 void NetObj_SetLinkedObject(MultiplayerObject* object, Object* linked); // 0x8236B028
-// The party's vf26: false while a local player is in the current world's challenge.
-bool SlaveParty_HasNoPlayerInChallenge(MultiplayerSession* party); // 0x824BC640
+// The party's HasNoPlayerInGarage: false while a local player is in the current world's challenge.
+bool SlaveParty_HasNoPlayerInGarage(MultiplayerSession* party); // 0x824BC640
 // Gives each object of g_networkedObjects that asks for one a net object, while the party is at 5.
 void NetworkedObjects_MakeNetObjects(); // 0x821EBE98
 int32_t LobbyNetObject_GetLoadState(MultiplayerObject* object); // 0x82357230, the state of its object's local or remote side

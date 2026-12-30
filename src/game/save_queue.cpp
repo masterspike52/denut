@@ -12,7 +12,7 @@ namespace
 {
 constexpr int32_t kSystemUiSaving = 4;
 constexpr int32_t kSavingBit = 4; // set in g_systemUIBlockers by system UI state 4
-constexpr uint32_t kSaveFlag200 = 0x200;
+constexpr uint32_t kForceSelectorFlag = 0x200;
 
 void FinishRequest(SaveRequest& request)
 {
@@ -59,13 +59,13 @@ void AddCallback(SaveRequest& request, void* arg)
 void StartRequest(SaveRequest& request)
 {
     request.isStarted = 1;
-    g_saveJob.contentFlags = request.forceSelector ? kSaveFlag200 : 0;
+    g_saveJob.contentFlags = request.forceSelector ? kForceSelectorFlag : 0;
     g_saveJob.requestedBytes = 0;
     g_saveJob.contentType = 1;
     Profile* profile = request.profile;
     dword_82E187F8 = 0;
     g_isSaveRequestRunning = 1;
-    g_saveJob.deviceOut = &profile->unkE1[7]; // 0xE8 into the profile
+    g_saveJob.deviceOut = &profile->contentDevice;
     g_saveJob.profile = profile;
     g_saveJob.overlapped = {};
     if (g_systemUIState != kSystemUiSaving)

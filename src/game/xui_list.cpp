@@ -23,7 +23,7 @@ constexpr uint32_t kMessageInit = 19;
 constexpr uint32_t kMessageKey = 36;
 constexpr uint32_t kSetCurrentItem = 2008;
 constexpr uint32_t kTopItem = 2010;
-constexpr uint32_t kMessage2011 = 2011;
+constexpr uint32_t kSetTopItem = 2011;
 constexpr uint32_t kItemCount = 2012;
 constexpr uint32_t kInsertItems = 2013;
 constexpr uint32_t kDeleteItems = 2014;
@@ -123,7 +123,7 @@ GameListItem* XuiClassList::Item(int32_t index) const
     return reinterpret_cast<GameListItem*>(listItems->begin + listItems->elementSize * index);
 }
 
-// The vtable holds UIScene's ObjectProc, which hands the message to slot 1.
+// The vtable holds UIScene's ObjectProc, which hands the message to HandleMessage.
 int32_t XuiClassList::ObjectProc(XuiMessage* message)
 {
     return HandleMessage(message);
@@ -137,8 +137,8 @@ int32_t XuiClassList::HandleMessage(XuiMessage* message)
     {
     case kMessageInit:
     {
-        vf2();
-        const int32_t count = vf12();
+        OnInit();
+        const int32_t count = GetItemCount();
         if (count > 0)
         {
             XuiClassList_InsertItemsAtTop(this, count);
@@ -148,7 +148,7 @@ int32_t XuiClassList::HandleMessage(XuiMessage* message)
     }
     case kMessageDestroy:
     {
-        vf3();
+        OnDestroy();
         const int32_t count = ItemCount(this);
         if (count > 0)
             XuiList_DeleteItems(object, 0, count);
@@ -168,7 +168,7 @@ int32_t XuiClassList::HandleMessage(XuiMessage* message)
         return 0;
     }
     case kItemImage:
-        return vf8(static_cast<XuiListImageData*>(message->payload), &message->isHandled);
+        return GetItemImage(static_cast<XuiListImageData*>(message->payload), &message->isHandled);
     case kInsertItems:
         return XuiClassList_InsertItems(this, static_cast<const int32_t*>(message->payload));
     case kDeleteItems:
@@ -219,7 +219,7 @@ int32_t XuiClassList::HandleMessage(XuiMessage* message)
             // The item, then its check.
             const auto* const data = static_cast<const int32_t*>(notify->payload);
             Item(data[0])->isChecked = data[1];
-            vf13(data[0]);
+            OnItemCheckChanged(data[0]);
             message->isHandled = 1;
             return 0;
         }
@@ -237,28 +237,28 @@ int32_t XuiClassList::HandleMessage(XuiMessage* message)
     case kSetCurrentItem:
         return XuiClassList_OnSetCurrentItem(this, static_cast<const int32_t*>(message->payload),
                                                  &message->isHandled);
-    case kMessage2011:
-        vf17(*static_cast<const int32_t*>(message->payload));
+    case kSetTopItem:
+        OnSetTopItem(*static_cast<const int32_t*>(message->payload));
         if (blocksInput)
             message->isHandled = 1;
         return 0;
     case kMessageIsFocusTarget:
-        *static_cast<int32_t*>(message->payload) = vf20();
+        *static_cast<int32_t*>(message->payload) = IsFocusTarget();
         message->isHandled = 1;
         return 0;
     case kMessageSetFocus:
-        vf21(*static_cast<void* const*>(message->payload));
+        OnSetFocus(*static_cast<void* const*>(message->payload));
         return 0;
     case kMessageKillFocus:
     {
         void* const newFocus = *static_cast<void* const*>(message->payload);
-        vf22(newFocus);
+        OnKillFocus(newFocus);
         UIScene* const scene = UIScene_FromObject(OwnerElement(object));
-        message->isHandled = scene->vf15(newFocus);
+        message->isHandled = scene->OnKillFocus(newFocus);
         return 0;
     }
     case kMessageRender:
-        vf16();
+        OnRender();
         return 0;
     case kMessageKey:
     {
@@ -282,11 +282,11 @@ int32_t XuiClassList::HandleMessage(XuiMessage* message)
         uint32_t key = 0;
         std::memcpy(&key, keystroke->keyData, sizeof(key));
         const uint8_t user = keystroke->keyData[12];
-        message->isKeyConsumed = id == kMessageKeyUp ? vf18(key, user) : vf19(key, user);
+        message->isKeyConsumed = id == kMessageKeyUp ? OnKeyUp(key, user) : OnKeyDown(key, user);
         return 0;
     }
     case kMessageWorld:
-        vf5(reinterpret_cast<XuiWorldMessage*>(message)->worldMessage);
+        OnWorldMessage(reinterpret_cast<XuiWorldMessage*>(message)->worldMessage);
         return 0;
     default:
         return 0;
@@ -294,16 +294,16 @@ int32_t XuiClassList::HandleMessage(XuiMessage* message)
 }
 
 // 0x824E3AD0
-void XuiClassList::vf2() {}
+void XuiClassList::OnInit() {}
 
 // 0x824E3AD0
-void XuiClassList::vf3() {}
+void XuiClassList::OnDestroy() {}
 
 // 0x824E3AD0
-void XuiClassList::vf4() {}
+void XuiClassList::OnUpdate() {}
 
 // 0x824E3AD0
-void XuiClassList::vf5(void*) {}
+void XuiClassList::OnWorldMessage(void*) {}
 
 // 0x824E3AD0
 void XuiClassList::vf6() {}
@@ -312,7 +312,7 @@ void XuiClassList::vf6() {}
 void XuiClassList::vf7() {}
 
 // 0x823B2340. Hands XUI the column image's name, or nullptr without one.
-int32_t XuiClassList::vf8(XuiListImageData* data, int32_t* handled)
+int32_t XuiClassList::GetItemImage(XuiListImageData* data, int32_t* handled)
 {
     const ListItemImage* const image = Item(data->itemIndex)->columns[data->column].image;
     data->path = image ? image->textureName : nullptr;
@@ -321,49 +321,49 @@ int32_t XuiClassList::vf8(XuiListImageData* data, int32_t* handled)
 }
 
 // 0x826B9BC8
-int32_t XuiClassList::vf10(int32_t, GameListItem*)
+int32_t XuiClassList::FillItem(int32_t, GameListItem*)
 {
     return 0;
 }
 
 // 0x824E3AD0
-void XuiClassList::vf11(int32_t, GameListItem*) {}
+void XuiClassList::OnDeleteItem(int32_t, GameListItem*) {}
 
 // 0x826B9BC8
-int32_t XuiClassList::vf12()
+int32_t XuiClassList::GetItemCount()
 {
     return 0;
 }
 
 // 0x824E3AD0
-void XuiClassList::vf13(int32_t) {}
+void XuiClassList::OnItemCheckChanged(int32_t) {}
 
 // 0x824E3AD0
-void XuiClassList::vf14(GameListItem*, int32_t, GameListItem*, int32_t) {}
+void XuiClassList::OnSelectionChanged(GameListItem*, int32_t, GameListItem*, int32_t) {}
 
 // 0x824E3AD0
-void XuiClassList::vf15(int32_t) {}
+void XuiClassList::OnSetCurrentItem(int32_t) {}
 
 // 0x824E3AD0
-void XuiClassList::vf16() {}
+void XuiClassList::OnRender() {}
 
 // 0x824E3AD0
-void XuiClassList::vf17(int32_t) {}
+void XuiClassList::OnSetTopItem(int32_t) {}
 
 // 0x826B9BC8
-int32_t XuiClassList::vf18(uint32_t, uint8_t)
+int32_t XuiClassList::OnKeyUp(uint32_t, uint8_t)
 {
     return 0;
 }
 
 // 0x826B9BC8
-int32_t XuiClassList::vf19(uint32_t, uint8_t)
+int32_t XuiClassList::OnKeyDown(uint32_t, uint8_t)
 {
     return 0;
 }
 
 // 0x823B1E68. Whether it's shown with any items.
-int32_t XuiClassList::vf20()
+int32_t XuiClassList::IsFocusTarget()
 {
     if (!XuiElementIsShown(object))
         return 0;
@@ -371,12 +371,12 @@ int32_t XuiClassList::vf20()
 }
 
 // 0x824E3AD0
-void XuiClassList::vf21(void*) {}
+void XuiClassList::OnSetFocus(void*) {}
 
 // 0x824E3AD0
-void XuiClassList::vf22(void*) {}
+void XuiClassList::OnKillFocus(void*) {}
 
-// 0x821EED78. The new current item, then the old; slot 14 gets the items with their indices.
+// 0x821EED78. The new current item, then the old; the list hears of the items and their indices.
 int32_t XuiClassList_OnSelectionChanged(XuiClassList* list, const int32_t* data, int32_t* handled)
 {
     if (list->isInserting || list->blocksInput || data[0] == kNoItem || data[1] == kNoItem || ItemCount(list) <= 0)
@@ -384,25 +384,25 @@ int32_t XuiClassList_OnSelectionChanged(XuiClassList* list, const int32_t* data,
         *handled = 1;
         return 0;
     }
-    list->vf14(list->Item(data[0]), data[0], list->Item(data[1]), data[1]);
+    list->OnSelectionChanged(list->Item(data[0]), data[0], list->Item(data[1]), data[1]);
     return 0;
 }
 
 // 0x823B1EC8. While the list and its scene are shown, fills and loads the shown items and frees the hidden ones'
-// images. Slot 12's count isn't checked against the items.
+// images. GetItemCount's count isn't checked against the items.
 int32_t XuiClassList_UpdateItemImages(XuiClassList* list, XuiMessage* message)
 {
     UIScene* const scene = UIScene_FromObject(OwnerElement(list->object));
     if (XuiElementIsShown(list->object) && XuiElementIsShown(scene->object))
     {
-        const int32_t count = list->vf12();
+        const int32_t count = list->GetItemCount();
         for (int32_t i = 0; i < count; ++i)
         {
             GameListItem* const item = list->Item(i);
             if (XuiList_GetItemControl(list->object, i))
             {
                 if (!item->isFilled)
-                    item->isFilled = list->vf10(i, item);
+                    item->isFilled = list->FillItem(i, item);
                 ListItem_LoadImages(item);
             }
             else
@@ -413,7 +413,7 @@ int32_t XuiClassList_UpdateItemImages(XuiClassList* list, XuiMessage* message)
     }
     // isWorldStopped is set while the active world isn't in state 1, see App_Update.
     if (!message->isWorldStopped)
-        list->vf4();
+        list->OnUpdate();
     return 0;
 }
 
@@ -433,7 +433,7 @@ int32_t XuiClassList_InsertItems(XuiClassList* list, const int32_t* data)
     return 0;
 }
 
-// 0x823B2450. The index, then the count: tells slot 11 of each, clears it and frees its images. The game then
+// 0x823B2450. The index, then the count: calls OnDeleteItem for each, clears it and frees its images. The game then
 // goes over the cleared image slots again, which does nothing.
 int32_t XuiClassList_DeleteItems(XuiClassList* list, const int32_t* data)
 {
@@ -443,7 +443,7 @@ int32_t XuiClassList_DeleteItems(XuiClassList* list, const int32_t* data)
     {
         // Each removal moves the next item to data[0].
         GameListItem* const item = list->Item(data[0]);
-        list->vf11(index, item);
+        list->OnDeleteItem(index, item);
         item->list = nullptr;
         item->index = kNoItem;
         item->isChecked = 0;
@@ -459,7 +459,7 @@ int32_t XuiClassList_DeleteItems(XuiClassList* list, const int32_t* data)
 }
 
 // 0x823B2580. Blocks the change while blocksInput is set, the list's disabled or its scene isn't set up; otherwise
-// tells slot 15. Past the top of the parents it leaves the message untaken.
+// calls OnSetCurrentItem. Past the top of the parents it leaves the message untaken.
 int32_t XuiClassList_OnSetCurrentItem(XuiClassList* list, const int32_t* data, int32_t* handled)
 {
     void* const owner = OwnerElement(list->object);
@@ -475,7 +475,7 @@ int32_t XuiClassList_OnSetCurrentItem(XuiClassList* list, const int32_t* data, i
         return 0;
     }
     if (!list->isInserting && data[0] != kNoItem)
-        list->vf15(data[0]);
+        list->OnSetCurrentItem(data[0]);
     return 0;
 }
 
@@ -501,11 +501,11 @@ int32_t XuiClassList_MoveToEnabledItem(XuiClassList* list, const int32_t* data)
     if (step != 0)
         step = step > 0 ? 1 : -1;
 
-    for (int32_t index = data[0]; index >= 0 && index < list->vf12(); index += step)
+    for (int32_t index = data[0]; index >= 0 && index < list->GetItemCount(); index += step)
     {
         GameListItem* const item = list->Item(index);
         if (!item->isFilled)
-            item->isFilled = list->vf10(index, item);
+            item->isFilled = list->FillItem(index, item);
         if (XuiList_IsItemEnabled(list->object, index))
         {
             found = 1;
@@ -765,8 +765,8 @@ void ListItem_LoadImages(GameListItem* item)
                     WString_Printf(image->textureName, kImageNameSize, u"%s%X#", u"dbtexture://", Caff_Address(data));
                 }
             }
-            if (image->unk68 > 0)
-                image->unk68 = 0;
+            if (image->releaseCountdown > 0)
+                image->releaseCountdown = 0;
         }
     }
 }
@@ -798,12 +798,12 @@ void ListItemImage_LoadFromCallback(ListItemImage* image)
         else
             image->textureName[0] = 0;
     }
-    if (image->unk68 > 0)
-        image->unk68 = 0;
+    if (image->releaseCountdown > 0)
+        image->releaseCountdown = 0;
 }
 
-// 0x823B2AD8. A callback's texture goes back to it but stays in texture. The game counts unk68 down, or sets it
-// to 30, just before clearing it.
+// 0x823B2AD8. A callback's texture goes back to it but stays in texture. The game counts releaseCountdown down, or
+// sets it to 30, just before clearing it.
 void ListItemImage_Release(ListItemImage* image)
 {
     if (image->kind == kImageAsset)
@@ -821,7 +821,7 @@ void ListItemImage_Release(ListItemImage* image)
     {
         return;
     }
-    image->unk68 = 0;
+    image->releaseCountdown = 0;
     image->isLoaded = 0;
     image->textureName[0] = 0;
     image->loadCount = 0;

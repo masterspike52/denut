@@ -23,9 +23,9 @@ struct ChallengeCountdown : UIScene
     ~ChallengeCountdown() override;                                 // 0x825A5CF0, its deleting form 0x825A5CA0
     int32_t ProcessMessage(XuiMessage* message) override;           // 0x825A5AB0
     int32_t OnInit(const void* data) override;                      // 0x825A5D68, data is a ChallengeCountdownParams
-    void vf5() override;                                            // 0x825A6BC0
-    void vf6(float frameTime) override;                             // 0x825A75C8
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825A6DB0
+    void OnDestroy() override;                                            // 0x825A6BC0
+    void Update(float frameTime) override;                             // 0x825A75C8
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825A6DB0
 
     uint8_t unkB1[0xF];
     void* elements[49] = {};   // 0xC0-0x180, its elements, named in OnInit by their Xbox offsets
@@ -33,7 +33,7 @@ struct ChallengeCountdown : UIScene
     void* leaderboardErrorText = nullptr; // 0x188, "leaderboardErrorText"
     int32_t state;      // 0x18C, the state, 0 to 10
     float stepTimer;    // 0x190, the countdown's step timer
-    int32_t unk194;     // 0x194, the params' rating
+    int32_t unk194;     // 0x194, the params' rating, never read
     float resultsDelay; // 0x198
     uint8_t holdsAvatar = 0; // 0x19C, set while it holds the avatar's noInputCount up
     uint8_t resultsShowLeaderboard; // 0x19D, set while the results show the leaderboard
@@ -72,7 +72,7 @@ struct ChallengeCountdown : UIScene
     Profile* player;             // 0x210, the params'
     void (*endCallback)(GameWorld* world, Profile* player); // 0x214, the params' onDone
     GameWorld* world; // 0x218, the params' context
-    int32_t unk21C;           // 0x21C, the params' unk20
+    int32_t showsMedals;           // 0x21C, the params' showsMedals
     int32_t endsByItself;     // 0x220, the params': set, it ends by itself once the timer runs out
     int32_t rating;           // 0x224, the params'
     int32_t awardsAreRunning; // 0x228, set while the awards run

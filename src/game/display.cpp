@@ -163,10 +163,10 @@ void Display_PresentFrame()
         D3DDevice_SetViewport(g_device, &saved);
     }
     D3DDevice* device = g_device;
-    const uint32_t unk2A9C = device->currentFence;
-    device->frameFence = unk2A9C;
+    const uint32_t fence = device->currentFence;
+    device->frameFence = fence;
     D3DDevice_KickOff(device);
-    g_presentFence = static_cast<int32_t>(unk2A9C);
+    g_presentFence = static_cast<int32_t>(fence);
     D3DDevice_SetViewport(g_device, reinterpret_cast<const D3DViewport*>(&g_mainCamera.viewportX));
     dword_82E1B6C8 = 0;
     D3DDevice_Resolve(g_device, 0, nullptr, g_frontBuffers[g_frontBufferIndex], nullptr, 0, 0, nullptr, 1.0f, 0,
@@ -539,7 +539,7 @@ void Display_CreateRenderTargets(DisplaySettings* settings)
     g_screenDepthTarget =
         D3DDevice_CreateSurface(g_displaySettings.width, g_displaySettings.height, kDepthFormat, 0, &surface);
     g_frontBufferIndex = 0;
-    Display_SetShaderGprPreset(7);
+    Display_SetPresentPreset(7);
 
     if (g_postBuffersMade)
     {
@@ -625,20 +625,20 @@ void Display_ComputeSafeAreas(const DisplaySettings* settings)
 }
 
 // 0x823BBE58. Sets bits 23-29 of the device's blendEnable and its presentationInterval, one pair per preset.
-void Display_SetShaderGprPreset(int32_t preset)
+void Display_SetPresentPreset(int32_t preset)
 {
     struct Preset
     {
-        uint32_t unk2E54;
-        uint32_t unk351C;
+        uint32_t presentImmediateThreshold;
+        uint32_t presentationInterval;
     };
     // 0x823BBE80 and the code after it are the Xbox's switch cases.
     static constexpr Preset kPresets[] = {
         {100, 0x80000000}, {0, 1}, {0, 2}, {0, 4}, {5, 2}, {10, 2}, {15, 2}, {20, 2}, {25, 2}, {30, 2},
     };
     D3DDevice* device = g_device;
-    device->blendEnable = (device->blendEnable & ~0x3F800000u) | (kPresets[preset].unk2E54 << 23);
-    device->presentationInterval = kPresets[preset].unk351C;
+    device->blendEnable = (device->blendEnable & ~0x3F800000u) | (kPresets[preset].presentImmediateThreshold << 23);
+    device->presentationInterval = kPresets[preset].presentationInterval;
 }
 
 // 0x82246AF0. Points the device at the frame's targets and viewport; tiled frames go through the tile setup.

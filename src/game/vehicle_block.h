@@ -20,37 +20,37 @@ void vehicleBlock_RecordAnimState(VehicleBlock* block, int32_t state, float time
 void vehicleBlock_UnregisterAndFree(VehicleBlock* block);                          // 0x8260FBC8
 void vehicleBlock_SetModelValue(VehicleBlock* block, uint8_t index, uint8_t value); // 0x8260FDC8, event 34
 
-// A vehicle block's class virtuals; vf5 is vehicleBlock_AttachToVehicle or a subclass's, which adds it to the vehicle.
+// A vehicle block's class virtuals.
 class VehicleBlockClass
 {
 public:
-    virtual void vf0() = 0;
-    virtual void vf1() = 0;
-    virtual void vf2() = 0;
-    virtual void vf3() = 0;
-    virtual void vf4() = 0;
-    virtual int32_t vf5(Entity* vehicle, uint32_t position, int32_t rotation, uint32_t* shift, uint32_t flags) = 0;
-    virtual void vf6(Entity* vehicle, GameWorld* world) = 0; // 825EDDA0: the block leaves the vehicle
-    virtual void vf7(Entity* vehicle, float dt) = 0; // its step
-    virtual void vf8(Entity* vehicle, float dt) = 0; // another; the class table (vehicle_block_class.h) may lack it
-    virtual void vf9(Entity* vehicle, GameWorld* world) = 0;  // Vehicle_BuildPhysicsParts, every entry
-    virtual void vf10(Entity* vehicle, GameWorld* world) = 0; // Vehicle_ReleasePhysicsParts, entries with flag 2
-    virtual void vf11(Entity* vehicle) = 0; // Vehicle_BuildCollisionShape: the block adds its shapes
-    virtual void vf12(Entity* vehicle) = 0; // Vehicle_ReleasePhysics lets the block's physics go with it
-    virtual void vf13(Entity* vehicle) = 0; // Vehicle_MergeFrom, on a merged block with riders aboard
-    virtual void vf14(Entity* vehicle) = 0; // Vehicle_SplitOffBlocks, before it stops the block's fired entries
-    // Vehicle_BuildPhysicsFromBlocks: entries with flag 0x1000 add to the lists (vf15), those with 0x2000 read them.
-    virtual void vf15(struct VehiclePhysicsLists* lists) = 0;
-    virtual void vf16(struct VehiclePhysicsLists* lists) = 0;
-    virtual void vf17(Entity* vehicle) = 0; // fills it up again: an energy shield's charge, a squirter's tank
-    virtual void vf18(Entity* vehicle, int32_t index) = 0; // vehicleBlock_FireEntry fires the block with it
-    virtual void vf19(Entity* vehicle, int32_t index) = 0; // vehicleBlock_StopFireEntry stops it with it
-    // Vehicle_SyncBlockStateWithSameKind pairs blocks of one kind: vf21 fills the pair, which vf20 then takes.
-    virtual void vf20(Entity* vehicle, int32_t* pair) = 0;
-    virtual void vf21(Entity* vehicle, int32_t* pair) = 0;
-    virtual int32_t vf22() = 0; // set with vf21, whether its net object sends the pair
-    virtual void vf23(Entity* vehicle) = 0;
-    virtual int32_t vf24(Entity* vehicle) = 0; // whether it can fire: 0 to 3
+    virtual void GetSize() = 0;
+    virtual void Init() = 0;
+    virtual void Destroy() = 0;
+    virtual void HandleMessage() = 0;
+    virtual void CreateNetObject() = 0;
+    virtual int32_t AttachToVehicle(Entity* vehicle, uint32_t position, int32_t rotation, uint32_t* shift, uint32_t flags) = 0;
+    virtual void DetachFromVehicle(Entity* vehicle, GameWorld* world) = 0; // 825EDDA0: the block leaves the vehicle
+    virtual void Update(Entity* vehicle, float dt) = 0; // its step
+    virtual void SecondUpdate(Entity* vehicle, float dt) = 0; // another; the class table (vehicle_block_class.h) may lack it
+    virtual void EnterWorld(Entity* vehicle, GameWorld* world) = 0;  // Vehicle_BuildPhysicsParts, every entry
+    virtual void LeaveWorld(Entity* vehicle, GameWorld* world) = 0; // Vehicle_ReleasePhysicsParts, entries with flag 2
+    virtual void AddShapes(Entity* vehicle) = 0; // Vehicle_BuildCollisionShape: the block adds its shapes
+    virtual void RemovePhysics(Entity* vehicle) = 0; // Vehicle_ReleasePhysics lets the block's physics go with it
+    virtual void OnDriverEntered(Entity* vehicle) = 0; // also on merging with riders aboard
+    virtual void OnDriverLeft(Entity* vehicle) = 0; // also on splitting off, before its fired entries stop
+    // Vehicle_BuildPhysicsFromBlocks: entries with flag 0x1000 add to the lists, those with 0x2000 read them.
+    virtual void AddToPhysicsLists(struct VehiclePhysicsLists* lists) = 0;
+    virtual void ReadPhysicsLists(struct VehiclePhysicsLists* lists) = 0;
+    virtual void Refill(Entity* vehicle) = 0; // fills it up again: an energy shield's charge, a squirter's tank
+    virtual void Fire(Entity* vehicle, int32_t index) = 0; // vehicleBlock_FireEntry fires the block with it
+    virtual void StopFire(Entity* vehicle, int32_t index) = 0; // vehicleBlock_StopFireEntry stops it with it
+    // Vehicle_SyncBlockStateWithSameKind pairs blocks of one kind: one fills the pair, which the other then takes.
+    virtual void TakeNetPair(Entity* vehicle, int32_t* pair) = 0;
+    virtual void FillNetPair(Entity* vehicle, int32_t* pair) = 0;
+    virtual int32_t SendsNetPair() = 0; // set with FillNetPair, whether its net object sends the pair
+    virtual void FireRemotely(Entity* vehicle) = 0;
+    virtual int32_t CanFire(Entity* vehicle) = 0; // whether it can fire: 0 to 3
 };
 
 // Fires the block's entry once until it's cleared, refreshing its bones' script handles first.

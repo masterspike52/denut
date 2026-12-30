@@ -636,8 +636,8 @@ void DrawContext_SetTimeConstants(DrawContext* context)
     const float scaled = context->animationSpeed * time;
     device->vertexConstant24[0] = scaled;
     device->vertexConstant24[1] = static_cast<float>(scaled * kScale);
-    device->vertexConstant24[2] = context->unkA864;
-    device->vertexConstant24[3] = context->unkA868;
+    device->vertexConstant24[2] = context->swayAmount;
+    device->vertexConstant24[3] = context->waveScale;
     device->dirtyVertexConstants |= 1ull << 57;
     device->vertexConstant32[0] = time;
     device->vertexConstant32[1] = static_cast<float>(time * kScale);
@@ -666,7 +666,7 @@ void ModelInstance_Draw(ModelInstance* model, const RenderFrameMessage* message,
     if (!message->skipsAttachments)
         ModelInstance_DrawSteppedAttachments(model, message);
     DrawContext_DrawGraph(message->drawContext, model->renderGraph, message->drawMode, matrices, count, needsId, requiredId,
-                           static_cast<uint32_t>(message->drawFlags), message->unk24, message->color);
+                           static_cast<uint32_t>(message->drawFlags), message->tintPulse, message->color);
 }
 
 // 0x822E4F98. As ModelInstance_Draw without the buffers, tinted by colour unless the message's flag 2 asks for
@@ -678,7 +678,7 @@ void ModelInstance_DrawTinted(ModelInstance* model, const RenderFrameMessage* me
         ModelInstance_DrawSteppedAttachments(model, message);
     const uint32_t flags = static_cast<uint32_t>(message->drawFlags);
     DrawContext_DrawGraph(message->drawContext, model->renderGraph, message->drawMode, matrices, count, needsId, requiredId, flags,
-                           message->unk24, (flags & 2) ? message->color : *colour);
+                           message->tintPulse, (flags & 2) ? message->color : *colour);
 }
 
 // 0x82BC3470
@@ -777,7 +777,7 @@ void DrawContext_DrawGraph(DrawContext* context, RenderGraphInstance* graph, int
                 DrawContext_SetAmbientConstants(context, graph->ambientRed, graph->ambientGreen, graph->ambientBlue, &graph->ambientRest);
             else
                 DrawContext_SetAmbientConstants(context, g_environmentConstants.scaledAmbientRed, g_environmentConstants.scaledAmbientGreen, g_environmentConstants.scaledAmbientBlue,
-                              &g_environmentConstants.unk130);
+                              &g_environmentConstants.ambientRest);
         }
         Render_SetVertexShaderConstantCached(context, 34, &context->sineWaves.x);
         DrawSettings* const settings = &context->settings;
@@ -979,8 +979,8 @@ void DrawContext_SetObjectMatrix(DrawContext* context, const RenderGraphInstance
 
 // 0x82376128. Draws the mode's passes: mode 4 passes 0 and 1, 64 pass 0, 8 passes 2, 4 (once per draw setting) and
 // 3, 128 passes 2 and 3, 1 passes 5 and 6, 16 pass 7.
-void DrawContext_DrawModePasses(DrawContext* context, const RenderGraphInstance* graph, int32_t mode, int32_t flag10,
-                            int32_t flag1)
+void DrawContext_DrawModePasses(DrawContext* context, const RenderGraphInstance* graph, int32_t mode, int32_t skipsAlphaToMask,
+                            int32_t accumulatesAlpha)
 {
     const RenderGraphPasses* const passes = Passes(graph);
     D3DDevice* const device = context->device;
@@ -990,12 +990,12 @@ void DrawContext_DrawModePasses(DrawContext* context, const RenderGraphInstance*
     {
         if (!PassHasEntries(passes, 1))
             return;
-        if (flag10)
+        if (skipsAlphaToMask)
         {
             DrawContext_DrawPass(context, graph, 1);
             return;
         }
-        DrawContext_BeginAlphaToMask(context, flag1);
+        DrawContext_BeginAlphaToMask(context, accumulatesAlpha);
         DrawContext_DrawPass(context, graph, 1);
         device->alphaTest &= ~0x10u;
         device->dirtyStates |= 0x200;
@@ -1045,8 +1045,8 @@ void DrawContext_BeginAlphaToMask(DrawContext* context, int32_t flag)
     D3DDevice_SetDestBlendAlpha(device, 1);
 }
 
-// 0x82374958. Vertex constant 24 from animationSpeed to unkA868 and the time: (animationSpeed * time, that * 1.173,
-// unkA864, unkA868).
+// 0x82374958. Vertex constant 24 from animationSpeed to waveScale and the time: (animationSpeed * time, that * 1.173,
+// swayAmount, waveScale).
 void DrawContext_SetWindConstants(DrawContext* context)
 {
     constexpr double kScale = 1.173; // dbl_82109FE8
@@ -1054,8 +1054,8 @@ void DrawContext_SetWindConstants(DrawContext* context)
     const float x = context->animationSpeed * context->time;
     device->vertexConstant24[0] = x;
     device->vertexConstant24[1] = static_cast<float>(static_cast<double>(x) * kScale);
-    device->vertexConstant24[2] = context->unkA864;
-    device->vertexConstant24[3] = context->unkA868;
+    device->vertexConstant24[2] = context->swayAmount;
+    device->vertexConstant24[3] = context->waveScale;
     device->dirtyVertexConstants |= 1ull << 57;
 }
 

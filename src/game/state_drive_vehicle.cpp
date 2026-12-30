@@ -58,22 +58,22 @@ constexpr float kNoAngles[3] = {0.0f, 0.0f, 0.0f}; // kDefaultAngles
 constexpr float kStickMoved = 0.1f;
 constexpr int32_t kBlockKinds = 45;
 constexpr uint32_t kReachButton = 0x200;
-constexpr uint32_t kProperty2017 = 0x2017; // on the vehicle's body while it goes faster than fastSpeedMph
+constexpr uint32_t kPropertyDrivenFast = 0x2017; // on the vehicle's body while it goes faster than fastSpeedMph
 constexpr float kSlowSq = 225.0f;          // the speed squared up to which it counts as stopped
 
 // Bits of a vehicle's vehicleState, a block's flags and a vehicle's vehicleFlags.
-constexpr uint32_t kVehicle1 = 0x1;
-constexpr uint32_t kVehicle8 = 0x8;
-constexpr uint32_t kVehicle20 = 0x20;
-constexpr uint32_t kVehicle400 = 0x400;
-constexpr uint32_t kVehicle2000 = 0x2000;
-constexpr uint32_t kVehicle8000 = 0x8000;
-constexpr uint32_t kVehicle2000000 = 0x2000000;
-constexpr uint32_t kVehicle8000000 = 0x8000000;
-constexpr uint32_t kSeat1 = 0x1;
-constexpr uint32_t kSeat20 = 0x20;
-constexpr uint32_t kSeat40 = 0x40;
-constexpr uint32_t kSeat80 = 0x80;
+constexpr uint32_t kVehicleInWater = 0x1;
+constexpr uint32_t kVehicleWheelsTouch = 0x8;
+constexpr uint32_t kVehicleBodyTouches = 0x20;
+constexpr uint32_t kVehicleInFlight = 0x400;
+constexpr uint32_t kStateHelicopter = 0x2000;
+constexpr uint32_t kVehicleStill = 0x8000;
+constexpr uint32_t kVehicleSpringJump = 0x2000000;
+constexpr uint32_t kVehicleSteersInAir = 0x8000000;
+constexpr uint32_t kSeatIsWeapon = 0x1;
+constexpr uint32_t kSeatOverWater = 0x20;
+constexpr uint32_t kBlockLeavesCellFree = 0x40;
+constexpr uint32_t kSeatAimed = 0x80;
 constexpr uint32_t kSeatTaken = 0x100;    // by one that isn't the driver
 constexpr uint32_t kVehicleDriven = 0x800;
 
@@ -348,7 +348,7 @@ bool OutOfWater(const ActorBody* body)
 
 float Drive(const Entity* vehicle)
 {
-    return std::max(vehicle->driveSummary.topSpeed, vehicle->driveSummary.wingTopSpeed);
+    return std::max(vehicle->driveSummary.topSpeed, vehicle->driveSummary.thrusterTopSpeed);
 }
 
 const ModelNode* SeatPoint(const VehicleSeat* seat, uint32_t place)
@@ -437,7 +437,7 @@ void SteerSeat(const EntityStateDriveVehicle* self)
 
 bool Blocks(const VehicleBlock* block, const VehicleSeat* seat)
 {
-    return block && !(block->flags & kSeat40) && block != seat;
+    return block && !(block->flags & kBlockLeavesCellFree) && block != seat;
 }
 
 // Counts the time up; whether it has reached the limit, where it starts over.
@@ -494,7 +494,7 @@ bool entityStateDriveVehicle_CanReach(const EntityStateDriveVehicle* self, const
     const ActorBody* const body = entity->body;
     if (body->noInputThisStep || body->noInputCount || body->noInputTime > 0.0f || self->isTippedOver)
         return false;
-    return (!self->vehicle || !self->vehicle->unk36C) && entity->reachableBodies.count != 0;
+    return (!self->vehicle || !self->vehicle->isHeldByActuator) && entity->reachableBodies.count != 0;
 }
 
 // 0x8245D3D8. Whether the vehicle goes backward faster than reverseSpeed.
@@ -569,26 +569,26 @@ int32_t entityStateDriveVehicle_ChooseCameraMode(const EntityStateDriveVehicle* 
         camera->camera.flags &= ~kCameraFlag;
     if (self->phase == kDriveGetsOut)
         return self->getOutCameraMode;
-    if (self->seat->firstPoint && (self->seat->flags & kSeat1))
+    if (self->seat->firstPoint && (self->seat->flags & kSeatIsWeapon))
         return self->gunnerCameraMode;
     const VehicleController* const boat = vehicle->controllers[2];
     if (boat && boat->activity >= kOnWater)
         return self->boatCameraMode;
     const uint32_t flags = vehicle->vehicleState;
-    if (flags & kVehicle2000)
+    if (flags & kStateHelicopter)
     {
         const auto* const flight = static_cast<const VehicleFlight*>(vehicle->controllers[1]);
-        return flight && flight->mode && flight->mode->vf23() ? self->hoverCameraMode : self->helicopterCameraMode;
+        return flight && flight->mode && flight->mode->IsHovering() ? self->hoverCameraMode : self->helicopterCameraMode;
     }
-    if (flags & kVehicle400)
+    if (flags & kVehicleInFlight)
     {
         if (camera)
             camera->camera.flags |= kCameraFlag;
         return self->flyingCameraMode;
     }
-    if (flags & kVehicle2000000)
+    if (flags & kVehicleSpringJump)
         return self->springCameraMode;
-    if (flags & kVehicle8000000)
+    if (flags & kVehicleSteersInAir)
         return kVehicle8000000Value;
     if (camera)
         camera->camera.flags |= kCameraFlag;
@@ -651,7 +651,7 @@ int32_t entityStateDriveVehicle_TakeSeat(EntityStateDriveVehicle* self)
     }
     if (!IsLocal(entity) || self->hasAskedForSeat)
     {
-        entity->unkCAA_actor = 0;
+        entity->boardingHasSecondPlace = 0;
         entity->boardingSeat = seat;
         entity->boardingPlace = static_cast<uint16_t>(self->seatPlace);
         entity->boardingVehicle = self->vehicle;
@@ -719,7 +719,7 @@ int32_t entityStateDriveVehicle_ClaimSeat(EntityStateDriveVehicle* self)
     VehicleSeat* const seat = self->seat;
     const bool drives = seat->isDriverSeat != 0;
     auto* const net = static_cast<VehicleBlockNetObject*>(seat->netObject);
-    if (drives ? IsLocal(vehicle) : !net || net->vf28())
+    if (drives ? IsLocal(vehicle) : !net || net->IsAimLocal())
     {
         if (!entityStateDriveVehicle_TakeSeat(self))
             return 0;
@@ -734,7 +734,7 @@ int32_t entityStateDriveVehicle_ClaimSeat(EntityStateDriveVehicle* self)
     int32_t owned = kNotOwned;
     if (!drives)
     {
-        owned = net ? net->vf29() : kNotOwned;
+        owned = net ? net->GetAimOwnership() : kNotOwned;
     }
     else if (!vehicle->netObject || vehicle->netObject->ownership == 1)
     {
@@ -754,7 +754,7 @@ int32_t entityStateDriveVehicle_ClaimSeat(EntityStateDriveVehicle* self)
         if (!drives)
         {
             if (net)
-                net->vf27();
+                net->RequestAimOwnership();
         }
         else if (vehicle->netObject)
         {
@@ -898,11 +898,11 @@ void entityStateDriveVehicle_SetPhase(EntityStateDriveVehicle* self, int32_t pha
         self->riderEntry.isDriver = seat->isDriverSeat;
         Vehicle_AddRiderPad(vehicle, seat, &self->riderEntry);
         self->isListed = 1;
-        if (Entity_IsLocalHumanPlayer(entity) && seat->firstPoint && (seat->flags & kSeat1))
+        if (Entity_IsLocalHumanPlayer(entity) && seat->firstPoint && (seat->flags & kSeatIsWeapon))
         {
             const bool ammo = vehicle->ammoBlockCount != 0;
             IngameView_ShowVehicleDials(entity->player);
-            if (seat->flags & kSeat80)
+            if (seat->flags & kSeatAimed)
             {
                 Entity_ShowCrosshairCursor(entity, 1);
                 self->cursorShown = 1;
@@ -1453,9 +1453,9 @@ int32_t entityStateDriveVehicle_IsVehicleTipped(const EntityStateDriveVehicle* s
     const Entity* const vehicle = self->vehicle;
     if (out)
         *out = 0;
-    if (vehicle->vehicleState & kVehicle400)
+    if (vehicle->vehicleState & kVehicleInFlight)
         return 0;
-    if (!(vehicle->vehicleState & (kVehicle8 | kVehicle20 | kVehicle1)))
+    if (!(vehicle->vehicleState & (kVehicleWheelsTouch | kVehicleBodyTouches | kVehicleInWater)))
         return 0;
     if (Dot(vehicle->velocity, vehicle->velocity) > kSlowSq && !anySpeed)
         return 0;
@@ -1530,7 +1530,7 @@ int32_t entityStateDriveVehicle_CheckRules(EntityStateDriveVehicle* self, Entity
     }
     if (rules->stillTime > 0.0f)
     {
-        if (!(vehicle->vehicleState & kVehicle8000))
+        if (!(vehicle->vehicleState & kVehicleStill))
             self->stillTimer = 0.0f;
         else if (RunsOut(&self->stillTimer, dt, rules->stillTime))
             return lost();
@@ -1564,11 +1564,11 @@ int32_t entityStateDriveVehicle_CheckForcedOut(EntityStateDriveVehicle* self, En
         return 1;
     if (Entity_IsLocalHumanPlayer(entity) && mine && IsLocal(entity))
     {
-        bool held = !vehicle->unk36C && (Sample(pad).buttons & kReachButton);
+        bool held = !vehicle->isHeldByActuator && (Sample(pad).buttons & kReachButton);
         if (held && g_isOnline && vehicle->healthShare == 0.0f)
             held = false;
         const uint32_t flags = vehicle->vehicleState;
-        const bool rests = !(flags & kVehicle400) && (flags & (kVehicle8 | kVehicle20 | kVehicle1)) &&
+        const bool rests = !(flags & kVehicleInFlight) && (flags & (kVehicleWheelsTouch | kVehicleBodyTouches | kVehicleInWater)) &&
                            Dot(vehicle->velocity, vehicle->velocity) <= kSlowSq;
         bool over = false;
         if (rests)
@@ -1847,7 +1847,7 @@ void entityStateDriveVehicle_Step(Object* object, ActorBody* body, Entity* entit
     if (!vehicle)
         return;
     VehicleSeat* const seat = self->seat;
-    if (!(seat->flags & kSeat20))
+    if (!(seat->flags & kSeatOverWater))
     {
         if (OutOfWater(body))
         {
@@ -1892,8 +1892,8 @@ void entityStateDriveVehicle_PullInReachedBodies(EntityStateDriveVehicle* self, 
 {
     constexpr float kPull = 50.0f;
     constexpr float kHold = 0.5f;
-    constexpr int32_t kAnswer1 = 1; // with kAnswer2, it can join; without that one, it's only drawn in
-    constexpr int32_t kAnswer2 = 2;
+    constexpr int32_t kFits = 1; // with kJoins, it can join; without that one, it's only drawn in
+    constexpr int32_t kJoins = 2;
     if (entityStateDriveVehicle_CanReach(self, entity) && self->phase == kDriveSits)
     {
         Entity* other = nullptr;
@@ -1936,14 +1936,14 @@ void entityStateDriveVehicle_PullInReachedBodies(EntityStateDriveVehicle* self, 
             }
             else if (!other && self->nextJoinDelay == 0.0f)
             {
-                const bool joins = (record->reattachAnswer & kAnswer1) && (record->reattachAnswer & kAnswer2);
+                const bool joins = (record->reattachAnswer & kFits) && (record->reattachAnswer & kJoins);
                 if (joins)
                 {
                     other = record->entity;
                     cell = record->reattachCell;
                     rotation = record->reattachRotation;
                 }
-                if (!(record->reattachAnswer & kAnswer2) && !self->isAdding)
+                if (!(record->reattachAnswer & kJoins) && !self->isAdding)
                 {
                     refused = true;
                     ++vehicle->addingCount;
@@ -2149,11 +2149,11 @@ void entityStateDriveVehicle_LateStep(Object* object, ActorBody* body, Entity* e
     Entity* const vehicle = self->vehicle;
     if (self->wantsFlip)
     {
-        if (!vehicle->unk36C && !(vehicle->bodyFlags & kBodyPlaced))
+        if (!vehicle->isHeldByActuator && !(vehicle->bodyFlags & kBodyPlaced))
         {
             WorldMessageFlip message{};
             WorldMessage_Init(&message, kObjMsgAvatarFlip);
-            message.unk0C = 1;
+            message.flipsUpright = 1;
             message.flipper = nullptr;
             Send(vehicle, &message);
         }
@@ -2163,17 +2163,17 @@ void entityStateDriveVehicle_LateStep(Object* object, ActorBody* body, Entity* e
         return;
     void* const havok = vehicle->rigidBody;
     const bool fast = self->phase == kDriveSits && Vehicle_GetSpeedMph(vehicle) > self->fastSpeedMph;
-    if (HavokEntity_PropertyValue(havok, kProperty2017))
+    if (HavokEntity_PropertyValue(havok, kPropertyDrivenFast))
     {
         if (!fast)
         {
             uint64_t old;
-            hkpWorldObject_RemoveProperty(&old, havok, kProperty2017);
+            hkpWorldObject_RemoveProperty(&old, havok, kPropertyDrivenFast);
         }
     }
     else if (fast)
     {
-        hkpWorldObject_AddProperty(havok, kProperty2017, 1);
+        hkpWorldObject_AddProperty(havok, kPropertyDrivenFast, 1);
     }
 }
 

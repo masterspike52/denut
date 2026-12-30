@@ -44,7 +44,7 @@ struct TownsfolkStrategy : BanjoActorStrategy // 368 bytes on the Xbox
     float meetingWaitTime;         // 0x128, how long it waits for others at a meeting
     float meetingDelay;            // 0x12C, the time left of that, or until it starts to listen
     float maxListenDelay;          // 0x130, the longest the latter is
-    float unk134;                  // 0x134, a parameter of the goal that turns it to a talker
+    float listenTurnTime;                  // 0x134, a parameter of the goal that turns it to a talker
     float meetingDistance;         // 0x138, how far from the first one there the middle of a meeting is
     float meetingRadius;           // 0x13C, how far from that middle others stand
     AssetId dialogs[6];            // 0x140, its dialogs by the kind of the region it was put in, regionKind

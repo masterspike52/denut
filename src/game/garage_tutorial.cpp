@@ -58,11 +58,11 @@ GaragePartsDisplay* PartsDisplay(Profile* player)
     return static_cast<GaragePartsDisplay*>(IngameView_GetGarageScene(g_app->layoutStack, player));
 }
 
-void Queue(GameWorld* world, const AssetId* dialog, const GaragePlayerSlot& slot, Profile* player, int32_t unk3,
-           int32_t unk8)
+void Queue(GameWorld* world, const AssetId* dialog, const GaragePlayerSlot& slot, Profile* player, int32_t popsWhenClosed,
+           int32_t showsContinue)
 {
     Dialog_QueueAsset(world->level->dialogQueue, dialog, reinterpret_cast<SceneListObject*>(slot.entity), player,
-                         "", unk3, nullptr, 0, nullptr, 0, 0, unk8, 0);
+                         "", popsWhenClosed, nullptr, 0, nullptr, 0, 0, showsContinue, 0);
 }
 
 bool ReturnOne(void*, Profile*) // 0x826B9BD0's part as a message box's callback
@@ -190,7 +190,7 @@ bool Garage_StepTutorialPickBlock(PitStopGarage* garage, Profile* player)
             String_CopyTruncated(slot.tutorialSubGrouping, sizeof(slot.tutorialSubGrouping), asset->sub2Name);
             if (GaragePartsDisplay* const scene = PartsDisplay(player))
             {
-                if (scene->pageState == kShown)
+                if (scene->pageHideState == kShown)
                 {
                     XuiElement_FocusForUser(GaragePartsDisplay_ListClasses_c_FromHandle(scene->classList)->object,
                                              static_cast<uint8_t>(scene->userIndex));

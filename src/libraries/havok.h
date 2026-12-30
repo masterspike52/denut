@@ -23,9 +23,9 @@ class HavokThreadMemory
 public:
     virtual void vf0() = 0;
     virtual void vf1() = 0;
-    virtual void vf2(void* stack, int32_t size) = 0; // HavokThread_Init passes the 1 MB stack
-    virtual void vf3() = 0;
-    virtual void vf4(int32_t flags) = 0;
+    virtual void SetStackArea(void* stack, int32_t size) = 0; // HavokThread_Init passes the 1 MB stack
+    virtual void ReleaseCachedMemory() = 0;
+    virtual void Destroy(int32_t flags) = 0;
 
     void* sharedMemory; // 0x10, set by a type-4 job
 };
@@ -66,22 +66,22 @@ public:
     virtual void vf0() = 0;
     virtual void vf1() = 0;
     virtual void vf2() = 0;
-    virtual int32_t vf3(int32_t type, uint32_t id, const char* message, const char* file, int32_t line) = 0;
-    virtual void vf4(uint32_t id, bool enabled) = 0; // turns a warning on or off
+    virtual int32_t Message(int32_t type, uint32_t id, const char* message, const char* file, int32_t line) = 0;
+    virtual void SetEnabled(uint32_t id, bool enabled) = 0; // turns a warning on or off
 };
 extern HavokError* g_havokError; // 0x82DA5024
 
-// hkStatisticsCollector: vf1 opens an object's entry and vf6 closes it.
+// hkStatisticsCollector: BeginObject opens an object's entry and EndObject closes it.
 class HavokStatisticsCollector
 {
 public:
     virtual void vf0() = 0;
-    virtual void vf1(const char* name, int32_t type, const void* object) = 0;
+    virtual void BeginObject(const char* name, int32_t type, const void* object) = 0;
     virtual void vf2() = 0;
     virtual void vf3() = 0;
     virtual void vf4() = 0;
     virtual void vf5() = 0;
-    virtual void vf6() = 0;
+    virtual void EndObject() = 0;
 };
 
 // Objects, classes and containers.
@@ -94,7 +94,7 @@ public:
     void vf1() override {}
     void vf2() override {}
     void vf3() override {}
-    void vf4() override {}
+    void OnBeforeRelease() override {}
 };
 
 void hkReferencedObject_removeReference(void* object);                                     // 0x829673F8
@@ -147,7 +147,7 @@ struct alignas(16) HavokArchive // hkIArchive
 struct HavokVersionRegistry; // hkVersionRegistry
 extern HavokVersionRegistry* g_havokVersionRegistry; // 0x82DA8A10
 void hkBinaryPackfileReader_ctor(HavokPackfileReader* reader);          // 0x829EC990
-void hkBinaryPackfileReader_ctor_829ECA50(HavokPackfileReader* reader); // 0x829ECA50, the destructor
+void hkBinaryPackfileReader_dtor(HavokPackfileReader* reader); // 0x829ECA50, the destructor
 void hkMemoryStreamReader_ctor(HavokMemoryStreamReader* reader, const void* data, uint32_t size,
                                int32_t mode);                          // 0x8291E988
 void hkMemoryStreamReader_dtor(HavokMemoryStreamReader* reader);       // 0x8291EA18
@@ -158,9 +158,9 @@ void* hkBinaryPackfileReader_getContents(HavokPackfileReader* reader, const char
 HavokReferencedObject* hkBinaryPackfileReader_getPackfileData(HavokPackfileReader* reader);   // 0x829EBCC8
 void hkIArchive_ctor_2(HavokArchive* archive, const void* data, uint32_t size, int32_t unk);  // 0x8291F5A0
 void hkIArchive_dtor(HavokArchive* archive);   // 0x8291F610
-void* Get32_8_8291F470(HavokArchive* archive); // 0x8291F470, Havok: the archive's stream reader
+void* hkIArchive_getStreamReader(HavokArchive* archive); // 0x8291F470, Havok: the archive's stream reader
 // 0x829F1E50, Havok: brings what was loaded to "Havok-5.5.0-r1".
-int32_t HavokAsset_util_829F1E50(HavokPackfileReader* reader, HavokVersionRegistry* registry);
+int32_t hkVersionUtil_updateToCurrentVersion(HavokPackfileReader* reader, HavokVersionRegistry* registry);
 
 // Math.
 
@@ -298,7 +298,7 @@ struct alignas(16) HavokTrianglesSubpart
     const float* vertices;     // 0x14, the vertices
     int32_t vertexStride;      // 0x18, their stride
     int32_t vertexCount;       // 0x1C, the vertex count
-    Vec4 unk20;                // 0x20
+    Vec4 extrusion;                // 0x20
     const uint16_t* indices;   // 0x30, the indices
     int32_t indexStride;       // 0x34, a triangle's stride in them
     uint8_t indexKind;         // 0x38, 1 for 16-bit indices
@@ -426,8 +426,8 @@ struct HavokCdPoint // hkpCdPoint
 class HavokRayHitCollector // hkpRayHitCollector
 {
 public:
-    virtual void vf0(const HavokCdBody* body, const HavokRayHit* hit) = 0; // per hit
-    virtual ~HavokRayHitCollector() = default; // vf1, hkpRayHitCollector_vf1
+    virtual void AddRayHit(const HavokCdBody* body, const HavokRayHit* hit) = 0; // per hit
+    virtual ~HavokRayHitCollector() = default; // vf1
 
     float earlyOutFraction = 1.0f; // 0x04, hits from this fraction on are skipped
 };
@@ -435,7 +435,7 @@ class HavokCdPointCollector // hkpCdPointCollector
 {
 public:
     virtual ~HavokCdPointCollector() = default; // vf0, hkpCdPointCollector__dtor
-    virtual void vf1(const HavokCdPoint* point) = 0; // per hit
+    virtual void AddCdPoint(const HavokCdPoint* point) = 0; // per hit
 
     float earlyOutDistance = 0.0f; // 0x04, hits from this distance on are skipped
 };
@@ -443,15 +443,15 @@ class HavokCdBodyPairCollector // hkpCdBodyPairCollector
 {
 public:
     virtual ~HavokCdBodyPairCollector() = default; // vf0, hkpCdBodyPairCollector__dtor
-    virtual void vf1(const HavokCdBody* body, const HavokCdBody* other) = 0; // per overlapping pair
+    virtual void AddCdBodyPair(const HavokCdBody* body, const HavokCdBody* other) = 0; // per overlapping pair
 
     uint8_t endsEarly = 0; // 0x04, set to end the query early
 };
-// hkpClosestRayHitCollector; the library defines vf0 (Group8292E308).
+// hkpClosestRayHitCollector; the library defines AddRayHit (0x8292E308).
 class HavokClosestRayHitCollector : public HavokRayHitCollector
 {
 public:
-    void vf0(const HavokCdBody* body, const HavokRayHit* hit) override;
+    void AddRayHit(const HavokCdBody* body, const HavokRayHit* hit) override;
 
     uint8_t unk08[8];
     Vec4 normal;                  // 0x10, the hit's normal
@@ -463,12 +463,12 @@ public:
     const HavokCdBody* rootCollidable = nullptr; // 0x60, the root collidable hit, null for none
     uint8_t unk64[0xC];
 };
-// hkpClosestCdPointCollector; the library defines vf1.
+// hkpClosestCdPointCollector; the library defines AddCdPoint.
 class HavokClosestCdPointCollector : public HavokCdPointCollector
 {
 public:
     HavokClosestCdPointCollector() { earlyOutDistance = 3.40282e38f; } // HK_REAL_MAX
-    void vf1(const HavokCdPoint* point) override;
+    void AddCdPoint(const HavokCdPoint* point) override;
 
     uint8_t unk08[8];
     Vec4 position;                         // 0x10, the closest point
@@ -536,7 +536,7 @@ struct HavokContactPointConfirmedEvent
     float separatingSpeed; // 0x18, how fast the bodies part along the normal; negative as they meet
     int32_t type;          // 0x1C, its type
 };
-// hkpContactPointRemovedEvent, what a collision listener's vf2 gets.
+// hkpContactPointRemovedEvent, what a collision listener's contactPointRemovedCallback gets.
 struct HavokContactPointRemovedEvent
 {
     uint16_t contactPointId; // 0x00, the contact point's id, 0xFFFF for none
@@ -545,7 +545,7 @@ struct HavokContactPointRemovedEvent
     void* bodyB;             // 0x0C, body B
     void* callbackBody;      // 0x10, the body whose listener is called
 };
-// hkpContactProcessEvent, what its vf3 gets.
+// hkpContactProcessEvent, what its contactProcessCallback gets.
 struct HavokProcessContactPoint
 {
     HavokContactPoint contactPoint; // 0x00
@@ -596,7 +596,7 @@ struct HavokRigidBodyCinfo
     uint8_t deactivationTypes[2]; // 0xB1
     int8_t quality;               // 0xB3
     uint8_t unkB4;
-    int8_t unkB5; // 0xB5
+    int8_t contactShapeKeyCount; // 0xB5
     uint8_t unkB6[0xA];
 };
 void hkpRigidBodyCinfo_ctor(HavokRigidBodyCinfo* info); // 0x8296D258
@@ -736,8 +736,8 @@ class HavokAabbPhantom : public HavokObject
 public:
     HavokAabbPhantom(const Vec4* aabb, uint32_t collisionFilterInfo); // 0x8296C348, as hkpAabbPhantom_ctor
     ~HavokAabbPhantom() override;                                      // 0x8296C020, hkpAabbPhantom_dtor
-    virtual void vf7(const HavokCdBody* collidable); // 0x8296BE30, addOverlappingCollidable
-    virtual void vf9(const HavokCdBody* collidable); // 0x8296BEB0, removeOverlappingCollidable
+    virtual void AddOverlappingCollidable(const HavokCdBody* collidable); // 0x8296BE30, addOverlappingCollidable
+    virtual void RemoveOverlappingCollidable(const HavokCdBody* collidable); // 0x8296BEB0, removeOverlappingCollidable
 
     void* world;                  // 0x08, its hkpWorld
     void* userData;               // 0x0C
@@ -778,7 +778,8 @@ void HavokPhantom_GetPenetrationsWithInput(void* phantom, HavokCdBodyPairCollect
 // inlined: an hkpShapePhantom's vf15, getPenetrations with the world's own collision input.
 void HavokPhantom_GetPenetrations(void* phantom, HavokCdBodyPairCollector* collector);
 
-// What an hkpPhantomOverlapListener hears; isRejected set rejects the collidable.
+// What an hkpPhantomOverlapListener hears. As one is added, isRejected set rejects it; as one is removed, it's set if
+// the collidable had been added.
 struct HavokCollidableAddedEvent
 {
     void* phantom;                 // 0x00, the phantom
@@ -788,8 +789,8 @@ struct HavokCollidableAddedEvent
 class HavokPhantomOverlapListener // hkpPhantomOverlapListener
 {
 public:
-    virtual void vf0(HavokCollidableAddedEvent* event) = 0; // collidableAddedCallback
-    virtual void vf1(HavokCollidableAddedEvent* event) = 0;
+    virtual void CollidableAddedCallback(HavokCollidableAddedEvent* event) = 0; // collidableAddedCallback
+    virtual void CollidableRemovedCallback(HavokCollidableAddedEvent* event) = 0;
     virtual ~HavokPhantomOverlapListener() = default; // vf2
 };
 void hkpPhantom_addPhantomOverlapListener(HavokAabbPhantom* phantom, HavokPhantomOverlapListener* listener); // 0x82970E18
@@ -803,13 +804,13 @@ void hkpPhantom_removePhantomOverlapListener(HavokAabbPhantom* phantom,
 class HavokConstraintData : public HavokObject
 {
 public:
-    virtual void vf5(int32_t unk, int32_t* out) = 0;
+    virtual void GetRuntimeInfo(int32_t unk, int32_t* out) = 0;
     virtual void vf6() {}
     virtual void vf7() {}
     virtual void vf8() {}
-    virtual void vf9(bool* out) = 0;
+    virtual void IsBuildJacobianCallbackRequired(bool* out) = 0;
     virtual void vf10() {}
-    virtual void vf11(void* info) = 0; // its constraint info
+    virtual void GetConstraintInfo(void* info) = 0; // its constraint info
 
     uint32_t userData = 0; // 0x08, what a constraint instance on it copies to its +0x24
 };
@@ -879,8 +880,8 @@ float HavokLimitedHinge_Angle(const void* constraint); // inlined: the float at 
 HavokReferencedObject* hkpRagdollLimitsData_ctor(void* data); // 0x82975C90
 void hkpRagdollLimitsData_SetInBodySpace(HavokReferencedObject* data, const Vec4* planeA, const Vec4* planeB,
                                          const Vec4* twistA, const Vec4* twistB); // 0x82975920
-// inlined: a ragdoll limits data's floats at +0xA0, +0xB0, +0xB4, +0x88 and +0x8C, and the one at +0x90, +0xA4
-// and +0xB8.
+// inlined: a ragdoll limits data's cone (+0xA0), plane (+0xB0, +0xB4) and twist (+0x88, +0x8C) limits, and the tau
+// all three get (+0xA4, +0xB8, +0x90).
 void HavokRagdollLimits_SetLimits(HavokReferencedObject* data, float coneMax, float planeMin, float planeMax, float twistMin,
                                   float twistMax, float tau);
 HavokReferencedObject* hkpRagdollConstraintData_ctor(void* data); // 0x82975740
@@ -888,8 +889,8 @@ void hkpRagdollConstraintData_SetInBodySpace(HavokReferencedObject* data, const 
                                              const Vec4* planeA, const Vec4* planeB, const Vec4* twistA,
                                              const Vec4* twistB); // 0x82974EB8
 void hkpRagdollConstraintData_SetMaxFrictionTorque(HavokReferencedObject* data, float value);         // 0x82975070, Havok: a ragdoll data's +0xF8
-// inlined: a ragdoll data's floats at +0x11C, +0x12C, +0x130, +0x104 and +0x108, and the one at +0x10C, +0x120
-// and +0x134.
+// inlined: a ragdoll data's cone (+0x11C), plane (+0x12C, +0x130) and twist (+0x104, +0x108) limits, and the tau all
+// three get (+0x120, +0x134, +0x10C).
 void HavokRagdoll_SetLimits(HavokReferencedObject* data, float coneMax, float planeMin, float planeMax, float twistMin,
                             float twistMax, float tau);
 
@@ -1156,7 +1157,7 @@ struct alignas(16) HavokWorldCinfo
     uint8_t unk00[0x10];
     Vec4 gravity;    // 0x10, the gravity
     uint8_t unk20[8];
-    uint8_t unk28; // 0x28
+    uint8_t broadPhaseBorderBehaviour; // 0x28
     uint8_t unk29[7];
     Vec4 boxMin;              // 0x30, a world's lowest corner when its bounds.hasGridBounds is set
     Vec4 boxMax;              // 0x40, and its highest
@@ -1169,16 +1170,16 @@ struct alignas(16) HavokWorldCinfo
     float castTolerance;       // 0x94
     int32_t castMaxIterations; // 0x98
     uint8_t unk9C[0xB];
-    uint8_t unkA7; // 0xA7
+    uint8_t activateOnTransformChange; // 0xA7
     uint8_t unkA8[4];
-    float unkAC;   // 0xAC
+    float toiResponseRotateNormal;   // 0xAC
     uint8_t unkB0[0xC];
     uint8_t enableDeactivation;      // 0xBC
     uint8_t simulationType;          // 0xBD
     uint8_t enableSimulationIslands; // 0xBE
     uint8_t unkBF;
-    int32_t unkC0; // 0xC0
-    uint8_t unkC4; // 0xC4
+    int32_t minDesiredIslandSize; // 0xC0
+    uint8_t processActionsInSingleThread; // 0xC4
     uint8_t unkC5[0xB];
 };
 static_assert(sizeof(HavokWorldCinfo) == 0xD0);
@@ -1388,11 +1389,11 @@ class HavokVehicleInstance : public HavokUnaryAction
 {
 public:
     explicit HavokVehicleInstance(void* chassis); // 0x829E6170, hkpVehicleInstance_ctor
-    ~HavokVehicleInstance() override;             // 0x829E6268, SharedVf0_util_829E6268
-    virtual void Init();                          // vf8, 0x829E6610 SharedVf8_829E6610
-    virtual float vf12();                         // 0x829E6120: the chassis' speed in mph
+    ~HavokVehicleInstance() override;             // 0x829E6268
+    virtual void Init();                          // 0x829E6610
+    virtual float CalcMPH();                         // 0x829E6120: the chassis' speed in mph
     // 0x829E5DF0: the accumulator of a body that doesn't move.
-    virtual void vf13(void* body, HavokVelocityAccumulator* accumulator);
+    virtual void HandleFixedGroundAccum(void* body, HavokVelocityAccumulator* accumulator);
 
     HavokVehicleData* vehicleData;               // 0x1C
     class VehicleDriverInput* driverInput; // 0x20
@@ -1403,7 +1404,7 @@ public:
     class VehicleSuspension* suspension; // 0x34
     class VehicleAerodynamics* aerodynamics; // 0x38
     class VehicleWheelCollide* wheelCollide; // 0x3C
-    uint8_t unk40[4];
+    uint8_t tyreMarks[4];
     class VehicleVelocityDamper* velocityDamper; // 0x44
     HavokArray wheelInfos;    // 0x48, HavokVehicleWheelInfo
     float frictionStatus[18]; // 0x54, the friction solver's status, two axles of nine floats

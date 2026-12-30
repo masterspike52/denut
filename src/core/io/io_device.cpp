@@ -129,7 +129,7 @@ uint32_t DvdDevice::Close(IoTransfer* transfer)
 }
 
 // 0x826B9BC8
-uint32_t DvdDevice::vf7(IoTransfer*)
+uint32_t DvdDevice::PollClose(IoTransfer*)
 {
     return 0;
 }
@@ -228,7 +228,7 @@ uint32_t DvdDevice::Delete(IoTransfer* transfer)
 }
 
 // 0x826B9BC8
-uint32_t DvdDevice::vf13(IoTransfer*)
+uint32_t DvdDevice::PollDelete(IoTransfer*)
 {
     return 0;
 }

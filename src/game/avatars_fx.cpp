@@ -89,10 +89,10 @@ void avatar_CopyPlaceAndModel(Entity* entity, Entity* source)
     entity->capsuleRadius = source->capsuleRadius;
     std::memcpy(entity->unk274, source->unk274, sizeof(entity->unk274));
     entity->unk27C = source->unk27C;
-    std::memcpy(entity->unk280, kSphereShape, sizeof(kSphereShape));
+    std::memcpy(entity->sphereShapeBase, kSphereShape, sizeof(kSphereShape));
     entity->sphereCentre = source->sphereCentre;
     entity->sphereRadius = source->sphereRadius;
-    std::memcpy(entity->unk2A4 + 0xC, kBoxShape, sizeof(kBoxShape));
+    std::memcpy(entity->boxShapeBase, kBoxShape, sizeof(kBoxShape));
     entity->localBoxMin = source->localBoxMin;
     entity->localBoxMax = source->localBoxMax;
 
@@ -136,10 +136,10 @@ void EntityAvatarFxAnimEmitter_GetSize(ObjectSizes* sizes)
 int32_t EntityAvatarFxAnimEmitter_Init(Object* object, const ObjCreateParams* params)
 {
     Entity* const entity = AsEntity(object);
-    const auto& own1C0 = *static_cast<const EntityAvatarFxAnimEmitterParams*>(params);
-    if (!avatar_SetModel(entity, &own1C0.emitterModelId, nullptr))
+    const auto& ownParams = *static_cast<const EntityAvatarFxAnimEmitterParams*>(params);
+    if (!avatar_SetModel(entity, &ownParams.emitterModelId, nullptr))
         return 0;
-    if (!avatar_PlayLoopedAnim(entity, &own1C0.emitterAnimationId, nullptr))
+    if (!avatar_PlayLoopedAnim(entity, &ownParams.emitterAnimationId, nullptr))
         return 0;
     for (EntityAvatarFxAnimEmitterState::Emitter& emitter : entity->fxAnimEmitter.emitters)
         emitter.emitterHandle = -1;
@@ -194,18 +194,18 @@ int32_t EntityAvatarFxExplodeParts_Init(Object* object, const ObjCreateParams* p
 {
     Entity* const entity = AsEntity(object);
     EntityAvatarFxExplodePartsState& own = entity->fxExplodeParts;
-    const auto& own1C0 = *static_cast<const EntityAvatarFxExplodePartsParams*>(params);
-    Entity* const source = reinterpret_cast<Entity*>(Caff_Pointer(own1C0.sourceEntityAddress));
+    const auto& ownParams = *static_cast<const EntityAvatarFxExplodePartsParams*>(params);
+    Entity* const source = reinterpret_cast<Entity*>(Caff_Pointer(ownParams.sourceEntityAddress));
     if (source)
         avatar_CopyPlaceAndModel(entity, source);
     own.entity = entity;
     own.state = 0;
-    own.unk10 = own1C0.unk1DC;
-    own.fadeDelay = own1C0.fadeDelay;
-    own.fadeTimeLeft = own1C0.fadeDuration;
-    own.fadeTime = own1C0.fadeDuration;
-    own.neverFades = own1C0.neverFades;
-    own.startCallout = own1C0.startCallout;
+    own.unk10 = ownParams.unk1DC;
+    own.fadeDelay = ownParams.fadeDelay;
+    own.fadeTimeLeft = ownParams.fadeDuration;
+    own.fadeTime = ownParams.fadeDuration;
+    own.neverFades = ownParams.neverFades;
+    own.startCallout = ownParams.startCallout;
     if (source)
         EntityAvatarFxExplodeParts_TakeOverSounds(entity, source);
     return 1;
@@ -339,15 +339,15 @@ int32_t EntityAvatarFxMotionBlur_Init(Object* object, const ObjCreateParams* par
 {
     Entity* const entity = AsEntity(object);
     EntityAvatarFxMotionBlurState& own = entity->fxMotionBlur;
-    const auto& own1C0 = *static_cast<const EntityAvatarFxMotionBlurParams*>(params);
-    own.duration = own1C0.duration;
-    own.timeLeft = own1C0.duration;
-    own.startOpacity = own1C0.startOpacity;
-    own.opacity = own1C0.startOpacity;
-    own.unk34 = own1C0.unk1DC;
-    avatar_CopyPlaceAndModel(entity, reinterpret_cast<Entity*>(Caff_Pointer(own1C0.sourceEntityAddress)));
+    const auto& ownParams = *static_cast<const EntityAvatarFxMotionBlurParams*>(params);
+    own.duration = ownParams.duration;
+    own.timeLeft = ownParams.duration;
+    own.startOpacity = ownParams.startOpacity;
+    own.opacity = ownParams.startOpacity;
+    own.unk34 = ownParams.unk1DC;
+    avatar_CopyPlaceAndModel(entity, reinterpret_cast<Entity*>(Caff_Pointer(ownParams.sourceEntityAddress)));
     own.scale = {entity->scaleX, entity->scaleY, entity->scaleZ, entity->scaleW};
-    own.targetScale = own1C0.targetScale;
+    own.targetScale = ownParams.targetScale;
     entity->keepsGridBox = 1;
     return 1;
 }
@@ -398,12 +398,12 @@ const ObjectClass* EntityAvatarMiscAnimDelete_GetClass()
 int32_t EntityAvatarMiscAnimDelete_Init(Object* object, const ObjCreateParams* params)
 {
     Entity* const entity = AsEntity(object);
-    const auto& own1C0 = *static_cast<const EntityAvatarMiscAnimDeleteParams*>(params);
+    const auto& ownParams = *static_cast<const EntityAvatarMiscAnimDeleteParams*>(params);
     Avatar_SetAnimLayerWrapMode(entity, 0, 1);
-    Avatar_SetAnimLayerTime(entity, 0, own1C0.animStart);
-    Actor_SetAnimSlotDuration(entity, 0, std::fabs(own1C0.animSpeed));
-    Avatar_SetAnimLayerDirection(entity, 0, own1C0.animSpeed < 0.0f);
-    entity->miscAnimDelete.blurDuration = own1C0.blurDuration;
+    Avatar_SetAnimLayerTime(entity, 0, ownParams.animStart);
+    Actor_SetAnimSlotDuration(entity, 0, std::fabs(ownParams.animSpeed));
+    Avatar_SetAnimLayerDirection(entity, 0, ownParams.animSpeed < 0.0f);
+    entity->miscAnimDelete.blurDuration = ownParams.blurDuration;
     return 1;
 }
 

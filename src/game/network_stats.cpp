@@ -240,10 +240,10 @@ void PeerSequenceStates_LowerOldestQueued(PeerSequenceState** state, const Intru
 {
     for (NetMessage* message = list->first; message; message = message->next)
     {
-        if (g_messageSequenceBits[message->vf1()] <= 0 || !message->hasSequence)
+        if (g_messageSequenceBits[message->GetType()] <= 0 || !message->hasSequence)
             continue;
         const uint32_t sequence = message->sequence;
-        const int32_t type = message->vf1();
+        const int32_t type = message->GetType();
         PeerSequenceState* const numbers = state[type];
         const uint32_t count = 1u << g_messageSequenceBits[type];
         const uint32_t oldest = numbers->oldestQueued;

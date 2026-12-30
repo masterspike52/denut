@@ -98,7 +98,7 @@ const EntityBones* EntityBoneSlot(const Entity* entity)
 
 constexpr int kModelBoneSlotsSlot = 6;    // per bone, its skeleton slot or 0xFF for none
 constexpr int kModelNodesSlot = 9;        // a count, then nodes of kModelNodeStride bytes starting with a 16-bit id
-constexpr int kModelKindEntriesSlot = 10; // a count, a word, then entries that give their own size in byte 1
+constexpr int kModelSpheresSlot = 10; // a count, a word, then entries that give their own size in byte 1
 constexpr size_t kModelNodeStride = 0x44;
 
 const ModelChunks* ChunksOf(const ModelAsset* model)
@@ -137,14 +137,14 @@ int32_t ReadS32(const uint8_t* p)
 }
 
 // The next of the model's kind entries: byte 1 is an entry's size, and a size of 0 ends the walk.
-const uint8_t* NextKindEntry(const uint8_t* entry)
+const uint8_t* NextModelSphere(const uint8_t* entry)
 {
     const uint8_t size = entry[1];
     return size ? entry + size : nullptr;
 }
 
 // Whether an entry is of one of the kinds, has a bone and isn't switched off.
-bool KindEntryMatches(const uint8_t* entry, uint32_t kinds)
+bool ModelSphereMatches(const uint8_t* entry, uint32_t kinds)
 {
     const uint32_t shift = ReadU16(entry + 2) & 63; // slw: shifts of 32 and over give 0
     const uint32_t bit = shift < 32 ? 1u << shift : 0;
@@ -939,7 +939,7 @@ const uint8_t* Entity_FindNextModelSphere(const Entity* entity, uint32_t kinds, 
 {
     if (!kinds)
         return nullptr;
-    const uint8_t* const list = EntityModelChunk(entity, kModelKindEntriesSlot);
+    const uint8_t* const list = EntityModelChunk(entity, kModelSpheresSlot);
     if (!list)
         return nullptr;
     const int32_t count = ReadS32(list);
@@ -950,25 +950,25 @@ const uint8_t* Entity_FindNextModelSphere(const Entity* entity, uint32_t kinds, 
     {
         while (index < count && entry != after)
         {
-            entry = NextKindEntry(entry);
+            entry = NextModelSphere(entry);
             ++index;
         }
-        entry = NextKindEntry(entry);
+        entry = NextModelSphere(entry);
         ++index;
     }
     const int32_t before = index < count ? index : count;
     for (; index < count; ++index)
     {
-        if (KindEntryMatches(entry, kinds))
+        if (ModelSphereMatches(entry, kinds))
             return entry;
-        entry = NextKindEntry(entry);
+        entry = NextModelSphere(entry);
     }
     entry = first;
     for (int32_t i = 0; i < before; ++i)
     {
-        if (KindEntryMatches(entry, kinds))
+        if (ModelSphereMatches(entry, kinds))
             return entry;
-        entry = NextKindEntry(entry);
+        entry = NextModelSphere(entry);
     }
     return nullptr;
 }
@@ -1177,20 +1177,20 @@ bool Entity_SpawnMotionBlur(Entity* entity, float rate, float* time)
     return made;
 }
 
-// 0x823A5D18. avatar_Hide, freeing environment entries; with a grid box, raises its count and the entity's unk8A8.
+// 0x823A5D18. avatar_Hide, freeing environment entries; with a grid box, raises its count and visibleBoxRemovedCount.
 bool Entity_RemoveFromVisibleList(Entity* entity)
 {
     avatar_Hide(entity, 1);
     if (entity->targetBox)
     {
         TargetBox_RaiseRemovedCount(entity->targetBox);
-        ++entity->unk8A8;
+        ++entity->visibleBoxRemovedCount;
     }
     return true;
 }
 
 // 0x823A5D68. Keeps queryMask in savedQueryMask and clears it, lowers collidesCount and, with a grid box, raises its
-// count and unk8A0.
+// count and physicalBoxRemovedCount.
 bool Entity_RemoveFromPhysicalList(Entity* entity, bool unk)
 {
     entity->savedQueryMask = entity->queryMask;
@@ -1204,20 +1204,20 @@ bool Entity_RemoveFromPhysicalList(Entity* entity, bool unk)
     if (entity->targetBox)
     {
         TargetBox_RaiseRemovedCount(entity->targetBox);
-        ++entity->unk8A0;
+        ++entity->physicalBoxRemovedCount;
     }
     return true;
 }
 
-// 0x823A5E00. avatar_Show; with a grid box and unk8A8 raised, lowers unk8A8, and the box's count once it reaches 0.
-// While unk8A8 stays above 0 the box's count is raised instead.
+// 0x823A5E00. avatar_Show; with a grid box and visibleBoxRemovedCount raised, lowers it, and the box's count once
+// it reaches 0. While it stays above 0 the box's count is raised instead.
 bool Entity_ReturnToVisibleList(Entity* entity)
 {
     avatar_Show(entity, entity->world);
     TargetBox* const box = entity->targetBox;
-    if (box && entity->unk8A8)
+    if (box && entity->visibleBoxRemovedCount)
     {
-        if (--entity->unk8A8)
+        if (--entity->visibleBoxRemovedCount)
             TargetBox_RaiseRemovedCount(box);
         else
             --box->removedCount;
@@ -1437,13 +1437,13 @@ void Entity_SetAngles(Entity* entity, const float* angles, int32_t keepTransform
         Entity_UpdateTransform(entity);
 }
 
-// 0x82218BA0. Steps the entity's anim player and, while unk198 is set, moves and turns it by its root motion.
+// 0x82218BA0. Steps the entity's anim player and, if the entity uses root motion, moves and turns it by that.
 void Entity_StepAnimPlayer(Entity* entity)
 {
     if (!entity->animPlayer)
         return;
     AnimPlayer_Step(entity->animPlayer, entity->frameTime);
-    if (!entity->unk198)
+    if (!entity->usesRootMotion)
         return;
 
     const Vec4 position = entity->translation;
@@ -1594,7 +1594,7 @@ Vec4 Vector3_MoveAlongAngles(const Vec4& base, float a, float b, float distance)
 // 0x8221E908. The camera's facing: from its angles with flag 1, else its orientation turned onto -z.
 void Camera_GetDirection(const Camera* camera, Vec4* out)
 {
-    if (camera->flags & kCameraFlag1)
+    if (camera->flags & kCameraFlagUsesAngles)
     {
         *out = Vector3_MoveAlongAngles(Vec4{0.0f, 0.0f, 0.0f, 0.0f}, camera->pitch, camera->yaw, -1.0f);
         return;
@@ -1607,7 +1607,7 @@ void Camera_GetDirection(const Camera* camera, Vec4* out)
 // The Xbox inlines XMQuaternionRotationRollPitchYaw's polynomial sin and cos, then normalises.
 void Camera_GetRotation(const Camera* camera, Vec4* orientation)
 {
-    if (!(camera->flags & kCameraFlag1))
+    if (!(camera->flags & kCameraFlagUsesAngles))
     {
         *orientation = camera->rotation;
         return;
@@ -2014,15 +2014,15 @@ void LevelWater_SetLayerLevel(LevelWater* water, int32_t body, int32_t layer, fl
         return;
     auto& layerState = entry->layers[layer];
     const uint32_t kept = layerState.flags & 0x3FFFFFFFu;
-    const uint32_t bit30 = (static_cast<uint32_t>(mode) << 29) & 0x40000000u;
+    const uint32_t disablesLayerFlag = (static_cast<uint32_t>(mode) << 29) & 0x40000000u;
     layerState.targetHeight = value;
     layerState.speed = value2;
-    layerState.flags = bit30 | (~static_cast<uint32_t>(mode) << 31) | kept;
+    layerState.flags = disablesLayerFlag | (~static_cast<uint32_t>(mode) << 31) | kept;
     if (mode & 4)
     {
         layerState.height = value;
-        layerState.flags = bit30 | kept;
-        if (bit30)
+        layerState.flags = disablesLayerFlag | kept;
+        if (disablesLayerFlag)
             entry->layerEnabled[layer] = 0;
         else
             entry->layerEnabled[layer] = layer ? entry->sheet->gridEnabled : entry->sheet->sheetEnabled;

@@ -21,7 +21,7 @@ struct ListItemImage
     char16_t textureName[32];           // 0x20, the texture's XUI name
     int32_t isLoaded;                   // 0x60, set once it's loaded
     int32_t loadCount;                  // 0x64, how many times it was loaded
-    int32_t unk68;                      // 0x68
+    int32_t releaseCountdown;                      // 0x68
 };
 
 // A column of a list item, 300 bytes on the Xbox; offsets in comments are the Xbox's.
@@ -51,7 +51,7 @@ struct GameListItem
     ListItemColumn columns[10]; // 0x08
     int32_t isChecked;          // 0xBC0, its check
     int32_t isEnabled;          // 0xBC4, set while it's enabled
-    int32_t isFilled;           // 0xBC8, what vf10 gave once it filled the item
+    int32_t isFilled;           // 0xBC8, what FillItem gave for the item
     void* userData;             // 0xBCC, the owning list's own data for the item
 };
 
@@ -87,28 +87,28 @@ struct XuiClassList
     XuiClassList();                                     // 0x823B1D68
     virtual int32_t ObjectProc(XuiMessage* message);    // UIScene's 0x823AF840, HandleMessage
     virtual int32_t HandleMessage(XuiMessage* message); // 0x823B17E8
-    virtual void vf2();                                 // 0x824E3AD0, at message 19, before it's filled
-    virtual void vf3();                                 // 0x824E3AD0, at message 10, before it's emptied
-    virtual void vf4();                                 // 0x824E3AD0, at message 0x08000001 while the app's active
-    virtual void vf5(void* message);                    // 0x824E3AD0, the world message 0x08000004 carries
+    virtual void OnInit();                                 // 0x824E3AD0, at message 19, before it's filled
+    virtual void OnDestroy();                                 // 0x824E3AD0, at message 10, before it's emptied
+    virtual void OnUpdate();                                 // 0x824E3AD0, at message 0x08000001 while the app's active
+    virtual void OnWorldMessage(void* message);                    // 0x824E3AD0, the world message 0x08000004 carries
     virtual void vf6();                                 // 0x824E3AD0
     virtual void vf7();                                 // 0x824E3AD0
-    virtual int32_t vf8(XuiListImageData* data, int32_t* handled); // 0x823B2340, message 2017
+    virtual int32_t GetItemImage(XuiListImageData* data, int32_t* handled); // 0x823B2340, message 2017
     virtual ~XuiClassList();                                 // 0x823B1E20, its deleting form 0x823B1DD0
-    virtual int32_t vf10(int32_t index, GameListItem* item); // 0x826B9BC8, fills the item
-    virtual void vf11(int32_t index, GameListItem* item);    // 0x824E3AD0, before the item goes
-    virtual int32_t vf12();                                   // 0x826B9BC8, how many items to start with
-    virtual void vf13(int32_t index);                         // 0x824E3AD0, once the item's check changed
-    virtual void vf14(GameListItem* item, int32_t index, GameListItem* old,
+    virtual int32_t FillItem(int32_t index, GameListItem* item); // 0x826B9BC8, fills the item
+    virtual void OnDeleteItem(int32_t index, GameListItem* item);    // 0x824E3AD0, before the item goes
+    virtual int32_t GetItemCount();                                   // 0x826B9BC8, how many items to start with
+    virtual void OnItemCheckChanged(int32_t index);                         // 0x824E3AD0, once the item's check changed
+    virtual void OnSelectionChanged(GameListItem* item, int32_t index, GameListItem* old,
                       int32_t oldIndex);              // 0x824E3AD0, once the current item changed
-    virtual void vf15(int32_t index);                 // 0x824E3AD0, message 2008
-    virtual void vf16();                              // 0x824E3AD0, message 0
-    virtual void vf17(int32_t index);                 // 0x824E3AD0, message 2011
-    virtual int32_t vf18(uint32_t key, uint8_t user); // 0x826B9BC8, message 0x08000003
-    virtual int32_t vf19(uint32_t key, uint8_t user); // 0x826B9BC8, message 0x08000002
-    virtual int32_t vf20();                           // 0x823B1E68, message 11
-    virtual void vf21(void* oldFocus);                // 0x824E3AD0, once it has the focus
-    virtual void vf22(void* newFocus);                // 0x824E3AD0, once it lost the focus
+    virtual void OnSetCurrentItem(int32_t index);                 // 0x824E3AD0, message 2008
+    virtual void OnRender();                              // 0x824E3AD0, message 0
+    virtual void OnSetTopItem(int32_t index);                 // 0x824E3AD0, message 2011
+    virtual int32_t OnKeyUp(uint32_t key, uint8_t user); // 0x826B9BC8, message 0x08000003
+    virtual int32_t OnKeyDown(uint32_t key, uint8_t user); // 0x826B9BC8, message 0x08000002
+    virtual int32_t IsFocusTarget();                           // 0x823B1E68, message 11
+    virtual void OnSetFocus(void* oldFocus);                // 0x824E3AD0, once it has the focus
+    virtual void OnKillFocus(void* newFocus);                // 0x824E3AD0, once it lost the focus
 
     GameListItem* Item(int32_t index) const;
 
@@ -167,7 +167,7 @@ void XuiMessage_InitGetTopItem(XuiMessage* message, int32_t* data); // 0x823B158
 void XuiMessage_InitSetItemEnabled(XuiMessage* message, int32_t* data, int32_t index, int32_t enabled); // 0x823B15C0
 int32_t XuiList_SetItemEnabled(void* list, int32_t index, int32_t enabled);  // 0x823B17A0
 
-// Slot 1 of the lists that count their own items: message 2012's count of all items, else HandleMessage.
+// HandleMessage of the lists that count their own items: message 2012's count of all items, else the base's.
 int32_t XuiClassList_HandleMessageAndCount(XuiClassList* list, XuiMessage* message); // 0x825CD220
 
 extern void* g_xuiClassListClass;     // the XuiClassList_c class

@@ -191,12 +191,12 @@ Vec4 Actuator_GetLimitedTurn(const Vec4& current, const Vec4& target, const Havo
 Actuator::Actuator(void* body) : HavokUnaryAction(body, 0)
 {
     linearDamping = 1.0f;
-    unk84 = 1.0f;
+    linearSmoothing = 1.0f;
     linearPeriod = 0.0f;
     inverseLinearPeriod = 0.0f;
     inverseLinearPeriodSquared = 0.0f;
     angularDamping = linearDamping;
-    torqueSmoothing = unk84;
+    torqueSmoothing = linearSmoothing;
     angularPeriod = linearPeriod;
     inverseAngularPeriodSquared = inverseLinearPeriodSquared;
     inverseAngularPeriod = inverseLinearPeriod;
@@ -357,7 +357,7 @@ void Actuator::ApplyLinear(const HavokStepInfo* step)
     lastForce = applied;
 }
 
-// 0x82334D78. The torque turns the body towards targetRotation through the motion's vf6 3x3, less what it already has.
+// 0x82334D78. The torque turns the body towards targetRotation through its world inertia, less what it already has.
 void Actuator::ApplyAngular(const HavokStepInfo* step)
 {
     void* const body = entity;
@@ -479,7 +479,7 @@ void HavokActionRigidBodyPhysics::ApplyAction(const HavokStepInfo* step)
     hkpMotion_approxTransformAt(HavokEntity_Motion(body), hkpWorld_GetCurrentTime(HavokEntity_World(body)), &transform);
     const Vec4 gravity = HavokWorld_Gravity(HavokEntity_World(body));
     ProbeForceLists lists{};
-    probe->vf1(body, &transform, &gravity, deltaTime, static_cast<uint8_t>(probeFlags), &lists);
+    probe->GatherForces(body, &transform, &gravity, deltaTime, static_cast<uint8_t>(probeFlags), &lists);
 
     for (int32_t i = 1; i < 5; ++i)
     {
@@ -515,15 +515,15 @@ void HavokActionRigidBodyPhysics::ApplyAction(const HavokStepInfo* step)
         const Vec4 velocity = Add(Scale(Scale(z, Dot3(z, angular)), lists.spinScale.z), alongX);
         hkpRigidBody_setAngularVelocity(body, &velocity);
     }
-    probe->vf2(body, deltaTime);
+    probe->OnForcesApplied(body, deltaTime);
 }
 
 // 0x822AD790. The game hands it the block of these that an entity and an MovingPart both have.
 static void StartProbe(RigidBodyProbe* probe, HavokReferencedObject** out, float* size, void* body,
                        GameWorld* world)
 {
-    constexpr uint8_t kMotionType7 = 7;
-    if (!probe || !body || !HavokEntity_World(body) || HavokEntity_MotionType(body) == kMotionType7)
+    constexpr uint8_t kMotionFixed = 7;
+    if (!probe || !body || !HavokEntity_World(body) || HavokEntity_MotionType(body) == kMotionFixed)
         return;
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, sizeof(HavokActionRigidBodyPhysics), kActionMemoryClass);
     auto* const action = new (memory) HavokActionRigidBodyPhysics(probe, body);
@@ -616,8 +616,8 @@ static void MakeProbe(RigidBodyProbe** probe, void* body, bool unk, uint32_t dra
     const float density = hkpRigidBody_getMass(motion) / volume;
     Matrix44 rotation{};
     hkRotation_setFromQuaternion(&rotation, &kIdentityRotation);
-    (*probe)->vf4(0, 0, &rotation, density, 0.0f, 1.0f, unk ? 1u : 0u, faces, extents, centre);
-    (*probe)->vf5(); // the game passes a 1, but both classes' vf5 just return 1
+    (*probe)->AddSizedShape(0, 0, &rotation, density, 0.0f, 1.0f, unk ? 1u : 0u, faces, extents, centre);
+    (*probe)->LinkFaces(); // the game passes a 1, but both classes just return 1
 }
 
 void Entity_MakeProbe(Entity* entity, void* body, bool unk, uint32_t dragLevel)
@@ -636,8 +636,8 @@ void Entity_SetProbeVolumeShare(Entity* entity, float scale)
     auto* const action = static_cast<HavokActionRigidBodyPhysics*>(entity->probeAction);
     if (!action)
     {
-        entity->unk620 = scale;
-        entity->unk61C = 0.0f;
+        entity->probeVolumeShare = scale;
+        entity->probeShareVolume = 0.0f;
         return;
     }
     if (RigidBodyProbe* const probe = action->probe)
@@ -649,8 +649,8 @@ void Entity_SetProbeVolumeShare(Entity* entity, float scale)
     float value = 0.0f;
     if (RigidBodyProbe* const probe = action->probe)
     {
-        entity->unk620 = probe->totalVolume <= 0.0f ? 0.0f : probe->unk104 / probe->totalVolume;
+        entity->probeVolumeShare = probe->totalVolume <= 0.0f ? 0.0f : probe->unk104 / probe->totalVolume;
         value = probe->unk104;
     }
-    entity->unk61C = value;
+    entity->probeShareVolume = value;
 }

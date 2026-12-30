@@ -42,8 +42,8 @@ constexpr int32_t kLeaving = 2;
 constexpr int32_t kNotesCounter = 90; // counters index 90, offset 0x168
 constexpr int32_t kBuyCue = 0;
 constexpr int32_t kFocusCue = 2;
-constexpr uint32_t kAchievement20 = 20;
-constexpr int32_t kMessage178 = 178; // what the avatar is sent with the upgrade bought
+constexpr uint32_t kAchievementGymUpgrade = 20;
+constexpr int32_t kMsgActorUpgradeReceived = 178; // what the avatar is sent with the upgrade bought
 constexpr int32_t kButtonMenus = 4;  // when g_minigameButtonMenus is -1
 constexpr uint32_t kAllGroups = 0xFFFF;
 constexpr uint8_t kAnyDatabase = 0xFF;
@@ -193,10 +193,10 @@ int32_t BoggysGym::OnInit(const void*)
     settings = static_cast<const BoggysGymSettings*>(Asset_Get(&id, 1));
 
     Profile* const player = ScenePlayer(this);
-    const ActorBody* const mind = PlayerAvatar(player)->body;
-    BoggysGym_c_UpdateUpgradeDisplay(this, kSpeed, mind->gymLevels[kSpeed]);
-    BoggysGym_c_UpdateUpgradeDisplay(this, kStrength, mind->gymLevels[kStrength]);
-    BoggysGym_c_UpdateUpgradeDisplay(this, kStamina, mind->gymLevels[kStamina]);
+    const ActorBody* const body = PlayerAvatar(player)->body;
+    BoggysGym_c_UpdateUpgradeDisplay(this, kSpeed, body->gymLevels[kSpeed]);
+    BoggysGym_c_UpdateUpgradeDisplay(this, kStrength, body->gymLevels[kStrength]);
+    BoggysGym_c_UpdateUpgradeDisplay(this, kStamina, body->gymLevels[kStamina]);
 
     usesSceneStacks = 1;
     Camera_Init(&camera, "BoggysGymCamera", 2);
@@ -215,7 +215,7 @@ int32_t BoggysGym::OnInit(const void*)
 }
 
 // 0x825CC5A0. The back button leaves; an upgrade's button buys it.
-int32_t BoggysGym::vf13(void* source, int32_t, uint8_t)
+int32_t BoggysGym::OnPressing(void* source, int32_t, uint8_t)
 {
     if (source == backButton)
     {
@@ -234,7 +234,7 @@ int32_t BoggysGym::vf13(void* source, int32_t, uint8_t)
 // 0x825CC618. Puts the cursor on the focused upgrade and has Boggy talk about it.
 int32_t BoggysGym_c_OnFocusMoved(BoggysGym* scene, void* source)
 {
-    const ActorBody* const mind = PlayerAvatar(ScenePlayer(scene))->body;
+    const ActorBody* const body = PlayerAvatar(ScenePlayer(scene))->body;
     if (scene->hadSelectionChange)
         Audio_PlayCueFromTable(g_frontendSounds, kFocusCue);
     const BoggysGymSettings* const settings = scene->settings;
@@ -244,7 +244,7 @@ int32_t BoggysGym_c_OnFocusMoved(BoggysGym* scene, void* source)
             continue;
         for (int32_t j = 0; j < kUpgrades; ++j)
             XuiElementSetShow(scene->upgrades[j].cursor, j == i);
-        const bool soldOut = mind->gymLevels[i] >= kMaxLevel;
+        const bool soldOut = body->gymLevels[i] >= kMaxLevel;
         const AssetId* dialog = nullptr;
         if (i == static_cast<int32_t>(kSpeed))
             dialog = soldOut ? &settings->speedSoldOutDialog : &settings->speedDialog;
@@ -258,7 +258,7 @@ int32_t BoggysGym_c_OnFocusMoved(BoggysGym* scene, void* source)
 }
 
 // 0x825CC780. Once the dialog queue empties, takes input again; when leaving, closes the full viewport first.
-void BoggysGym::vf6(float)
+void BoggysGym::Update(float)
 {
     if (transitionState != 0)
         return;
@@ -278,9 +278,9 @@ void BoggysGym_c_PurchaseUpgrade(BoggysGym* scene, uint32_t kind)
     Profile* const first = g_session.players[0];
     Profile* const player = ScenePlayer(scene);
     Entity* const avatar = PlayerAvatar(player);
-    ActorBody* const mind = avatar->body;
+    ActorBody* const body = avatar->body;
     const BoggysGymSettings* const settings = scene->settings;
-    const int32_t level = mind->gymLevels[kind];
+    const int32_t level = body->gymLevels[kind];
     if (level < kMaxLevel)
     {
         const int32_t price = Price(settings, kind, level);
@@ -291,16 +291,16 @@ void BoggysGym_c_PurchaseUpgrade(BoggysGym* scene, uint32_t kind)
         }
         else
         {
-            actorBody_SetGymLevel(mind, kind, level + 1);
+            actorBody_SetGymLevel(body, kind, level + 1);
             Player_SetFlag(g_session.players[0], 0, static_cast<uint32_t>(kUpgradeFlags[kind] + level), true);
             Player_SpendNotes(g_session.players[0], price);
             Audio_PlayCueFromTable(g_frontendSounds, kBuyCue);
-            BoggysGym_c_UpdateUpgradeDisplay(scene, kind, mind->gymLevels[kind]);
-            Player_AwardAchievement(player, kAchievement20);
+            BoggysGym_c_UpdateUpgradeDisplay(scene, kind, body->gymLevels[kind]);
+            Player_AwardAchievement(player, kAchievementGymUpgrade);
             UpgradeMessage message;
-            WorldMessage_Init(&message, kMessage178);
+            WorldMessage_Init(&message, kMsgActorUpgradeReceived);
             message.upgrade = kind;
-            reinterpret_cast<WorldEntityObject*>(avatar)->vf3(&message);
+            reinterpret_cast<WorldEntityObject*>(avatar)->HandleMessage(&message);
         }
     }
     if (kind >= kUpgrades)

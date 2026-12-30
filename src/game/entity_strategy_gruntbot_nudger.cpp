@@ -23,7 +23,7 @@ using actor_state::Random;
 
 namespace
 {
-constexpr int32_t kTag122 = 122;
+constexpr int32_t kInvincibleBanditTag = 122;
 constexpr uint8_t kLightValue = 6; // the model's value that is 1 while it hunts in its buggy
 
 struct GruntbotNudgerStrategy : GruntbotStrategy // 648 bytes on the Xbox
@@ -169,13 +169,13 @@ static int32_t entityStrategyGruntbotNudger_KeepNearestBuggy(void* entry, void* 
 // 0x82484A90. Picks the nearest buggy, one another gruntbot is after only when it's nearer to it than that one.
 static void entityStrategyGruntbotNudger_ChooseBuggy(GruntbotNudgerStrategy* self)
 {
-    constexpr int32_t kGridTypeBuggy = 8;
+    constexpr int32_t kGridTypeBuggyIndex = 8;
     constexpr float kFarthest = 99999.898f;
     Entity* const entity = self->entity;
     BuggySearch search{nullptr, nullptr, kFarthest, kFarthest, entity->position};
     ObjectGrid* const grid = &entity->world->objectGrid;
     const int32_t slot = ObjectGrid_ClaimQuerySlot(grid);
-    ObjectGrid_QueryCube(grid, &search.origin, self->buggyRange, kGridTypeBuggy, entityStrategyGruntbotNudger_KeepNearestBuggy,
+    ObjectGrid_QueryCube(grid, &search.origin, self->buggyRange, kGridTypeBuggyIndex, entityStrategyGruntbotNudger_KeepNearestBuggy,
                          slot, &search);
     grid->slotsInUse[slot] = 0;
 
@@ -194,15 +194,15 @@ static void entityStrategyGruntbotNudger_ChooseBuggy(GruntbotNudgerStrategy* sel
     actorMind_SetTarget(entity->mind, chosen->targetBox, 0);
 }
 
-// 0x82484CA0. Whether its buggy is gone or another's; it gives up on it then unless it's just getting in.
+// 0x82484CA0. Whether its buggy is gone or another's; it gives up on it then unless it's dizzy.
 static bool entityStrategyGruntbotNudger_HasLostBuggy(GruntbotNudgerStrategy* self, Entity* entity)
 {
-    constexpr uint32_t kBodyFlag31 = 31;
+    constexpr uint32_t kBodyFlagDizzy = 31;
     const AvatarBuggy* const buggy = Buggy(entity);
     const bool lost = !buggy || (buggy->driver && buggy->driver != entity) || (buggy->intendedDriver && buggy->intendedDriver != entity);
     if (!lost)
         return false;
-    if (!Flag(entity->body, kBodyFlag31))
+    if (!Flag(entity->body, kBodyFlagDizzy))
     {
         DropTarget(entity->mind);
         actorMind_ClearGoals(entity->mind, nullptr);
@@ -283,7 +283,7 @@ void entityStrategyGruntbotNudger_Step(Object* object, ActorMind* mind, ActorBod
                                         GameWorld* world)
 {
     constexpr int32_t kCalloutLeavesWheel = 190;
-    constexpr uint32_t kBodyFlag53 = 53;
+    constexpr uint32_t kBodyFlagInBuggy = 53;
     GruntbotNudgerStrategy* const self = Nudger(object);
     if (self->ownBuggy && Flag(body, kActorBodyFlagIsDying))
     {
@@ -295,7 +295,7 @@ void entityStrategyGruntbotNudger_Step(Object* object, ActorMind* mind, ActorBod
         entityStrategyGruntbot_Step(object, mind, body, entity, world);
         return;
     }
-    if (entity->tag == kTag122 && entity->buggy && entity->targetShape &&
+    if (entity->tag == kInvincibleBanditTag && entity->buggy && entity->targetShape &&
         !LevelShape_ContainsPoint(&entity->position, entity->targetShape))
     {
         Entity* const buggy = entity->buggy;
@@ -341,7 +341,7 @@ void entityStrategyGruntbotNudger_Step(Object* object, ActorMind* mind, ActorBod
         break;
     case kActorStrategyEnterBuggy:
         if (!entityStrategyGruntbotNudger_HasLostBuggy(self, entity) && !HasGoals(mind) &&
-            Flag(body, kBodyFlag53))
+            Flag(body, kBodyFlagInBuggy))
             next = kActorStrategyDriveBuggy;
         break;
     default:
@@ -417,7 +417,7 @@ void entityStrategyGruntbotNudger_HandleMessage(Object* object, void* message)
 // 0x82484780
 void entityStrategyGruntbotNudger_OnEnter(Object* object, int32_t state, int32_t old)
 {
-    constexpr uint32_t kBoxFlag40 = 0x40;
+    constexpr uint32_t kBoxFlagReaching = 0x40;
     GruntbotNudgerStrategy* const self = Nudger(object);
     ActorMind* const mind = self->entity->mind;
     const Entity* const entity = mind->entity;
@@ -438,7 +438,7 @@ void entityStrategyGruntbotNudger_OnEnter(Object* object, int32_t state, int32_t
     {
         if (const TargetBox* const target = entity->mind ? entity->mind->target : nullptr)
         {
-            const bool rams = !(target->flags & kBoxFlag40);
+            const bool rams = !(target->flags & kBoxFlagReaching);
             if (buggy->canFire)
                 buggy->wantsToFire = rams;
             const char* name = rams ? "buggyram" : "buggyramwait";
@@ -523,7 +523,7 @@ static void entityStrategyGruntbotMrPatch_Step(Object* object, ActorMind* mind, 
     GruntbotNudgerStrategy* const self = Nudger(object);
     AvatarBuggy* const buggy = Buggy(entity);
     if (buggy)
-        buggy->unkBDC = 1;
+        buggy->countsUnmovableContacts = 1;
     if (!Flag(body, kActorBodyFlagIsDying))
     {
         if (!buggy || buggy->hasHitSomething)

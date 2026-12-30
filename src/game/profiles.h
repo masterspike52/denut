@@ -36,7 +36,7 @@ struct Profile
     Profile(int32_t local, int32_t ai, int32_t pad, uint64_t id, const ProfileCreateArg& arg,
             const std::string& name, int32_t multiplayer, bool guest, int32_t sponsor, int32_t userContent, int32_t profileViewing, bool signedOut,
             bool communicationsBlocked); // 0x826C8F08
-    virtual void vf0(); // 0x826C8CD0, drops a reference; Profiles_PollSignIns calls it when the user signs out
+    virtual void Release(); // 0x826C8CD0, drops a reference; Profiles_PollSignIns calls it when the user signs out
     virtual ~Profile(); // 0x826C8C78, slot 1: the deleting destructor (body 0x826C8C08)
     static void operator delete(void* block);
 
@@ -73,7 +73,7 @@ struct Profile
     int32_t contentDevice; // 0xE8, what Profile_GetContentDevice returns
     int32_t isContentDeviceReady; // 0xEC, Profile_SetContentDeviceReady sets it
     uint32_t contentDatabase;     // 0xF0, a database id like dlcDatabase
-    uint8_t hasAchievement41; // 0xF4, set once achievement 41 has been awarded
+    uint8_t hasDevAchievement; // 0xF4, set once achievement 41 has been awarded
     uint8_t unkF5[0x3];
     int32_t gameEndTime; // 0xF8
     int32_t team;        // 0xFC, objective kind 28 counts a kill within it in a team game as friendly fire
@@ -120,7 +120,7 @@ struct Player : Profile
 {
     Player(int32_t local, int32_t ai, int32_t pad, uint64_t id, const ProfileCreateArg& arg, const std::string& name,
            int32_t multiplayer, bool guest, int32_t sponsor, int32_t userContent, int32_t profileViewing, bool signedOut, bool communicationsBlocked); // 0x82286FD0
-    void vf0() override; // 0x821DD210
+    void Release() override; // 0x821DD210
     ~Player() override;  // 0x82287258, the deleting destructor
 };
 
@@ -139,7 +139,7 @@ extern uint64_t g_signOutStartTime; // when the pending sign-out was first seen,
 extern std::map<uint32_t, Profile*> g_allProfiles;    // Profile_CreateAI adds to it, keyed by profileKey
 extern std::map<uint32_t, Profile*> g_localProfiles;  // Profile_FindLocal searches it
 extern std::map<uint32_t, Profile*> g_aiProfiles;     // Profile_CreateAI adds to it, keyed by profileKey
-extern std::map<uint32_t, Profile*> g_remoteProfiles; // Profile::vf0 drops profiles with isLocal clear from it
+extern std::map<uint32_t, Profile*> g_remoteProfiles; // Profile::Release drops profiles with isLocal clear from it
 
 void Profiles_PollSignIns();                                // 0x821D9068
 Profile* Profile_FindLocal(int32_t index);                  // 0x821DD268

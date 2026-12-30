@@ -10,7 +10,7 @@ struct GameWorld;
 struct WorldActorGroups;
 struct WorldCylinders;
 
-// 64 bytes: a cylinder LevelElementCylinderVolume_Run adds to the world's 0x664 array.
+// 64 bytes: a cylinder LevelElementCylinderVolume_Run (element type 41) adds to the world's 0x664 array.
 struct LevelElementCylinderVolumeEntry
 {
     Vec4 base;   // 0x00, the element's position, the cylinder's base
@@ -35,7 +35,7 @@ struct WorldActorGroupMember
     Vec4 containment;    // 0x30, back towards its cylinder while outside it, scaled by containmentWeight
     Entity* entity;      // 0x40
     float neighborSpeed; // 0x44, the speed of the members close by, averaged
-    uint8_t unk48[8];
+    uint8_t groupKindAndLookAngle[8];
     float viewAngle;        // 0x50, the angle another's forward axis has to be within, away from it
     float separationGap;    // 0x54, the gap at which they start pushing apart
     float separationWeight; // 0x58

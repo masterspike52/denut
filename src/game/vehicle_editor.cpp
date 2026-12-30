@@ -446,7 +446,7 @@ void VehicleEditor_EndPlacing(VehicleEditor* editor, int32_t mode)
     {
         GaragePlayerSlot& slot = GarageSlot(editor);
         slot.spawnedVehicle = nullptr;
-        slot.unk22C = 1;
+        slot.isPlacingDone = 1;
     }
     editor->canUndo = 0;
     editor->heldCentre = 0;
@@ -670,7 +670,7 @@ void VehicleEditor_UpdateStatusDials(VehicleEditor* editor)
         VehicleBlockGrid_UpdateBounds(grid);
     const uint32_t blocks = grid->blockCount;
     if (UIScene* const scene = IngameView_GetEditorDisplayScene(Owner(), editor->player))
-        EditorDisplay_c_SetStatusDials(static_cast<EditorDisplay*>(scene), std::max(vehicle->driveSummary.topSpeed, vehicle->driveSummary.wingTopSpeed),
+        EditorDisplay_c_SetStatusDials(static_cast<EditorDisplay*>(scene), std::max(vehicle->driveSummary.topSpeed, vehicle->driveSummary.thrusterTopSpeed),
                                        vehicle->fuelCapacity, vehicle->ammoCapacity, weight, static_cast<int32_t>(blocks),
                                        vehicle->averageBlockHealth);
 }

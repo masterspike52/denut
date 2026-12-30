@@ -18,7 +18,7 @@ class PathErrorHandler
 {
 public:
     virtual ~PathErrorHandler() = default; // shares 0x826CEFE8
-    virtual int32_t vf1(const char* type, const char* description, const char* const* attributes); // 0x8236E9B8
+    virtual int32_t HandleError(const char* type, const char* description, const char* const* attributes); // 0x8236E9B8
 };
 extern PathErrorHandler g_pathErrorHandler;
 extern PathEngineRootInterface* g_pathEngine; // made on first use

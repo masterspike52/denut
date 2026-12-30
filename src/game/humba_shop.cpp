@@ -37,7 +37,7 @@ constexpr int32_t kShopMenus = 64;
 constexpr int32_t kNoMenus = 4094;
 constexpr float kInputDelay = 0.5f;
 constexpr int32_t kNotesCounter = 90; // index in Profile::counters, offset 0x168
-constexpr uint32_t kAchievement19 = 19;
+constexpr uint32_t kAchievementBlueprintBuyout = 19;
 constexpr uint32_t kLoadVehicleBuyMode = 3;
 constexpr uint32_t kAllGroups = 0xFFFF;
 constexpr uint8_t kAnyDatabase = 0xFF;
@@ -160,7 +160,7 @@ int32_t HumbaShop::OnInit(const void*)
     FullButtonMenu_SetBLabel(player, "back");
     HumbaShop_c_SetLocalizedText(this);
     pickedComponent = nullptr;
-    vf16(buyBlueprintButton, nullptr);
+    OnNavigate(buyBlueprintButton, nullptr);
     const int32_t notes = Notes();
     IngameView_ShowNotesDisplay(ScenePlayer(this), 0, 9, 1, -1, -1, -1, notes, notes, 0.0f, 0.0f, 0.2f, 0);
     HumbaShop_QueueDialog(this, settings ? &settings->greetingDialog : nullptr);
@@ -168,7 +168,7 @@ int32_t HumbaShop::OnInit(const void*)
 }
 
 // 0x825CFCC8. Humba says goodbye, and the notes display loses its hold.
-void HumbaShop::vf5()
+void HumbaShop::OnDestroy()
 {
     HumbaShop_QueueDialog(this, &settings->leaveDialog);
     if (settings)
@@ -181,7 +181,7 @@ void HumbaShop::vf5()
 }
 
 // 0x825CFD60. Counts down the input delay, and puts the button menus back once a pick list closed.
-void HumbaShop::vf6(float frameTime)
+void HumbaShop::Update(float frameTime)
 {
     if (inputDelay > 0.0f)
     {
@@ -203,8 +203,8 @@ void HumbaShop::OnTransitionIn()
     UIScene_PauseWorldOnTransitionIn(this);
 }
 
-// 0x825CFE80. Raises the world's groups, then saves the first player's game when it may.
-void HumbaShop::vf9()
+// 0x825CFE80. Lets the world's groups go, then saves the first player's game when it may.
+void HumbaShop::OnTransitionedOut()
 {
     EntityGroupPauses_HoldOrRelease(&g_uiWorld->holds, kAllGroups, 1);
     Profile* const player = g_session.players[0];
@@ -214,7 +214,7 @@ void HumbaShop::vf9()
 }
 
 // 0x825CFF28. Back leaves; the buy buttons open the blueprint or component pick lists, or Humba says there's none.
-int32_t HumbaShop::vf13(void* source, int32_t, uint8_t user)
+int32_t HumbaShop::OnPressing(void* source, int32_t, uint8_t user)
 {
     Profile* const player = user == kSharedSceneSlot ? g_session.players[0] : Profile_FindLocal(user);
     if (inputDelay > 0.0f)
@@ -265,7 +265,7 @@ int32_t HumbaShop::vf13(void* source, int32_t, uint8_t user)
 }
 
 // 0x825D0100. Clears the dialog queue's two delayed dialogs; navigation goes where it was going.
-void* HumbaShop::vf16(void* target, void* from)
+void* HumbaShop::OnNavigate(void* target, void* from)
 {
     for (DialogQueueTimer& delayed : g_uiWorld->level->dialogQueue->timers)
     {
@@ -312,7 +312,7 @@ void HumbaShop_c_PurchaseBlueprint(HumbaShop* scene, Profile* player)
             return false;
         if (const uint32_t flag = FlagIndex(item.gameFlagName))
             Player_SetFlag(g_session.players[0], 0, flag, true);
-        Player_AwardAchievement(player, kAchievement19);
+        Player_AwardAchievement(player, kAchievementBlueprintBuyout);
         if (scene->blueprintPrice)
             Player_SpendNotes(g_session.players[0], static_cast<int32_t>(scene->blueprintPrice));
         HumbaShop_QueueDialog(scene, &scene->settings->blueprintBoughtDialog);
@@ -327,7 +327,7 @@ void HumbaShop_c_PurchaseBlueprint(HumbaShop* scene, Profile* player)
     if (display)
     {
         IngameLoadVehicleDisplay_c_SetMenuMode(display, display->mode, nullptr, display->saveSize);
-        if (display->focusedList == 1 && LoadVehicleDisplay_ListVehicles_c_FromHandle(display->vehicleList)->vf12() == 0)
+        if (display->focusedList == 1 && LoadVehicleDisplay_ListVehicles_c_FromHandle(display->vehicleList)->GetItemCount() == 0)
         {
             // The focused vehicles list emptied: its preview goes.
             if (BlueprintPreview* const preview = display->preview)
@@ -346,7 +346,7 @@ void HumbaShop_c_PurchaseBlueprint(HumbaShop* scene, Profile* player)
         }
         else
         {
-            remaining = LoadVehicleDisplay_ListCategories_c_FromHandle(display->categoryList)->vf12() > 0;
+            remaining = LoadVehicleDisplay_ListCategories_c_FromHandle(display->categoryList)->GetItemCount() > 0;
         }
     }
     if (remaining)

@@ -51,7 +51,7 @@ Plankton::~Plankton()
 
 // 0x821CA2F0. Each shown viewport's pair goes to its camera's eye, no higher than 15 under the water there; with no
 // water below, or past the shown viewports, they're turned off.
-void Plankton::vf3(GameWorld* world, float)
+void Plankton::Update(GameWorld* world, float)
 {
     constexpr float kDepth = 15.0f;
     uint32_t shown = 0;

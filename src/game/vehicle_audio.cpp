@@ -242,7 +242,7 @@ bool Vehicle_HasOwnContactSound(Entity* vehicle, const VehicleBlock* block)
         VehicleBlockGrid_UpdateBounds(&vehicle->blockGrid);
     if (vehicle->blockGrid.blockCount > 1)
         return true;
-    const bool rolls = reinterpret_cast<const PhysicsSound*>(g_physicsSounds)[block->collisionSoundIndex].unk4C != 0;
+    const bool rolls = reinterpret_cast<const PhysicsSound*>(g_physicsSounds)[block->collisionSoundIndex].usesVehicleSounds != 0;
     return rolls && FilledCells(vehicle) > 1 && block->weight > kLeastWeight;
 }
 
@@ -337,7 +337,7 @@ void Vehicle_UpdateDialsAndIndicators(Entity* vehicle, GameWorld* world)
     }
 
     int32_t places = 0;
-    if (vehicle->unk1484 && vehicle->seatCount)
+    if (vehicle->canShowIndicators && vehicle->seatCount)
     {
         places = Vehicle_CountPlaces(vehicle, 2, 1, 4);
         if (!places)
@@ -353,7 +353,7 @@ void Vehicle_UpdateDialsAndIndicators(Entity* vehicle, GameWorld* world)
             continue;
         const auto pad = static_cast<uint32_t>(player->padIndex);
         const Entity* const entity =
-            vehicle->unk1484 && !player->isAI && pad < std::size(world->players) ? world->players[pad].entity : nullptr;
+            vehicle->canShowIndicators && !player->isAI && pad < std::size(world->players) ? world->players[pad].entity : nullptr;
         bool shown = false;
         if (entity && entity->ride == vehicle)
             shown = entity == Vehicle_GetDriver(vehicle) && IsLocal(vehicle) && vehicle->isSpecospyOut;

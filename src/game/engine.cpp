@@ -133,7 +133,7 @@ void Engine_Init()
     RecursiveLock_Reset(&g_consoleLock);
 
     uint64_t now;
-    j_KeQuerySystemTime(&now);
+    GetSystemTimeAsFileTime(&now);
     g_randomSeed = static_cast<uint32_t>(now);
     Profiler_Calibrate();
     g_lastElapsedCounter = 0;

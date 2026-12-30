@@ -78,7 +78,7 @@ HavokReferencedObject* NewBody(Entity* entity, const HavokReferencedObject* shap
     info.materialAndLimits[3] = restitution;
     info.motionType = kMotionDynamic;
     info.quality = 4;
-    info.unkB5 = 2;
+    info.contactShapeKeyCount = 2;
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kBodySize, kBodyMemoryClass);
     static_cast<HavokReferencedObject*>(memory)->memSizeAndFlags = kBodySize;
     HavokReferencedObject* const body = hkpRigidBody_ctorWithCinfo(memory, &info);

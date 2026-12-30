@@ -67,13 +67,13 @@ int32_t ProgressBox::OnInit(const void* data)
 }
 
 // 0x82598FD8
-void ProgressBox::vf5()
+void ProgressBox::OnDestroy()
 {
     CloseButtonBar(this);
 }
 
 // 0x82599030. Once cancelled, closes its button bar and itself.
-void ProgressBox::vf6(float)
+void ProgressBox::Update(float)
 {
     if (!isCancelled)
         return;
@@ -83,7 +83,7 @@ void ProgressBox::vf6(float)
 }
 
 // 0x825990A8. The cancel button calls back, which closes the box unless it says no.
-int32_t ProgressBox::vf13(void* source, int32_t, uint8_t)
+int32_t ProgressBox::OnPressing(void* source, int32_t, uint8_t)
 {
     Profile* const owner = Owner(this);
     if (source != cancelButton)

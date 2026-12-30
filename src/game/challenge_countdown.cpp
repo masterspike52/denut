@@ -71,7 +71,7 @@ constexpr float kAwardTimeScale = 0.0001f;    // flt_82100058, a time counter's 
 constexpr uint32_t kFlagFirstJiggy = 0x1AB;
 constexpr uint32_t kFlagFirstNotes = 0x1AC;
 constexpr uint32_t kFlagFirstTimeTrophy = 0x1AD;
-constexpr uint32_t kFlagLastJiggy = 0x2F6;
+constexpr uint32_t kFlagGruntyDefeated = 0x2F6;
 constexpr uint32_t kAchievementLastJiggy = 13;
 constexpr int32_t kCounterTimeTrophies = 0x40;
 
@@ -421,7 +421,7 @@ int32_t ChallengeCountdown::OnInit(const void* data)
     this->player = params->player;
     endCallback = params->onDone;
     this->world = params->context;
-    unk21C = params->unk20;
+    showsMedals = params->showsMedals;
     endsByItself = params->endsByItself;
     logIsEntering = 0;
     logIsLeaving = 0;
@@ -446,7 +446,7 @@ int32_t ChallengeCountdown::OnInit(const void* data)
     bestRating = kNoRating;
     awardStep = 0;
     skipsAwardWaits = 0;
-    this->rating = params->rating;
+    rating = params->rating;
     unk194 = params->rating;
     awardsAreRunning = 0;
     uploadStep = 0;
@@ -623,7 +623,7 @@ int32_t ChallengeCountdown::OnInit(const void* data)
 
 // 0x825A6BC0. Lets the avatar go, closes the saving box, drops the upload's transfer and buffers, stops the award
 // dialog and lets the log go.
-void ChallengeCountdown::vf5()
+void ChallengeCountdown::OnDestroy()
 {
     if (holdsAvatar && g_uiWorld)
     {
@@ -684,7 +684,7 @@ void ChallengeCountdown::vf5()
 
 // 0x825A75C8. Once the log is still: in the results it brightens the prompts, follows the leaderboard, ends by itself
 // when asked, runs the upload or the awards and reports a finished save; in the countdown it steps 3, 2, 1, go.
-void ChallengeCountdown::vf6(float frameTime)
+void ChallengeCountdown::Update(float frameTime)
 {
     constexpr float kSavingBoxSeconds = 3.0f;
     if (ChallengeCountdown_c_UpdateLogTransition(this, frameTime) || !this->state || this->state == kStateAlbum || transitionState)
@@ -795,7 +795,7 @@ void ChallengeCountdown::vf6(float frameTime)
 
 // 0x825A6DB0. A on the leaderboard shows a gamercard, continue ends (or hurries the awards), the toggle cycles the
 // pages, the device button asks for storage and save replay saves, through the album when it's full.
-int32_t ChallengeCountdown::vf13(void* source, int32_t, uint8_t)
+int32_t ChallengeCountdown::OnPressing(void* source, int32_t, uint8_t)
 {
     Profile* const player = ScenePlayer(this);
     if (uploadStep || this->state == kStateAlbum)
@@ -989,12 +989,12 @@ int32_t ChallengeCountdown_c_RenderLogTransition(ChallengeCountdown* scene, int3
     std::memcpy(constants[7], device->vertexConstant7, sizeof(constants[7]));
     const uint32_t alphaRef = static_cast<uint32_t>(static_cast<int64_t>(device->alphaReference * 255.0f + 0.5f));
     const uint32_t low293C = device->alphaTest & 7;
-    const uint32_t low2948 = device->rasterMode & 7;
-    const uint32_t bit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t bits2934 = (device->depthStencil >> 4) & 7;
-    const uint32_t bit30 = (device->blendEnable >> 30) & 1;
-    const uint32_t bit31 = device->blendEnable >> 31;
-    const uint32_t saved2E6C = device->depthEnabled;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedDepthFunction = (device->depthStencil >> 4) & 7;
+    const uint32_t savedSeparateAlphaBlend = (device->blendEnable >> 30) & 1;
+    const uint32_t savedAlphaBlend = device->blendEnable >> 31;
+    const uint32_t savedDepthEnabled = device->depthEnabled;
     void* textures[kSavedSamplers];
     for (void*& texture : textures)
     {
@@ -1023,14 +1023,14 @@ int32_t ChallengeCountdown_c_RenderLogTransition(ChallengeCountdown* scene, int3
     if (scene->logModel)
     {
         DrawContext* const context = g_drawContexts[0];
-        const Matrix44 savedA4E0 = context->view;
-        const Matrix44 savedA560 = context->projection;
+        const Matrix44 savedView = context->view;
+        const Matrix44 savedProjection = context->projection;
         const Vec4 eye = {0.124f, 3.37f, 0.95f, 0.0f}; // unk_82168950
         ChallengeCountdown_c_DrawLogModel(scene->logModel, context, eye, Vec4{eye.x, eye.y, eye.z - 1.0f, eye.w});
         DrawContext_SetOwnLights(context, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                     nullptr, nullptr);
-        DrawContext_SetView(context, &savedA4E0);
-        DrawContext_SetProjection(context, &savedA560);
+        DrawContext_SetView(context, &savedView);
+        DrawContext_SetProjection(context, &savedProjection);
     }
 
     D3DDevice_SetViewport(g_device, &saved);
@@ -1041,17 +1041,17 @@ int32_t ChallengeCountdown_c_RenderLogTransition(ChallengeCountdown* scene, int3
     device->dirtyStates |= 0x80000;
     D3DDevice_SetVertexShaderConstantF(g_device, 0, constants[0], 8, 3ull << 62);
     device = g_device;
-    device->depthEnabled = saved2E6C;
-    device->depthStencil = (device->depthStencil & ~2u) | (((device->depthStencilSurface ? saved2E6C : 0u) << 1) & 2u);
+    device->depthEnabled = savedDepthEnabled;
+    device->depthStencil = (device->depthStencil & ~2u) | (((device->depthStencilSurface ? savedDepthEnabled : 0u) << 1) & 2u);
     device->dirtyStates |= 0x20800;
     device = g_device;
-    device->depthStencil = (device->depthStencil & ~4u) | (bit2934 << 2);
+    device->depthStencil = (device->depthStencil & ~4u) | (savedDepthWrite << 2);
     device->dirtyStates |= 0x800;
     device = g_device;
-    device->depthStencil = (device->depthStencil & ~0x70u) | (bits2934 << 4);
+    device->depthStencil = (device->depthStencil & ~0x70u) | (savedDepthFunction << 4);
     device->dirtyStates |= 0x20800;
-    D3DDevice_SetSeparateAlphaBlendEnable(g_device, bit30);
-    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
+    D3DDevice_SetSeparateAlphaBlendEnable(g_device, savedSeparateAlphaBlend);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedAlphaBlend);
     device = g_device;
     device->alphaReference = static_cast<float>(alphaRef) * (1.0f / 255.0f);
     device->dirtyStates |= 0x8000000;
@@ -1059,7 +1059,7 @@ int32_t ChallengeCountdown_c_RenderLogTransition(ChallengeCountdown* scene, int3
     device->alphaTest = (device->alphaTest & ~7u) | low293C;
     device->dirtyStates |= 0x200;
     device = g_device;
-    device->rasterMode = (device->rasterMode & ~7u) | low2948;
+    device->rasterMode = (device->rasterMode & ~7u) | savedCullMode;
     device->dirtyStates |= 0x40;
     for (uint32_t i = 0; i < kSavedSamplers; ++i)
     {
@@ -1117,7 +1117,7 @@ void ChallengeCountdown_c_DrawLogModel(ModelInstance* model, DrawContext* contex
         message.drawContext = context;
         message.drawMode = mode;
         message.color = Vec4{kVecOne.x, kVecOne.y, kVecOne.z, kVecOne.w};
-        message.unk24 = 0.0f;
+        message.tintPulse = 0.0f;
         DrawContext_PrepareForMode(nullptr, context, mode);
         ModelInstance_Draw(model, &message, Matrix4_GetIdentity(), 1, 0, -1);
     }
@@ -1753,7 +1753,7 @@ void ChallengeCountdown_c_StepAwards(ChallengeCountdown* scene, float dt)
             const uint32_t flag = scene->jiggyFlag;
             Profile* const owner = scene->player;
             Player_SetFlag(owner, 0, flag, true);
-            if (flag == kFlagLastJiggy)
+            if (flag == kFlagGruntyDefeated)
                 Player_AwardAchievement(owner, kAchievementLastJiggy);
             if (scene->rewardCount && scene->gameCounter)
                 Player_AddToGameCounter(owner, scene->gameCounter, scene->rewardCount, scene->skipsAwardWaits);

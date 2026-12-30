@@ -35,10 +35,10 @@ class SaveSlotAlbum
 public:
     SaveSlotAlbum(uint32_t count, const char* name); // inlined into PhotoAlbum and ReplayAlbum's constructors
     virtual ~SaveSlotAlbum(); // 0x824A3040, slot 0: the deleting destructor
-    virtual AlbumCompare vf1() = 0; // orders usedSlots for ReplayAlbum_FindSaved
+    virtual AlbumCompare GetCompareFunction() = 0; // orders usedSlots for ReplayAlbum_FindSaved
 
     uint32_t slotCount; // 0x04, the slot count
-    Array* usedSlots;   // 0x08, the slots in use (int32_t), sorted by vf1
+    Array* usedSlots;   // 0x08, the slots in use (int32_t), sorted with GetCompareFunction's function
     char slotNamePrefix[260]; // 0x0C, the slot name prefix
 };
 
@@ -57,14 +57,14 @@ class ContentUpload : public ContentTaskListener, public ContentTaskHandler
 {
 public:
     ContentUpload(); // 0x824A7AB8
-    bool vf0(uint32_t* task, int32_t result, uint32_t unk) override; // 0x826B9BC8, never keeps a task
-    bool vf1(uint32_t* task, int32_t result, uint32_t unk) override; // 0x824A8060
+    bool OnDownloadFinished(uint32_t* task, int32_t result, uint32_t unk) override; // 0x826B9BC8, never keeps a task
+    bool OnUploadFinished(uint32_t* task, int32_t result, uint32_t unk) override; // 0x824A8060
     virtual ~ContentUpload(); // 0x824A7B48, slot 2: the deleting destructor
-    virtual bool vf3();       // 0x826B9BD0, true: whether a finished upload goes on to its transfer
+    virtual bool HasTransfer();       // 0x826B9BD0, true: whether a finished upload goes on to its transfer
     // Loads uploadData and starts the upload: returns its task and the transfer's.
-    virtual int32_t vf4(Profile* profile, const void* params, uint32_t* transfer, uint32_t* task) = 0;
-    virtual void vf5(void* data) = 0; // releases what vf4 loaded
-    void vf0(int32_t result, void* userData) override; // 0x824A7E08, through the 0x04 base
+    virtual int32_t BeginUpload(Profile* profile, const void* params, uint32_t* transfer, uint32_t* task) = 0;
+    virtual void ReleaseUploadData(void* data) = 0; // releases what BeginUpload loaded
+    void OnTaskFinished(int32_t result, void* userData) override; // 0x824A7E08, through the 0x04 base
     static void operator delete(void* block);
 
     void* uploadData;    // 0x08, the data being uploaded
@@ -87,7 +87,7 @@ void ContentUpload_CancelUpload(ContentUpload* upload); // 0x824A7B98
 class ContentRequest : public ContentTaskHandler
 {
 public:
-    void vf0(int32_t result, void* userData) override; // 0x824A6AA0
+    void OnTaskFinished(int32_t result, void* userData) override; // 0x824A6AA0
 
     ContentCallback onFinished; // 0x04
     void* callerCallback;       // 0x08
@@ -101,13 +101,13 @@ class ContentListing : public ContentTaskListener, public ContentTaskHandler
 {
 public:
     ContentListing(); // 0x824A70B8
-    bool vf0(uint32_t* task, int32_t result, uint32_t unk) override; // 0x824A78F0
-    bool vf1(uint32_t* task, int32_t result, uint32_t unk) override; // 0x826B9BD0
+    bool OnDownloadFinished(uint32_t* task, int32_t result, uint32_t unk) override; // 0x824A78F0
+    bool OnUploadFinished(uint32_t* task, int32_t result, uint32_t unk) override; // 0x826B9BD0
     virtual ~ContentListing(); // 0x824A7180, slot 2: the deleting destructor
-    virtual uint32_t vf3(uint32_t index) = 0; // the entry's task
-    virtual int32_t vf4(Profile* profile, const void* unk, uint32_t unk2, uint32_t unk3, uint32_t* task) = 0;
-    virtual int32_t vf5(Profile* profile, uint32_t* task) = 0; // counts what vf4 would list
-    void vf0(int32_t result, void* userData) override; // 0x824A7770, through the 0x04 base
+    virtual uint32_t GetEntryTask(uint32_t index) = 0; // the entry's task
+    virtual int32_t BeginListing(Profile* profile, const void* unk, uint32_t unk2, uint32_t unk3, uint32_t* task) = 0;
+    virtual int32_t BeginCount(Profile* profile, uint32_t* task) = 0; // counts what BeginListing would list
+    void OnTaskFinished(int32_t result, void* userData) override; // 0x824A7770, through the 0x04 base
     static void operator delete(void* block);
 
     uint32_t firstEntry;     // 0x08, the first entry asked for
@@ -145,8 +145,8 @@ void ContentListing_GiveUpIfStalled(ContentListing* listing); // 0x824A77B8
 class ContentDeleteRequest : public ContentTaskHandler
 {
 public:
-    void vf0(int32_t result, void* unk) override; // 0x824A7970
-    virtual int32_t vf1(Profile* profile, uint32_t unk, uint32_t* task) = 0;
+    void OnTaskFinished(int32_t result, void* unk) override; // 0x824A7970
+    virtual int32_t BeginDelete(Profile* profile, uint32_t unk, uint32_t* task) = 0;
 
     uint8_t isDeleting = 0;  // 0x04, set while it runs
     uint32_t deleteTask = 0; // 0x08, the task
@@ -160,25 +160,25 @@ bool ContentDeleteRequest_DeleteEntry(ContentDeleteRequest* request, Profile* pr
 class ReplayDeleteRequest : public ContentDeleteRequest // vtable 0x821250A0
 {
 public:
-    int32_t vf1(Profile* profile, uint32_t entryTask, uint32_t* task) override; // 0x824A5E48
+    int32_t BeginDelete(Profile* profile, uint32_t entryTask, uint32_t* task) override; // 0x824A5E48
 };
 
 class BlueprintDeleteRequest : public ContentDeleteRequest // vtable 0x8212510C
 {
 public:
-    int32_t vf1(Profile* profile, uint32_t entryTask, uint32_t* task) override; // 0x824A8460
+    int32_t BeginDelete(Profile* profile, uint32_t entryTask, uint32_t* task) override; // 0x824A8460
 };
 
 class AlbumEntryCounter // vtable 0x82125048, base 0x82168554
 {
 public:
-    virtual uint32_t vf0() = 0;
+    virtual uint32_t GetEntryCount() = 0;
 };
 
 class ShareEntryCounter // vtable 0x82125130, base 0x82168554
 {
 public:
-    virtual uint32_t vf0() = 0;
+    virtual uint32_t GetEntryCount() = 0;
 };
 
 // One listed entry, 102984 bytes on the Xbox.
@@ -257,12 +257,12 @@ class PhotoAlbum : public SaveSlotAlbum, public AlbumEntryCounter, public Conten
 public:
     PhotoAlbum(); // 0x824A3428
     ~PhotoAlbum() override; // 0x824A3530, the deleting destructor (body 0x824A3588)
-    AlbumCompare vf1() override; // 0x824A4768
-    virtual bool vf2(uint32_t index, void (*callback)(void* userData, PhotoLoadResult* result),
+    AlbumCompare GetCompareFunction() override; // 0x824A4768
+    virtual bool LoadEntryAsync(uint32_t index, void (*callback)(void* userData, PhotoLoadResult* result),
                      void* userData); // 0x824A3FF0
-    uint32_t vf0() override; // 0x824A3408, through the 0x110 base: the photos saved
-    int32_t vf4(Profile* profile, const void* params, uint32_t* transfer, uint32_t* task) override; // 0x824A4958
-    void vf5(void* data) override; // 0x824A4AF0
+    uint32_t GetEntryCount() override; // 0x824A3408, through the 0x110 base: the photos saved
+    int32_t BeginUpload(Profile* profile, const void* params, uint32_t* transfer, uint32_t* task) override; // 0x824A4958
+    void ReleaseUploadData(void* data) override; // 0x824A4AF0
     static void operator delete(void* block);
 
     Array* loads;  // 0x140, the PhotoLoad loads
@@ -285,7 +285,7 @@ public:
     uint32_t unk4614;
 };
 
-// What PhotoAlbum::vf4 uploads, built by PhotoAlbum_UploadEntry.
+// What PhotoAlbum::BeginUpload uploads, built by PhotoAlbum_UploadEntry.
 struct PhotoUploadParams // 0x824A4958
 {
     uint32_t entryIndex;        // 0x00, the entry index
@@ -358,18 +358,18 @@ class ReplayAlbum : public SaveSlotAlbum, public ContentUpload, public ContentLi
 public:
     ReplayAlbum(); // 0x824A4B08
     ~ReplayAlbum() override; // 0x824A4C90, the deleting destructor (body 0x824A4CE8)
-    AlbumCompare vf1() override; // 0x824A5E60
-    virtual bool vf2(uint32_t index, void (*callback)(void* userData, ReplayAlbumEntryInfo* result),
+    AlbumCompare GetCompareFunction() override; // 0x824A5E60
+    virtual bool LoadEntryAsync(uint32_t index, void (*callback)(void* userData, ReplayAlbumEntryInfo* result),
                      void* userData); // 0x824A5190
-    int32_t vf4(Profile* profile, const void* params, uint32_t* transfer, uint32_t* task) override; // 0x824A5F70
-    void vf5(void* data) override;          // 0x824A6118
-    uint32_t vf3(uint32_t index) override;   // 0x824A5DB8, the ContentListing slot
-    int32_t vf4(Profile* profile, const void* unk, uint32_t first, uint32_t maxCount, uint32_t* task) override; // 0x824A5DD0
-    int32_t vf5(Profile* profile, uint32_t* task) override; // 0x824A5D58
+    int32_t BeginUpload(Profile* profile, const void* params, uint32_t* transfer, uint32_t* task) override; // 0x824A5F70
+    void ReleaseUploadData(void* data) override;          // 0x824A6118
+    uint32_t GetEntryTask(uint32_t index) override;   // 0x824A5DB8, the ContentListing slot
+    int32_t BeginListing(Profile* profile, const void* unk, uint32_t first, uint32_t maxCount, uint32_t* task) override; // 0x824A5DD0
+    int32_t BeginCount(Profile* profile, uint32_t* task) override; // 0x824A5D58
     static void operator delete(void* block);
 
     SharedContentEntry outboxEntries[10]; // 0x1B8
-    uint8_t countResult[0x30];            // 0xFB888, what vf5 counts into
+    uint8_t countResult[0x30];            // 0xFB888, what BeginCount counts into
     Array* loads;  // 0xFB8B8, the ReplayAlbumEntryLoad loads
     uint32_t friendSaveState;  // 0xFB8BC, the friend replay save's state: 2 once saved, 3 once failed
     void* friendReplay;        // 0xFB8C0, the replay being saved
@@ -380,7 +380,7 @@ public:
     void* friendSavedUserData;                                  // 0xFB8D4
 };
 
-// What ReplayAlbum::vf4 uploads.
+// What ReplayAlbum::BeginUpload uploads.
 struct ReplayUploadParams // 0x824A5F70
 {
     uint32_t entryIndex;       // 0x00, the entry index
@@ -419,24 +419,24 @@ class ContentShare : public ContentListing, public ShareEntryCounter
 public:
     ContentShare(); // 0x824A61A0
     ~ContentShare() override; // 0x824A6248, the deleting destructor
-    uint32_t vf3(uint32_t index) override; // 0x824A65B0
-    int32_t vf4(Profile* profile, const void* queryParams, uint32_t first, uint32_t maxCount, uint32_t* task) override; // 0x824A65C8
-    int32_t vf5(Profile* profile, uint32_t* task) override; // 0x8276EA28, always E_FAIL
-    virtual bool vf6(uint32_t index, void (*callback)(bool ok, void* data, uint32_t size, void* userData),
+    uint32_t GetEntryTask(uint32_t index) override; // 0x824A65B0
+    int32_t BeginListing(Profile* profile, const void* queryParams, uint32_t first, uint32_t maxCount, uint32_t* task) override; // 0x824A65C8
+    int32_t BeginCount(Profile* profile, uint32_t* task) override; // 0x8276EA28, always E_FAIL
+    virtual bool ReadEntryAsync(uint32_t index, void (*callback)(bool ok, void* data, uint32_t size, void* userData),
                      void* userData); // 0x824A6A48
-    uint32_t vf0() override; // 0x824A6898, through the 0x68 base: the entries listed
+    uint32_t GetEntryCount() override; // 0x824A6898, through the 0x68 base: the entries listed
     static void operator delete(void* block);
 
     uint8_t unk6C[0x4];
     SharedContentEntry entries[6]; // 0x70
-    void (*onEntryRead)(bool ok, void* data, uint32_t size, void* userData); // 0x96E20, vf6's callback
+    void (*onEntryRead)(bool ok, void* data, uint32_t size, void* userData); // 0x96E20, ReadEntryAsync's callback
     void* entryReadUserData;      // 0x96E24
     ContentRequest ratingRequest; // 0x96E28
     ContentRequest flagRequest;   // 0x96E40
     uint8_t ratingBuffer[0x38];   // 0x96E58
 };
 
-// The query ContentShare::vf4 reads.
+// The query ContentShare::BeginListing reads.
 struct ContentShareQuery // 0x824A65C8
 {
     uint32_t pictureType;      // 0x00
@@ -468,16 +468,16 @@ class ReplayShare : public ContentListing, public ReplayDeleteRequest
 {
 public:
     ~ReplayShare() override; // 0x824A6BB0, the deleting destructor
-    uint32_t vf3(uint32_t index) override; // 0x824A6D60
-    int32_t vf4(Profile* profile, const void* unk, uint32_t first, uint32_t maxCount, uint32_t* task) override; // 0x824A6D78
-    int32_t vf5(Profile* profile, uint32_t* task) override; // 0x824A6C10
+    uint32_t GetEntryTask(uint32_t index) override; // 0x824A6D60
+    int32_t BeginListing(Profile* profile, const void* unk, uint32_t first, uint32_t maxCount, uint32_t* task) override; // 0x824A6D78
+    int32_t BeginCount(Profile* profile, uint32_t* task) override; // 0x824A6C10
     static void operator delete(void* block);
 
     uint8_t unk7C[0x4];
     SharedContentEntry entries[6]; // 0x80
     void (*onPlaybackEnd)(void* data); // 0x96E30, the onEnd Replays_Friends_PlaySelected last gave Replay_StartPlayback
     void* playbackEndData;             // 0x96E34, its data
-    uint8_t countResult[0x30];  // 0x96E38, what vf5 counts into
+    uint8_t countResult[0x30];  // 0x96E38, what BeginCount counts into
 };
 
 // What ReplayShare's count reports to, from its countRequest.callerCallback.
@@ -507,14 +507,14 @@ class BlueprintInbox : public ContentListing, public BlueprintDeleteRequest
 {
 public:
     ~BlueprintInbox() override; // 0x824A6EB8, the deleting destructor
-    uint32_t vf3(uint32_t index) override; // 0x824A6D60
-    int32_t vf4(Profile* profile, const void* unk, uint32_t first, uint32_t maxCount, uint32_t* task) override; // 0x824A7038
-    int32_t vf5(Profile* profile, uint32_t* task) override; // 0x824A6F18
+    uint32_t GetEntryTask(uint32_t index) override; // 0x824A6D60
+    int32_t BeginListing(Profile* profile, const void* unk, uint32_t first, uint32_t maxCount, uint32_t* task) override; // 0x824A7038
+    int32_t BeginCount(Profile* profile, uint32_t* task) override; // 0x824A6F18
     static void operator delete(void* block);
 
     uint8_t unk7C[0x4];
     BlueprintInboxEntry entries[15]; // 0x80
-    uint8_t countResult[0x30];   // 0x1792B8, what vf5 counts into
+    uint8_t countResult[0x30];   // 0x1792B8, what BeginCount counts into
 };
 
 // Entry index's name (narrowed), blueprint (size bytes of it) or else its size, and XUID, for each pointer given;
@@ -540,19 +540,19 @@ class BlueprintOutbox : public ContentUpload, public ContentListing, public Blue
 {
 public:
     ~BlueprintOutbox() override; // 0x824A81F0, the deleting destructor
-    bool vf3() override; // 0x826B9BC8, false: an outbox upload ends when it's created
-    int32_t vf4(Profile* profile, const void* params, uint32_t* transfer, uint32_t* task) override; // 0x824A8280
-    void vf5(void*) override; // 0x824E3AD0, nothing to release
-    uint32_t vf3(uint32_t index) override; // 0x824A5DB8, the ContentListing slot
-    int32_t vf4(Profile* profile, const void* unk, uint32_t first, uint32_t maxCount, uint32_t* task) override; // 0x824A83E8
-    int32_t vf5(Profile* profile, uint32_t* task) override; // 0x824A8388
+    bool HasTransfer() override; // 0x826B9BC8, false: an outbox upload ends when it's created
+    int32_t BeginUpload(Profile* profile, const void* params, uint32_t* transfer, uint32_t* task) override; // 0x824A8280
+    void ReleaseUploadData(void*) override; // 0x824E3AD0, nothing to release
+    uint32_t GetEntryTask(uint32_t index) override; // 0x824A5DB8, the ContentListing slot
+    int32_t BeginListing(Profile* profile, const void* unk, uint32_t first, uint32_t maxCount, uint32_t* task) override; // 0x824A83E8
+    int32_t BeginCount(Profile* profile, uint32_t* task) override; // 0x824A8388
     static void operator delete(void* block);
 
     BlueprintOutboxEntry entries[15]; // 0xA8
-    uint8_t countResult[0x30];  // 0x1792E0, what vf5 counts into
+    uint8_t countResult[0x30];  // 0x1792E0, what BeginCount counts into
 };
 
-// What BlueprintOutbox::vf4 uploads, built by GarageBlueprintsDisplay_c_UploadBlueprint.
+// What BlueprintOutbox::BeginUpload uploads, built by GarageBlueprintsDisplay_c_UploadBlueprint.
 struct BlueprintUploadParams // 0x824A8280
 {
     void* blueprint;        // 0x00, the blueprint

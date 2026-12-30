@@ -16,9 +16,9 @@ struct WorldPhysics;
 struct WorldBorder final : HavokBroadPhaseBorder
 {
     explicit WorldBorder(void* world); // inlined in Physics_CreateHavokWorld
-    ~WorldBorder() override;            // 0x8238DEA0, Class8211E7F0_DeletingDtor
+    ~WorldBorder() override;            // deleting 0x8238DEA0
     static void operator delete(void* p, std::size_t size);
-    void MaxPositionExceeded(void* entity) override; // 0x8238DCA0, Class8211E7F0_vf3
+    void MaxPositionExceeded(void* entity) override; // 0x8238DCA0
 
     Entity** leftOwners;       // 0x30, the owners of the bodies that left, an hkArray
     int32_t leftOwnerCount;    // 0x34, how many
@@ -33,7 +33,7 @@ struct WorldBorder final : HavokBroadPhaseBorder
 struct BreakOffPartsRegistry final : HavokBreakOffPartsListener
 {
     BreakOffPartsRegistry();            // inlined in Physics_CreateHavokWorld
-    ~BreakOffPartsRegistry() override; // 0x8233C5A8, Class82115A88_Dtor
+    ~BreakOffPartsRegistry() override; // 0x8233C5A8
     static void operator delete(void* p);
     int32_t BreakOffSubPart(const HavokBreakOffEvent* event, std::vector<uint32_t>* keys,
                             HavokPhysicsSystem* system) override; // 0x8233CBF8
@@ -70,29 +70,29 @@ class SurfaceContactListener final : public HavokObject, public HavokCollisionLi
 public:
     explicit SurfaceContactListener(const MeshMaterialPhysics* materials); // inlined in Physics_CreateHavokWorld
     static void operator delete(void* p, std::size_t size);
-    void vf0(HavokContactPointAddedEvent* event) override; // 0x823456A0, Class82115C98_vf0
-    void vf1(void*) override {}                            // 0x824E3AD0, DoNothing
-    void vf2(void*) override {}                            // 0x824E3AD0, DoNothing
-    void vf3(void*) override {}                            // 0x824E3AD0, DoNothing
+    void contactPointAddedCallback(HavokContactPointAddedEvent* event) override; // 0x823456A0
+    void contactPointConfirmedCallback(void*) override {}                            // 0x824E3AD0, DoNothing
+    void contactPointRemovedCallback(void*) override {}                            // 0x824E3AD0, DoNothing
+    void contactProcessCallback(void*) override {}                            // 0x824E3AD0, DoNothing
 
     MeshMaterialPhysics materials[25]; // 0x0C, the world's physics.surfaceMaterials copied
 };
 
-// What WorldSurfaceListener::vf0 gets: its first word reads as an hkpConstraintInstance.
+// What WorldSurfaceListener::SetBodyLayers gets: its first word reads as an hkpConstraintInstance.
 struct WorldSurfaceListenerEvent
 {
     void* constraint; // 0x00
 };
 
-// A world's physics.surfaceListener (vtable 0x8211E818, 4 bytes in the game; its base's vf0 is pure). No caller of
-// vf0 is known.
+// A world's physics.surfaceListener (vtable 0x8211E818, 4 bytes in the game; its base's SetBodyLayers is pure).
+// No caller of SetBodyLayers is known.
 class WorldSurfaceListener
 {
 public:
     static void* operator new(std::size_t size);
     static void operator delete(void* p);
-    virtual void vf0(WorldSurfaceListenerEvent* event); // 0x8238EC80, WorldSurfaceListener_Unknown0
-    virtual ~WorldSurfaceListener() = default;           // 0x8238EC38, WorldSurfaceListener_Unknown1
+    virtual void SetBodyLayers(WorldSurfaceListenerEvent* event); // 0x8238EC80
+    virtual ~WorldSurfaceListener() = default;           // 0x8238EC38
 };
 
 // Readies the world's physics block: its queues, its surface assets and its listener.

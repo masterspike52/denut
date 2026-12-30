@@ -433,7 +433,7 @@ void LeaderboardUpload_Update(LeaderboardUpload* upload)
         if ((!session || !session->startState) && !upload->playerCreated)
         {
             upload->playerCreated = 1;
-            NetObj_SendCreateToAll(party->vf2(player, party->mode != 3));
+            NetObj_SendCreateToAll(party->CreatePlayer(player, party->mode != 3));
             // The Xbox reads the session again without checking it.
             if (party->session->mode == 1)
                 party->session->shouldBeStarted = 1;
@@ -458,7 +458,7 @@ void LeaderboardUpload_Update(LeaderboardUpload* upload)
         }
     }
     if (party->session && party->session->startState == 2)
-        party->session->vf9();
+        party->session->RequestEnd();
     if (!party->session || !party->session->startState)
         MultiplayerSession_RequestLeave(party, kDoneReason);
 }
@@ -664,7 +664,7 @@ template <class Task> void StepTask(Task*& task)
         return;
     if (task->state == 1)
     {
-        task->vf1();
+        task->Update();
     }
     else
     {
@@ -741,7 +741,7 @@ void StatsReadQueue_StartNextRead(StatsReadQueue* reads)
     {
         StatsReadTask_AllocateSpecs(task, static_cast<uint32_t>(read.viewIds.size()));
         StatsReadTask_AddSpecs(task, &read);
-        task->vf2(read.callback, read.id);
+        task->Start(read.callback, read.id);
     }
     reads->lastStartTime = static_cast<uint32_t>(SystemClock_GetInstance()->GetMilliseconds());
     reads->requests.pop_front();

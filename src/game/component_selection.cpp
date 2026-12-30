@@ -245,7 +245,7 @@ int32_t ComponentSelection::OnInit(const void* data)
 }
 
 // 0x8255F468. Closes its bar, shows the one it hid, and leaves the pause scene with no child to close.
-void ComponentSelection::vf5()
+void ComponentSelection::OnDestroy()
 {
     const uint32_t bar = buttonBar;
     App_CloseScene(g_app, &bar, 1);
@@ -258,13 +258,13 @@ void ComponentSelection::vf5()
 }
 
 // 0x8255F4F0
-void ComponentSelection::vf6(float frameTime)
+void ComponentSelection::Update(float frameTime)
 {
     ComponentSelection_UpdateVisibleItems(listInstance, frameTime);
 }
 
 // 0x8255F4F8. Back goes back; A, B and X toggle the button on the current component.
-int32_t ComponentSelection::vf13(void* source, int32_t, uint8_t user)
+int32_t ComponentSelection::OnPressing(void* source, int32_t, uint8_t user)
 {
     if (source == backButton)
     {
@@ -287,7 +287,7 @@ int32_t ComponentSelection::vf13(void* source, int32_t, uint8_t user)
     const AssetId icon = listInstance->assignedIcons[slot];
     if (canAssign)
         IngameView_SetFaceButtonAsset(Owner(this), button, &icon, static_cast<int32_t>(listInstance->assignedEntries[slot]));
-    listInstance->vf18(kListKey, user);
+    listInstance->OnKeyUp(kListKey, user);
     Audio_PlayCueFromTable(g_frontendSounds, kSelectSound);
     ComponentSelection_UpdateAssignPrompts(this);
     return 0;
@@ -442,7 +442,7 @@ void ComponentSelection_AddComponentEntries(ComponentSelection_ListComponents* l
 }
 
 // 0x8255FBD0. Tilts the preview and names the component.
-int32_t ComponentSelection_ListComponents::vf10(int32_t index, GameListItem* item)
+int32_t ComponentSelection_ListComponents::FillItem(int32_t index, GameListItem* item)
 {
     auto text = std::make_unique<char16_t[]>(kTextSize);
     ComponentEntry* const entry = Entry(index);
@@ -454,8 +454,8 @@ int32_t ComponentSelection_ListComponents::vf10(int32_t index, GameListItem* ite
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t ComponentSelection_ListComponents::vf12()
+// 0x82CC58A8, shared
+int32_t ComponentSelection_ListComponents::GetItemCount()
 {
     return itemCount;
 }
@@ -526,7 +526,7 @@ void ComponentSelection_UpdateVisibleItems(ComponentSelection_ListComponents* li
 {
     const int32_t top = XuiList_GetTopItem(list->object);
     const auto shown = static_cast<int32_t>(XuiList_GetInViewCount(list->object));
-    const int32_t count = list->vf12();
+    const int32_t count = list->GetItemCount();
     int32_t last = shown + top - 1;
     if (last >= count - 1)
         last = count - 1;

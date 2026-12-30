@@ -43,8 +43,8 @@ constexpr int32_t kTypeLevelBounds = 345;          // the object 82510C08 takes 
 constexpr uint32_t kBlockFires = 4;        // in VehicleBlockEntry::flags
 constexpr uint32_t kBlockHasWeapon = 0x40; // likewise
 constexpr uint32_t kBlockPaired = 0x10000;
-constexpr uint32_t kBlockFlag2 = 2; // in VehicleBlock::flags, keeps a weapon from firing
-constexpr uint16_t kBlockKind23 = 23;
+constexpr uint32_t kFlagByItself = 2; // in VehicleBlock::flags, keeps a weapon from firing
+constexpr uint16_t kSmokeSphereKind = 23;
 
 constexpr int32_t kMsgVehicleBlockWeaponFire = 317;        // objMsgId_Banjo_VehicleBlock_WeaponFire
 constexpr int32_t kMsgVehicleBlockWeaponGetAIParams = 318; // objMsgId_Banjo_VehicleBlock_WeaponGetAIParams
@@ -171,7 +171,7 @@ void banjoactorStrategy_OnEnter(Object* object, int32_t state, int32_t old)
         actorStrategy_OnEnter(object, state, old);
 }
 
-// 0x82510C08. While the first player has flag 0x68F and not 0x6A3, whether the point is in the type 345 object's box.
+// 0x82510C08. While the first player has flag 0x69F and not 0x6A3, whether the point is in the type 345 object's box.
 static bool banjoactorStrategy_IsInLevelBounds(LevelFillers* block, const Vec4& point)
 {
     const Profile* const player = g_session.players[0];
@@ -570,7 +570,7 @@ bool StrategyWeapon_FireAtTargets(ActorStrategy* strategy, StrategyWeapon* weapo
         WorldMessage_Init(&params, kMsgVehicleBlockWeaponGetAIParams);
         params.hasAnswered = 0;
         Send(it->block, &params);
-        if (!params.hasAnswered || (it->block->flags & kBlockFlag2) ||
+        if (!params.hasAnswered || (it->block->flags & kFlagByItself) ||
             !VehicleBlock_FindTargetInAim(it->block, targets, params.range, params.angle, params.pointsUp))
             continue;
         WorldMessageWeaponFire fire{};
@@ -600,7 +600,7 @@ bool StrategyWeapon_FireAtTargets(ActorStrategy* strategy, StrategyWeapon* weapo
     {
         if (nearest > weapon->farRange)
         {
-            Vehicle_StopBlocks(vehicle, kBlockKind23);
+            Vehicle_StopBlocks(vehicle, kSmokeSphereKind);
             weapon->runsCloseBlocks = 0;
         }
     }
@@ -608,7 +608,7 @@ bool StrategyWeapon_FireAtTargets(ActorStrategy* strategy, StrategyWeapon* weapo
     {
         for (VehicleBlockEntry* it = vehicle->blocks; it < vehicle->blocksEnd; ++it)
         {
-            if ((it->flags & kBlockFires) && it->block->kind == kBlockKind23)
+            if ((it->flags & kBlockFires) && it->block->kind == kSmokeSphereKind)
                 vehicleBlock_FireEntry(it->block, vehicle, 0);
         }
         weapon->runsCloseBlocks = 1;
@@ -767,7 +767,7 @@ void Vehicle_SwitchPairedBlocks(Entity* vehicle, int32_t kind, int32_t on)
         if (!(it->flags & kBlockPaired) || static_cast<int16_t>(it->block->kind) != kind)
             continue;
         int32_t pair[16] = {on, 0};
-        reinterpret_cast<VehicleBlockClass*>(it->block)->vf20(vehicle, pair);
+        reinterpret_cast<VehicleBlockClass*>(it->block)->TakeNetPair(vehicle, pair);
     }
 }
 

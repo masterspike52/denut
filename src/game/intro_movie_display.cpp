@@ -112,7 +112,7 @@ int32_t IntroMovieDisplay::OnInit(const void*)
 }
 
 // 0x825BF010. Holds the timeline at the frame the movie's share of its length reaches.
-void IntroMovieDisplay::vf6(float)
+void IntroMovieDisplay::Update(float)
 {
     if (movieLength == 0.0f)
         return;
@@ -125,7 +125,7 @@ void IntroMovieDisplay::vf6(float)
 }
 
 // 0x825BF0C8
-void* IntroMovieDisplay::vf21()
+void* IntroMovieDisplay::SaveState()
 {
     auto* const state = static_cast<IntroMovieDisplayState*>(Mem_Alloc(sizeof(IntroMovieDisplayState)));
     state->sceneIndex = sceneIndex;
@@ -135,7 +135,7 @@ void* IntroMovieDisplay::vf21()
 }
 
 // 0x825BF118
-void IntroMovieDisplay::vf22(const void* state)
+void IntroMovieDisplay::RestoreState(const void* state)
 {
     const auto* const saved = static_cast<const IntroMovieDisplayState*>(state);
     movieTime = saved->movieTime;

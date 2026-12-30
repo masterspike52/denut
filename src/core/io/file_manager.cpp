@@ -219,7 +219,7 @@ void FileManager_Resolve(FileManager* manager, const AssetKey* key, uint8_t data
     ScopedCriticalSection guard(&manager->lock);
     for (AssetDatabase* candidate : manager->databases)
     {
-        if (filtered && !candidate->vf17())
+        if (filtered && !candidate->SupportsReaders())
             continue;
         if (database == kAssetDatabaseAny)
         {

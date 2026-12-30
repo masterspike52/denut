@@ -172,7 +172,7 @@ void VehicleBlockArmour_HandleMessage(Object* object, void* message)
     if (*static_cast<const int32_t*>(message) == kObjMsgBanjoVehicleBlockBeingEditedChange)
     {
         vehicleBlock_SetAnimMode(self, 0);
-        if (static_cast<const VehicleMessageInt*>(message)->unk04)
+        if (static_cast<const VehicleMessageInt*>(message)->value)
             vehicleBlock_PlayAnimStateWithSpeed(self, 2, kHalfway, 0.0f, 0, 1, 1);
         else
             vehicleBlock_PlayAnimStateWithSpeed(self, 3, 0.0f, kClosingSpeed, 0, 0, 1);
@@ -193,7 +193,7 @@ const ObjectClass* VehicleBlockAutopilot_GetClass()
         table->attachToVehicle = vehicleBlock_AttachWithUpdates;
         table->detachFromVehicle = vehicleBlock_DetachFromVehicle;
         table->update = vehicleBlock_Update;
-        table->onSplit = vehicleBlock_OnDriverLeft;
+        table->onDriverLeft = vehicleBlock_OnDriverLeft;
     }>();
 }
 
@@ -209,7 +209,7 @@ const ObjectClass* VehicleBlockConnector_GetClass()
         table->attachToVehicle = vehicleBlock_AttachWithUpdates;
         table->detachFromVehicle = vehicleBlock_DetachFromVehicle;
         table->update = vehicleBlock_Update;
-        table->onSplit = vehicleBlock_OnDriverLeft;
+        table->onDriverLeft = vehicleBlock_OnDriverLeft;
     }>();
 }
 
@@ -297,7 +297,7 @@ void VehicleBlockFuel_Update(VehicleBlock* block, Entity* vehicle, float dt)
     for (size_t i = 0; i < std::size(self->capsuleEffects); ++i)
     {
         if (self->capsuleInstances[i])
-            self->capsuleInstances[i]->vf1(kLevelParam, std::bit_cast<uint32_t>(level));
+            self->capsuleInstances[i]->SetParameter(kLevelParam, std::bit_cast<uint32_t>(level));
         if (Effect* const effect = self->capsuleEffects[i])
         {
             effect->firstViewportAlpha = vehicle->firstChameleonOpacity;
@@ -320,7 +320,7 @@ const ObjectClass* VehicleBlockRemoteControl_GetClass()
         table->attachToVehicle = VehicleBlockRemoteControl_AttachToVehicle;
         table->detachFromVehicle = VehicleBlockRemoteControl_DetachFromVehicle;
         table->update = vehicleBlock_Update;
-        table->onSplit = vehicleBlock_OnDriverLeft;
+        table->onDriverLeft = vehicleBlock_OnDriverLeft;
     }>();
 }
 

@@ -53,7 +53,7 @@ using nutty_acres::Vec4_Sub;
 namespace
 {
 constexpr int32_t kBuggyType = 54;
-constexpr int32_t kObjMsg139 = 139;
+constexpr int32_t kMsgPropDestroyed = 139;
 constexpr int32_t kCalloutLeaves = 77;
 constexpr int32_t kCalloutFires = 96;
 constexpr int32_t kCalloutHit = 156;
@@ -177,7 +177,7 @@ void entityAvatarBuggy_GetSize(ObjectSizes* sizes)
 // 0x823FAAE0
 int32_t entityAvatarBuggy_Init(Object* object, const ObjCreateParams* createParams)
 {
-    constexpr uint32_t kGridFlag100 = 0x100;
+    constexpr uint32_t kGridTypeBuggy = 0x100;
     constexpr size_t kActionParams = 0x28; // in the asset flightParams names
     AvatarBuggy* const self = AsBuggy(object);
     const auto* const params = static_cast<const AvatarBuggyParams*>(createParams);
@@ -234,7 +234,7 @@ int32_t entityAvatarBuggy_Init(Object* object, const ObjCreateParams* createPara
     entityAvatarBuggy_SetActiveState(self, 0);
     if (params->driverParams)
         entityAvatarBuggy_SpawnDriver(self, params);
-    self->gridEntry.typeBits |= kGridFlag100;
+    self->gridEntry.typeBits |= kGridTypeBuggy;
     return 1;
 }
 
@@ -281,7 +281,7 @@ void entityAvatarBuggy_CreateSounds(AvatarBuggy* self)
 // 0x823FB328
 void entityAvatarBuggy_SpawnDriver(AvatarBuggy* self, const AvatarBuggyParams* params)
 {
-    constexpr uint32_t kFlag10 = 0x10;
+    constexpr uint32_t kCountsAsDestroyed = 0x10;
     if (!params->driverParams)
         return;
     Vec4 position; // stays unset without a model
@@ -293,7 +293,7 @@ void entityAvatarBuggy_SpawnDriver(AvatarBuggy* self, const AvatarBuggyParams* p
         reinterpret_cast<GameWorld*>(Caff_Pointer(params->worldAddress)), &position, angles, &params->driverParams, nullptr,
         params->driverStrategy ? &params->driverStrategy : nullptr, self->gameRef, !self->leavingGameRef && self->gameRef ? 1 : 0, self->typeBits);
     self->driver = reinterpret_cast<Entity*>(driver);
-    self->typeBits &= ~kFlag10;
+    self->typeBits &= ~kCountsAsDestroyed;
 }
 
 // 0x823FAD18
@@ -317,7 +317,7 @@ void entityAvatarBuggy_Destroy(Object* object)
 // 0x823FAD90
 void entityAvatarBuggy_HandleMessage(Object* object, void* message)
 {
-    constexpr uint32_t kBodyProperty = 0x2018;
+    constexpr uint32_t kPropertyBuggy = 0x2018;
     constexpr float kGravity = -1.0f;
     constexpr int32_t kBoxKind = 4;
     AvatarBuggy* const self = AsBuggy(object);
@@ -335,7 +335,7 @@ void entityAvatarBuggy_HandleMessage(Object* object, void* message)
     {
         GameWorld* const world = self->world;
         void* const body = self->rigidBody;
-        hkpWorldObject_AddProperty(body, kBodyProperty, 1);
+        hkpWorldObject_AddProperty(body, kPropertyBuggy, 1);
         if (self->buggyKind == kBuggyCar || self->buggyKind == kBuggyPolice)
             entityAvatarBuggy_CreatePhantom(self, world);
         self->flightAction = AddNewAction<SpecospyAction>(world, body, world);
@@ -381,7 +381,7 @@ void entityAvatarBuggy_HandleMessage(Object* object, void* message)
         TargetBox_Create(&self->world->targets, self, kBoxKind, 0, 1, &shape, 1, 1);
         break;
     }
-    case kObjMsg139:
+    case kMsgPropDestroyed:
         if (static_cast<const WorldMessageObject*>(message)->object == static_cast<Entity*>(self) && self->driver)
             entityAvatarBuggy_ThrowDriver(self);
         break;
@@ -464,7 +464,7 @@ void entityAvatarBuggy_StepAfterPhysics(Entity* entity, GameWorld* world)
             self->movesToTarget = 1;
             self->turnsToTarget = 1;
             self->targetLinearDamping = 1.0f;
-            self->unk5E4 = 0.69999999f;
+            self->targetLinearSmoothing = 0.69999999f;
             self->targetLinearPeriod = 0.0f;
             self->targetAngularDamping = 1.0f;
             self->targetTorqueSmoothing = 0.69999999f;
@@ -598,7 +598,7 @@ void entityAvatarBuggy_PushThrownDriver(AvatarBuggy* self)
     {
         VehicleMessageFloat death{};
         WorldMessage_Init(&death, kMsgBanjoActorGruntbotActivateDeathRoutine);
-        death.unk04 = self->deathRoutineTime;
+        death.seconds = self->deathRoutineTime;
         projectile::Send(self->thrownDriver, &death);
     }
     Vec4 away = Vec4_Sub(thrown->position, self->throwOrigin);
@@ -639,7 +639,7 @@ int32_t entityAvatarBuggy_Fire(AvatarBuggy* self)
 {
     auto** const end = InlineArray_End<AvatarProjectile*>(self->projectiles);
     auto** const ready = std::find_if(InlineArray_Begin<AvatarProjectile*>(self->projectiles), end,
-                                      [](const AvatarProjectile* it) { return it->state == kProjectileState0; });
+                                      [](const AvatarProjectile* it) { return it->state == kProjectileStateIdle; });
     if (ready == end || !*ready)
         return 0;
     Vec4 position;
@@ -780,8 +780,8 @@ int32_t entityAvatarBuggy_HasClearShot(AvatarBuggy* self)
 // 0x823FBF58
 void entityAvatarBuggy_CheckContacts(AvatarBuggy* self)
 {
-    constexpr uint32_t kContactFlag1 = 1;
-    constexpr uint32_t kContactFlag4 = 4;
+    constexpr uint32_t kContactUnmovable = 1;
+    constexpr uint32_t kContactSliding = 4;
     constexpr float kLeast = 10.0f;
     Entity* const driver = self->driver;
     const CollisionContact* hardest = nullptr;
@@ -790,12 +790,12 @@ void entityAvatarBuggy_CheckContacts(AvatarBuggy* self)
     for (const auto* contact = InlineArray_Begin<CollisionContact>(self->collisionInfo.contacts); contact < end; ++contact)
     {
         if (static_cast<const Entity*>(contact->otherEntity)->type != kBuggyType &&
-            (self->countsAnyContact || (self->unkBDC && (contact->flags & kContactFlag1))))
+            (self->countsAnyContact || (self->countsUnmovableContacts && (contact->flags & kContactUnmovable))))
         {
             self->hasHitSomething = 1;
             return;
         }
-        if (!(contact->flags & kContactFlag4) && contact->impulse >= kLeast && contact->impulse > most)
+        if (!(contact->flags & kContactSliding) && contact->impulse >= kLeast && contact->impulse > most)
         {
             hardest = contact;
             most = contact->impulse;

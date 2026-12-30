@@ -36,7 +36,7 @@ BanjoactorNetFields* BanjoFields(const MultiplayerObject* net)
 
 bool IsSet(NetField& field)
 {
-    return static_cast<uint8_t>(field.vf14()) != 0;
+    return static_cast<uint8_t>(field.GetLocalValue()) != 0;
 }
 
 bool InOnlineLobby()
@@ -112,7 +112,7 @@ void StepRemote(MultiplayerObject* net, Entity* entity, GameWorld* world)
         actor_SetMind(entity, nullptr);
     }
     BanjoactorNetFields* const fields = BanjoFields(net);
-    net->actorFlags[2] = static_cast<uint8_t>(fields->isInGarage.vf14());
+    net->actorFlags[2] = static_cast<uint8_t>(fields->isInGarage.GetLocalValue());
     NetObjKey key;
     NetField_ReadObjKey(&key, &fields->carryAvatarKey);
     ActorBody* const body = entity->body;
@@ -219,7 +219,7 @@ void StepLocal(MultiplayerObject* net, Entity* entity, GameWorld* world)
     bool inGarage = false;
     if (InOnlineLobby() && world)
     {
-        PitStopGarage* const garage = world->level->challenges;
+        PitStopGarage* const garage = world->level->garage;
         inGarage = garage && Garage_IncludesPlayer(garage, entity->player);
     }
     BanjoactorNetFields* const fields = BanjoFields(net);
@@ -284,7 +284,7 @@ void Entity_RecordOpacity(Entity* entity)
     struct // 8 bytes
     {
         uint32_t handleId; // 0x00
-        float unk04;
+        float opacity;
     } event;
     LevelScript* const script = entity->world ? &entity->world->level->script : Level_CurrentScript();
     if (!script || !script->keepsHandles || script->isReplay || !script->isRecording)
@@ -292,8 +292,8 @@ void Entity_RecordOpacity(Entity* entity)
     if (const ScriptHandle* const handle = ScriptHandles_Find(&script->handles, entity, 0))
     {
         event.handleId = handle->id;
-        event.unk04 = entity->colour.w;
-        script->recorder->vf4(script, kEvent, &event);
+        event.opacity = entity->colour.w;
+        script->recorder->RecordEvent(script, kEvent, &event);
     }
 }
 

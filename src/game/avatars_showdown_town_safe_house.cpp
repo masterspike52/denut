@@ -209,9 +209,9 @@ void EntityAvatarShowDownTownSafeHouse_OpenDoors(Entity* entity, int32_t first)
     EntityGroupPauses_HoldOrRelease(&world->holds, kAllGroups, 0);
     auto* const entry = static_cast<QueuedCutscene*>(InlineArray_Push(&player->cutscenes));
     Cutscene* const cutscene = Cutscene_Begin(player, &own.openCutscene, kFlags, &player->camera);
-    entry->unk04 = 1;
+    entry->blendsCameraKeys = 1;
     entry->cutscene = cutscene;
-    entry->unk08 = 0;
+    entry->canSkip = 0;
     entry->endsWhenDone = 1;
     own.playingCutscene = cutscene;
 }

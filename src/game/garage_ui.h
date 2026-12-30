@@ -23,8 +23,8 @@ struct GarageModeDisplay : UIScene
     GarageModeDisplay() : UIScene(66) {}
     ~GarageModeDisplay() override;              // 0x825B9838, its deleting form 0x825B97E8
     int32_t OnInit(const void* data) override;  // 0x825B98A0
-    void* vf21() override;                      // 0x825B9A18
-    void vf22(const void* state) override;      // 0x825B9A68
+    void* SaveState() override;                      // 0x825B9A18
+    void RestoreState(const void* state) override;      // 0x825B9A68
 
     uint8_t unkB1[0xC0 - 0xB1];
     void* modeText = nullptr;                // 0xC0, the mode's name text
@@ -39,7 +39,7 @@ struct GarageModeDisplay : UIScene
     void* iconTextures[kGarageModeNameCount]; // 0x10C, the XUI texture made from it
 };
 
-// What GarageModeDisplay's vf21 saves, 12 bytes on the Xbox.
+// What GarageModeDisplay's SaveState saves, 12 bytes on the Xbox.
 struct GarageModeDisplayState
 {
     int32_t sceneIndex; // 0x00, the scene index
@@ -54,7 +54,7 @@ struct GaragePreviewer : UIScene
     GaragePreviewer() : UIScene(65) {}
     ~GaragePreviewer() override;              // 0x825BD860, its deleting form 0x825BD810
     int32_t OnInit(const void* data) override; // 0x825BD8B0
-    void vf6(float frameTime) override;       // 0x825BDA10
+    void Update(float frameTime) override;       // 0x825BDA10
 
     uint8_t unkB1[0xC0 - 0xB1];
     void* partNameText = nullptr;      // 0xC0, "partName", the block's name text
@@ -84,8 +84,8 @@ struct GaragePartsDisplay : UIScene
     ~GaragePartsDisplay() override = default;                       // 0x825BABC8, its deleting form
     int32_t ProcessMessage(XuiMessage* message) override;           // 0x825BA9A8
     int32_t OnInit(const void* data) override;                      // 0x825BAC20
-    void vf6(float frameTime) override;                             // 0x825BAE80
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825BB0A8
+    void Update(float frameTime) override;                             // 0x825BAE80
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825BB0A8
 
     uint8_t unkB1[0xC0 - 0xB1];
     void* classListTitle = nullptr;  // 0xC0, "PartsClassListTitle"
@@ -112,10 +112,10 @@ struct GaragePartsDisplay : UIScene
     int32_t sub2StartFrame; // 0x114
     int32_t sub2EndFrame;   // 0x118
     int32_t sub2GoesOut;    // 0x11C
-    int32_t pageState;      // 0x120, the page's part, its Hide and Show frames
+    int32_t pageHideState;      // 0x120, the page's hiding: 1 as it hides, 2 hidden, 3 as it comes back, 0 while it's there
     int32_t pageStartFrame; // 0x124
     int32_t pageEndFrame;   // 0x128
-    int32_t pageGoesOut;    // 0x12C
+    int32_t pageComesBack;    // 0x12C
     uint32_t page = ~0u;     // 0x130, the page: 0, 1 or 2, or -1 before the first
     float buttonDelay;       // 0x134, counts down; the buttons wait for it
     PitStopGarage* garage;      // 0x138, the garage
@@ -134,8 +134,8 @@ struct GaragePartsDisplay_ListClasses : XuiClassList
 {
     ~GaragePartsDisplay_ListClasses() override;               // 0x825BCCE0, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_HandleMessageAndCount
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825BCD40
-    int32_t vf12() override;                                  // the shared 0x824B11A0: itemCount
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825BCD40
+    int32_t GetItemCount() override;                                  // the shared 0x824B11A0: itemCount
 
     PitStopGarage* garage;    // 0x1C, the garage
     Profile* player;       // 0x20, the player
@@ -150,8 +150,8 @@ struct GaragePartsDisplay_ListEntries : XuiClassList
 {
     ~GaragePartsDisplay_ListEntries() override;               // 0x825BD078, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_HandleMessageAndCount
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825BD160
-    int32_t vf12() override;                                  // the shared 0x824B11A0: itemCount
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825BD160
+    int32_t GetItemCount() override;                                  // the shared 0x824B11A0: itemCount
 
     PitStopGarage* garage;    // 0x1C, the garage
     Profile* player;       // 0x20, the player
@@ -166,7 +166,7 @@ struct EditorDisplay : UIScene
 {
     EditorDisplay() : UIScene(59) {}
     int32_t OnInit(const void* data) override; // 0x825B3D80
-    void* vf21() override;                     // UIScene_SaveSceneIndex
+    void* SaveState() override;                     // UIScene_SaveSceneIndex
 
     uint8_t unkB1[0xC0 - 0xB1];
     void* vehicleNameText = nullptr; // 0xC0, the "vehicleNameText"
@@ -189,9 +189,9 @@ struct GarageGuidesDisplay : UIScene
     GarageGuidesDisplay() : UIScene(64) {}
     ~GarageGuidesDisplay() override = default;                      // 0x825B9268, the deleting form
     int32_t OnInit(const void* data) override;                      // 0x825B92C0, data is a GarageDisplayParams
-    void vf6(float frameTime) override;                             // 0x825B93E0
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825B9400
-    void* vf16(void* target, void* from) override;                  // 0x825B94A0
+    void Update(float frameTime) override;                             // 0x825B93E0
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825B9400
+    void* OnNavigate(void* target, void* from) override;                  // 0x825B94A0
 
     uint8_t unkB1[0xC0 - 0xB1];
     void* backButton = nullptr;   // 0xC0, "backButton"
@@ -210,9 +210,9 @@ struct GarageBlueprintsDisplay : UIScene
     GarageBlueprintsDisplay();                                      // 0x825B5510
     ~GarageBlueprintsDisplay() override;                            // 0x825B5648; 0x825B55F8 is the deleting form
     int32_t OnInit(const void* data) override;                      // 0x825B57D8, data is a GarageDisplayParams
-    void vf6(float frameTime) override;                             // 0x825B5AC0
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825B5D00
-    void* vf16(void* target, void* from) override;                  // 0x825B7688
+    void Update(float frameTime) override;                             // 0x825B5AC0
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825B5D00
+    void* OnNavigate(void* target, void* from) override;                  // 0x825B7688
 
     uint8_t unkB1[0xC0 - 0xB1];
     void* optionsTitle = nullptr;   // 0xC0, "BlueprintsOptionsTitle"

@@ -83,8 +83,8 @@ Vec4 PackedGridPos_GetSumVector(const uint32_t* a, const uint32_t* b);     // 0x
 struct Entity;
 // How far the vehicle's blocks reach below its origin, turned by the rotation or its own snapped to a block turn.
 float Vehicle_GetReachBelowOrigin(Entity* vehicle, const Vec4* rotation); // 0x8254B478
-// Places a spawned vehicle at the position; raise adds Vehicle_GetReachBelowOrigin's value to y, centre offsets by its
-// blocks.
+// Moves a spawned vehicle to the position; raise adds Vehicle_GetReachBelowOrigin's value to y, centre offsets by its
+// blocks. With neither set it isn't moved.
 void Vehicle_AdjustSpawnPosition(Entity* vehicle, Vec4 position, uint8_t raise, uint8_t centre); // 0x8254E9B0
 // Whether the two vehicles' grids hold the same blocks in the same cells, either turned or mirrored.
 bool Vehicle_HasSameBlocks(Entity* vehicle, Entity* shape); // 0x8254C590

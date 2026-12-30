@@ -68,14 +68,14 @@ namespace
 constexpr int32_t kRecordEnd = 0;
 constexpr int32_t kRecordStart = 1;
 constexpr int32_t kRecordLinks = 2;
-constexpr uint16_t kElementType23 = 23;
+constexpr uint16_t kElementVehicleBlock = 23;
 constexpr uint32_t kRegionExcluded = 0x4000;
-constexpr uint32_t kScriptConditionKind20 = 16;
+constexpr uint32_t kConditionPlayerTalkedToNpc = 16;
 
 using Objective = MatchObjective;
 using Group = ObjectiveGroup;
 using Record = ChallengeGameRecord;
-using WorldObject7FC = WorldEntityObject;
+using EntityObject = WorldEntityObject;
 
 // The Xbox's arrays of pointers have 4-byte elements.
 constexpr uint16_t kPointerSize = sizeof(void*);
@@ -260,14 +260,14 @@ Array* SpawnBlocks(GameWorld* world, uint32_t mask, Test test)
 {
     const LevelElementLists* const lists = world->elementLists;
     uint32_t count = 0;
-    for (uint16_t id = LevelElements_FindIdByType(lists, kElementType23, true, mask, false); id;
-         id = LevelElements_FindNextIdByType(lists, id, kElementType23, true, mask))
+    for (uint16_t id = LevelElements_FindIdByType(lists, kElementVehicleBlock, true, mask, false); id;
+         id = LevelElements_FindNextIdByType(lists, id, kElementVehicleBlock, true, mask))
         ++count;
     if (!count)
         return nullptr;
     Array* blocks = Array_Create(kPointerSize, count);
-    for (uint16_t id = LevelElements_FindIdByType(lists, kElementType23, true, mask, false); id;
-         id = LevelElements_FindNextIdByType(lists, id, kElementType23, true, mask))
+    for (uint16_t id = LevelElements_FindIdByType(lists, kElementVehicleBlock, true, mask, false); id;
+         id = LevelElements_FindNextIdByType(lists, id, kElementVehicleBlock, true, mask))
     {
         const auto* const element = static_cast<const LevelElementVehicleBlock*>(LevelElements_FindById(lists, id));
         if (!element->onlyOnRequest || !element->blockAsset)
@@ -281,7 +281,7 @@ Array* SpawnBlocks(GameWorld* world, uint32_t mask, Test test)
     return blocks;
 }
 
-// The objective kinds' own fields, at their Xbox offsets from 0x80.
+// The objective kinds' own fields, at their Xbox offsets from 0x80; first kind 0's.
 struct ObjectiveClearRegion : Objective
 {
     int32_t region; // 0x80, a region id
@@ -313,12 +313,13 @@ struct ObjectiveCheckpointsEntry
     float timeLeft;       // 0x20, the time left once all are passed; -1 before
     int32_t result;       // 0x24, what the update gives once timeLeft runs out
     uint8_t wasUpdated;   // 0x28, set by each update
-    uint8_t isTimeUp;     // 0x29, set once Unreferenced_helper_823E58F0 ran for it
+    uint8_t isTimeUp;     // 0x29, set once ObjectiveCheckpoints_EndPlayersTime ran for it
     uint8_t unk2A[2];
     int32_t holdsLevelTime; // 0x2C, set while it holds the level's clockHolds up
-    float unk30;            // 0x30, its ride's everHitByWeldarsBreath once it's finished in the carpark games
+    float wasRideHitByWeldarsBreath;            // 0x30, its ride's everHitByWeldarsBreath once it's finished in the carpark games
     uint8_t unk34[0xC];
 };
+// Kind 1.
 struct ObjectiveCheckpoints : Objective
 {
     WorldPath* path;          // 0x80, the path of the record's group
@@ -339,6 +340,7 @@ struct ObjectiveCheckpoints : Objective
     int32_t objectIndicator;    // 0xBC, a name id
     ObjectiveCheckpointsEntry players[8]; // 0xC0
 };
+// Kind 2.
 struct ObjectiveMatchBlueprint : Objective
 {
     Entity* targetVehicle;      // 0x80, the vehicle the blueprint makes, the shape to match
@@ -356,7 +358,7 @@ struct ObjectiveDistanceEntry
     Vec4 lastPosition;       // 0x00, its position at the last update, once hasLastPosition is set
     uint8_t hasLastPosition; // 0x10
     uint8_t unk11[3];
-    WorldObject7FC* object; // 0x14
+    EntityObject* object; // 0x14
     int32_t passedGate;     // 0x18, set once it's gone through the gate; from the setup without one
     float slowTime;         // 0x1C, a time that rises while it's slow and falls while it's fast
     float scoreTime;        // 0x20, the time the scoring updates add up; slow ones measured across clear it
@@ -369,6 +371,7 @@ struct ObjectiveDistancePlayer
     int32_t hasLeftRegion; // 0x08, set once an object is out of the region; from then on each one scores
     float waitTime;        // 0x0C, the time left before the next update counts
 };
+// Kind 3.
 struct ObjectiveDistance : Objective
 {
     int32_t region;                  // 0x80, the region id
@@ -389,7 +392,7 @@ struct ObjectiveDistance : Objective
     uint8_t unk158[4];
     int32_t locksInput;     // 0x15C, set to raise the entity's body->noInputCount
     int32_t isInputLocked;  // 0x160, set while it's raised
-    int32_t unk164;         // 0x164, set to also call LevelGame_SetFlightBlocked
+    int32_t blocksFlight;         // 0x164, set to also call LevelGame_SetFlightBlocked
     int32_t keepsGateShown; // 0x168, set to leave the gate's object shown
     float slowTimeLimit;    // 0x16C, the time an object's slowTime must pass
     float fastSpeed;        // 0x170, the speed that's fast
@@ -401,7 +404,7 @@ struct ObjectiveDistance : Objective
 // An object kind 4 follows, 68 bytes in the game.
 struct ObjectiveRegionCountEntry
 {
-    WorldObject7FC* object;    // 0x00, null once removed
+    EntityObject* object;    // 0x00, null once removed
     uint8_t isCounted[8];      // 0x04, per player value: set while it counts for them
     uint8_t countedForGood[8]; // 0x0C, per player value: set once it's counted for good
     uint8_t isScored[8];       // 0x14, per player value: isCounted as the update leaves it, which scores
@@ -409,6 +412,7 @@ struct ObjectiveRegionCountEntry
     int32_t collector;         // 0x3C, the player value that collected it, or -1
     uint32_t outsideSince;     // 0x40, online: the millisecond time it was first seen out of the region, or 0
 };
+// Kind 4.
 struct ObjectiveRegionCount : Objective
 {
     uint8_t countsInside;         // 0x80, set when objects count inside the region, clear when outside
@@ -449,6 +453,7 @@ struct ObjectiveRegionCount : Objective
     uint8_t usesSideState;   // 0x188, online: the side state decides who an object counts for
     uint8_t objectsReturn;   // 0x189
 };
+// Kind 5.
 struct ObjectiveSpins : Objective
 {
     int32_t targetCount;    // 0x80, the count that completes it
@@ -456,6 +461,7 @@ struct ObjectiveSpins : Objective
     int32_t pointsPerCount; // 0x88, the points per count
     int32_t counts[8];      // 0x8C, per player value: the count
 };
+// Kind 6.
 struct ObjectiveDestroyObjects : Objective
 {
     Array* objects;          // 0x80, the objects with flag 0x10 or 0x20
@@ -469,9 +475,10 @@ struct ObjectiveDestroyObjects : Objective
 // An object kind 7 watches and its height when the setup ran, 8 bytes in the game.
 struct ObjectiveRaiseObjectsEntry
 {
-    WorldObject7FC* object; // 0x00
+    EntityObject* object; // 0x00
     float startHeight;      // 0x04
 };
+// Kind 7.
 struct ObjectiveRaiseObjects : Objective
 {
     InlineArray firstObjects;  // 0x80, ObjectiveRaiseObjectsEntry each, for the first side: the objects with flag 0x100
@@ -480,6 +487,7 @@ struct ObjectiveRaiseObjects : Objective
     float highest;             // 0xAC, the highest the first side's reached at the last update
     int32_t objectIndicator;   // 0xB0, the indicator type
 };
+// Kind 8.
 struct ObjectiveAttachBlocks : Objective
 {
     Array* blocks;          // 0x80, the blocks it made vehicles around
@@ -489,6 +497,7 @@ struct ObjectiveAttachBlocks : Objective
     int32_t attachedCount;  // 0x90, how many are on one
     int32_t blockCount;     // 0x94, how many blocks
 };
+// Kind 9.
 struct ObjectiveInteractStates : Objective
 {
     Array* objects;          // 0x80, the objects with flag 0x4 or 0x8
@@ -501,6 +510,7 @@ struct ObjectiveInteractStates : Objective
     int32_t passesWhenDone;  // 0x9C, clear to fail once enough are
     int32_t keepsObjects;    // 0xA0, set to keep the objects and count them afresh each update
 };
+// Kind 10.
 struct ObjectiveCarryBlocks : Objective
 {
     AssetId blockAsset;     // 0x80, the block asset counted
@@ -514,6 +524,7 @@ struct ObjectiveObjectHealthEntry
     WorldEntityObject* object; // 0x00
     int32_t isMarked;          // 0x04
 };
+// Kind 11.
 struct ObjectiveObjectHealth : Objective
 {
     Array* objects;          // 0x80, the objects with flag 0x400
@@ -525,6 +536,7 @@ struct ObjectiveObjectHealth : Objective
     int32_t unk98;
     int32_t healthLeft; // 0x9C, the health left over downHealth in thousandths, the score
 };
+// Kind 12.
 struct ObjectiveSpeed : Objective
 {
     int32_t needsFast;      // 0x80
@@ -540,16 +552,19 @@ struct ObjectiveSpeed : Objective
         Vec4 ridePosition; // 0x10, the ride's position last frame
     } players[8]; // 0x90, per player value
 };
+// Kind 13.
 struct ObjectiveStayInRide : Objective
 {
     int32_t exemptsPlayers; // 0x80
     int32_t exemptsOthers;  // 0x84
     int32_t wasInRide[8];   // 0x88
 };
+// Kind 14.
 struct ObjectiveKeepOffFloor : Objective
 {
     Array* objects; // 0x80, the objects with flag 0x40
 };
+// Kind 15.
 struct ObjectiveDialog : Objective
 {
     int32_t dialogId;  // 0x80, the dialog playing, or -1
@@ -559,6 +574,7 @@ struct ObjectiveDialog : Objective
     int32_t isOver;    // 0x90, set once it's over
     int32_t result;    // 0x94, what it gave
 };
+// Kind 16.
 struct ObjectiveElementGroups : Objective
 {
     uint32_t elementGroups; // 0x80, the level element groups
@@ -566,10 +582,12 @@ struct ObjectiveElementGroups : Objective
     int32_t isPass;         // 0x88, set: done, clear: failed
     int32_t undoesAtEnd;    // 0x8C, while set the end undoes the start
 };
+// Kind 17.
 struct ObjectiveStayAirborne : Objective
 {
-    int32_t wasOutOfRide[8]; // 0x80
+    int32_t wasAirborne[8]; // 0x80
 };
+// Kind 18.
 struct ObjectiveFixedResult : Objective
 {
     int32_t unk80;
@@ -580,6 +598,7 @@ struct ObjectiveFixedResult : Objective
     int32_t unk94;
     int32_t isPass; // 0x98
 };
+// Kind 19.
 struct ObjectiveAirTime : Objective
 {
     float targetTime;            // 0x80
@@ -587,11 +606,13 @@ struct ObjectiveAirTime : Objective
     int32_t passesWhenDone;      // 0x88
     float timesAndDistances[16]; // 0x8C
 };
+// Kind 20.
 struct ObjectiveScriptCondition : Objective
 {
     ScriptCondition condition; // 0x80, type 16; its firstArg is an object type, its fourthArg the start's queued copy
     int32_t objectIndicator;   // 0x9C, a name id
 };
+// Kind 21.
 struct ObjectiveNextRound : Objective
 {
     int32_t elementGroups;    // 0x80, the groups it hands the level's game as its gameRef
@@ -606,6 +627,7 @@ struct ObjectiveNextRound : Objective
     int32_t dialogId;          // 0xA4, the queued dialog's id, -1 once it ends
     uint32_t dialog;           // 0xA8, the dialog to queue, or 0 for the countdown at once
 };
+// Kind 22.
 struct ObjectiveSkid : Objective
 {
     int32_t region;          // 0x80, a region id
@@ -620,6 +642,7 @@ struct ObjectiveStayInRegionEntry
     Entity* vehicle;    // 0x00
     uint8_t isInRegion; // 0x04, set while it's in the region
 };
+// Kind 23.
 struct ObjectiveStayInRegion : Objective
 {
     int32_t region;             // 0x80, a region id
@@ -645,6 +668,7 @@ struct ObjectiveMovingRegionPlayer
     Effect* effect;         // 0x20, the gaining points effect
     float secondsInRegion;  // 0x24, offline: the seconds in the region
 };
+// Kind 24.
 struct ObjectiveMovingRegion : Objective
 {
     LevelShape* region;      // 0x80, the region it moves along the path
@@ -670,6 +694,7 @@ struct ObjectiveMovingRegion : Objective
     uint64_t pointLeftTime; // 0x298, the clock when the region left its point
     uint32_t lastPoint;     // 0x2A0, the point it left
 };
+// Kind 25.
 struct ObjectiveScoreThreshold : Objective
 {
     int32_t needsAtLeast;    // 0x80, set: the score must reach targetScore; clear: stay at or under it
@@ -677,6 +702,7 @@ struct ObjectiveScoreThreshold : Objective
     int32_t isPass;          // 0x88, set: meeting it is done; clear: failed
     int32_t waitsWhileUnmet; // 0x8C, while set not meeting it gives nothing
 };
+// Kind 26.
 struct ObjectiveContacts : Objective
 {
     Array* objects;           // 0x80, the objects with flag 0x40000 or 0x80000
@@ -685,8 +711,8 @@ struct ObjectiveContacts : Objective
     int32_t countLimit;       // 0x8C
     int32_t pointsPerCount;   // 0x90, the points per count
     int32_t isPass;           // 0x94, set: ending is done; clear: failed
-    int32_t onlyForcedInWait; // 0x98, set: during the wait a contact only counts when its message's unk08 is set
-    float unk9C;              // 0x9C, the last contact message's unk10; while set a counted object becomes target
+    int32_t onlyForcedInWait; // 0x98, set: during the wait a contact only counts when its message's isForced is set
+    float wasLastContactHard;              // 0x9C, the last contact's wasHitHard; set, a counted object becomes target
     float waitAfterCount;     // 0xA0, the wait after a count
     Entity* target;           // 0xA4, the target object, or null
     uint8_t unkA8[4];
@@ -696,6 +722,7 @@ struct ObjectiveContacts : Objective
     int32_t counts[2];         // 0xBC, per player slot: the count
     Entity* lockedEntities[8]; // 0xC4, per player value: the entity whose body->noInputCount it raised
 };
+// Kind 27.
 struct ObjectiveStopClock : Objective
 {
     int32_t stopsTime; // 0x80, what the start puts in the level's clockStopped
@@ -706,6 +733,7 @@ struct ObjectiveBrawlLives
     int32_t count;        // 0x00, the count
     uint8_t wasDestroyed; // 0x04, set while the player's vehicle is destroyed
 };
+// Kind 28.
 struct ObjectiveBrawl : Objective
 {
     const LevelShape* region; // 0x80, the region
@@ -723,11 +751,13 @@ struct ObjectiveBrawl : Objective
     AssetId destroyedIndicator; // 0xB8, the destroyed indicator
     ObjectiveBrawlLives playerLives[8]; // 0xBC, per player value
 };
+// Kind 29.
 struct ObjectivePenalties : Objective
 {
     float pointsPerPenalty; // 0x80
     Array* objects;         // 0x84, the objects with flag 0x200000
 };
+// Kind 30.
 struct ObjectiveSkittles : Objective
 {
     Array* objects;      // 0x80, the objects with flag 0x400000 not yet down
@@ -741,10 +771,12 @@ struct ObjectiveSkittles : Objective
     int32_t downCount;   // 0xA0, how many are down
     Entity* lockedEntities[8]; // 0xA4, per player value: the entity whose body->noInputCount it raised
 };
+// Kind 31.
 struct ObjectiveReverseStick : Objective
 {
-    int32_t unk80; // 0x80, what the start puts in the level entities' isStickReversed; the end puts its negation
+    int32_t reversesStick; // 0x80, what the start puts in the level entities' isStickReversed; the end puts its negation
 };
+// Kind 32.
 struct ObjectiveSeatPlayers : Objective
 {
     uint8_t isSettled[8];       // 0x80, per player value: set once seated in its vehicle and settled
@@ -762,6 +794,7 @@ struct ObjectiveResetObjectsEntry
     uint8_t wasResetSent;      // 0x04, set once its state bits went out
     uint8_t hasReset;          // 0x05, set once its net object cleared isResetting again
 };
+// Kind 33.
 struct ObjectiveResetObjects : Objective
 {
     WorldLevel* gameLevel; // 0x80, the level
@@ -775,6 +808,7 @@ struct ObjectiveHoldWorldEntry
     Vec4 position;  // 0x10, its position at the start
     Vec4 rotation;  // 0x20, its rotation at the start
 };
+// Kind 34.
 struct ObjectiveHoldWorld : Objective
 {
     WorldLevel* gameLevel; // 0x80, the level
@@ -784,6 +818,7 @@ struct ObjectiveHoldWorld : Objective
     int64_t holdTime;     // 0x98, the record's time in thousandths
     InlineArray objects; // 0xA0, ObjectiveHoldWorldEntry each
 };
+// Kind 35.
 struct ObjectiveAwardPoints : Objective
 {
     WorldLevel* gameLevel; // 0x80, the level
@@ -791,11 +826,13 @@ struct ObjectiveAwardPoints : Objective
     uint8_t onlyForWinner;  // 0x88, set to give it only to the game object's winner
     int32_t givenScores[8]; // 0x8C, per player value: the score given
 };
+// Kind 36.
 struct ObjectiveGravity : Objective
 {
     float gravity;      // 0x80, the world's gravityScale from the start
     float savedGravity; // 0x84, the world's gravityScale at the setup, put back at the end
 };
+// Kind 37.
 struct ObjectiveProtectObjects : Objective
 {
     Array* objects;  // 0x80, the objects with flag 0x20
@@ -804,6 +841,7 @@ struct ObjectiveProtectObjects : Objective
     int32_t objectCount;     // 0x8C, how many objects
     int32_t score;           // 0x90, how many were left at the end, the score
 };
+// Kind 38.
 struct ObjectiveStayStill : Objective
 {
     int32_t region;      // 0x80, a region id
@@ -812,6 +850,7 @@ struct ObjectiveStayStill : Objective
     float timesStill[8]; // 0x8C, per player value: how long they've stayed still in it
     Entity* avatar; // 0xAC, the region's avatar World_SpawnRegionAvatar made, or null
 };
+// Kind 39.
 struct ObjectiveBuyTime : Objective
 {
     int32_t viewportAsset;    // 0x80, what the start hands the full viewport, if set
@@ -819,6 +858,7 @@ struct ObjectiveBuyTime : Objective
     int32_t timePerCount;     // 0x88, what each of viewportCount takes off the score
     int32_t wasViewportShown; // 0x8C, set once the full viewport has shown
 };
+// Kind 40.
 struct ObjectiveShowScore : Objective
 {
     int32_t showsScore;   // 0x80, whether the score elements show
@@ -883,7 +923,7 @@ uint16_t LevelElements_FindNextCheckpoint(const LevelElementLists* lists, uint16
 
 // 0x823D4C58
 void ObjectivePoint_Fill(ObjectivePoint* point, int32_t shape, const Vec4* position, const float* angles,
-                                     float halfWidth, float halfExtent, float minSpeed, Entity* entity, int32_t keepsState,
+                                     float halfWidth, float halfExtent, float minSpeed, Entity* entity, int32_t pointKind,
                                      int32_t selector, uint16_t elementId)
 {
     point->position[0] = position->x;
@@ -896,7 +936,7 @@ void ObjectivePoint_Fill(ObjectivePoint* point, int32_t shape, const Vec4* posit
     point->halfWidth = halfWidth;
     point->entity = entity;
     point->halfExtent = halfExtent;
-    point->keepsState = keepsState;
+    point->pointKind = pointKind;
     point->minSpeed = minSpeed;
     point->elementId = elementId;
     const int32_t state = selector == 0 ? 4 : selector == 1 ? 1 : 0;
@@ -911,7 +951,7 @@ void ObjectivePoint_Fill(ObjectivePoint* point, int32_t shape, const Vec4* posit
 // message 230. The Xbox doesn't check the object.
 void ObjectivePoint_ShowState(ObjectivePoint* point, int32_t state, Profile* player)
 {
-    if (point->keepsState)
+    if (point->pointKind)
         return;
     const uint32_t slot = Player_SlotFromController(player);
     point->shownStates[slot] = state;
@@ -932,7 +972,7 @@ void ObjectivePoint_ShowState(ObjectivePoint* point, int32_t state, Profile* pla
     WorldMessage_Init(&message, kObjMsgBanjoAvatarGateChangeState);
     message.playerSlot = slot;
     message.state = state;
-    reinterpret_cast<WorldActorObject*>(entity)->vf3(&message);
+    reinterpret_cast<WorldActorObject*>(entity)->HandleMessage(&message);
 }
 
 // 0x825015F0. The group with the id, or null.
@@ -1140,12 +1180,12 @@ void ObjectiveDistance_Configure(ObjectiveDistance* objective, Array* objects, f
     objective->showsHolograms = holograms;
     objective->texturesScoreRegions = textures;
     objective->regionTexture = nullptr;
-    objective->unk164 = second;
+    objective->blocksFlight = second;
     InlineArray_Init(&objective->scoredRegions, kPointerSize, 1, 0);
     InlineArray_Init(&objective->scoreRegionTextures, kPointerSize, 5, 0);
     if (objects)
     {
-        for (auto** it = Begin<WorldObject7FC>(objects); it < End<WorldObject7FC>(objects); ++it)
+        for (auto** it = Begin<EntityObject>(objects); it < End<EntityObject>(objects); ++it)
         {
             if (!objective->objects)
                 objective->objects = Array_Create(sizeof(ObjectiveDistanceEntry), Array_Count(objects));
@@ -1200,7 +1240,7 @@ int32_t ObjectiveDistance_Setup(WorldLevel* level, Group* group, uint32_t index,
         CanCheckDistanceMessage message;
         WorldMessage_Init(&message, kObjMsgBanjoChallengeCanCheckObjectsDistance);
         message.canCheck = 0;
-        object->vf3(&message);
+        object->HandleMessage(&message);
         if (message.canCheck)
             *static_cast<WorldEntityObject**>(Array_Push(&objects)) = object;
     }
@@ -1263,7 +1303,7 @@ void ObjectiveRegionCount_Configure(ObjectiveRegionCount* objective, Array* obje
             }
         }
     }
-    for (auto** it = Begin<WorldObject7FC>(objects); it < End<WorldObject7FC>(objects); ++it)
+    for (auto** it = Begin<EntityObject>(objects); it < End<EntityObject>(objects); ++it)
     {
         auto* const entry = static_cast<ObjectiveRegionCountEntry*>(InlineArray_Push(&objective->entries));
         entry->object = *it;
@@ -1357,18 +1397,18 @@ int32_t ObjectiveDestroyObjects_Setup(WorldLevel* level, Group* group, uint32_t 
 }
 
 // The object's height, by objMsgId_Object_GetPosition.
-float Height(WorldObject7FC* object)
+float Height(EntityObject* object)
 {
     WorldMessagePosition position;
     WorldMessage_Init(&position, kObjMsgObjectGetPosition);
-    object->vf3(&position);
+    object->HandleMessage(&position);
     return position.position.y;
 }
 
 // Keeps each object and its height.
 void TakeHeights(InlineArray* entries, const Array* objects)
 {
-    for (auto** it = Begin<WorldObject7FC>(objects); it < End<WorldObject7FC>(objects); ++it)
+    for (auto** it = Begin<EntityObject>(objects); it < End<EntityObject>(objects); ++it)
     {
         auto* const entry = static_cast<ObjectiveRaiseObjectsEntry*>(InlineArray_Push(entries));
         entry->object = *it;
@@ -1560,7 +1600,7 @@ int32_t ObjectiveElementGroups_Setup(WorldLevel*, Group* group, uint32_t index, 
 // 0x8250EA28
 int32_t ObjectiveStayAirborne_Setup(WorldLevel*, Group* group, uint32_t index, int32_t, const Record*)
 {
-    for (int32_t& value : At<ObjectiveStayAirborne>(group, index)->wasOutOfRide)
+    for (int32_t& value : At<ObjectiveStayAirborne>(group, index)->wasAirborne)
         value = 0;
     return 1;
 }
@@ -1598,7 +1638,7 @@ int32_t ObjectiveScriptCondition_Setup(WorldLevel*, Group* group, uint32_t index
     const int32_t name = Name(record, 0x50);
     const int32_t type = ObjType_FindByName(static_cast<const char*>(At(record, 0x10)));
     auto* const objective = At<ObjectiveScriptCondition>(group, index);
-    ScriptCondition_Init(&objective->condition, kScriptConditionKind20, nullptr);
+    ScriptCondition_Init(&objective->condition, kConditionPlayerTalkedToNpc, nullptr);
     objective->condition.firstArg.i = type;
     objective->objectIndicator = name;
     objective->condition.fourthArg.i = 0;
@@ -1641,7 +1681,7 @@ int32_t ObjectiveSkid_Setup(WorldLevel*, Group* group, uint32_t index, int32_t, 
     return 1;
 }
 
-constexpr int32_t kObjectType36 = 36;
+constexpr int32_t kBanjoactorType = 36;
 
 // 0x823E7618. Keeps each vehicle but those of type 36, and frees the list.
 void ObjectiveStayInRegion_Configure(ObjectiveStayInRegion* objective, Array* objects, uint16_t region, int32_t texture)
@@ -1652,7 +1692,7 @@ void ObjectiveStayInRegion_Configure(ObjectiveStayInRegion* objective, Array* ob
     for (uint32_t i = 0; i < count; ++i)
     {
         Entity* const vehicle = *static_cast<Entity**>(Array_At(objects, i));
-        if (vehicle->type == kObjectType36)
+        if (vehicle->type == kBanjoactorType)
             continue;
         auto* const entry = static_cast<ObjectiveStayInRegionEntry*>(InlineArray_Push(&objective->vehicles));
         entry->isInRegion = 1;
@@ -2011,7 +2051,7 @@ int32_t ObjectiveSkittles_Setup(WorldLevel* level, Group* group, uint32_t index,
 // 0x8250F680
 int32_t ObjectiveReverseStick_Setup(WorldLevel*, Group* group, uint32_t index, int32_t, const Record* record)
 {
-    At<ObjectiveReverseStick>(group, index)->unk80 = Word(record, 0x10);
+    At<ObjectiveReverseStick>(group, index)->reversesStick = Word(record, 0x10);
     return 1;
 }
 
@@ -2240,10 +2280,10 @@ int32_t ObjectiveClearRegion_Update(Objective* base, int32_t, GameWorld*, Entity
     Array* const objects = Entity_IsLocalHumanPlayer(entity) ? objective->objects : objective->secondObjects;
     if (objects)
     {
-        auto** end = End<WorldObject7FC>(objects);
-        for (auto** it = Begin<WorldObject7FC>(objects); it < end; ++it)
+        auto** end = End<EntityObject>(objects);
+        for (auto** it = Begin<EntityObject>(objects); it < end; ++it)
         {
-            WorldObject7FC* const object = *it;
+            EntityObject* const object = *it;
             WorldMessageInRegion query;
             WorldMessage_Init(&query, kObjMsgBanjoAvatarInPhantomRegion);
             query.object = object;
@@ -2257,7 +2297,7 @@ int32_t ObjectiveClearRegion_Update(Objective* base, int32_t, GameWorld*, Entity
             {
                 WorldMessagePosition position;
                 WorldMessage_Init(&position, kObjMsgObjectGetPosition);
-                object->vf3(&position);
+                object->HandleMessage(&position);
                 if (objective->region &&
                     LevelShapes_FindByIdContainingPoint(&world->levelShapes, &position.position, objective->region, false))
                     continue;
@@ -2346,7 +2386,7 @@ void ObjectiveClearRegion_Start(Objective* base)
     }
     if (!objective->objectIndicator || !objective->indicators || !objective->objects)
         return;
-    for (auto** it = Begin<WorldObject7FC>(objective->objects); it < End<WorldObject7FC>(objective->objects); ++it)
+    for (auto** it = Begin<EntityObject>(objective->objects); it < End<EntityObject>(objective->objects); ++it)
     {
         ForLocalPlayers([&](Profile* player) {
             HudIndicators_Add(world, objective->indicators, player, reinterpret_cast<Object*>(*it), nullptr,
@@ -2371,8 +2411,8 @@ void ObjectiveClearRegion_DropObject(ObjectiveClearRegion* objective, const void
         Array* const objects = lists[side];
         if (!objects)
             continue;
-        auto** end = End<WorldObject7FC>(objects);
-        for (auto** it = Begin<WorldObject7FC>(objects); it < end; ++it)
+        auto** end = End<EntityObject>(objects);
+        for (auto** it = Begin<EntityObject>(objects); it < end; ++it)
         {
             if (*it != object)
                 continue;
@@ -2601,8 +2641,8 @@ void Objective_DropRemovedObject(Objective* base, const WorldMessage* message)
     const void* const object = static_cast<const WorldMessageObject*>(message)->object;
     if (!objects)
         return;
-    auto** end = End<WorldObject7FC>(objects);
-    for (auto** it = Begin<WorldObject7FC>(objects); it < end; ++it)
+    auto** end = End<EntityObject>(objects);
+    for (auto** it = Begin<EntityObject>(objects); it < end; ++it)
     {
         if (*it == object)
         {
@@ -2711,7 +2751,7 @@ int32_t ObjectiveStayInRide_Update(Objective* base, int32_t, GameWorld*, Entity*
     return 0;
 }
 
-// Kind 17: a player marked once out of a ride fails when back in one with flag 8, or on foot with bit 0x80.
+// Kind 17: a player who has been airborne fails on landing: flag 8 is a ride's wheels, bit 0x80 the body on foot.
 // 0x823E7320
 int32_t ObjectiveStayAirborne_Update(Objective* base, int32_t, GameWorld*, Entity* entity, Profile* player, float)
 {
@@ -2722,10 +2762,10 @@ int32_t ObjectiveStayAirborne_Update(Objective* base, int32_t, GameWorld*, Entit
         const uint8_t bits = entity->body->flags->flags56;
         const bool blocked = (bits & 4) ? entity->ride && (entity->ride->vehicleState & 8) : (bits & 0x80) != 0;
         if (blocked)
-            return objective->wasOutOfRide[value] ? 2 : 0;
+            return objective->wasAirborne[value] ? 2 : 0;
     }
-    if (!objective->wasOutOfRide[value])
-        objective->wasOutOfRide[value] = 1;
+    if (!objective->wasAirborne[value])
+        objective->wasAirborne[value] = 1;
     return 0;
 }
 
@@ -2771,7 +2811,7 @@ int32_t ObjectiveAirTime_Update(Objective* base, int32_t, GameWorld* world, Enti
 }
 } // namespace
 
-// 0x8255A5E0. Hides the player's speed dial.
+// 0x8255A5E0. Hides the target speed on the player's speed dial.
 void IngameView_HideSpeedTarget(Profile* player)
 {
     MapScene* const scene = IngameView_GetMapScene(g_app->layoutStack, player);
@@ -2902,7 +2942,7 @@ void ObjectiveElementGroups_Start(Objective* base)
 }
 
 // The first world object of the type, or null.
-WorldObject7FC* FindObjectOfType(const GameWorld* world, int32_t type)
+EntityObject* FindObjectOfType(const GameWorld* world, int32_t type)
 {
     for (auto* it = InlineArray_Begin<WorldObjectEntry>(world->objects);
          it < InlineArray_End<WorldObjectEntry>(world->objects); ++it)
@@ -2933,7 +2973,7 @@ int32_t ObjectiveScriptCondition_Update(Objective* base, int32_t, GameWorld* wor
     }
     if (objective->indicators && objective->objectIndicator)
     {
-        WorldObject7FC* const object = FindObjectOfType(objective->world, objective->condition.firstArg.i);
+        EntityObject* const object = FindObjectOfType(objective->world, objective->condition.firstArg.i);
         HudIndicators_Remove(objective->indicators, player, reinterpret_cast<Object*>(object), nullptr);
     }
     if (world)
@@ -2950,7 +2990,7 @@ void ObjectiveScriptCondition_Start(Objective* base)
         Caff_Address(ScriptConditions_Add(Conditions(world), &objective->condition));
     if (!objective->objectIndicator || !objective->indicators)
         return;
-    WorldObject7FC* const object = FindObjectOfType(world, objective->condition.firstArg.i);
+    EntityObject* const object = FindObjectOfType(world, objective->condition.firstArg.i);
     ForLocalPlayers([&](Profile* player) {
         HudIndicators_Add(world, objective->indicators, player, reinterpret_cast<Object*>(object), nullptr,
                           objective->objectIndicator, 1, 0, nullptr, false);
@@ -2994,14 +3034,14 @@ void ObjectiveReverseStick_SetReversed(const ObjectiveReverseStick* objective, i
 void ObjectiveReverseStick_Destroy(Objective* base)
 {
     const auto* const objective = static_cast<const ObjectiveReverseStick*>(base);
-    ObjectiveReverseStick_SetReversed(objective, objective->unk80 == 0);
+    ObjectiveReverseStick_SetReversed(objective, objective->reversesStick == 0);
 }
 
 // 0x823D8F40
 void ObjectiveReverseStick_Start(Objective* base)
 {
     const auto* const objective = static_cast<const ObjectiveReverseStick*>(base);
-    ObjectiveReverseStick_SetReversed(objective, objective->unk80);
+    ObjectiveReverseStick_SetReversed(objective, objective->reversesStick);
 }
 
 // Kind 36: never done; it changes the world's gravityScale for its run.
@@ -3060,7 +3100,7 @@ void ObjectiveStayStill_Stop(Objective* base)
 int32_t ObjectiveBuyTime_Update(Objective* base, int32_t, GameWorld*, Entity*, Profile* player, float)
 {
     auto* const objective = static_cast<ObjectiveBuyTime*>(base);
-    if (UIScene* const scene = IngameView_FindFullViewportScene(kFullViewportScene75))
+    if (UIScene* const scene = IngameView_FindFullViewportScene(kFullViewportCommonShop))
     {
         objective->wasViewportShown = 1;
         objective->viewportCount = static_cast<CommonShop*>(scene)->timePurchaseCount;
@@ -3081,7 +3121,7 @@ void ObjectiveBuyTime_Start(Objective* base)
 {
     auto* const objective = static_cast<ObjectiveBuyTime*>(base);
     if (objective->viewportAsset)
-        IngameView_ShowFullViewport(g_app->layoutStack, &objective->viewportAsset, kFullViewportScene75,
+        IngameView_ShowFullViewport(g_app->layoutStack, &objective->viewportAsset, kFullViewportCommonShop,
                                     g_session.players[0]);
     else
         objective->wasViewportShown = 1;
@@ -3120,7 +3160,7 @@ int32_t ObjectiveShowScore_Update(Objective* base, int32_t, GameWorld* world, En
 
 // Kind 29: the penalties its objects report go on the level's addedTime and the award scenes.
 constexpr int32_t kPenaltyObjectType = 398;
-constexpr uint32_t kAchievement51 = 51;
+constexpr uint32_t kAchievementCrowdPleaser = 51;
 
 // 0x823E0EA8. A start record whose 0x2EC is above 0 turns them into a bonus; it's read from null without one.
 void ObjectivePenalties_AddTime(const ObjectivePenalties* objective, int32_t count, float points)
@@ -3147,17 +3187,17 @@ int32_t ObjectivePenalties_Update(Objective* base, int32_t, GameWorld* world, En
     auto* const objective = static_cast<ObjectivePenalties*>(base);
     bool clean = true;
     bool seen = false;
-    auto** end = End<WorldObject7FC>(objective->objects);
-    for (auto** it = Begin<WorldObject7FC>(objective->objects); it < end; ++it)
+    auto** end = End<EntityObject>(objective->objects);
+    for (auto** it = Begin<EntityObject>(objective->objects); it < end; ++it)
     {
-        WorldObject7FC* const object = *it;
+        EntityObject* const object = *it;
         if (object->tag == kPenaltyObjectType)
             seen = true;
         WorldMessagePenaltyState message{};
         WorldMessage_Init(&message, kObjMsgObjectGetPenaltyState);
         message.pointsEach = 0.0f;
         message.penaltyCount = 1;
-        object->vf3(&message);
+        object->HandleMessage(&message);
         if (message.hasNoneYet)
         {
             if (object->tag == kPenaltyObjectType)
@@ -3186,7 +3226,7 @@ int32_t ObjectivePenalties_Update(Objective* base, int32_t, GameWorld* world, En
                 carpark = Movie_SameAsset(&part2, game);
             }
             if (carpark && seen && clean)
-                Player_AwardAchievement(g_session.players[0], kAchievement51);
+                Player_AwardAchievement(g_session.players[0], kAchievementCrowdPleaser);
         }
     }
     return 0;
@@ -3212,8 +3252,8 @@ void ObjectivePenalties_HandleMessage(Objective* base, const WorldMessage* messa
     const void* const object = static_cast<const WorldMessageObject*>(message)->object;
     if (!objective->objects)
         return;
-    auto** end = End<WorldObject7FC>(objective->objects);
-    for (auto** it = Begin<WorldObject7FC>(objective->objects); it < end; ++it)
+    auto** end = End<EntityObject>(objective->objects);
+    for (auto** it = Begin<EntityObject>(objective->objects); it < end; ++it)
     {
         if (*it == object)
         {
@@ -3253,7 +3293,7 @@ int32_t ObjectiveDestroyObjects_Update(Objective* base, int32_t, GameWorld* worl
     return 1;
 }
 
-void MarkDestructible(const ObjectiveDestroyObjects* objective, WorldObject7FC* object)
+void MarkDestructible(const ObjectiveDestroyObjects* objective, EntityObject* object)
 {
     if (!objective->objectIndicator || !objective->indicators)
         return;
@@ -3267,11 +3307,11 @@ void MarkDestructible(const ObjectiveDestroyObjects* objective, WorldObject7FC* 
 void ObjectiveDestroyObjects_Start(Objective* base)
 {
     auto* const objective = static_cast<ObjectiveDestroyObjects*>(base);
-    for (auto** it = Begin<WorldObject7FC>(objective->objects); it < End<WorldObject7FC>(objective->objects); ++it)
+    for (auto** it = Begin<EntityObject>(objective->objects); it < End<EntityObject>(objective->objects); ++it)
         MarkDestructible(objective, *it);
     if (!objective->targetCount)
-        objective->targetCount = static_cast<int32_t>(End<WorldObject7FC>(objective->objects) -
-                                                Begin<WorldObject7FC>(objective->objects));
+        objective->targetCount = static_cast<int32_t>(End<EntityObject>(objective->objects) -
+                                                Begin<EntityObject>(objective->objects));
 }
 
 void AddDestroyed(ObjectiveDestroyObjects* objective, int32_t points, const Vec4& position, GameWorld* world)
@@ -3287,15 +3327,15 @@ void ObjectiveDestroyObjects_HandleMessage(Objective* base, const WorldMessage* 
     auto* const objective = static_cast<ObjectiveDestroyObjects*>(base);
     if (message->type == kObjMsgSceneAvatarInserted)
     {
-        auto* const object = static_cast<WorldObject7FC*>(static_cast<const WorldMessageObject*>(message)->object);
+        auto* const object = static_cast<EntityObject*>(static_cast<const WorldMessageObject*>(message)->object);
         if (!(object->typeBits & kDestructibleFlags) || !objective->objects)
             return;
-        *static_cast<WorldObject7FC**>(Array_Push(&objective->objects)) = object;
+        *static_cast<EntityObject**>(Array_Push(&objective->objects)) = object;
         MarkDestructible(objective, object);
     }
     else if (message->type == kObjMsgSceneAvatarRemoved)
     {
-        auto* const object = static_cast<WorldObject7FC*>(static_cast<const WorldMessageObject*>(message)->object);
+        auto* const object = static_cast<EntityObject*>(static_cast<const WorldMessageObject*>(message)->object);
         bool counts = (object->typeBits & kDestructibleFlags) != 0;
         if (g_isOnline)
         {
@@ -3304,7 +3344,7 @@ void ObjectiveDestroyObjects_HandleMessage(Objective* base, const WorldMessage* 
         }
         if (!counts || !objective->objects)
             return;
-        for (auto** it = Begin<WorldObject7FC>(objective->objects); it < End<WorldObject7FC>(objective->objects); ++it)
+        for (auto** it = Begin<EntityObject>(objective->objects); it < End<EntityObject>(objective->objects); ++it)
         {
             if (*it != object)
                 continue;
@@ -3316,7 +3356,7 @@ void ObjectiveDestroyObjects_HandleMessage(Objective* base, const WorldMessage* 
                 {
                     WorldMessageScoreContribution reply{};
                     WorldMessage_Init(&reply, kObjMsgObjectGetScoreContribution);
-                    object->vf3(&reply);
+                    object->HandleMessage(&reply);
                     points = reply.points;
                 }
                 AddDestroyed(objective, points, reinterpret_cast<Entity*>(object)->position, object->world);
@@ -3409,12 +3449,12 @@ void ObjectiveAttachBlocks_GetSideScores(Objective* base, Profile* player, int32
 constexpr uint32_t kInteractStateRemoved = 2;
 
 // Shows the object's indicators active or not, for each local player.
-void ShowActive(const ObjectiveInteractStates* objective, WorldObject7FC* object, int32_t active)
+void ShowActive(const ObjectiveInteractStates* objective, EntityObject* object, int32_t active)
 {
     WorldMessageIndicatorActive message{};
     WorldMessage_Init(&message, kObjMsgAvatarSetIndicatorActiveStatus);
     message.isActive = active;
-    object->vf3(&message);
+    object->HandleMessage(&message);
     ForLocalPlayers([&](Profile* player) {
         HudIndicatorEntry* const entry =
             HudIndicators_FindEntry(objective->indicators, player, reinterpret_cast<Object*>(object), nullptr);
@@ -3445,13 +3485,13 @@ int32_t ObjectiveInteractStates_Update(Objective* base, int32_t, GameWorld* worl
     }
     if (!left)
         return objective->targetCount ? 2 : 0;
-    auto** end = End<WorldObject7FC>(objective->objects);
-    for (auto** it = Begin<WorldObject7FC>(objective->objects); it < end; ++it)
+    auto** end = End<EntityObject>(objective->objects);
+    for (auto** it = Begin<EntityObject>(objective->objects); it < end; ++it)
     {
-        WorldObject7FC* const object = *it;
+        EntityObject* const object = *it;
         WorldMessageInteractState state{};
         WorldMessage_Init(&state, kObjMsgObjectGetInteractState);
-        object->vf3(&state);
+        object->HandleMessage(&state);
         const int32_t points = objective->pointsEach == kPointsFromObject ? state.points : objective->pointsEach;
         bool counted = false;
         bool remove = false;
@@ -3505,7 +3545,7 @@ void ObjectiveInteractStates_Start(Objective* base)
     auto* const objective = static_cast<ObjectiveInteractStates*>(base);
     if (objective->objectIndicator && objective->indicators && objective->objects)
     {
-        for (auto** it = Begin<WorldObject7FC>(objective->objects); it < End<WorldObject7FC>(objective->objects); ++it)
+        for (auto** it = Begin<EntityObject>(objective->objects); it < End<EntityObject>(objective->objects); ++it)
         {
             ForLocalPlayers([&](Profile* player) {
                 HudIndicators_Add(objective->world, objective->indicators, player, reinterpret_cast<Object*>(*it),
@@ -3526,11 +3566,11 @@ int32_t ObjectiveKeepOffFloor_Update(Objective* base, int32_t, GameWorld*, Entit
     if (!objective->objects)
         return 0;
     bool touched = false;
-    for (auto** it = Begin<WorldObject7FC>(objective->objects); it < End<WorldObject7FC>(objective->objects); ++it)
+    for (auto** it = Begin<EntityObject>(objective->objects); it < End<EntityObject>(objective->objects); ++it)
     {
         WorldMessageContactingFloor message{};
         WorldMessage_Init(&message, kObjMsgObjectGetIsContactingFloor);
-        (*it)->vf3(&message);
+        (*it)->HandleMessage(&message);
         if (message.isOnFloor && ((*it)->typeBits & kFloorFlag))
             touched = true;
     }
@@ -3541,7 +3581,7 @@ int32_t ObjectiveKeepOffFloor_Update(Objective* base, int32_t, GameWorld*, Entit
 constexpr uint32_t kBoxedFlag = 0x20;
 constexpr int32_t kGridBoxKind = 4;
 
-void MarkBoxed(const ObjectiveProtectObjects* objective, WorldObject7FC* object)
+void MarkBoxed(const ObjectiveProtectObjects* objective, EntityObject* object)
 {
     if (!objective->objectIndicator || !objective->indicators)
         return;
@@ -3575,7 +3615,7 @@ int32_t ObjectiveProtectObjects_Update(Objective* base, int32_t, GameWorld*, Ent
 void ObjectiveProtectObjects_Start(Objective* base)
 {
     auto* const objective = static_cast<ObjectiveProtectObjects*>(base);
-    for (auto** it = Begin<WorldObject7FC>(objective->objects); it < End<WorldObject7FC>(objective->objects); ++it)
+    for (auto** it = Begin<EntityObject>(objective->objects); it < End<EntityObject>(objective->objects); ++it)
     {
         auto* const entity = reinterpret_cast<Entity*>(*it);
         if (!entity->targetBox)
@@ -3601,17 +3641,17 @@ void ObjectiveProtectObjects_HandleMessage(Objective* base, const WorldMessage* 
     auto* const objective = static_cast<ObjectiveProtectObjects*>(base);
     if (message->type != kObjMsgSceneAvatarInserted && message->type != kObjMsgSceneAvatarRemoved)
         return;
-    auto* const object = static_cast<WorldObject7FC*>(static_cast<const WorldMessageObject*>(message)->object);
+    auto* const object = static_cast<EntityObject*>(static_cast<const WorldMessageObject*>(message)->object);
     if (!(object->typeBits & kBoxedFlag) || !objective->objects)
         return;
     if (message->type == kObjMsgSceneAvatarInserted)
     {
-        *static_cast<WorldObject7FC**>(Array_Push(&objective->objects)) = object;
+        *static_cast<EntityObject**>(Array_Push(&objective->objects)) = object;
         ++objective->objectCount;
         MarkBoxed(objective, object);
         return;
     }
-    for (auto** it = Begin<WorldObject7FC>(objective->objects); it < End<WorldObject7FC>(objective->objects); ++it)
+    for (auto** it = Begin<EntityObject>(objective->objects); it < End<EntityObject>(objective->objects); ++it)
     {
         if (*it == object)
         {
@@ -3643,7 +3683,7 @@ int32_t ObjectiveObjectHealth_Update(Objective* base, int32_t, GameWorld* world,
         auto* const object = reinterpret_cast<Object*>(entry->object);
         WorldMessageHealth health{};
         WorldMessage_Init(&health, kObjMsgObjectGetHealth);
-        entry->object->vf3(&health);
+        entry->object->HandleMessage(&health);
         if (health.health <= objective->downHealth)
         {
             if (entry->isMarked && player)
@@ -3861,7 +3901,7 @@ int32_t ObjectiveContacts_Update(Objective* base, int32_t, GameWorld*, Entity* e
     const Vec4& velocity = target->velocity;
     const float speed = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
     if (objective->followsTarget ||
-        (objective->unk9C != 0.0f && std::sqrt(dz * dz + dx * dx) > 20.0f && speed > 10.0f))
+        (objective->wasLastContactHard != 0.0f && std::sqrt(dz * dz + dx * dx) > 20.0f && speed > 10.0f))
     {
         PlayerCamera* const ride = entity->camera;
         ride->requestedMode = 7;
@@ -3908,7 +3948,7 @@ Profile* ContactPlayer(Entity* toucher)
     if (!toucher || !toucher->netObject)
         return nullptr;
     MultiplayerObject* const net = toucher->netObject;
-    const uint16_t kind = net->vf14();
+    const uint16_t kind = net->GetClassId();
     if (kind == 8)
         return NetObj_IsLocal(net) ? toucher->player : nullptr;
     if (kind != 9)
@@ -3945,7 +3985,7 @@ void ObjectiveContacts_CountContact(ObjectiveContacts* objective, const Entity* 
         else
         {
             ++objective->counts[slot];
-            if (objective->unk9C != 0.0f)
+            if (objective->wasLastContactHard != 0.0f)
                 objective->target = *it;
             objective->waitsLeft[slot] = objective->waitAfterCount;
         }
@@ -3959,9 +3999,9 @@ void ObjectiveContacts_HandleMessage(Objective* base, const WorldMessage* messag
     auto* const objective = static_cast<ObjectiveContacts*>(base);
     if (message->type == kObjMsgSceneAvatarInserted)
     {
-        auto* const object = static_cast<WorldObject7FC*>(static_cast<const WorldMessageObject*>(message)->object);
+        auto* const object = static_cast<EntityObject*>(static_cast<const WorldMessageObject*>(message)->object);
         if ((object->typeBits & 0xC0000) && objective->objects)
-            *static_cast<WorldObject7FC**>(Array_Push(&objective->objects)) = object;
+            *static_cast<EntityObject**>(Array_Push(&objective->objects)) = object;
     }
     else if (message->type == kObjMsgSceneAvatarRemoved)
     {
@@ -3987,9 +4027,9 @@ void ObjectiveContacts_HandleMessage(Objective* base, const WorldMessage* messag
     else if (message->type == kObjMsgBanjoChallengeContactedObject)
     {
         const auto* const contact = static_cast<const WorldMessageContactedObject*>(message);
-        objective->unk9C = static_cast<float>(contact->unk10);
+        objective->wasLastContactHard = static_cast<float>(contact->wasHitHard);
         if (objective->objects)
-            ObjectiveContacts_CountContact(objective, contact->detector, contact->toucher, contact->unk08);
+            ObjectiveContacts_CountContact(objective, contact->detector, contact->toucher, contact->isForced);
     }
 }
 
@@ -4037,12 +4077,12 @@ int32_t ObjectiveSkittles_Update(Objective* base, int32_t, GameWorld*, Entity* e
     const uint32_t value = Session_LookupPlayerValue(player);
     if (objective->objects)
     {
-        auto** end = End<WorldObject7FC>(objective->objects);
-        for (auto** it = Begin<WorldObject7FC>(objective->objects); it < end; ++it)
+        auto** end = End<EntityObject>(objective->objects);
+        for (auto** it = Begin<EntityObject>(objective->objects); it < end; ++it)
         {
             WorldMessageSkittleState state{};
             WorldMessage_Init(&state, kObjMsgObjectGetSkittleState);
-            (*it)->vf3(&state);
+            (*it)->HandleMessage(&state);
             if (state.state == 1)
             {
                 HoldRide(objective, entity, player, value);
@@ -4058,7 +4098,7 @@ int32_t ObjectiveSkittles_Update(Objective* base, int32_t, GameWorld*, Entity* e
             {
                 WorldMessageScoreContribution reply{};
                 WorldMessage_Init(&reply, kObjMsgObjectGetScoreContribution);
-                (*it)->vf3(&reply);
+                (*it)->HandleMessage(&reply);
                 points = reply.points;
             }
             objective->score += points;
@@ -4145,8 +4185,8 @@ void ObjectiveSkittles_HandleMessage(Objective* base, const WorldMessage* messag
     const void* const object = static_cast<const WorldMessageObject*>(message)->object;
     if (objective->objects)
     {
-        auto** end = End<WorldObject7FC>(objective->objects);
-        for (auto** it = Begin<WorldObject7FC>(objective->objects); it < end; ++it)
+        auto** end = End<EntityObject>(objective->objects);
+        for (auto** it = Begin<EntityObject>(objective->objects); it < end; ++it)
         {
             if (*it != object)
                 continue;
@@ -4289,7 +4329,7 @@ void ObjectiveSeatPlayers_Start(Objective* base)
     Transitions_Begin(0, 0);
     objective->tookTransitionHold = 1;
     EntityGroupPauses_HoldOrRelease(&base->world->holds, 0xFFFF, 0);
-    level->unk20A0 = 0;
+    level->showsGameTime = 0;
 }
 
 // 0x823DFFE8
@@ -4297,7 +4337,7 @@ void ObjectiveSeatPlayers_Stop(Objective* base)
 {
     EntityGroupPauses_HoldOrRelease(&base->world->holds, 0xFFFF, 1);
     ReleaseHold(static_cast<ObjectiveSeatPlayers*>(base));
-    base->level->unk20A0 = 1;
+    base->level->showsGameTime = 1;
 }
 
 // 0x823E0080
@@ -4387,7 +4427,7 @@ int32_t ObjectiveResetObjects_Update(Objective* base, int32_t, GameWorld*, Entit
     for (auto* entry = InlineArray_Begin<ObjectiveResetObjectsEntry>(objective->objects);
          entry < InlineArray_End<ObjectiveResetObjectsEntry>(objective->objects); ++entry)
     {
-        WorldObject7FC* const object = entry->object;
+        EntityObject* const object = entry->object;
         MultiplayerObject* const net = object->netObject;
         if (!IsLocal(object))
         {
@@ -4644,7 +4684,7 @@ void HoldEntity(Entity* entity, const Vec4& position, const Vec4& rotation)
     entity->movesToTarget = 1;
     entity->turnsToTarget = 1;
     entity->targetLinearDamping = 1.0f;
-    entity->unk5E4 = 0.0f;
+    entity->targetLinearSmoothing = 0.0f;
     entity->targetLinearPeriod = 0.2f;
     entity->targetAngularDamping = 1.0f;
     entity->targetTorqueSmoothing = 0.0f;
@@ -4763,7 +4803,7 @@ uint32_t ObjectiveMovingRegion_CountOthersInside(uint32_t value)
     {
         MultiplayerObject* const object = cursor.current->second;
         if (static_cast<uint32_t>(object->playerValue) != value &&
-            static_cast<uint8_t>(SlavePlayerFields(object)->isInQotkRegion.vf14()))
+            static_cast<uint8_t>(SlavePlayerFields(object)->isInQotkRegion.GetLocalValue()))
             ++count;
     }
     return count;
@@ -4885,7 +4925,7 @@ int32_t ObjectiveMovingRegion_Update(Objective* base, int32_t, GameWorld* world,
                 mine.effect = World_SpawnEffect(world, &effect, &at, -1.0f, nullptr, 0, 0, 0);
             }
             if (mine.effect)
-                mine.effect->instance->vf1(15, reinterpret_cast<uintptr_t>(&mine.effectSize));
+                mine.effect->instance->SetParameter(15, reinterpret_cast<uintptr_t>(&mine.effectSize));
         }
         if (!g_isOnline)
         {
@@ -5179,7 +5219,7 @@ void ObjectiveNextRound_Destroy(Objective* base)
     level->gameRef = groups;
 }
 
-// 0x823E38C8. Begins its transition and lowers the world's groups, once each.
+// 0x823E38C8. Begins its transition and holds the world's groups, once each.
 void ObjectiveNextRound_Start(Objective* base)
 {
     auto* const objective = static_cast<ObjectiveNextRound*>(base);
@@ -5585,7 +5625,7 @@ void SetScoredFlag(uint32_t value, bool scored)
 void LowerFlags(ObjectiveDistance* objective, Profile* player, ObjectiveDistancePlayer& mine)
 {
     LevelGame_LockPlayerControls(objective->level, player, 0);
-    if (objective->unk164)
+    if (objective->blocksFlight)
         LevelGame_SetFlightBlocked(objective->level, player, 0);
     mine.heldEntity = nullptr;
 }
@@ -5627,7 +5667,7 @@ int32_t ObjectiveDistance_Update(Objective* base, int32_t, GameWorld*, Entity* e
             {
                 WorldMessageControllerPlayer message{};
                 WorldMessage_Init(&message, kObjMsgObjectGetControllerPlayerId);
-                it->object->vf3(&message);
+                it->object->HandleMessage(&message);
                 if (!message.wasAnswered || message.player != player)
                     continue;
             }
@@ -5712,7 +5752,7 @@ int32_t ObjectiveDistance_Update(Objective* base, int32_t, GameWorld*, Entity* e
                 objective->isInputLocked = 1;
             }
             LevelGame_LockPlayerControls(objective->level, player, 1);
-            if (objective->unk164)
+            if (objective->blocksFlight)
                 LevelGame_SetFlightBlocked(objective->level, player, 1);
             mine.heldEntity = entity;
         }
@@ -5764,9 +5804,9 @@ int32_t ObjectiveDistance_Update(Objective* base, int32_t, GameWorld*, Entity* e
 void ClearPlayerFlags(ObjectiveDistance* objective)
 {
     WorldLevel* const level = objective->level;
-    std::fill(std::begin(level->playerEndlessResources), std::end(level->playerEndlessResources), uint8_t{0});
-    level->endlessResources = 0;
-    if (objective->unk164)
+    std::fill(std::begin(level->playerControlsLocked), std::end(level->playerControlsLocked), uint8_t{0});
+    level->controlsLocked = 0;
+    if (objective->blocksFlight)
     {
         std::fill(std::begin(level->playerFlightBlocked), std::end(level->playerFlightBlocked), uint8_t{0});
         level->flightBlocked = 0;
@@ -5874,7 +5914,7 @@ int32_t World_CreateRegionHolograms(GameWorld* world, int32_t id, HologramEffect
 }
 
 // 0x823DE4B8. Hides the gate's object unless keepsGateShown, puts up the wanted region marks, flags each player's ride
-// and the entities in its attached with 0x800000 if the level's endlessResources is set, and adds the gate's indicator.
+// and the entities in its attached with 0x800000 if the level's gameEndlessResources is set, and adds the gate's indicator.
 void ObjectiveDistance_Start(Objective* base)
 {
     constexpr uint32_t kRideFlag = 0x800000;
@@ -5896,7 +5936,7 @@ void ObjectiveDistance_Start(Objective* base)
         }
     }
     WorldLevel* const level = objective->level;
-    if (level->endlessResources)
+    if (level->controlsLocked)
     {
         for (int32_t i = 0; i < level->playerCount; ++i)
         {
@@ -6007,7 +6047,7 @@ struct BeginCollectingMessage : WorldMessage
 // objMsgId_Banjo_Scene_DetachAvatar, 8 bytes in the game.
 struct DetachAvatarMessage : WorldMessage
 {
-    WorldObject7FC* object; // 0x04
+    EntityObject* object; // 0x04
 };
 // objMsgId_Banjo_Challenge_MultiPlayerGetLastContactID, 12 bytes in the game.
 struct LastContactMessage : WorldMessage
@@ -6062,7 +6102,7 @@ bool NetPlayer_HasCountedForSide(MultiplayerObject* player, int32_t groupNumber,
 {
     static constexpr int32_t kWidths[2] = {5, 1};
     uint8_t bytes[16];
-    SlavePlayerFields(player)->objectGroupId.vf15(bytes);
+    SlavePlayerFields(player)->objectGroupId.CopyLocalBytes(bytes);
     BitStream stream{0, 0, bytes, 1, bytes, 1};
     uint32_t values[2];
     for (int i = 0; i < 2; ++i)
@@ -6109,7 +6149,7 @@ void ObjectiveRegionCount_SetCounted(ObjectiveRegionCount* objective, ObjectiveR
     {
         WorldMessageScoreContribution reply;
         WorldMessage_Init(&reply, kObjMsgObjectGetScoreContribution);
-        entry->object->vf3(&reply);
+        entry->object->HandleMessage(&reply);
         entry->points[value] = reply.points;
     }
     else
@@ -6126,7 +6166,7 @@ void ObjectiveRegionCount_SetCounted(ObjectiveRegionCount* objective, ObjectiveR
         glow.seconds = 1.0f;
         glow.strength = 0.15f;
         glow.colour = static_cast<uint32_t>(objective->glowColour) | 0xFF;
-        entry->object->vf3(&glow);
+        entry->object->HandleMessage(&glow);
     }
 }
 
@@ -6202,18 +6242,18 @@ int32_t ObjectiveRegionCount_GetIndicatorType(const ObjectiveRegionCount* object
         return type;
     WorldMessageScoreContribution reply;
     WorldMessage_Init(&reply, kObjMsgObjectGetScoreContribution);
-    entry->object->vf3(&reply);
+    entry->object->HandleMessage(&reply);
     return reply.points + objective->objectIndicator + 1;
 }
 
 // 0x823DB3F8. Online with creatorOnly: whether the player made the object, or in a team game shares its maker's side.
-bool ObjectiveRegionCount_IsObjectForPlayer(const ObjectiveRegionCount* objective, Profile* player, WorldObject7FC* object)
+bool ObjectiveRegionCount_IsObjectForPlayer(const ObjectiveRegionCount* objective, Profile* player, EntityObject* object)
 {
     if (!g_isOnline || !objective->creatorOnly)
         return true;
     CreatorMessage creator;
     WorldMessage_Init(&creator, kObjMsgObjectGetCreatorPlayerId);
-    object->vf3(&creator);
+    object->HandleMessage(&creator);
     if (!Multiplayer_IsTeamGame())
         return creator.player == player;
     const WorldLevel* const level = objective->level;
@@ -6252,7 +6292,7 @@ void ObjectiveRegionCount_SettleOnlineCount(ObjectiveRegionCount* objective, Obj
     }
     if (!entry->isCounted[value])
         return;
-    WorldObject7FC* const object = entry->object;
+    EntityObject* const object = entry->object;
     if (IsLocal(object))
     {
         DetachAvatarMessage detach;
@@ -6265,7 +6305,7 @@ void ObjectiveRegionCount_SettleOnlineCount(ObjectiveRegionCount* objective, Obj
     {
         CreatorMessage creator;
         WorldMessage_Init(&creator, kObjMsgObjectGetCreatorPlayerId);
-        object->vf3(&creator);
+        object->HandleMessage(&creator);
         Profile* owner = creator.player;
         if (Multiplayer_IsTeamGame())
         {
@@ -6298,7 +6338,7 @@ void ObjectiveRegionCount_SettleOnlineCount(ObjectiveRegionCount* objective, Obj
         MultiplayerObject* const game = level->netGame;
         WorldMessagePosition where;
         WorldMessage_Init(&where, kObjMsgObjectGetPosition);
-        object->vf3(&where);
+        object->HandleMessage(&where);
         const Vec4 position = where.position;
         if (SlaveParty_IsHosting() && !LevelGameObject_HasTeamScorer(game))
         {
@@ -6310,7 +6350,7 @@ void ObjectiveRegionCount_SettleOnlineCount(ObjectiveRegionCount* objective, Obj
                 WorldMessage_Init(&contact, kObjMsgBanjoChallengeMultiPlayerGetLastContactID);
                 contact.hasAnswer = 0;
                 contact.player = nullptr;
-                object->vf3(&contact);
+                object->HandleMessage(&contact);
                 if (!contact.hasAnswer)
                     contact.player = Session_FindPlayerByValue(NetPlayer_FindNearestSlot(&position));
                 if (level->playersInRound[Session_LookupPlayerValue(contact.player)])
@@ -6392,7 +6432,7 @@ void ObjectiveRegionCount_RemoveRegionMark(ObjectiveRegionCount* objective)
 void ObjectiveRegionCount_ResetStrayObjects(ObjectiveRegionCount* objective, WorldLevel* level, Profile* player)
 {
     constexpr uint32_t kTimeout = 5000;
-    constexpr uint32_t kRegionFlag20000 = 0x20000;
+    constexpr uint32_t kRegionResetsTouchedStrays = 0x20000;
     const uint32_t value = Session_LookupPlayerValue(player);
     MultiplayerObject* const game = level->netGame;
     if (game->wasTimeoutChecked || g_timedRegion == -1)
@@ -6400,12 +6440,12 @@ void ObjectiveRegionCount_ResetStrayObjects(ObjectiveRegionCount* objective, Wor
     const LevelShape* const region = FindShape(objective->world, g_timedRegion);
     if (!region)
         return;
-    const bool always = (region->flags & kRegionFlag20000) != 0;
+    const bool always = (region->flags & kRegionResetsTouchedStrays) != 0;
     const auto now = static_cast<uint32_t>(SystemClock_GetInstance()->GetMilliseconds());
     for (auto* entry = InlineArray_Begin<ObjectiveRegionCountEntry>(objective->entries);
          entry < InlineArray_End<ObjectiveRegionCountEntry>(objective->entries); ++entry)
     {
-        WorldObject7FC* const object = entry->object;
+        EntityObject* const object = entry->object;
         if (entry->countedForGood[value] || !object)
             continue;
         const Vec4 position = reinterpret_cast<const Entity*>(object)->position;
@@ -6477,7 +6517,7 @@ int32_t ObjectiveRegionCount_Update(Objective* base, int32_t, GameWorld*, Entity
         {
             WorldMessagePosition where;
             WorldMessage_Init(&where, kObjMsgObjectGetPosition);
-            entry->object->vf3(&where);
+            entry->object->HandleMessage(&where);
             if (objective->dialogDistance != 0.0f && objective->dialog && !objective->wasDialogPlayed && Entity_IsLocalHumanPlayer(entity))
             {
                 const Vec4 offset = Minus(entity->position, where.position);
@@ -6498,7 +6538,7 @@ int32_t ObjectiveRegionCount_Update(Objective* base, int32_t, GameWorld*, Entity
                 {
                     VelocityMessage velocity;
                     WorldMessage_Init(&velocity, kObjMsgObjectGetVelocity);
-                    entry->object->vf3(&velocity);
+                    entry->object->HandleMessage(&velocity);
                     slow = std::sqrt(Dot3(velocity.velocity, velocity.velocity)) <= objective->slowSpeed;
                 }
                 ObjectiveRegionCount_SetCounted(objective, entry, placed && slow, player);
@@ -6515,16 +6555,16 @@ int32_t ObjectiveRegionCount_Update(Objective* base, int32_t, GameWorld*, Entity
             objective->totals[value].points += entry->points[value];
         else
             objective->pointsBySide[Session_LookupPlayerValue(player)][objective->side] += entry->points[value];
-        if (WorldObject7FC* const object = entry->object)
+        if (EntityObject* const object = entry->object)
         {
             CollectedMessage collected;
             WorldMessage_Init(&collected, kObjMsgBanjoChallengeCollectedObject);
             collected.collector = nullptr;
             collected.region = region;
             collected.object = object;
-            collected.unk10 = objective->objectsVanish && !g_isOnline;
+            collected.vanishes = objective->objectsVanish && !g_isOnline;
             collected.wasCounted = 1;
-            object->vf3(&collected);
+            object->HandleMessage(&collected);
             if (g_isOnline && objective->objectsVanish)
             {
                 if (objective->objectsReturn)
@@ -6618,13 +6658,13 @@ void ObjectiveRegionCount_GetSideScores(Objective* base, Profile* player, int32_
 
 // 0x823DB090. Follows an object with flag 1 or 2 whose game ref shares a bit with the level's gameRef, marking it
 // for the local players. The new entry's outsideSince is left unset.
-void ObjectiveRegionCount_AddObject(ObjectiveRegionCount* objective, WorldObject7FC* object)
+void ObjectiveRegionCount_AddObject(ObjectiveRegionCount* objective, EntityObject* object)
 {
     if (!(object->typeBits & 3))
         return;
     GameRefMessage ref;
     WorldMessage_Init(&ref, kObjMsgObjectGetGameRef);
-    object->vf3(&ref);
+    object->HandleMessage(&ref);
     if (!(static_cast<uint32_t>(objective->level->gameRef) & ref.elementMask))
         return;
     auto* const entry = static_cast<ObjectiveRegionCountEntry*>(InlineArray_Push(&objective->entries));
@@ -6713,7 +6753,7 @@ void ObjectiveRegionCount_HandleMessage(Objective* base, const WorldMessage* mes
     InlineArray& entries = objective->entries;
     if (message->type == kObjMsgAvatarMultiPlayerForceWarped)
     {
-        auto* const object = static_cast<WorldObject7FC*>(static_cast<const WorldMessageObject*>(message)->object);
+        auto* const object = static_cast<EntityObject*>(static_cast<const WorldMessageObject*>(message)->object);
         bool known = false;
         for (auto* entry = InlineArray_Begin<ObjectiveRegionCountEntry>(entries); entry < InlineArray_End<ObjectiveRegionCountEntry>(entries);
              ++entry)
@@ -6728,7 +6768,7 @@ void ObjectiveRegionCount_HandleMessage(Objective* base, const WorldMessage* mes
     {
         if (objective->hasStarted)
             ObjectiveRegionCount_AddObject(
-                objective, static_cast<WorldObject7FC*>(static_cast<const WorldMessageAvatarInserted*>(message)->object));
+                objective, static_cast<EntityObject*>(static_cast<const WorldMessageAvatarInserted*>(message)->object));
     }
     else if (message->type == kObjMsgSceneAvatarRemoved)
     {
@@ -6809,7 +6849,7 @@ constexpr int32_t kObjMsgAvatarBeingHidden = 12;            // objMsgId_Avatar_B
 constexpr int32_t kObjMsgActorMoodReaction = 88;            // objMsgId_Actor_MoodReaction
 constexpr int32_t kObjMsgBanjoAvatarGateFadeOut = 231;      // objMsgId_Banjo_Avatar_Gate_FadeOut
 constexpr int32_t kObjMsgBanjoChallengeCheckpointPassed = 258; // objMsgId_Banjo_Challenge_CheckpointPassed
-constexpr uint32_t kAchievement52 = 52;
+constexpr uint32_t kAchievementWheelsOnFire = 52;
 constexpr double kMetresPerSecondToMph = 2.2369362920544; // dbl_82109F10
 
 // Kind 1's tint settings; the Xbox keeps them as data that nothing writes.
@@ -6884,7 +6924,7 @@ const Record* StartRecord(const WorldLevel* level)
 
 void SendTo(Entity* entity, void* message)
 {
-    reinterpret_cast<WorldActorObject*>(entity)->vf3(message);
+    reinterpret_cast<WorldActorObject*>(entity)->HandleMessage(message);
 }
 
 // Lets go of the level's clockHolds for each player value holding it.
@@ -6938,7 +6978,7 @@ void ObjectiveCheckpoints_Configure(ObjectiveCheckpoints* objective, int32_t cou
         entry.wasUpdated = 0;
         entry.isTimeUp = 0;
         entry.pointsScored = 0;
-        entry.unk30 = 0.0f;
+        entry.wasRideHitByWeldarsBreath = 0.0f;
     }
 }
 
@@ -7178,7 +7218,7 @@ void ObjectiveCheckpoints_AdvancePointStates(ObjectiveCheckpoints* objective, Ga
     ObjectivePoint_ShowState(lastPoint, 0, player);
     if (last == ahead)
         ObjectivePoint_ShowState(lastPoint, 0, player);
-    else if (!lastPoint->keepsState)
+    else if (!lastPoint->pointKind)
     {
         SlotMessage fade;
         WorldMessage_Init(&fade, kObjMsgBanjoAvatarGateFadeOut);
@@ -7369,7 +7409,7 @@ int32_t ObjectiveCheckpoints_Update(Objective* base, int32_t, GameWorld* world,
         ObjectivePoint* const point = PointAt(objective, entry.pointsPassed);
         int32_t result = 0;
         bool tested = true;
-        if (point->keepsState == 0)
+        if (point->pointKind == 0)
         {
             Array* const objects = objective->objects;
             if (objects && Entity_IsLocalHumanPlayer(entity) && objects->end != objects->begin)
@@ -7393,7 +7433,7 @@ int32_t ObjectiveCheckpoints_Update(Objective* base, int32_t, GameWorld* world,
                     objective, point, entity, value, !Entity_IsLocalHumanPlayer(entity));
             }
         }
-        else if (point->keepsState == 1)
+        else if (point->pointKind == 1)
         {
             result = entity ? ObjectiveCheckpoints_TestRegionPoint(objective, point,
                                                                                                 entity, value)
@@ -7438,15 +7478,15 @@ int32_t ObjectiveCheckpoints_Update(Objective* base, int32_t, GameWorld* world,
     {
         for (uint32_t i = 0; i < 8; ++i)
         {
-            if (i != value && std::bit_cast<uint32_t>(objective->players[i].unk30))
+            if (i != value && std::bit_cast<uint32_t>(objective->players[i].wasRideHitByWeldarsBreath))
             {
-                Player_AwardAchievement(player, kAchievement52);
+                Player_AwardAchievement(player, kAchievementWheelsOnFire);
                 break;
             }
         }
     }
-    else if (const Entity* const ride = entity->ride; ride && !std::bit_cast<uint32_t>(entry.unk30))
-        entry.unk30 = std::bit_cast<float>(ride->everHitByWeldarsBreath);
+    else if (const Entity* const ride = entity->ride; ride && !std::bit_cast<uint32_t>(entry.wasRideHitByWeldarsBreath))
+        entry.wasRideHitByWeldarsBreath = std::bit_cast<float>(ride->everHitByWeldarsBreath);
     return 0;
 }
 
@@ -7472,7 +7512,7 @@ void ObjectiveCheckpoints_Destroy(Objective* base)
 }
 
 // 0x823E48B8. Online, the points passed and the way to the next, times scorePerPoint. Offline, with the start record's
-// unk2BC the count of players further on, else the points scored times scorePerPoint.
+// scoreIsPosition the count of players further on, else the points scored times scorePerPoint.
 int32_t ObjectiveCheckpoints_GetScore(Objective* base, Profile* player)
 {
     auto* const objective = static_cast<ObjectiveCheckpoints*>(base);
@@ -7618,7 +7658,7 @@ void ObjectiveCheckpoints_DropObject(ObjectiveCheckpoints* objective, void* obje
 }
 
 // 0x823E4778. In the carpark's fourth game another objective's point passed moves the first player on too, unless
-// the start record's unk2BC is set.
+// the start record's scoreIsPosition is set.
 void ObjectiveCheckpoints_HandleMessage(Objective* base, const WorldMessage* message)
 {
     auto* const objective = static_cast<ObjectiveCheckpoints*>(base);
@@ -7758,10 +7798,10 @@ Entity* Vehicle_GetNextRider(const Entity* ride, const Entity* after, int32_t ki
     return nullptr;
 }
 
-// 0x825F6540. A new rider in a group whose world entry is flagged takes the vehicle into that group too; the Xbox
-// reads address 0xC when the group has no entry.
+// 0x825F6540. A new rider in an enclosed area whose surface has water takes the vehicle into that area too; the Xbox
+// reads address 0xC when the area has no surface entry.
 void Vehicle_SetRider(Entity* vehicle, Entity* entity, int32_t kind,
-                                                        const VehicleSeat* seat, uint8_t unk2)
+                                                        const VehicleSeat* seat, uint8_t entersAtOnce)
 {
     for (auto* rider = InlineArray_Begin<VehicleRider>(vehicle->riders);
          rider < InlineArray_End<VehicleRider>(vehicle->riders); ++rider)
@@ -7773,14 +7813,14 @@ void Vehicle_SetRider(Entity* vehicle, Entity* entity, int32_t kind,
         else
             continue;
         rider->blockKind = kind;
-        rider->unk0C = unk2;
+        rider->entersAtOnce = entersAtOnce;
         return;
     }
     auto* const added = static_cast<VehicleRider*>(InlineArray_Push(&vehicle->riders));
     added->rider = entity;
     added->blockKind = kind;
     added->seat = seat;
-    added->unk0C = unk2;
+    added->entersAtOnce = entersAtOnce;
     EnclosedArea* const group = entity->area;
     if (!group)
         return;

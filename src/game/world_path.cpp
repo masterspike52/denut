@@ -14,7 +14,7 @@
 
 namespace
 {
-constexpr uint16_t kElementType22 = 22;
+constexpr uint16_t kElementCheckpoint = 22;
 
 Vec4 Sub(const Vec4& a, const Vec4& b)
 {
@@ -104,21 +104,21 @@ float LowerEdgeHeight(const WorldPathPoint* point)
 } // namespace
 
 // 0x822D0A10. Frees it with flag bit 0.
-void WorldPathPoint::vf0(int32_t flags)
+void WorldPathPoint::Destroy(int32_t flags)
 {
     if (flags & 1)
         Mem_Free(this);
 }
 
 // 0x822D0EE0. Frees it with flag bit 0.
-void WorldPathSegment::vf0(int32_t flags)
+void WorldPathSegment::Destroy(int32_t flags)
 {
     if (flags & 1)
         Mem_Free(this);
 }
 
 // 0x822D1300. How far the position is from the first point toward the second, as a fraction.
-float WorldPathSegment::vf2(const Vec4& position) const
+float WorldPathSegment::GetFractionAt(const Vec4& position) const
 {
     const float ahead = Dot3(Sub(startPoint->position, position), startPoint->direction);
     const float behind = Dot3(Sub(endPoint->position, position), startPoint->reverseDirection);
@@ -126,13 +126,13 @@ float WorldPathSegment::vf2(const Vec4& position) const
 }
 
 // 0x822D11F0
-void WorldPathGroundSegment::vf1()
+void WorldPathGroundSegment::BuildPlanes()
 {
     SetSidePlanes(this);
 }
 
 // 0x822D1358. Whether the position is between the points and at least the margin inside both side planes.
-bool WorldPathGroundSegment::vf3(const Vec4& position, float margin) const
+bool WorldPathGroundSegment::ContainsPoint(const Vec4& position, float margin) const
 {
     if (!(Dot3(startPoint->direction, position) - startPoint->planeDistance >= 0.0f))
         return false;
@@ -144,27 +144,27 @@ bool WorldPathGroundSegment::vf3(const Vec4& position, float margin) const
 }
 
 // 0x8223DA98. The height at t between the points' lower edges.
-float WorldPathGroundSegment::vf4(float t) const
+float WorldPathGroundSegment::GetHeightAt(float t) const
 {
     const float from = LowerEdgeHeight(startPoint);
     return (LowerEdgeHeight(endPoint) - from) * t + from;
 }
 
 // 0x821E41C8, Vector3_DistanceXZ
-float WorldPathGroundSegment::vf5(const Vec4& a, const Vec4& b) const
+float WorldPathGroundSegment::GetDistanceBetween(const Vec4& a, const Vec4& b) const
 {
     const float x = a.x - b.x;
     const float z = a.z - b.z;
     return std::sqrt(z * z + x * x);
 }
 
-float WorldPathPointHeightSegment::vf4(float t) const
+float WorldPathPointHeightSegment::GetHeightAt(float t) const
 {
     return PointHeightAt(this, t);
 }
 
 // 0x822D0F28. The side planes, then a floor and a ceiling the first point's halfHeight below and above the points.
-void WorldPathFlyingSegment::vf1()
+void WorldPathFlyingSegment::BuildPlanes()
 {
     SetSidePlanes(this);
     const WorldPathPoint* const from = startPoint;
@@ -184,7 +184,7 @@ void WorldPathFlyingSegment::vf1()
 }
 
 // 0x82235DC8. As 0x822D1358, and at least the margin inside the floor and the ceiling too.
-bool WorldPathFlyingSegment::vf3(const Vec4& position, float margin) const
+bool WorldPathFlyingSegment::ContainsPoint(const Vec4& position, float margin) const
 {
     if (!(Dot3(startPoint->direction, position) - startPoint->planeDistance >= 0.0f))
         return false;
@@ -199,13 +199,13 @@ bool WorldPathFlyingSegment::vf3(const Vec4& position, float margin) const
     return !(Dot3(ceilingNormal, position) - ceilingDistance < margin);
 }
 
-float WorldPathFlyingSegment::vf4(float t) const
+float WorldPathFlyingSegment::GetHeightAt(float t) const
 {
     return PointHeightAt(this, t);
 }
 
 // 0x822D11A8. The distance between the positions.
-float WorldPathFlyingSegment::vf5(const Vec4& a, const Vec4& b) const
+float WorldPathFlyingSegment::GetDistanceBetween(const Vec4& a, const Vec4& b) const
 {
     return Length3(Sub(a, b));
 }
@@ -333,7 +333,7 @@ void WorldPath_MeasureSegments(WorldPath* path)
         WorldPathSegment* const segment = *it;
         segment->length = Length3(Sub(segment->startPoint->position, segment->endPoint->position));
         segment->startDistance = length;
-        segment->vf1();
+        segment->BuildPlanes();
         WorldPathSegment_MeasureSplineLengths(segment);
         segment->direction = Vec3_Normalize(Sub(segment->endPoint->innerPoint, segment->startPoint->innerPoint));
         float yaw;
@@ -416,10 +416,10 @@ bool LevelElements_IsPathStartCheckpoint(const LevelElementLists* lists, uint16_
 {
     const auto* const element = static_cast<const LevelElementCheckpoint*>(LevelElements_FindById(lists, id));
     const uint32_t mask = element->gameRef;
-    uint16_t other = LevelElements_FindIdByType(lists, kElementType22, true, mask, false);
+    uint16_t other = LevelElements_FindIdByType(lists, kElementCheckpoint, true, mask, false);
     if (!LevelElements_FindNextCheckpoint(lists, id, mask))
         return false;
-    for (; other; other = LevelElements_FindNextIdByType(lists, other, kElementType22, true, mask))
+    for (; other; other = LevelElements_FindNextIdByType(lists, other, kElementCheckpoint, true, mask))
     {
         if (static_cast<const LevelElementCheckpoint*>(LevelElements_FindById(lists, other))->nextGroup == element->group)
             return false;
@@ -542,7 +542,7 @@ void WorldPath_StepFollowers(WorldPath* path)
             const WorldPathSegment* const segment = block->segment;
             SplinePath_GetPointAtDistance(block->segment, 0, &block->aimPoint, &block->aimSegment, block->aimDistance, block->levelPathBlend,
                                           AlongSegment(segment, block->segmentFraction * segment->length));
-            block->aimFraction = block->aimSegment->vf2(block->aimPoint);
+            block->aimFraction = block->aimSegment->GetFractionAt(block->aimPoint);
         }
     }
 }
@@ -552,7 +552,7 @@ void SplinePath_GetPointAtDistance(WorldPathSegment* segment, int32_t smooth, Ve
                                    float distance, float blend, const Vec4& point)
 {
     float length = segment->length;
-    float left = length - segment->vf2(point) * length;
+    float left = length - segment->GetFractionAt(point) * length;
     while (left < distance)
     {
         if (!segment->next)
@@ -609,10 +609,10 @@ void WorldPathFollower_UpdateProgress(WorldPath* path, WorldPathFollower* block,
         block->segment = first;
     }
     WorldPathSegment* const segment = block->segment;
-    const float t = segment->vf2(position);
+    const float t = segment->GetFractionAt(position);
     block->segmentFraction = t;
     block->distance = static_cast<float>(block->lapCount) * path->length + segment->length * t + segment->startDistance;
-    block->aimHeight = block->aimSegment->vf4(block->aimFraction);
+    block->aimHeight = block->aimSegment->GetHeightAt(block->aimFraction);
     if (block->keepsLevelWithPlayers)
         block->levelPathBlend = WorldPathFollower_GetLevelPathBlend(path, block);
     if (!(block->distance >= 0.0f))
@@ -648,7 +648,7 @@ int32_t WorldPath_UpdateCurrentSegment(WorldPath* path, WorldPathSegment** segme
             *segment = current->next;
         return 0;
     }
-    if (found->kind || !(position.y - found->vf4(found->vf2(position)) < kBelowPath))
+    if (found->kind || !(position.y - found->GetHeightAt(found->GetFractionAt(position)) < kBelowPath))
     {
         *segment = found;
         return 1;
@@ -660,7 +660,7 @@ int32_t WorldPath_UpdateCurrentSegment(WorldPath* path, WorldPathSegment** segme
 WorldPathSegment* WorldPath_FindSegmentNear(const WorldPath* path, WorldPathSegment* segment, int32_t steps,
                                    const Vec4& position)
 {
-    if (segment->vf3(position, 0.0f))
+    if (segment->ContainsPoint(position, 0.0f))
         return segment;
     WorldPathSegment* next = segment->next;
     WorldPathSegment* previous = segment->previous;
@@ -671,13 +671,13 @@ WorldPathSegment* WorldPath_FindSegmentNear(const WorldPath* path, WorldPathSegm
     {
         if (next)
         {
-            if (next->vf3(position, 0.0f))
+            if (next->ContainsPoint(position, 0.0f))
                 return next;
             next = next->next;
         }
         if (previous)
         {
-            if (previous->vf3(position, 0.0f))
+            if (previous->ContainsPoint(position, 0.0f))
                 return previous;
             previous = previous->previous;
         }
@@ -734,7 +734,7 @@ void WorldPathFollower_AdvanceAimPoint(WorldPath* path, WorldPathFollower* block
         const Vec4 p2 = Across(segment->endPoint, blend);
         const Vec4 p3 = Across(after, blend);
         if (lead != 0.0f)
-            distance = (lead - block->segment->vf5(position, block->aimPoint)) + distance;
+            distance = (lead - block->segment->GetDistanceBetween(position, block->aimPoint)) + distance;
         if (distance <= 0.0f)
             break;
         const float length = (1.0f - blend) * segment->innerLength + segment->outerLength * blend;
@@ -743,7 +743,7 @@ void WorldPathFollower_AdvanceAimPoint(WorldPath* path, WorldPathFollower* block
         if (t <= 1.0f)
         {
             const Vec4 ahead = Vec4_CatmullRom(p0, p1, p2, p3, t);
-            const float moved = block->aimSegment->vf5(block->aimPoint, ahead);
+            const float moved = block->aimSegment->GetDistanceBetween(block->aimPoint, ahead);
             if (!(moved <= 0.0f))
                 step = step / moved * distance;
             t = step + block->aimFraction;
@@ -752,11 +752,11 @@ void WorldPathFollower_AdvanceAimPoint(WorldPath* path, WorldPathFollower* block
                 block->aimFraction = t;
                 block->aimPoint = Vec4_CatmullRom(p0, p1, p2, p3, t);
                 WorldPathSegment* const on = block->aimSegment;
-                block->aimPointOnSegment = AlongSegment(on, on->vf2(block->aimPoint) * on->length);
+                block->aimPointOnSegment = AlongSegment(on, on->GetFractionAt(block->aimPoint) * on->length);
                 break;
             }
         }
-        const float moved = block->segment->vf5(block->aimPoint, p2);
+        const float moved = block->segment->GetDistanceBetween(block->aimPoint, p2);
         block->aimPoint = p2;
         block->aimPointOnSegment = block->aimSegment->endPoint->position;
         if (!segment->next)
@@ -774,7 +774,7 @@ void WorldPathFollower_KeepAimPointAhead(const WorldPath* path, WorldPathFollowe
 {
     WorldPathSegment* const segment = block->aimSegment;
     float along = static_cast<float>(block->lapCount) * path->length + segment->startDistance +
-                  segment->vf2(block->aimPointOnSegment) * segment->length;
+                  segment->GetFractionAt(block->aimPointOnSegment) * segment->length;
     WorldPathSegment* const first = FirstSegment(path);
     if (segment == first && block->segment != first)
         along += path->length;
@@ -788,7 +788,7 @@ void WorldPathFollower_PlaceAimPointAhead(WorldPathFollower* block, float distan
 {
     WorldPathSegment* segment = block->segment;
     float length = segment->length;
-    float left = length - segment->vf2(position) * length;
+    float left = length - segment->GetFractionAt(position) * length;
     while (!(left >= distance))
     {
         if (!segment->next)

@@ -81,7 +81,7 @@ std::u16string OptionText(uint32_t kind)
     if (party->state != kConnected)
         return u"";
     const auto* const options = reinterpret_cast<const ComponentOptionsVDT*>(
-        Caff_Pointer(static_cast<uint32_t>(PartyFields(party)->componentOptions.vf14())));
+        Caff_Pointer(static_cast<uint32_t>(PartyFields(party)->componentOptions.GetLocalValue())));
     if (!options)
         return u"";
     char16_t text[kTextSize] = {};
@@ -179,7 +179,7 @@ int32_t MultiPlayerLoading_c::OnInit(const void*)
 }
 
 // 0x82568810. The button bar and game info go; the series results stay with the scene.
-void MultiPlayerLoading_c::vf5()
+void MultiPlayerLoading_c::OnDestroy()
 {
     tipsText = nullptr;
     if (buttonBarScene != kNoScene)
@@ -195,7 +195,7 @@ void MultiPlayerLoading_c::vf5()
 }
 
 // 0x82568880. Steps the lobby and the bar's labels, then the game info and, while the game loads, the tips.
-void MultiPlayerLoading_c::vf6(float frameTime)
+void MultiPlayerLoading_c::Update(float frameTime)
 {
     if (lobbyList)
     {
@@ -203,7 +203,7 @@ void MultiPlayerLoading_c::vf6(float frameTime)
         {
             StartLobby_EnsureListFocus(lobbyList);
             StartLobby_Update(lobbyList, frameTime);
-            lobbyList->vf23();
+            lobbyList->RefreshRows();
             StartLobby_SetStatusMode(lobbyList, WaitingForHost() ? kModeWaitingForHost : kModeLoading, 0);
         }
         ButtonBarLabels labels;
@@ -221,13 +221,13 @@ void MultiPlayerLoading_c::vf6(float frameTime)
                 }
                 else
                 {
-                    lobbyList->vf24(&labels);
+                    lobbyList->FillButtonBarLabels(&labels);
                     key = "mpfrontend_loading_showseriesscores";
                 }
             }
             else
             {
-                lobbyList->vf24(&labels);
+                lobbyList->FillButtonBarLabels(&labels);
             }
             ButtonBar_SetAllLabels(buttonBarScene, labels.a.c_str(), "", "", labels.y.c_str(), key, "", "");
         }
@@ -237,7 +237,7 @@ void MultiPlayerLoading_c::vf6(float frameTime)
     {
         gameInfo->isVisible = !showsSeriesResults;
         if (LoadingScreen_ShouldPump())
-            gameInfo->vf6(frameTime);
+            gameInfo->Update(frameTime);
         if (Game_IsLoading())
         {
             bool next = true;
@@ -268,7 +268,7 @@ void MultiPlayerLoading_c::vf6(float frameTime)
 }
 
 // 0x82568D68. Y swaps the lobby for the series scores and back; otherwise the lobby may offer to cancel.
-int32_t MultiPlayerLoading_c::vf13(void*, int32_t key, uint8_t user)
+int32_t MultiPlayerLoading_c::OnPressing(void*, int32_t key, uint8_t user)
 {
     if (key == kShowScoresKey && seriesResults)
     {

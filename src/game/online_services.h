@@ -52,7 +52,7 @@ struct OnlineUserFile
 
     uint32_t unk04 = 0;
     uint32_t totalBytes = 0;     // 0x08, the download results' total bytes; 20 bytes of results start here
-    uint8_t unk0C[0x10];         // 0x0C
+    uint8_t ownerAndCreationTime[0x10];         // 0x0C
     XOverlapped overlapped = {}; // 0x1C
     std::wstring path;           // 0x38, OnlineServices_GetFile matches the name against its end
     std::wstring name;           // 0x54, the name past its fourth backslash; matched whole while it isn't empty

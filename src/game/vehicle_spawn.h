@@ -10,13 +10,13 @@ struct Entity;
 struct Profile;
 struct GameWorld;
 
-// What a vehicle is spawned from: where, turned how, into which world; its vf1 spawns it.
+// What a vehicle is spawned from: where, turned how, into which world.
 class VehicleSpawner // 0x8211E56C
 {
 public:
     VehicleSpawner(GameWorld* world, const Vec4* position, const Vec4* rotation); // 0x8254CAD0
     virtual ~VehicleSpawner(); // 0x824EAE10
-    virtual Entity* vf1();     // 0x8254CB50
+    virtual Entity* SpawnIntoWorld();     // 0x8254CB50
 
     static void operator delete(void* block); // Mem_Free
 
@@ -37,7 +37,7 @@ public:
     uint8_t unk58;          // 0x58
 };
 
-Entity* VehicleSpawner_Spawn(VehicleSpawner* spawn); // 0x8254CB50, vf1
+Entity* VehicleSpawner_Spawn(VehicleSpawner* spawn); // 0x8254CB50
 Entity* VehicleSpawner_CreateVehicle(const VehicleSpawner* spawn);  // 0x8254CBB0
 
 struct VehicleBlock;
@@ -47,13 +47,13 @@ class SingleBlockSpawner : public VehicleSpawner
 {
 public:
     using VehicleSpawner::VehicleSpawner;
-    Entity* vf1() override; // 0x8254CD78
+    Entity* SpawnIntoWorld() override; // 0x8254CD78
 
     VehicleBlock* block = nullptr; // 0x60, the block
     int32_t turn = 0;              // 0x64, its kBlockTurns entry
 };
 
-Entity* SingleBlockSpawner_Spawn(SingleBlockSpawner* spawn); // 0x8254CD78, vf1
+Entity* SingleBlockSpawner_Spawn(SingleBlockSpawner* spawn); // 0x8254CD78
 
 struct Array;
 class MultiplayerObject;
@@ -63,25 +63,25 @@ class SplitVehicleSpawner : public VehicleSpawner
 {
 public:
     using VehicleSpawner::VehicleSpawner;
-    Entity* vf1() override; // 0x8254CCE8
+    Entity* SpawnIntoWorld() override; // 0x8254CCE8
 
     Array* blocks = nullptr; // 0x60, the blocks, 4 bytes each in the game
 };
 
-Entity* SplitVehicleSpawner_Spawn(SplitVehicleSpawner* spawn); // 0x8254CCE8, vf1
+Entity* SplitVehicleSpawner_Spawn(SplitVehicleSpawner* spawn); // 0x8254CCE8
 
 // Vtable 0x8214B984: spawns a bare vehicle for a networked object and stamps its blueprint asset on it.
 class NetVehicleSpawner : public VehicleSpawner
 {
 public:
     using VehicleSpawner::VehicleSpawner;
-    Entity* vf1() override; // 0x8254D498
+    Entity* SpawnIntoWorld() override; // 0x8254D498
 
     MultiplayerObject* netObject = nullptr; // 0x60, what Object_Create gets as the net object
     AssetId blueprintId = 0;                // 0x64, the vehicle's spawnBlueprintId
 };
 
-Entity* NetVehicleSpawner_Spawn(NetVehicleSpawner* spawn); // 0x8254D498, vf1
+Entity* NetVehicleSpawner_Spawn(NetVehicleSpawner* spawn); // 0x8254D498
 
 // 36 bytes: one block of a blueprint asset.
 struct VehicleBlueprintBlock
@@ -111,7 +111,7 @@ struct VehicleBlueprint
     uint16_t blockCount; // 0x00, the blocks
     uint8_t isConnected; // 0x02, set when the vehicle had one block group (its blockGroups count)
     uint8_t flags;       // 0x03, flags; 0x02 sets the vehicle's vehicleFlags bit 0x2000
-    float topSpeed;      // 0x04, the larger of the vehicle's driveSummary topSpeed and wingTopSpeed
+    float topSpeed;      // 0x04, the larger of the vehicle's driveSummary topSpeed and thrusterTopSpeed
     float fuelCapacity;  // 0x08, its
     float ammoCapacity;  // 0x0C, likewise
     float weight;          // 0x10, the blocks' value together
@@ -153,7 +153,7 @@ class BlueprintSpawner : public VehicleSpawner
 {
 public:
     using VehicleSpawner::VehicleSpawner;
-    Entity* vf1() override; // 0x8254CEF0
+    Entity* SpawnIntoWorld() override; // 0x8254CEF0
 
     const VehicleBlueprint* blueprint = nullptr; // 0x60, the blueprint
     Array* modelBlocks = nullptr; // 0x64, blueprint blocks to leave as models, which it takes out as it finds them
@@ -161,7 +161,7 @@ public:
     uint8_t unk6C[4]{};
 };
 
-Entity* BlueprintSpawner_Spawn(BlueprintSpawner* spawn); // 0x8254CEF0, vf1
+Entity* BlueprintSpawner_Spawn(BlueprintSpawner* spawn); // 0x8254CEF0
 
 // Vtable 0x8214B97C: a BlueprintSpawner that holds its blueprint asset and stamps it on the vehicle.
 class BlueprintAssetSpawner : public BlueprintSpawner
@@ -170,12 +170,12 @@ public:
     BlueprintAssetSpawner(GameWorld* world, const AssetId* blueprint, const Vec4* position,
                   const Vec4* rotation); // 0x8254D2C8
     ~BlueprintAssetSpawner() override;   // 0x8254D3D8; 0x8254D340 is the deleting one
-    Entity* vf1() override;              // 0x8254D398
+    Entity* SpawnIntoWorld() override;              // 0x8254D398
 
     AssetId blueprintId; // 0x70, the blueprint
 };
 
-Entity* BlueprintAssetSpawner_Spawn(BlueprintAssetSpawner* spawn); // 0x8254D398, vf1
+Entity* BlueprintAssetSpawner_Spawn(BlueprintAssetSpawner* spawn); // 0x8254D398
 
 struct Cutscene;
 
@@ -187,7 +187,7 @@ public:
                   const AssetId* rider3, Cutscene* cutscene, int32_t index, float suspensionShare, const Vec4* actorOffset,
                   int32_t isKeyframed, const Vec4* position, const Vec4* rotation); // 0x8254D570
     ~CutsceneVehicleSpawner() override; // 0x8254CA78 without the free
-    Entity* vf1() override;             // 0x8254D6E8
+    Entity* SpawnIntoWorld() override;             // 0x8254D6E8
 
     Vec4 actorOffset;      // 0x80, the vehicle's
     int32_t isKeyframed;   // 0x90, likewise
@@ -196,7 +196,7 @@ public:
     int32_t actorIndex;    // 0x9C, the actor's index in it
 };
 
-Entity* CutsceneVehicleSpawner_Spawn(CutsceneVehicleSpawner* spawn); // 0x8254D6E8, vf1
+Entity* CutsceneVehicleSpawner_Spawn(CutsceneVehicleSpawner* spawn); // 0x8254D6E8
 // The world's cutscene spawn callback: spawns the actor's blueprint, unless it's a storage id, and marks it.
 Entity* Cutscene_SpawnActorVehicle(Cutscene* cutscene, GameWorld* world, int32_t index, Vec4* position,
                                      Vec4* rotation, uint32_t* blueprint, uint32_t* rider, uint32_t* rider2,
@@ -215,12 +215,12 @@ class PlayerBlueprintSpawner : public VehicleSpawner
 {
 public:
     using VehicleSpawner::VehicleSpawner;
-    Entity* vf1() override; // 0x8254D428
+    Entity* SpawnIntoWorld() override; // 0x8254D428
 
     AssetId blueprintId = 0; // 0x60, the blueprint
 };
 
-Entity* PlayerBlueprintSpawner_Spawn(PlayerBlueprintSpawner* spawn); // 0x8254D428, vf1
+Entity* PlayerBlueprintSpawner_Spawn(PlayerBlueprintSpawner* spawn); // 0x8254D428
 
 void Vehicle_ClearButtonAssets(Entity* vehicle); // 0x825D83D0
 

@@ -134,7 +134,7 @@ public:
     // The Xbox's r8 is the colour, as bytes, that the effect's id argument carries for this kind.
     FxBlobsEffectInstance(Effect* effect, FxBlobsInstance* instance, const FxBlobsEffectAsset* asset, float time,
                   const uint8_t* colour, GameWorld* world); // 0x822FA468
-    int32_t vf1(int32_t param, uintptr_t value) override { return EffectInstance::vf1(param, value); } // 0x8231A8C8
+    int32_t SetParameter(int32_t param, uintptr_t value) override { return EffectInstance::SetParameter(param, value); } // 0x8231A8C8
     ~FxBlobsEffectInstance() override; // 0x822FA738, its deleting form 0x822FA6E0
     void Update(float time);           // 0x822FA7B8
 
@@ -166,14 +166,14 @@ public:
     {
     }
     ~FxBlobsSystem() override; // 0x822FD240, its deleting form 0x822FD1E8
-    EffectInstance* vf1(void* asset, Effect* effect, float time, const AssetId* id, void* extra) override; // 0x822FD2D0
+    EffectInstance* CreateInstance(void* asset, Effect* effect, float time, const AssetId* id, void* extra) override; // 0x822FD2D0
     // Marks the blob sets in use, then updates each instance, removing the effects that are done and not held.
-    void vf3(GameWorld* world, float time) override; // 0x822FD3B8
-    void vf4(float time, float step, GameWorld* world) override; // 0x822FD590
-    void vf6(float, uint32_t) override {}
-    void vf7(float, uint32_t) override {}
-    void vf8(float, uint32_t) override {}
-    void vf9(float time) override; // 0x822FD630, drops the blob sets nothing uses
+    void Update(GameWorld* world, float time) override; // 0x822FD3B8
+    void StepAfterPhysics(float time, float step, GameWorld* world) override; // 0x822FD590
+    void DrawEarly(float, uint32_t) override {}
+    void DrawMiddle(float, uint32_t) override {}
+    void DrawLate(float, uint32_t) override {}
+    void ReleaseUnused(float time) override; // 0x822FD630, drops the blob sets nothing uses
 
     FxBlobsInstance* typeInstances[3]; // 0x0C, per blob type
     GameWorld* ownerWorld;             // 0x18, the world

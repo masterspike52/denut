@@ -99,7 +99,7 @@ Vec4 WithoutW(const Vec4& v)
 } // namespace
 
 // 0x82335E10
-void SpringCastCollector::vf1(const HavokCdPoint* point)
+void SpringCastCollector::AddCdPoint(const HavokCdPoint* point)
 {
     const HavokCdBody* const root = Root(point->hitBody);
     void* const entity = HavokCollidable_Entity(root);
@@ -230,9 +230,9 @@ void HavokActionSpring::ApplyAction(const HavokStepInfo* step)
 }
 
 // 0x8233AAF0
-void SpringRayCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
+void SpringRayCollector::AddRayHit(const HavokCdBody* body, const HavokRayHit* hit)
 {
-    HavokClosestRayHitCollector::vf0(body, hit);
+    HavokClosestRayHitCollector::AddRayHit(body, hit);
     if (HavokCollidable_Entity(Root(body)))
         hitKey = HitShapeKey(body);
     else

@@ -12,7 +12,7 @@ struct GameWorld;
 enum ActorReachFlag : uint32_t
 {
     kActorReachFree = 0x1,        // it isn't hidden or held
-    kActorReachLocalAvatar = 0x2, // the world's avatar
+    kActorReachBackground = 0x2, // the world's background
     kActorReachHidden = 0x4,      // a vehicle with its entity's noCarryCount set, online
     kActorReachVehicle = 0x8,     // a vehicle's body
     kActorReachSmaller = 0x20,    // it fits on what is held rather than the other way round
@@ -21,10 +21,10 @@ enum ActorReachFlag : uint32_t
     kActorReachNoAttach = 0x100,  // it can't take what is held
     kActorReachHeld = 0x200,      // the body held
     kActorReachNoEdit = 0x400,
-    kActorReach800 = 0x800,       // the Havok property 0x2022 is set
-    kActorReach1000 = 0x1000,     // it has the property 0x200B
-    kActorReach2000 = 0x2000,     // and 0x2024
-    kActorReach4000 = 0x4000,     // and 0x2025
+    kActorReachCoaster = 0x800,       // the Havok property 0x2022 is set
+    kActorReachCollectable = 0x1000,     // it has the property 0x200B
+    kActorReachInContainer = 0x2000,     // and 0x2024
+    kActorReachRopeEnd = 0x4000,     // and 0x2025
 };
 
 // A body in an actor's reach, 96 bytes on the Xbox; an actor's reachableBodies and reachableVehicles hold them.

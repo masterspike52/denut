@@ -178,7 +178,7 @@ struct ParticleScriptRangesRecord // 7020, 7023 and 7027
 };
 
 constexpr uint32_t kParticleFlag20 = 0x20;
-constexpr uint32_t kEmitterFlag2000 = 0x2000;
+constexpr uint32_t kEmitterFlagStreaks = 0x2000;
 constexpr float kDegreesToRadians = 0.017453292f; // flt_820FF5C0
 constexpr float kMinFadeTime = 0x1.AD7F2Ap-23f;   // flt_82109B24
 constexpr uint16_t kParticleDying = 0xFFFD;
@@ -655,7 +655,7 @@ HavokReferencedObject* RigidBody_CreateFixed(const HavokReferencedObject* shape,
     info.materialAndLimits[2] = friction;
     info.shape = shape;
     info.materialAndLimits[3] = restitution;
-    info.unkB5 = 2;
+    info.contactShapeKeyCount = 2;
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kBodySize, kBodyMemoryClass);
     static_cast<HavokReferencedObject*>(memory)->memSizeAndFlags = kBodySize;
     HavokReferencedObject* const body = hkpRigidBody_ctorWithCinfo(memory, &info);
@@ -695,7 +695,7 @@ HavokReferencedObject* RigidBody_CreateDynamic(const HavokReferencedObject* shap
     info.motionType = kMotionDynamic;
     info.deactivationTypes[0] = 2;
     info.quality = 4;
-    info.unkB5 = 2;
+    info.contactShapeKeyCount = 2;
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kBodySize, kBodyMemoryClass);
     static_cast<HavokReferencedObject*>(memory)->memSizeAndFlags = kBodySize;
     HavokReferencedObject* const body = hkpRigidBody_ctorWithCinfo(memory, &info);
@@ -1207,16 +1207,16 @@ bool Particle_RunScript(Particle* particle, const void** script)
             break;
         case 7015:
             advance(0xC);
-            particle->radius = floats->values[0] * particle->unkF4;
+            particle->radius = floats->values[0] * particle->radiusScale;
             break;
         case 7016:
             advance(0x10);
-            particle->radius = RandomBetween(floats->values[0], floats->values[1]) * particle->unkF4;
+            particle->radius = RandomBetween(floats->values[0], floats->values[1]) * particle->radiusScale;
             break;
         case 7017:
         {
             advance(0x14);
-            particle->targetRadius = floats->values[0] * particle->unkF4;
+            particle->targetRadius = floats->values[0] * particle->radiusScale;
             const float time = PickFadeTime(particle, floats->values[1], floats->values[2]);
             if (!(time <= kMinFadeTime))
             {
@@ -1234,7 +1234,7 @@ bool Particle_RunScript(Particle* particle, const void** script)
             if (words->values[0])
             {
                 particle->flags |= kParticlePitchFromVelocity;
-                emitter->flags |= kEmitterFlag2000;
+                emitter->flags |= kEmitterFlagStreaks;
             }
             if (words->values[1])
                 particle->flags |= kParticleYawFromVelocity;
@@ -1400,12 +1400,12 @@ struct EmitterDrawRecord // 8015
     int32_t litByVelocity;       // 0x2C, flag 0x100
     int32_t additive;            // 0x30, flag 0x200
     int32_t sortsParticles;      // 0x34, flag 0x400
-    uint32_t normalMappedColour; // 0x38, the emitter's tintColor
-    float unk3C;                 // 0x3C, its unk178
-    float unk40;                 // 0x40, the draw object path's unk16C
+    uint32_t highlightColour; // 0x38, the emitter's highlightColour
+    float highlightPower;                 // 0x3C, its highlightPower
+    float displacementReach;                 // 0x40, the draw object path's displacementReach
     uint32_t secondColour;       // 0x44, and its secondColor
     int32_t usesSpatialTexture;  // 0x48, flag 0x800 with a second texture
-    float spatialSize;           // 0x4C, the emitter's unk17C
+    float spatialSize;           // 0x4C, the emitter's
     float unk50;                 // 0x50, its unk180
     int32_t isUnlit;             // 0x54, flag 0x20000
 };
@@ -1436,8 +1436,7 @@ struct EmitterSprayRecord // 8024
     float speedMin;          // 0x0C, the lowest speed
     float speedMax;          // 0x10, and highest
     float velocityScale;     // 0x14, the velocity scale
-    float anglesMin[3];      // 0x18, the lowest angles in degrees
-    float anglesMax[3];      // 0x24, and highest
+    float angles[3][2];      // 0x18, each axis's lowest and highest in degrees
     float turnSpeed[3];      // 0x30, the turn's speed
     float turn[3];           // 0x3C, the turn
     int32_t addsTurn;        // 0x48, set to add the turn to the emitter's angles
@@ -1453,14 +1452,14 @@ constexpr float kHalf = 0.5f;                // flt_82000B88
 constexpr float kFullTurnDegrees = 360.0f;   // flt_82109B2C
 constexpr float kPercent = 0.01f;            // flt_821051C0
 constexpr int32_t kEmitterDrawObject = 4;
-constexpr int32_t kEmitterStarting = 6;
+constexpr int32_t kEmitterArrows = 6;
 constexpr int32_t kDrawObjectBucket = 0x22;
-constexpr uint32_t kEmitterFlag100 = 0x100;
-constexpr uint32_t kEmitterFlag200 = 0x200;
-constexpr uint32_t kEmitterFlag400 = 0x400;
-constexpr uint32_t kEmitterFlag800 = 0x800;
-constexpr uint32_t kEmitterFlag1000 = 0x1000;
-constexpr uint32_t kEmitterFlag20000 = 0x20000;
+constexpr uint32_t kEmitterFlagLitByVelocity = 0x100;
+constexpr uint32_t kEmitterFlagAdditive = 0x200;
+constexpr uint32_t kEmitterFlagSortParticles = 0x400;
+constexpr uint32_t kEmitterFlagSpatialTexture = 0x800;
+constexpr uint32_t kEmitterFlagDrawObjectFacesEye = 0x1000;
+constexpr uint32_t kEmitterFlagUnlit = 0x20000;
 
 void SetFlag(uint32_t* flags, uint32_t flag, bool on)
 {
@@ -1591,7 +1590,7 @@ ParticleEmitter* ParticleEmitter_Create(ParticleManager* emitters, void* script,
     emitter->childIndex = -1;
     emitter->timeLeft = kSpawnStopped;
     emitter->scale = 1.0f;
-    emitter->unk15C = 1.0f;
+    emitter->particleRadiusScale = 1.0f;
     emitter->aspectRatio = 1.0f;
     Particle* const particles = emitter->Particles();
     for (int16_t i = 0; i < emitter->capacity - 1; ++i)
@@ -1604,7 +1603,7 @@ ParticleEmitter* ParticleEmitter_Create(ParticleManager* emitters, void* script,
     emitter->angles[2] = angles[2];
     emitter->rotationChanged = 1;
     emitter->velocityMode = 0;
-    emitter->state = kEmitterStarting;
+    emitter->state = kEmitterArrows;
     ParticleEmitter_SetScript(emitter, script, id);
     emitter->sound.emitter = nullptr;
     emitter->sound.source = -1;
@@ -1651,21 +1650,21 @@ ParticleEmitter* ParticleEmitter_CreateInFreeSlot(ParticleManager* emitters, con
 // the top frame. The speed varies by the fraction either way.
 uint32_t ParticleEmitter_SetTextures(ParticleEmitter* emitter, TextureAsset* texture, void* texture2, float speed,
                                     float variance, uint32_t depthMode, int32_t mode, int32_t randomStart,
-                                    int32_t facesCamera, int32_t flag100, int32_t flag200, int32_t flag400,
-                                    uint32_t normalMappedColour, float unk178, int32_t usesSpatialTexture, float spatialSize, float unk180,
-                                    int32_t flag20000)
+                                    int32_t facesCamera, int32_t litByVelocity, int32_t additive, int32_t sortsParticles,
+                                    uint32_t highlightColour, float highlightPower, int32_t usesSpatialTexture, float spatialSize, float unk180,
+                                    int32_t isUnlit)
 {
     ParticleEmitter_ReleaseAssets(emitter);
     emitter->texture = texture;
     emitter->secondTexture = texture2;
     const uint8_t frames = static_cast<uint8_t>(TextureAsset_GetFrameCount(texture));
     emitter->lastFrame = frames ? static_cast<uint8_t>(TextureAsset_GetFrameCount(texture)) - 1u : 0u;
-    emitter->unk178 = unk178;
-    emitter->unk17C = spatialSize;
+    emitter->highlightPower = highlightPower;
+    emitter->spatialSize = spatialSize;
     emitter->unk180 = unk180;
     emitter->depthMode = depthMode;
     emitter->frameFlags = 0;
-    emitter->tintColor = normalMappedColour;
+    emitter->highlightColour = highlightColour;
     emitter->lowFrameSpeed = (1.0f - variance) * speed;
     emitter->highFrameSpeed = (variance + 1.0f) * speed;
     if (texture2 && !usesSpatialTexture)
@@ -1680,25 +1679,25 @@ uint32_t ParticleEmitter_SetTextures(ParticleEmitter* emitter, TextureAsset* tex
         emitter->frameFlags = 0x10;
     if (randomStart)
         emitter->frameFlags |= 1;
-    SetFlag(&emitter->flags, kEmitterFlag100, flag100 != 0);
-    SetFlag(&emitter->flags, kEmitterFlag200, flag200 != 0);
-    SetFlag(&emitter->flags, kEmitterFlag20000, flag20000 != 0);
-    SetFlag(&emitter->flags, kEmitterFlag400, flag400 != 0);
-    SetFlag(&emitter->flags, kEmitterFlag800, usesSpatialTexture && texture2);
+    SetFlag(&emitter->flags, kEmitterFlagLitByVelocity, litByVelocity != 0);
+    SetFlag(&emitter->flags, kEmitterFlagAdditive, additive != 0);
+    SetFlag(&emitter->flags, kEmitterFlagUnlit, isUnlit != 0);
+    SetFlag(&emitter->flags, kEmitterFlagSortParticles, sortsParticles != 0);
+    SetFlag(&emitter->flags, kEmitterFlagSpatialTexture, usesSpatialTexture && texture2);
     return emitter->lastFrame;
 }
 
 // 0x82325758. Gives the emitter its textures and a draw object of its own.
 void ParticleEmitter_CreateDrawObject(ParticleEmitter* emitter, GameWorld* world, void* texture, void* texture2,
-                                float unk16C, uint32_t secondColour, int32_t flag1000)
+                                float displacementReach, uint32_t secondColour, int32_t facesCamera)
 {
     ParticleEmitter_ReleaseAssets(emitter);
-    emitter->unk16C = unk16C;
+    emitter->displacementReach = displacementReach;
     emitter->texture = texture;
     emitter->state = kEmitterDrawObject;
     emitter->secondTexture = texture2;
     emitter->secondColor = secondColour;
-    SetFlag(&emitter->flags, kEmitterFlag1000, flag1000 != 0);
+    SetFlag(&emitter->flags, kEmitterFlagDrawObjectFacesEye, facesCamera != 0);
     emitter->drawObject = new ParticleEmitterObject(world, emitter);
 }
 
@@ -1716,20 +1715,20 @@ ParticleEmitterObject::~ParticleEmitterObject()
 }
 
 // 0x8230E408. GetEngineStatus, shared with other classes.
-int32_t ParticleEmitterObject::vf1(float, int32_t)
+int32_t ParticleEmitterObject::Update(float, int32_t)
 {
     return isReleased;
 }
 
-// 0x8230E410. The viewport is whatever its caller left in the third register, as vf3 isn't given one.
-void ParticleEmitterObject::vf3(const RenderFrameMessage* message)
+// 0x8230E410. The viewport is whatever its caller left in the third register, as BeginDraw isn't given one.
+void ParticleEmitterObject::BeginDraw(const RenderFrameMessage* message)
 {
     CalloutSpriteEffect_ResolveAndSetRenderState(message->drawContext->device, 0, nullptr);
 }
 
 // 0x8230E420. Draws the emitter when its particles' box is in view. The game also passes the test a zeroed byte it
 // never reads.
-void ParticleEmitterObject::vf4(const RenderFrameMessage* message, int32_t)
+void ParticleEmitterObject::Draw(const RenderFrameMessage* message, int32_t)
 {
     if (Frustum_TestBox(&g_cameraFrustum, &emitter->boundsLow, &emitter->boundsHigh) != 0)
     {
@@ -1884,13 +1883,13 @@ bool ParticleManager_RunEmitterScript(ParticleManager* emitters, ParticleEmitter
                 }
             }
             if (draw->usesDrawObject)
-                ParticleEmitter_CreateDrawObject(emitter, emitter->manager->world, first, second, draw->unk40, draw->secondColour,
+                ParticleEmitter_CreateDrawObject(emitter, emitter->manager->world, first, second, draw->displacementReach, draw->secondColour,
                                            draw->facesCamera);
             else
                 ParticleEmitter_SetTextures(emitter, static_cast<TextureAsset*>(first), second, draw->frameSpeed,
                                            draw->frameSpeedVariation * kPercent, draw->depthMode, draw->frameMode, draw->startsAtRandomFrame,
-                                           draw->facesCamera, draw->litByVelocity, draw->additive, draw->sortsParticles, draw->normalMappedColour,
-                                           draw->unk3C, draw->usesSpatialTexture, draw->spatialSize, draw->unk50, draw->isUnlit);
+                                           draw->facesCamera, draw->litByVelocity, draw->additive, draw->sortsParticles, draw->highlightColour,
+                                           draw->highlightPower, draw->usesSpatialTexture, draw->spatialSize, draw->unk50, draw->isUnlit);
             break;
         }
         case 8016: // SetDrawPrimitive; the textures go whether or not they're its own
@@ -2026,8 +2025,11 @@ bool ParticleManager_RunEmitterScript(ParticleManager* emitters, ParticleEmitter
             emitter->velocityScale = spray->velocityScale;
             if (spray->awayFromCentre)
                 mode = 2;
-            ScaleAngles(emitter->velocityLowAngles, spray->anglesMin);
-            ScaleAngles(emitter->velocityHighAngles, spray->anglesMax);
+            for (int32_t i = 0; i < 3; ++i)
+            {
+                emitter->velocityLowAngles[i] = spray->angles[i][0] * kDegreesToRadians;
+                emitter->velocityHighAngles[i] = spray->angles[i][1] * kDegreesToRadians;
+            }
             emitter->velocityMode = mode;
             emitter->spawnShape = spray->spawnShape;
             emitter->shapeSize.x = spray->shapeSize[0];
@@ -2074,8 +2076,8 @@ bool ParticleManager_RunEmitterScript(ParticleManager* emitters, ParticleEmitter
             break;
         case 8027: // SetScaleVariation
             advance(0x10);
-            emitter->unk15C = floats->values[0];
-            emitter->unk160 = floats->values[1];
+            emitter->particleRadiusScale = floats->values[0];
+            emitter->radiusScaleVariation = floats->values[1];
             break;
         default:
             return type < 8000 || type > 8028;
@@ -2201,10 +2203,10 @@ EffectGroupInstance::~EffectGroupInstance()
 // 0x8232BF48, EffectGroupInstance's deleting destructor: the body above, then Mem_Free.
 
 // 0x8232C368. Parameter 5 makes the emitter when there's none, turning the effect on, and records it.
-int32_t EffectGroupInstance::vf1(int32_t param, uintptr_t value)
+int32_t EffectGroupInstance::SetParameter(int32_t param, uintptr_t value)
 {
     if (param != 5)
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     if (emitterIndex < 0)
     {
         if (SpawnGroupEmitter(this))
@@ -2262,7 +2264,7 @@ EffectGroupSystem::~EffectGroupSystem()
 // 0x8232BD80, EffectGroupSystem's deleting destructor: the body above, then Mem_Free.
 
 // 0x8232BF00. Updates each instance; the world and time aren't used.
-void EffectGroupSystem::vf3(GameWorld*, float)
+void EffectGroupSystem::Update(GameWorld*, float)
 {
     for (Node* node = firstNode; node; node = node->next)
     {
@@ -2490,7 +2492,7 @@ void AudioEmitter_Release(AudioEmitterHandle* sound, bool stop, int32_t unk)
             sound->source = -1;
         }
         if (sound->workspace != 0xFFFFFFFF && sound->source != -1)
-            Audio_GetSoundSourceManager(sound->workspace)->vf32(sound->source, sound->emitter, unk != 0);
+            Audio_GetSoundSourceManager(sound->workspace)->StopSound(sound->source, sound->emitter, unk != 0);
     }
     sound->source = -1;
     sound->workspace = 0xFFFFFFFF;
@@ -2514,7 +2516,7 @@ bool AudioEmitter_IsPlaying(AudioEmitterHandle* sound)
     }
     if (sound->workspace == 0xFFFFFFFF || sound->source == -1)
         return false;
-    return Audio_GetSoundSourceManager(sound->workspace)->vf51(sound->source, sound->emitter) != 0;
+    return Audio_GetSoundSourceManager(sound->workspace)->GetSoundState(sound->source, sound->emitter) != 0;
 }
 
 // 0x82261608. Stops the sound and plays the cue in its place: on the entity's sound point, at the position, or
@@ -2549,7 +2551,7 @@ void AudioEmitter_SetPosition(AudioEmitterHandle* sound, const Vec4* position)
     if (ScriptHandle* const entry = ScriptHandles_Find(&script->handles, sound->emitter, kScriptHandleCue))
     {
         entry->cuePosition = *position;
-        ScriptHandle_SetSendsOnce(entry->kindId, entry); // the kind's vf16
+        ScriptHandle_SetSendsOnce(entry->kindId, entry);
     }
 }
 
@@ -2760,7 +2762,7 @@ void Particle_CreateDebrisRigidBody(Particle* particle, void* asset)
     info.mass = mass.mass;
     info.motionType = 1;
     info.quality = 3;
-    info.unkB5 = 2;
+    info.contactShapeKeyCount = 2;
 
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kBodySize, kBodyMemoryClass);
     static_cast<HavokReferencedObject*>(memory)->memSizeAndFlags = kBodySize;
@@ -2791,7 +2793,7 @@ void ParticleEmitter_PlaceParticle(ParticleEmitter* emitter, Particle* particle,
     }
 }
 
-// 0x82327A68. Puts the particle in its spawn state and picks its unkF4 from its emitter's.
+// 0x82327A68. Puts the particle in its spawn state and picks its radiusScale from its emitter's.
 void Particle_Init(Particle* particle)
 {
     ParticleColorFade& fade = particle->colorFade;
@@ -2823,9 +2825,9 @@ void Particle_Init(Particle* particle)
     particle->radius = 1.0f;
     particle->checksSinceHit = 1;
     particle->collisionCheckCountdown = 1;
-    const float spread = particle->emitter->unk160;
+    const float spread = particle->emitter->radiusScaleVariation;
     const float low = 1.0f - spread;
-    particle->unkF4 = ((spread + 1.0f - low) * RandomUnit() + low) * particle->emitter->unk15C;
+    particle->radiusScale = ((spread + 1.0f - low) * RandomUnit() + low) * particle->emitter->particleRadiusScale;
 }
 
 // 0x82327C18. Sets up the particle's frameRange from the emitter: its bounds, maybe a random start, and a random

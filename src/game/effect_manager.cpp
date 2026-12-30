@@ -27,7 +27,7 @@ constexpr int kTickedSystems[] = {0, 1, 2, 3, 5, 6, 7, 10, 13, 14, 15, 16, 17, 1
 void TickSystem(EffectSystem* system, GameWorld* world, float time)
 {
     if (system)
-        system->vf3(world, time);
+        system->Update(world, time);
 }
 
 // The list for each of the four passes.
@@ -161,24 +161,24 @@ void EffectManager_Update(EffectManager* manager, GameWorld* world, float time)
         for (int index : {0, 3, 1}) // 0x2C, 0x38, 0x30
         {
             if (EffectSystem* system = manager->systems[index])
-                system->vf9(time);
+                system->ReleaseUnused(time);
         }
     }
 }
 
-// 0x822117F8. Pass 0's effects: system 3's vf6, the 0x14 list's instances, then the systems' draws, system 0's with
-// the viewport's first shadow texture on sampler 16.
+// 0x822117F8. Pass 0's effects: system 3's early draw, the 0x14 list's instances, then the systems' draws, system 0's
+// with the viewport's first shadow texture on sampler 16.
 void EffectManager_DrawFirstPass(EffectManager* manager, GameWorld* world, float time, int32_t viewport)
 {
     const auto view = static_cast<uint32_t>(viewport);
     if (EffectSystem* system = manager->systems[3])
-        system->vf6(time, view);
+        system->DrawEarly(time, view);
     for (Effect* effect = manager->firstPassEffects.head; effect; effect = effect->next)
-        static_cast<EffectInstance*>(effect->instanceBlock)->vf0(time, view);
+        static_cast<EffectInstance*>(effect->instanceBlock)->Draw(time, view);
     for (int index : {20, 13, 10}) // 0x7C, 0x60, 0x54
     {
         if (EffectSystem* system = manager->systems[index])
-            system->vf8(time, view);
+            system->DrawLate(time, view);
     }
     WorldRenderer* const renderer = world->renderer;
     auto* const avatar = static_cast<Entity*>(world->background);
@@ -189,19 +189,19 @@ void EffectManager_DrawFirstPass(EffectManager* manager, GameWorld* world, float
             World_SetAvatarShadowConstants(world, avatar);
     }
     if (EffectSystem* system = manager->systems[0])
-        system->vf7(time, view);
+        system->DrawMiddle(time, view);
     D3DDevice_SetTexture(g_device, 16, nullptr, 1ull << 15);
     if (EffectSystem* system = manager->systems[3])
-        system->vf7(time, view);
+        system->DrawMiddle(time, view);
     for (int index : {15, 17}) // 0x68, 0x70
     {
         if (EffectSystem* system = manager->systems[index])
-            system->vf8(time, view);
+            system->DrawLate(time, view);
     }
     if (world->environment->isUnderwater[viewport])
     {
         if (EffectSystem* system = manager->systems[6])
-            system->vf6(time, view);
+            system->DrawEarly(time, view);
     }
 }
 
@@ -222,17 +222,17 @@ void BindShadow(EffectManager* manager, int32_t viewport)
 }
 } // namespace
 
-// 0x821D4E48. The scene pass's particles: system 0's vf6 with the shadow bound.
+// 0x821D4E48. The scene pass's particles: system 0's early draw with the shadow bound.
 void EffectManager_DrawSceneParticles(EffectManager* manager, float time, int32_t viewport)
 {
     BindShadow(manager, viewport);
     if (EffectSystem* system = manager->systems[0])
-        system->vf6(time, static_cast<uint32_t>(viewport));
+        system->DrawEarly(time, static_cast<uint32_t>(viewport));
     D3DDevice_SetTexture(g_device, 16, nullptr, 1ull << 15);
 }
 
 // 0x8223C178. Particles over the scene copy: system 0's buffers flagged for it on sampler 1's copy, then system 8's
-// vf8, with the shadow bound.
+// late draw, with the shadow bound.
 void EffectManager_DrawOverSceneCopy(EffectManager* manager, float time, int32_t viewport)
 {
     BindShadow(manager, viewport);
@@ -247,23 +247,23 @@ void EffectManager_DrawOverSceneCopy(EffectManager* manager, float time, int32_t
         }
     }
     if (EffectSystem* system = manager->systems[8])
-        system->vf8(time, static_cast<uint32_t>(viewport));
+        system->DrawLate(time, static_cast<uint32_t>(viewport));
     D3DDevice_SetTexture(g_device, 16, nullptr, 1ull << 15);
 }
 
-// 0x82234D90. Pass 1's effects: the 0x1C list's instances, then system 0's vf8.
+// 0x82234D90. Pass 1's effects: the 0x1C list's instances, then system 0's late draw.
 void EffectManager_DrawSecondPass(EffectManager* manager, float time, int32_t viewport)
 {
     const auto view = static_cast<uint32_t>(viewport);
     D3DDevice_SetShaderGPRAllocation(g_device, 0, 64, 64);
     for (Effect* effect = manager->secondPassEffects.head; effect; effect = effect->next)
-        static_cast<EffectInstance*>(effect->instanceBlock)->vf0(time, view);
+        static_cast<EffectInstance*>(effect->instanceBlock)->Draw(time, view);
     if (EffectSystem* system = manager->systems[0])
-        system->vf8(time, view);
+        system->DrawLate(time, view);
     World_DrawDecalBatches(manager->world, viewport);
 }
 
-// 0x821F50C8. Pass 2's effects. When systems 5, 7, 9 or 12 have something to draw, or the world's chameleon
+// 0x821F50C8. Pass 2's systems. When systems 5, 7, 9 or 12 have something to draw, or the world's chameleon
 // effect is asked for, the viewport's frame is resolved first; system 6 resolves with flag 4 unless it's underwater.
 void EffectManager_DrawThirdPass(EffectManager* manager, float time, int32_t viewport)
 {
@@ -276,7 +276,7 @@ void EffectManager_DrawThirdPass(EffectManager* manager, float time, int32_t vie
     for (int index : kResolving)
     {
         EffectSystem* const system = manager->systems[index];
-        if (system && static_cast<uint8_t>(system->vf5(view)))
+        if (system && static_cast<uint8_t>(system->HasAnythingToDraw(view)))
         {
             resolve = true;
             break;
@@ -291,7 +291,7 @@ void EffectManager_DrawThirdPass(EffectManager* manager, float time, int32_t vie
     }
     const int32_t skipLaser = world->environment->isUnderwater[viewport];
     EffectSystem* const laser = manager->systems[6];
-    if (!skipLaser && laser && static_cast<uint8_t>(laser->vf5(view)))
+    if (!skipLaser && laser && static_cast<uint8_t>(laser->HasAnythingToDraw(view)))
     {
         D3DRect rect;
         Viewport_GetSplitScreenPixelRect(view, &rect, PostProcess_GetViewportDepth());
@@ -300,14 +300,14 @@ void EffectManager_DrawThirdPass(EffectManager* manager, float time, int32_t vie
     for (int index : {5, 7})
     {
         if (EffectSystem* system = manager->systems[index])
-            system->vf8(time, view);
+            system->DrawLate(time, view);
     }
     if (!skipLaser && manager->systems[6])
-        manager->systems[6]->vf8(time, view);
+        manager->systems[6]->DrawLate(time, view);
     for (int index : {9, 12, 18}) // 0x50, 0x5C, 0x74
     {
         if (EffectSystem* system = manager->systems[index])
-            system->vf8(time, view);
+            system->DrawLate(time, view);
     }
 }
 
@@ -353,7 +353,7 @@ bool EffectList_RemoveEffect(Effect* effect, EffectList* list)
     if (found->removeCallback)
         found->removeCallback(effect, found->removeContext);
     if (found->system)
-        found->system->vf2(effect);
+        found->system->RemoveInstance(effect);
     else if (found->instanceBlock)
     {
         Mem_Free(found->instanceBlock);
@@ -397,7 +397,7 @@ void EffectList_DestroyMatchingFlags(uint32_t flags, EffectList* list)
         }
         if (effect->removeCallback)
             effect->removeCallback(effect, effect->removeContext);
-        effect->system->vf2(effect);
+        effect->system->RemoveInstance(effect);
         if (effect->asset)
         {
             if (!effect->skipsAssetRelease)
@@ -546,14 +546,14 @@ Effect* EffectManager_CreateEffect(EffectManager* manager, void* asset, int32_t 
     case 0:
         makeParticles();
         effect->system = particles;
-        instance = particles->vf1(asset, effect, time, colour, followedParticle);
+        instance = particles->CreateInstance(asset, effect, time, colour, followedParticle);
         list = &manager->particleEffects;
         break;
     case 1:
         if (!manager->systems[1])
             manager->systems[1] = new FxBlobsSystem(manager);
         effect->system = manager->systems[1];
-        instance = manager->systems[1]->vf1(asset, effect, time, colour, followedParticle);
+        instance = manager->systems[1]->CreateInstance(asset, effect, time, colour, followedParticle);
         list = &manager->secondPassEffects;
         break;
     case 2:
@@ -561,21 +561,21 @@ Effect* EffectManager_CreateEffect(EffectManager* manager, void* asset, int32_t 
             manager->systems[2] = new ExplosionEffectSystem(manager);
         makeParticles();
         effect->system = manager->systems[2];
-        instance = manager->systems[2]->vf1(asset, effect, time, colour, particles);
+        instance = manager->systems[2]->CreateInstance(asset, effect, time, colour, particles);
         list = &manager->firstPassEffects;
         break;
     case 3:
         if (!manager->systems[3])
             manager->systems[3] = new QuadParticleSystem(manager);
         effect->system = manager->systems[3];
-        instance = manager->systems[3]->vf1(asset, effect, time, colour, followedParticle);
+        instance = manager->systems[3]->CreateInstance(asset, effect, time, colour, followedParticle);
         list = &manager->particleEffects;
         break;
     case 4:
         if (!manager->systems[4])
             manager->systems[4] = new EffectListSystem(manager);
         effect->system = manager->systems[4];
-        instance = manager->systems[4]->vf1(asset, effect, time, colour, followedParticle);
+        instance = manager->systems[4]->CreateInstance(asset, effect, time, colour, followedParticle);
         list = &manager->firstPassEffects;
         break;
     default:
@@ -641,7 +641,7 @@ Effect* EffectManager_CreateGroup(EffectManager* manager, const AssetId* id, con
 // 0x822F6CC8, EffectSystem's deleting destructor: there's nothing to destroy, then Mem_Free.
 
 // 0x8232BE50. Unlinks and deletes the instance of the effect with the same id; false when there's none.
-bool EffectRenderer::vf2(Effect* effect)
+bool EffectRenderer::RemoveInstance(Effect* effect)
 {
     Node* previous = nullptr;
     Node* node = firstNode;
@@ -665,7 +665,7 @@ bool EffectRenderer::vf2(Effect* effect)
 
 // 0x82317638. Parameter 0 records the change of isActive with event 66 or 67. Parameter 1 falls into 18 on the
 // Xbox, so its float's bits also index shownInViewport.
-int32_t EffectInstance::vf1(int32_t param, uintptr_t value)
+int32_t EffectInstance::SetParameter(int32_t param, uintptr_t value)
 {
     Effect* const effect = ownerEffect;
     switch (static_cast<uint32_t>(param))

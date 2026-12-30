@@ -62,7 +62,7 @@ struct EntityStatePush : ActorState
     SteeredSpeed steeredSpeed;      // 0x12C
     StateButtons ceilingPressState; // 0x134
     int32_t waterTopState;          // 0x13C, a state
-    StateOffFloor offFloorState;    // 0x140
+    StateOnFloor onFloorState;    // 0x140
     StateInteractions interactions; // 0x14C
 };
 struct EntityStatePushParams : ActorStateParams
@@ -97,9 +97,9 @@ struct EntityStatePushParams : ActorStateParams
     char waterTopState[0x40];              // 0x3B8
     char ceilingPressState[0x40];          // 0x3F8
     uint32_t ceilingPressButtons;          // 0x438
-    char offFloorState[0x40];              // 0x43C
-    int32_t offFloorIgnoresMovable;        // 0x47C
-    int32_t offFloorIgnoresTarget;         // 0x480
+    char onFloorState[0x40];              // 0x43C
+    int32_t onFloorIgnoresMovable;        // 0x47C
+    int32_t onFloorIgnoresTarget;         // 0x480
     StateInteractionsParams interactions;  // 0x484
     uint8_t unk590[4];
 };
@@ -162,7 +162,7 @@ int32_t entityStatePush_Init(Object* object, const ObjCreateParams* params)
     SteeredSpeed_Init(&self->steeredSpeed, body);
     self->ceilingPressState = {StateByName(own->ceilingPressState), own->ceilingPressButtons};
     self->waterTopState = StateByName(own->waterTopState);
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     StateInteractions_ReadParams(&self->interactions, &own->interactions);
     SetFlag(body, kActorBodyFlagIsWalking);
     self->pushStrength = 1.0f;
@@ -286,7 +286,7 @@ void entityStatePush_ChooseNextState(ActorState* state, WorldPad* pad)
     if (self->isInWater)
     {
         if (actorState_ChangeAtWaterTop(self, &self->waterTopState) || actorState_ChangeOnPressOrCeilingHit(self, pad, &self->ceilingPressState) ||
-            (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState)))
+            (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState)))
             return;
     }
     else

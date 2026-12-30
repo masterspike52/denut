@@ -83,21 +83,21 @@ int32_t GroupingIndex(void* table, const char* name)
 }
 
 // Counts a block into the list's entry for the grouping, adding the entry when it's new.
-void AddToGroup(InlineArray* groups, int32_t index, bool unlocked)
+void AddToGroup(InlineArray* groups, int32_t index, bool seen)
 {
     for (auto* group = InlineArray_Begin<GarageBlockGroup>(*groups);
          group < InlineArray_End<GarageBlockGroup>(*groups); ++group)
     {
         if (group->grouping == index)
         {
-            if (!unlocked)
-                ++group->lockedCount;
+            if (!seen)
+                ++group->unseenCount;
             return;
         }
     }
     auto* const added = static_cast<GarageBlockGroup*>(InlineArray_Push(groups));
     added->grouping = index;
-    added->lockedCount = unlocked ? 0 : 1;
+    added->unseenCount = seen ? 0 : 1;
 }
 
 void ClearInline(InlineArray* array)
@@ -133,7 +133,7 @@ const GarageClassGrouping* GarageBlocks_OpenClass(int32_t index)
         if (String_CompareNoCase(entry->asset->className, grouping->name) != 0)
             continue;
         const int32_t group = GroupingIndex(g_garageSub1Groupings, entry->asset->sub1Name);
-        AddToGroup(&g_garageSub1Groups, group, GarageBlockSets_IsFlagUnlocked(FlagIndex(entry->asset->unlockFlagName)));
+        AddToGroup(&g_garageSub1Groups, group, GarageBlockSets_AnyPlayerHasFlag(FlagIndex(entry->asset->seenFlagName)));
         *static_cast<int32_t*>(InlineArray_Push(&g_garageClassBlocks)) = blockIndex;
     }
     return grouping;
@@ -162,14 +162,14 @@ const GarageClassGrouping* GarageBlocks_OpenGrouping(int32_t index)
         if (g_garageSub2Groupings)
         {
             const int32_t group = GroupingIndex(g_garageSub2Groupings, asset->sub2Name);
-            AddToGroup(&g_garageSub2Groups, group, GarageBlockSets_IsFlagUnlocked(FlagIndex(asset->unlockFlagName)));
+            AddToGroup(&g_garageSub2Groups, group, GarageBlockSets_AnyPlayerHasFlag(FlagIndex(asset->seenFlagName)));
         }
         *static_cast<int32_t*>(InlineArray_Push(&g_garageSub1Blocks)) = *block;
     }
     return grouping;
 }
 
-// 0x824FB1E8. Gives the player the picked block's flag once, counting it off the groupings' locked blocks.
+// 0x824FB1E8. Gives the player the picked block's flag once, counting it off the groupings' unseen blocks.
 void GarageBlocks_MarkPickedBlockSeen(Profile* player, int32_t classIndex, int32_t sub1, int32_t sub2)
 {
     const uint8_t* block = nullptr;
@@ -178,7 +178,7 @@ void GarageBlocks_MarkPickedBlockSeen(Profile* player, int32_t classIndex, int32
     else if (sub1 != -1)
         block = g_garageSub1Blocks.data;
     // Reads through a null block when both are -1.
-    const uint32_t flag = FlagIndex(Block(*reinterpret_cast<const int32_t*>(block)).asset->unlockFlagName);
+    const uint32_t flag = FlagIndex(Block(*reinterpret_cast<const int32_t*>(block)).asset->seenFlagName);
     if (flag)
     {
         if (TestBit(player->flags, flag))
@@ -186,11 +186,11 @@ void GarageBlocks_MarkPickedBlockSeen(Profile* player, int32_t classIndex, int32
         Player_SetFlag(player, 0, flag, true);
     }
     if (classIndex != -1)
-        --InlineArray_Begin<GarageBlockGroup>(g_garageClassGroups)[classIndex].lockedCount;
+        --InlineArray_Begin<GarageBlockGroup>(g_garageClassGroups)[classIndex].unseenCount;
     if (sub1 != -1)
-        --InlineArray_Begin<GarageBlockGroup>(g_garageSub1Groups)[sub1].lockedCount;
+        --InlineArray_Begin<GarageBlockGroup>(g_garageSub1Groups)[sub1].unseenCount;
     if (sub2 != -1)
-        --InlineArray_Begin<GarageBlockGroup>(g_garageSub2Groups)[sub2].lockedCount;
+        --InlineArray_Begin<GarageBlockGroup>(g_garageSub2Groups)[sub2].unseenCount;
 }
 
 // 0x824FB040. The player's count of the blocks in the class and, when given, the groupings.
@@ -449,7 +449,7 @@ bool GarageBlocks_HasEnoughForBlueprint(const AssetId* blueprint, Profile* playe
 }
 
 // 0x824FB740. Whether any local player has the flag, or with g_isOnline its set 1 counterpart.
-bool GarageBlockSets_IsFlagUnlocked(uint32_t flag)
+bool GarageBlockSets_AnyPlayerHasFlag(uint32_t flag)
 {
     if (flag == kFlagAllBlockSets)
         return true;
@@ -530,7 +530,7 @@ void GarageBlockSets_AddBlocksFromAsset(const AssetId* list, int32_t setFlags)
             }
         }
 
-        const uint32_t flag = FlagIndex(entry->asset->unlockFlagName);
+        const uint32_t flag = FlagIndex(entry->asset->seenFlagName);
         if (setFlags)
         {
             for (uint32_t slot = 0; slot < static_cast<uint32_t>(g_session.playerCount); ++slot)
@@ -539,20 +539,20 @@ void GarageBlockSets_AddBlocksFromAsset(const AssetId* list, int32_t setFlags)
                     Player_SetFlag(Session_GetLocalPlayerInSlot(slot, false), 0, flag, true);
             }
         }
-        const bool unlocked = GarageBlockSets_IsFlagUnlocked(flag);
+        const bool seen = GarageBlockSets_AnyPlayerHasFlag(flag);
         GarageBlockGroup* group = InlineArray_Begin<GarageBlockGroup>(g_garageClassGroups);
         while (group < InlineArray_End<GarageBlockGroup>(g_garageClassGroups) && group->grouping != classIndex)
             ++group;
         if (group < InlineArray_End<GarageBlockGroup>(g_garageClassGroups))
         {
-            if (!unlocked)
-                ++group->lockedCount;
+            if (!seen)
+                ++group->unseenCount;
         }
         else
         {
             auto* const added = static_cast<GarageBlockGroup*>(InlineArray_Push(&g_garageClassGroups));
             added->grouping = classIndex;
-            added->lockedCount = unlocked ? 0 : 1;
+            added->unseenCount = seen ? 0 : 1;
         }
 
         for (GarageBlockCounts& counts : entry->counts)
@@ -738,7 +738,7 @@ void GarageBlockSets_AddUnlockedSets(const AssetId* sets)
     const auto* entry = static_cast<const UnlockableBlockSet*>(asset);
     for (int32_t i = 0; i < static_cast<int32_t>(Asset_GetSize(asset) / sizeof(UnlockableBlockSet)); ++i, ++entry)
     {
-        if (GarageBlockSets_IsFlagUnlocked(FlagIndex(entry->flagName)))
+        if (GarageBlockSets_AnyPlayerHasFlag(FlagIndex(entry->flagName)))
             GarageBlockSets_AddBlocksFromAsset(&entry->blockList, 0);
     }
     Asset_Release(asset);

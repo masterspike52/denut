@@ -164,19 +164,19 @@ void AvatarRemoved(Entity* entity, WorldMessageAvatarInserted* message)
         entity->boardingVehicle = nullptr;
         entity->boardingSeat = nullptr;
         entity->boardingPlace = 0;
-        entity->unkCAA_actor = 0;
+        entity->boardingHasSecondPlace = 0;
         entity->boardsAtOnce = 0;
     }
     if (entity->containerVehicle == object)
         entity->containerVehicle = nullptr;
-    if (entity->looksForTalk)
+    if (entity->notesBoltHeads)
     {
-        if (entity->talkTarget == object)
-            entity->talkTarget = nullptr;
-        if (entity->lastTalkTarget == object)
-            entity->lastTalkTarget = nullptr;
-        if (entity->standingTalkTarget == object)
-            entity->standingTalkTarget = nullptr;
+        if (entity->nearBoltHead == object)
+            entity->nearBoltHead = nullptr;
+        if (entity->lastBoltHead == object)
+            entity->lastBoltHead = nullptr;
+        if (entity->seenBoltHead == object)
+            entity->seenBoltHead = nullptr;
     }
     if (entity->carriedEntity == object)
     {
@@ -274,7 +274,7 @@ void banjoactor_InitClass(ActorClass* objectClass)
     objectClass->createNetObject = banjoactor_CreateNetObject;
     objectClass->step = banjoactor_Step;
     objectClass->stepAfterPhysics = banjoactor_StepAfterPhysics;
-    objectClass->unk34 = banjoactor_IsOtherScared;
+    objectClass->isOtherScared = banjoactor_IsOtherScared;
     objectClass->getTarget = banjoactor_GetTarget;
 }
 
@@ -293,7 +293,7 @@ MultiplayerObject* banjoactor_CreateNetObject(MultiplayerSession* party)
 }
 
 // 0x823D0988
-int32_t banjoactor_IsOtherScared(Entity*, const ActorSlot13Arg* arg)
+int32_t banjoactor_IsOtherScared(Entity*, const ActorScaredQuery* arg)
 {
     return !arg->unk04 && Flag(arg->entity->body, kActorBodyFlagIsScared);
 }
@@ -307,15 +307,15 @@ TargetBox* banjoactor_GetTarget(Entity* entity)
 // 0x823D0788
 int32_t banjoactor_Init(Object* object, const ObjCreateParams* createParams)
 {
-    constexpr int32_t kStateTalk = 154; // the body state it looks for one to talk to with
-    constexpr uint32_t kCollisionFlag80 = 0x80;
+    constexpr int32_t kStateWrenchIt = 154; // the body state it wrenches bolt heads in
+    constexpr uint32_t kKeepsContactTriangles = 0x80;
     auto* const entity = reinterpret_cast<Entity*>(object);
     const auto* const params = static_cast<const BanjoactorParams*>(createParams);
     ActorBody* const body = entity->body;
     entity->strategyIndicator = HudIndicators_FindTypeByName(params->indicatorName);
     entity->seatPlaceKind = static_cast<uint8_t>(params->seatKind);
-    entity->unkC9C_actor = 1;
-    entity->looksForTalk = body->states.states && actorBody_FindState(&body->states, kStateTalk);
+    entity->wantedRiderKind = 1;
+    entity->notesBoltHeads = body->states.states && actorBody_FindState(&body->states, kStateWrenchIt);
     entity->statObjectType = ObjType_FindByName(params->statsTypeName);
     InlineArray_Init(&entity->obstacles, sizeof(DriveObstacle), 0, 0);
     entity->makesReachPhantom = body->buddy && body->buddy->phase != 0;
@@ -330,7 +330,7 @@ int32_t banjoactor_Init(Object* object, const ObjCreateParams* createParams)
     entity->hologram = nullptr;
     entity->hologramTime = 0x100000000;
     entity->navigationLookDelay = actor_state::Random() + 1.0f;
-    entity->collisionFlags |= kCollisionFlag80;
+    entity->collisionFlags |= kKeepsContactTriangles;
     return 1;
 }
 
@@ -481,7 +481,7 @@ void banjoactor_HandleMessage(Object* object, void* data)
         if (entity->netObject)
         {
             auto* const player = static_cast<WorldMessageControllerPlayer*>(data);
-            player->player = Session_FindPlayerByValue(static_cast<ActorNetObj*>(entity->netObject)->vf34());
+            player->player = Session_FindPlayerByValue(static_cast<ActorNetObj*>(entity->netObject)->GetPlayerValue());
             player->wasAnswered = 1;
             return;
         }
@@ -508,8 +508,8 @@ void banjoactor_HandleMessage(Object* object, void* data)
         }
         break;
     case kMsgBanjoBoltHeadProximity:
-        if (entity->looksForTalk)
-            entity->talkTarget = static_cast<const BoltHeadProximityMessage*>(data)->boltHead;
+        if (entity->notesBoltHeads)
+            entity->nearBoltHead = static_cast<const BoltHeadProximityMessage*>(data)->boltHead;
         break;
     case kObjMsgBanjoSceneVehicleMerge:
     {

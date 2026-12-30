@@ -494,7 +494,7 @@ void EntitySceneControlBanjoXKlungosDLC_Step(Object* object, GameWorld* world, f
     if (!dlc->world)
         dlc->world = world;
     dlc->Update(frameTime);
-    if (dlc->vf2())
+    if (dlc->HasQuit())
         Level_Unload(reinterpret_cast<uintptr_t>(world), 0);
     self->age += frameTime;
 }
@@ -503,7 +503,7 @@ void EntitySceneControlBanjoXKlungosDLC_Step(Object* object, GameWorld* world, f
 void EntitySceneControlBanjoXKlungosDLC_RenderFrame(Object* object, const RenderFrameMessage*)
 {
     ClearScreen(kBlack);
-    static_cast<EntitySceneControlBanjoXKlungosArcadeObject*>(object)->game.dlc->vf1();
+    static_cast<EntitySceneControlBanjoXKlungosArcadeObject*>(object)->game.dlc->Draw();
 }
 
 // 0x8244D758

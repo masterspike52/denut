@@ -46,14 +46,14 @@ namespace
 {
 constexpr size_t kRecentPicks = 3;
 constexpr int32_t kLiveCategory = 6;
-constexpr int32_t kSpecificCategory = 3;
+constexpr int32_t kRaceCategory = 3;
 constexpr int32_t kSecondCategory = 2;
 constexpr uint32_t kCategories = 6;
 constexpr int32_t kUnusedCategory = 1;      // the game type list's records the loader passes over
 constexpr int32_t kDlcSpecificCategory = 4; // a DLC record of category 3
 constexpr int32_t kDlcSecondCategory = 5;   // a DLC record of category 2
 constexpr int32_t kTextCapacity = 1024;
-constexpr uint32_t kPaintColourWord = 0x20; // the words of a "paint_colours" entry the colours take
+constexpr uint32_t kPaintColourAsset = 0x20; // where a "paint_colours" entry has its asset id, then its colour
 constexpr uint32_t kPaintColour = 0x24;
 
 // Kinds a challenge is filed under, with the first of its two skillGroups values for each.
@@ -205,7 +205,7 @@ LiveChallenge* LiveChallenges_GetByIndex(int32_t category, uint32_t index, bool 
 // to LiveChallenges_GetFirst at its end. The Xbox loops on with a null pick there.
 LiveChallenge* LiveChallenges_PickRandom(uint32_t category, bool flagged, bool first)
 {
-    const int32_t index = category <= 1 ? kSpecificCategory : static_cast<int32_t>(category);
+    const int32_t index = category <= 1 ? kRaceCategory : static_cast<int32_t>(category);
     const std::vector<LiveChallenge*>& list = first ? g_liveChallengeCategories[index].challenges : g_liveChallengeCategories[index].challengesWithoutDlc;
     std::srand(static_cast<unsigned>(SystemClock_GetInstance()->GetMicroseconds()));
     const size_t count = list.size();
@@ -263,8 +263,8 @@ LiveChallenge* LiveChallenges_PickForSkillGroup(int32_t value, bool* teamGame, b
 void SpecificChallengeMenu_FillRandomEntries(MultiPlayerMenu_SpecificChallengeMenu_c* menu)
 {
     const bool first = g_loadedDlcCount > 0;
-    FillEntry(menu->raceChallenges.at(0), LiveChallenges_PickRandom(kSpecificCategory, false, first));
-    FillEntry(menu->coopRaceChallenges.at(0), LiveChallenges_PickRandom(kSpecificCategory, true, first));
+    FillEntry(menu->raceChallenges.at(0), LiveChallenges_PickRandom(kRaceCategory, false, first));
+    FillEntry(menu->coopRaceChallenges.at(0), LiveChallenges_PickRandom(kRaceCategory, true, first));
     FillEntry(menu->sportChallenges.at(0), LiveChallenges_PickRandom(kSecondCategory, false, first));
     FillEntry(menu->coopSportChallenges.at(0), LiveChallenges_PickRandom(kSecondCategory, true, first));
 }
@@ -303,7 +303,7 @@ void LiveChallenges_Load()
             bool dlc = false;
             if (record->index == kDlcSpecificCategory)
             {
-                record->index = kSpecificCategory;
+                record->index = kRaceCategory;
                 dlc = true;
             }
             else if (record->index == kDlcSecondCategory)
@@ -334,7 +334,7 @@ void LiveChallenges_Load()
     for (uint32_t side = 0; side < 2; ++side)
     {
         g_sideColours[side] = g_liveGameTypes.teams[side].colourPlayerValue;
-        g_sideColourIndicators[side] = HudIndicators_FindTypeByName(g_liveGameTypes.teams[side].gameFlagName);
+        g_sideColourIndicators[side] = HudIndicators_FindTypeByName(g_liveGameTypes.teams[side].indicatorName);
     }
     for (uint32_t i = 0; i < 8; ++i)
     {
@@ -342,8 +342,8 @@ void LiveChallenges_Load()
         const auto* const paint =
             static_cast<const uint8_t*>(PaintColours_FindByName(g_paintColours, colour.paintName));
         std::memcpy(&g_playerColours[i], paint + kPaintColour, sizeof(uint32_t));
-        std::memcpy(&g_playerColourPaintAssets[i], paint + kPaintColourWord, sizeof(uint32_t));
-        g_playerColourIndicators[i] = HudIndicators_FindTypeByName(colour.gameFlagName);
+        std::memcpy(&g_playerColourPaintAssets[i], paint + kPaintColourAsset, sizeof(uint32_t));
+        g_playerColourIndicators[i] = HudIndicators_FindTypeByName(colour.indicatorName);
         g_playerColourNames[i] = Key(colour.fontTagName);
     }
     NamedAssets_Find("mplobbyteamzeroicon", &g_lobbyTeamZeroIcon);

@@ -26,7 +26,7 @@ struct XMediaPlayerStatus // what the player's vf28 gives
 int32_t XMedia2Player_GetStatus(void* player, XMediaPlayerStatus* status); // 0x82A67D58
 
 int32_t XMedia2Player_RenderNextFrame(void* player, void* flags, void* timeUntilDue); // 0x82A67B00
-void Movie_shared(void* player, const void* rectangle);                    // 0x82A67B10
+void XMedia2Player_SetDisplayRectangle(void* player, const void* rectangle);                    // 0x82A67B10
 int32_t XMedia2Player_Pause(void* player);                                       // 0x8269BD28, its vf22
 int32_t XMedia2Player_Resume(void* player);                              // 0x8269BD38, its vf23
 int32_t XMedia2Player_Stop(void* player, int32_t unk);            // 0x82A67D48, its vf24

@@ -17,10 +17,10 @@
 
 namespace
 {
-constexpr int32_t kMemoryClass13 = 13;
-constexpr int32_t kMemoryClass21 = 21;
-constexpr int32_t kMemoryClass39 = 39;
-constexpr int32_t kMemoryClass47 = 47;
+constexpr int32_t kListenerMemoryClass = 13;
+constexpr int32_t kToiMemoryClass = 21;
+constexpr int32_t kShapeMemoryClass = 39;
+constexpr int32_t kWorldMemoryClass = 47;
 constexpr int32_t kArrayMemoryClass = 23;
 
 // The "havokParams" asset.
@@ -31,15 +31,15 @@ struct HavokParamsAsset
     float collisionTolerance;        // 0x08
     float maxLinearVelocity;         // 0x0C
     float minStepTime;               // 0x10
-    float unk14;                     // 0x14
+    float toiCollisionResponseRotateNormal;                     // 0x14
     float castTolerance;             // 0x18
     int32_t castMaxIterations;       // 0x1C
     int32_t enableSimulationIslands; // 0x20
     int32_t enableDeactivation;      // 0x24
-    int32_t unk28;                   // 0x28
-    int32_t unk2C;                   // 0x2C
+    int32_t processActionsInSingleThread;                   // 0x28
+    int32_t shouldActivateOnTransformChange;                   // 0x2C
     uint8_t unk30[4];
-    int32_t unk34; // 0x34
+    int32_t minDesiredIslandSize; // 0x34
 };
 
 // Adds the pointer to the hkArray-laid-out fields unless it is there already.
@@ -121,9 +121,9 @@ uint8_t MeshMaterial(const HavokCdBody* body, uint32_t* flags)
 // Whether the body's root is an entity on layer 20 and the owner has property 0x2026.
 bool IsRiddenBody(const HavokCdBody* body, void* owner)
 {
-    constexpr uint32_t kProperty2026 = 0x2026;
+    constexpr uint32_t kRiddenProperty = 0x2026;
     void* const entity = HavokCollidable_Entity(Root(body));
-    return entity && (HavokEntity_FilterInfo(entity) & 0x3F) == 20 && HavokEntity_HasProperty(owner, kProperty2026);
+    return entity && (HavokEntity_FilterInfo(entity) & 0x3F) == 20 && HavokEntity_HasProperty(owner, kRiddenProperty);
 }
 } // namespace
 
@@ -148,7 +148,7 @@ WorldBorder::~WorldBorder()
 // 0x8238EC28: and through the one at 0x0C.
 void WorldBorder::operator delete(void* p, std::size_t size)
 {
-    hkThreadMemory_deallocateChunk(t_havokThreadMemory, p, static_cast<int32_t>(size), kMemoryClass13);
+    hkThreadMemory_deallocateChunk(t_havokThreadMemory, p, static_cast<int32_t>(size), kListenerMemoryClass);
 }
 
 // 0x8238DCA0. An entity that left the world's box is queued by its owner, or by itself when it has none.
@@ -165,14 +165,14 @@ void WorldBorder::MaxPositionExceeded(void* entity)
 
 void StackToiResourceMgr::operator delete(void* p, std::size_t size)
 {
-    hkThreadMemory_deallocateChunk(t_havokThreadMemory, p, static_cast<int32_t>(size), kMemoryClass21);
+    hkThreadMemory_deallocateChunk(t_havokThreadMemory, p, static_cast<int32_t>(size), kToiMemoryClass);
 }
 
 // 0x823532C0
 void StackToiResourceMgr::CalcStatistics(HavokStatisticsCollector* collector)
 {
-    collector->vf1("havokToiResourceMgr", 2, this);
-    collector->vf6();
+    collector->BeginObject("havokToiResourceMgr", 2, this);
+    collector->EndObject();
 }
 
 // 0x823531E0. The scratch memory comes off the thread's Havok stack, 16-byte aligned.
@@ -202,15 +202,15 @@ SurfaceContactListener::SurfaceContactListener(const MeshMaterialPhysics* materi
 
 void SurfaceContactListener::operator delete(void* p, std::size_t size)
 {
-    hkThreadMemory_deallocateChunk(t_havokThreadMemory, p, static_cast<int32_t>(size), kMemoryClass13);
+    hkThreadMemory_deallocateChunk(t_havokThreadMemory, p, static_cast<int32_t>(size), kListenerMemoryClass);
 }
 
 // 0x823456A0. A body whose friction or restitution is 0, or whose material flags say so, gives the point its own
 // value; otherwise the point gets the two bodies' geometric mean. Material flag 0x1000000 drops the point unless
 // the other owner has property 0x2009.
-void SurfaceContactListener::vf0(HavokContactPointAddedEvent* event)
+void SurfaceContactListener::contactPointAddedCallback(HavokContactPointAddedEvent* event)
 {
-    constexpr int32_t kShapeType4 = 4;
+    constexpr int32_t kShapeTriangle = 4;
     constexpr uint32_t kPropertyShapeTable = 0x2009;
     const HavokCdBody* const bodyA = event->bodyA;
     const HavokCdBody* const bodyB = event->bodyB;
@@ -226,13 +226,13 @@ void SurfaceContactListener::vf0(HavokContactPointAddedEvent* event)
     bool restitutionFromB = restitutionB == 0.0f;
     uint32_t flagsA = 0;
     uint32_t flagsB = 0;
-    if (HavokShape_Type(HavokCdBody_Shape(bodyA)) == kShapeType4)
+    if (HavokShape_Type(HavokCdBody_Shape(bodyA)) == kShapeTriangle)
     {
         const MeshMaterialPhysics& material = materials[MeshMaterial(bodyA, &flagsA)];
         frictionA = material.friction;
         restitutionA = material.restitution;
     }
-    else if (HavokShape_Type(HavokCdBody_Shape(bodyB)) == kShapeType4)
+    else if (HavokShape_Type(HavokCdBody_Shape(bodyB)) == kShapeTriangle)
     {
         const MeshMaterialPhysics& material = materials[MeshMaterial(bodyB, &flagsB)];
         frictionB = material.friction;
@@ -287,7 +287,7 @@ void Physics_CreateHavokWorld(WorldPhysics* block, GameWorld* world)
     constexpr int32_t kWorldSize = 0x310;
     constexpr int32_t kUtilSize = 0x2C;
     constexpr int32_t kFilterSize = 0x100;
-    constexpr int32_t kWorldUnk = 0xC544;
+    constexpr int32_t kHavokSdkVersion = 0xC544;
     HavokWorldCinfo info;
     hkpWorldCinfo_ctor(&info);
     if (world->bounds.hasGridBounds)
@@ -301,11 +301,11 @@ void Physics_CreateHavokWorld(WorldPhysics* block, GameWorld* world)
     world->baseGravity = gravity;
     world->gravity = Vec4{gravity.x * scale, gravity.y * scale, gravity.z * scale, gravity.w * scale};
 
-    void* const worldMemory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kWorldSize, kMemoryClass47);
+    void* const worldMemory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kWorldSize, kWorldMemoryClass);
     static_cast<HavokReferencedObject*>(worldMemory)->memSizeAndFlags = kWorldSize;
-    block->havokWorld = hkpWorld_ctorWithCinfo(worldMemory, &info, kWorldUnk);
+    block->havokWorld = hkpWorld_ctorWithCinfo(worldMemory, &info, kHavokSdkVersion);
 
-    void* const toiMemory = hkThreadMemory_allocateChunk(t_havokThreadMemory, sizeof(StackToiResourceMgr), kMemoryClass21);
+    void* const toiMemory = hkThreadMemory_allocateChunk(t_havokThreadMemory, sizeof(StackToiResourceMgr), kToiMemoryClass);
     auto* const toi = new (toiMemory) StackToiResourceMgr();
     toi->memSizeAndFlags = sizeof(StackToiResourceMgr);
     toi->referenceCount = 1;
@@ -316,7 +316,7 @@ void Physics_CreateHavokWorld(WorldPhysics* block, GameWorld* world)
     hkpAgentRegisterUtil_registerAllAgents(HavokWorld_CollisionDispatcher(block->havokWorld));
 
     void* const borderMemory =
-        hkThreadMemory_allocateChunk(t_havokThreadMemory, sizeof(WorldBorder), kMemoryClass13);
+        hkThreadMemory_allocateChunk(t_havokThreadMemory, sizeof(WorldBorder), kListenerMemoryClass);
     auto* const border = new (borderMemory) WorldBorder(block->havokWorld);
     border->memSizeAndFlags = sizeof(WorldBorder);
     block->border = border;
@@ -324,12 +324,12 @@ void Physics_CreateHavokWorld(WorldPhysics* block, GameWorld* world)
 
     void* const partsMemory = Mem_Alloc(sizeof(BreakOffPartsRegistry));
     block->breakOffParts = partsMemory ? new (partsMemory) BreakOffPartsRegistry() : nullptr;
-    void* const utilMemory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kUtilSize, kMemoryClass47);
+    void* const utilMemory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kUtilSize, kWorldMemoryClass);
     static_cast<HavokReferencedObject*>(utilMemory)->memSizeAndFlags = kUtilSize;
     block->breakOffUtil = hkpBreakOffPartsUtil_ctor(utilMemory, block->havokWorld, block->breakOffParts);
     Physics_SetHavokWorldOnThreads(&block->havokWorld);
 
-    void* const filterMemory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kFilterSize, kMemoryClass39);
+    void* const filterMemory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kFilterSize, kShapeMemoryClass);
     static_cast<HavokReferencedObject*>(filterMemory)->memSizeAndFlags = kFilterSize;
     block->groupFilter = HavokGroupFilter_ctor(filterMemory);
     World_SetupCollisionLayers(block->groupFilter);
@@ -337,7 +337,7 @@ void Physics_CreateHavokWorld(WorldPhysics* block, GameWorld* world)
 
     if (block->surfaceMaterials)
     {
-        void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, sizeof(SurfaceContactListener), kMemoryClass13);
+        void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, sizeof(SurfaceContactListener), kListenerMemoryClass);
         auto* const listener = new (memory) SurfaceContactListener(block->surfaceMaterials);
         listener->memSizeAndFlags = sizeof(SurfaceContactListener);
         listener->referenceCount = 1;
@@ -359,7 +359,7 @@ void WorldSurfaceListener::operator delete(void* p)
 }
 
 // 0x8238EC80. Each side that's neither fixed (7) nor keyframed (6) goes to collision layer 2.
-void WorldSurfaceListener::vf0(WorldSurfaceListenerEvent* event)
+void WorldSurfaceListener::SetBodyLayers(WorldSurfaceListenerEvent* event)
 {
     constexpr uint8_t kMotionKeyframed = 6;
     constexpr uint8_t kMotionFixed = 7;
@@ -459,20 +459,20 @@ void World_ApplyHavokParams(HavokWorldCinfo* info, Vec4* gravity)
     const bool weightless = script && script->isReplay;
     const Vec4 down{0.0f, weightless ? 1e-7f : params->gravityY, 0.0f, 0.0f};
     info->simulationType = 3;
-    info->unk28 = 1;
+    info->broadPhaseBorderBehaviour = 1;
     info->gravity = down;
     info->collisionTolerance = params->collisionTolerance;
     info->maxLinearVelocity = params->maxLinearVelocity;
     info->minStepTime = params->minStepTime;
-    info->unkAC = params->unk14;
+    info->toiResponseRotateNormal = params->toiCollisionResponseRotateNormal;
     info->castTolerance = params->castTolerance;
     *gravity = down;
     info->castMaxIterations = params->castMaxIterations;
     info->enableSimulationIslands = params->enableSimulationIslands != 0;
     info->enableDeactivation = params->enableDeactivation != 0;
-    info->unkC4 = params->unk28 != 0;
-    info->unkA7 = params->unk2C != 0;
-    info->unkC0 = params->unk34;
+    info->processActionsInSingleThread = params->processActionsInSingleThread != 0;
+    info->activateOnTransformChange = params->shouldActivateOnTransformChange != 0;
+    info->minDesiredIslandSize = params->minDesiredIslandSize;
     Asset_Release(params);
 }
 

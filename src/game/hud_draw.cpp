@@ -82,7 +82,7 @@ struct CheckInContainerMessage : WorldMessage
 // objMsgId_Avatar_GetDrawIndicator, 36 bytes on the Xbox.
 struct DrawIndicatorMessage : WorldMessage
 {
-    int32_t unk04;         // set by the asker
+    int32_t usesMiddle;         // set by the asker
     int32_t showsHealth;   // 0x08, the type's
     int32_t indicatorType; // 0x0C, the type
     Vec4 position;         // 0x10, where the arrow points
@@ -92,14 +92,14 @@ struct DrawIndicatorMessage : WorldMessage
 // objMsgId_Object_GetPosition, 32 bytes on the Xbox.
 struct PositionMessage : WorldMessage
 {
-    int32_t unk04; // set by the asker
+    int32_t wantsMiddle; // set by the asker
     uint8_t unk08[8];
     Vec4 position; // 0x10, the position
 };
 
 void Send(void* object, void* message)
 {
-    static_cast<WorldEntityObject*>(object)->vf3(message);
+    static_cast<WorldEntityObject*>(object)->HandleMessage(message);
 }
 
 uint64_t SamplerBit(uint32_t sampler)
@@ -176,9 +176,9 @@ struct SavedStates
 {
     uint32_t bits0;
     uint32_t bits8;
-    uint32_t low2948;
-    uint32_t bit31;
-    uint32_t bit2934;
+    uint32_t cullMode;
+    uint32_t blendEnable;
+    uint32_t depthWrite;
 };
 
 SavedStates SaveStates(const D3DDevice* device)
@@ -333,7 +333,7 @@ int32_t HudIndicatorEntry_IsIconInRange(const HudIndicatorEntry* entry, uint32_t
     {
         PositionMessage message{};
         WorldMessage_Init(&message, kObjMsgObjectGetPosition);
-        message.unk04 = 1;
+        message.wantsMiddle = 1;
         Send(entry->object, &message);
         position = message.position;
     }
@@ -383,7 +383,7 @@ void HudIndicators_DrawArrow(GameWorld* world, HudIndicators* indicators,
         }
         DrawIndicatorMessage draw{};
         WorldMessage_Init(&draw, kObjMsgAvatarGetDrawIndicator);
-        draw.unk04 = 1;
+        draw.usesMiddle = 1;
         draw.indicatorType = entry->type;
         draw.showsHealth = type.showsHealth;
         draw.drawsArrow = 1;
@@ -502,7 +502,7 @@ void HudIndicators_DrawArrow(GameWorld* world, HudIndicators* indicators,
     if (!texture)
         return;
     const SavedStates saved = SaveStates(device);
-    const uint32_t saved2E5C = device->colourWriteMask;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
 
     float size = ownTexture ? indicators->ownArrowSize : onScreen ? indicators->onScreenArrowSize : indicators->offScreenArrowSize;
     if (split)
@@ -572,12 +572,12 @@ void HudIndicators_DrawArrow(GameWorld* world, HudIndicators* indicators,
         }
     }
 
-    SetDepthWrite(device, saved.bit2934);
-    SetColourWriteEnable(device, saved2E5C);
-    SetCullMode(device, saved.low2948);
+    SetDepthWrite(device, saved.depthWrite);
+    SetColourWriteEnable(device, savedColourWriteMask);
+    SetCullMode(device, saved.cullMode);
     D3DDevice_SetDestBlend(device, saved.bits8);
     D3DDevice_SetSrcBlend(device, saved.bits0);
-    D3DDevice_SetAlphaBlendEnable(device, saved.bit31);
+    D3DDevice_SetAlphaBlendEnable(device, saved.blendEnable);
 }
 
 // 0x822677A8. A vehicle badge waits while its isFadedFirst is set.
@@ -622,7 +622,7 @@ void Render_DrawHealthIcon(float x, float y, float scale, int32_t alpha, float h
 {
     D3DDevice* const device = g_device;
     const SavedStates saved = SaveStates(device);
-    const uint32_t saved2E5C = device->colourWriteMask;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
     SetSamplerAddressModes(device, 0, 2, 2);
     D3DDevice_SetSamplerMagFilter(device, 0, 1);
     D3DDevice_SetSamplerMinFilter(device, 0, 1);
@@ -683,12 +683,12 @@ void Render_DrawHealthIcon(float x, float y, float scale, int32_t alpha, float h
     TextureRecord_BindFrame(texture, 0, 1);
     D3DDevice_DrawVerticesUP(device, 13, 4, empty, sizeof(ColorVertex));
 
-    SetDepthWrite(device, saved.bit2934);
-    SetColourWriteEnable(device, saved2E5C);
-    SetCullMode(device, saved.low2948);
+    SetDepthWrite(device, saved.depthWrite);
+    SetColourWriteEnable(device, savedColourWriteMask);
+    SetCullMode(device, saved.cullMode);
     D3DDevice_SetDestBlend(device, saved.bits8);
     D3DDevice_SetSrcBlend(device, saved.bits0);
-    D3DDevice_SetAlphaBlendEnable(device, saved.bit31);
+    D3DDevice_SetAlphaBlendEnable(device, saved.blendEnable);
     RestoreShaders(device, shaders);
     D3DDevice_SetTexture(device, 0, nullptr, SamplerBit(0));
     D3DDevice_SetDepthStencilSurface(device, depth);
@@ -754,11 +754,11 @@ void BanjoHealthIndicator_DrawGauge(int32_t x, int32_t y, int32_t size, uint8_t 
     }
     D3DDevice_SetPixelShaderConstantF(device, 0, savedConstants, 2, 1ull << 63);
 
-    SetDepthWrite(device, saved.bit2934);
-    SetCullMode(device, saved.low2948);
+    SetDepthWrite(device, saved.depthWrite);
+    SetCullMode(device, saved.cullMode);
     D3DDevice_SetDestBlend(device, saved.bits8);
     D3DDevice_SetSrcBlend(device, saved.bits0);
-    D3DDevice_SetAlphaBlendEnable(device, saved.bit31);
+    D3DDevice_SetAlphaBlendEnable(device, saved.blendEnable);
     RestoreShaders(device, shaders);
     D3DDevice_SetViewport(device, &savedViewport);
 }
@@ -960,7 +960,7 @@ void Render_DrawTextureScaledAt(float x, float y, float scale, const TextureReco
 {
     D3DDevice* const device = g_device;
     const SavedStates saved = SaveStates(device);
-    const uint32_t saved2E5C = device->colourWriteMask;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
     SetSamplerAddressModes(device, 0, 2, 2);
     D3DDevice_SetSamplerMagFilter(device, 0, 1);
     D3DDevice_SetSamplerMinFilter(device, 0, 1);
@@ -1004,12 +1004,12 @@ void Render_DrawTextureScaledAt(float x, float y, float scale, const TextureReco
                                          {-1.0f, -1.0f, 0xFFFFFFFF, 0.0f, 1.0f}};
     D3DDevice_DrawVerticesUP(device, 13, 4, kQuad, sizeof(ColorVertex));
 
-    SetDepthWrite(device, saved.bit2934);
-    SetColourWriteEnable(device, saved2E5C);
-    SetCullMode(device, saved.low2948);
+    SetDepthWrite(device, saved.depthWrite);
+    SetColourWriteEnable(device, savedColourWriteMask);
+    SetCullMode(device, saved.cullMode);
     D3DDevice_SetDestBlend(device, saved.bits8);
     D3DDevice_SetSrcBlend(device, saved.bits0);
-    D3DDevice_SetAlphaBlendEnable(device, saved.bit31);
+    D3DDevice_SetAlphaBlendEnable(device, saved.blendEnable);
     D3DDevice_SetTexture(device, 0, nullptr, SamplerBit(0));
     D3DDevice_SetDepthStencilSurface(device, depth);
     D3DResource_Release(depth);
@@ -1024,7 +1024,7 @@ void StatusDial_ComposeTexture(StatusDial* dial)
     constexpr int kMaxVertices = 45;
     D3DDevice* const device = g_device;
     const SavedStates saved = SaveStates(device);
-    const uint32_t saved2E5C = device->colourWriteMask;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
     SetSamplerAddressModes(device, 0, 2, 2);
     D3DDevice_SetSamplerMagFilter(device, 0, 1);
     D3DDevice_SetSamplerMinFilter(device, 0, 1);
@@ -1090,12 +1090,12 @@ void StatusDial_ComposeTexture(StatusDial* dial)
     const D3DRect rect{0, 0, static_cast<int32_t>(dial->width), static_cast<int32_t>(dial->height)};
     D3DDevice_Resolve(device, 0, &rect, dial->compositeTexture, nullptr, 0, 0, nullptr, 1.0f, 0, nullptr);
 
-    SetDepthWrite(device, saved.bit2934);
-    SetColourWriteEnable(device, saved2E5C);
-    SetCullMode(device, saved.low2948);
+    SetDepthWrite(device, saved.depthWrite);
+    SetColourWriteEnable(device, savedColourWriteMask);
+    SetCullMode(device, saved.cullMode);
     D3DDevice_SetDestBlend(device, saved.bits8);
     D3DDevice_SetSrcBlend(device, saved.bits0);
-    D3DDevice_SetAlphaBlendEnable(device, saved.bit31);
+    D3DDevice_SetAlphaBlendEnable(device, saved.blendEnable);
     D3DDevice_SetTexture(device, 0, nullptr, SamplerBit(0));
     D3DDevice_SetTexture(device, 1, nullptr, SamplerBit(1));
     D3DDevice_SetRenderTarget(device, 0, target);

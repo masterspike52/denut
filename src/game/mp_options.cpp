@@ -16,13 +16,13 @@
 namespace
 {
 constexpr uint32_t kKinds = 4;
-constexpr uint32_t kCounter74 = 74;       // MultiplayerOptions's matchType
-constexpr uint32_t kCounter11 = 11;       // MatchmakingOption kind 1
-constexpr uint32_t kCounter81 = 81;       // PrivateSeriesTypeOption
+constexpr uint32_t kMatchTypeCounter = 74;       // MultiplayerOptions's matchType
+constexpr uint32_t kSocialMatchmakingCounter = 11;       // MatchmakingOption kind 1
+constexpr uint32_t kSeriesTypeCounter = 81;       // PrivateSeriesTypeOption
 constexpr uint32_t kChallengeCounter = 8; // SpecificChallengeOption kind 2: the entry, then the category
 constexpr uint32_t kCategoryCounter = 9;
-constexpr int32_t kCategory2 = 2;
-constexpr int32_t kCategory3 = 3;
+constexpr int32_t kSportCategory = 2;
+constexpr int32_t kRaceCategory = 3;
 constexpr uint32_t kComponentValues = 5;
 constexpr uint32_t kTextLength = 256;
 
@@ -65,7 +65,7 @@ void FreeValues(MultiplayerOption* option)
         Mem_Free(option->values);
 }
 
-// Inlined into each vf6.
+// Inlined into each ResetToDefaults.
 void ResetValues(MultiplayerOption* option, const int32_t* values, uint32_t count)
 {
     if (option->values)
@@ -104,33 +104,33 @@ void MultiplayerOption::operator delete(void* block)
 }
 
 // 0x824E3AD0
-void MultiplayerOption::vf1(void*)
+void MultiplayerOption::SetMenu(void*)
 {
 }
 
 // 0x826B9BC8
-bool MultiplayerOption::vf2()
+bool MultiplayerOption::CopyFromMenu()
 {
     return false;
 }
 
 // 0x824E3AD0
-void MultiplayerOption::vf3()
+void MultiplayerOption::CopyToMenu()
 {
 }
 
 // 0x824E3AD0
-void MultiplayerOption::vf4()
+void MultiplayerOption::WriteCounters()
 {
 }
 
 // 0x824E3AD0
-void MultiplayerOption::vf5()
+void MultiplayerOption::ReadCounters()
 {
 }
 
 // 0x824E3AD0
-void MultiplayerOption::vf6()
+void MultiplayerOption::ResetToDefaults()
 {
 }
 
@@ -157,13 +157,13 @@ MatchmakingOption::~MatchmakingOption()
 }
 
 // 0x824B5C78
-void MatchmakingOption::vf1(void* source)
+void MatchmakingOption::SetMenu(void* source)
 {
     menu = source;
 }
 
 // 0x824B5DE0
-bool MatchmakingOption::vf2()
+bool MatchmakingOption::CopyFromMenu()
 {
     if (!menu)
         return false;
@@ -172,27 +172,27 @@ bool MatchmakingOption::vf2()
 }
 
 // 0x824B60C8
-void MatchmakingOption::vf3()
+void MatchmakingOption::CopyToMenu()
 {
     Source<MultiPlayerMenu_MatchMakingOptionsMenu_c>(this)->choice = *values;
 }
 
 // 0x824B5C98
-void MatchmakingOption::vf4()
+void MatchmakingOption::WriteCounters()
 {
     if (kind == 1)
-        SetCounter(kCounter11, *values);
+        SetCounter(kSocialMatchmakingCounter, *values);
 }
 
 // 0x824B5CD8
-void MatchmakingOption::vf5()
+void MatchmakingOption::ReadCounters()
 {
     *values = 0;
     wasLoaded = 1;
 }
 
 // 0x824B6838
-void MatchmakingOption::vf6()
+void MatchmakingOption::ResetToDefaults()
 {
     const int32_t value = 0;
     ResetValues(this, &value, 1);
@@ -213,13 +213,13 @@ VehicleTypeOption::~VehicleTypeOption()
 }
 
 // 0x824B5C78
-void VehicleTypeOption::vf1(void* source)
+void VehicleTypeOption::SetMenu(void* source)
 {
     menu = source;
 }
 
 // 0x824B5DE0
-bool VehicleTypeOption::vf2()
+bool VehicleTypeOption::CopyFromMenu()
 {
     if (!menu)
         return false;
@@ -228,20 +228,20 @@ bool VehicleTypeOption::vf2()
 }
 
 // 0x824B60C8
-void VehicleTypeOption::vf3()
+void VehicleTypeOption::CopyToMenu()
 {
     Source<MultiPlayerMenu_VehicleTypeMenu_c>(this)->choice = *values;
 }
 
 // 0x824B5E08
-void VehicleTypeOption::vf4()
+void VehicleTypeOption::WriteCounters()
 {
     if (kind < kKinds)
         SetCounter(kVehicleTypeCounters[kind], *values);
 }
 
 // 0x824B5ED0
-void VehicleTypeOption::vf5()
+void VehicleTypeOption::ReadCounters()
 {
     if (kind < kKinds)
         *values = Counter(kVehicleTypeCounters[kind]);
@@ -249,7 +249,7 @@ void VehicleTypeOption::vf5()
 }
 
 // 0x824B5F60
-void VehicleTypeOption::vf6()
+void VehicleTypeOption::ResetToDefaults()
 {
     ResetValues(this, &kVehicleTypeDefaults[kind], 1);
 }
@@ -269,13 +269,13 @@ TeamPlayOption::~TeamPlayOption()
 }
 
 // 0x824B5C78
-void TeamPlayOption::vf1(void* source)
+void TeamPlayOption::SetMenu(void* source)
 {
     menu = source;
 }
 
 // 0x824B5DE0
-bool TeamPlayOption::vf2()
+bool TeamPlayOption::CopyFromMenu()
 {
     if (!menu)
         return false;
@@ -284,20 +284,20 @@ bool TeamPlayOption::vf2()
 }
 
 // 0x824B60C8
-void TeamPlayOption::vf3()
+void TeamPlayOption::CopyToMenu()
 {
     Source<MultiPlayerMenu_TeamPlayMenu_c>(this)->choice = *values;
 }
 
 // 0x824B60E0
-void TeamPlayOption::vf4()
+void TeamPlayOption::WriteCounters()
 {
     if (kind < kKinds)
         SetCounter(kTeamPlayCounters[kind], *values);
 }
 
 // 0x824B61A8
-void TeamPlayOption::vf5()
+void TeamPlayOption::ReadCounters()
 {
     if (kind < kKinds)
         *values = Counter(kTeamPlayCounters[kind]);
@@ -305,7 +305,7 @@ void TeamPlayOption::vf5()
 }
 
 // 0x824B6238
-void TeamPlayOption::vf6()
+void TeamPlayOption::ResetToDefaults()
 {
     ResetValues(this, &kTeamPlayDefaults[kind], 1);
 }
@@ -326,13 +326,13 @@ ComponentOption::~ComponentOption()
 }
 
 // 0x824B5C78
-void ComponentOption::vf1(void* source)
+void ComponentOption::SetMenu(void* source)
 {
     menu = source;
 }
 
 // 0x824B63B8
-bool ComponentOption::vf2()
+bool ComponentOption::CopyFromMenu()
 {
     if (!menu)
         return false;
@@ -341,19 +341,19 @@ bool ComponentOption::vf2()
 }
 
 // 0x824B63F8
-void ComponentOption::vf3()
+void ComponentOption::CopyToMenu()
 {
     std::memcpy(Source<MultiPlayerMenu_ComponentOptionsMenu_c>(this)->lastOptions, values, kComponentValues * sizeof(int32_t));
 }
 
 // 0x824B6420
-void ComponentOption::vf5()
+void ComponentOption::ReadCounters()
 {
     wasLoaded = 1;
 }
 
 // 0x824B6430
-void ComponentOption::vf6()
+void ComponentOption::ResetToDefaults()
 {
     ResetValues(this, kComponentOptionDefaults, kComponentValues);
 }
@@ -361,7 +361,7 @@ void ComponentOption::vf6()
 SpecificChallengeOption::SpecificChallengeOption(uint32_t kind)
 {
     this->kind = kind;
-    const int32_t values[] = {0, kCategory3};
+    const int32_t values[] = {0, kRaceCategory};
     this->values = NewValues(values, 2);
 }
 
@@ -372,25 +372,25 @@ SpecificChallengeOption::~SpecificChallengeOption()
 }
 
 // 0x824B5C78
-void SpecificChallengeOption::vf1(void* source)
+void SpecificChallengeOption::SetMenu(void* source)
 {
     menu = source;
 }
 
 // 0x824B6508
-bool SpecificChallengeOption::vf2()
+bool SpecificChallengeOption::CopyFromMenu()
 {
     auto* const menu = static_cast<MultiPlayerMenu_SpecificChallengeMenu_c*>(this->menu);
     if (!menu)
         return false;
     values[0] = static_cast<int32_t>(menu->chosenEntry);
-    values[1] = menu->showsRaces ? kCategory3 : kCategory2;
+    values[1] = menu->showsRaces ? kRaceCategory : kSportCategory;
     return true;
 }
 
 // 0x824B6548. An entry past the list's end becomes the first; the first has SpecificChallengeMenu_FillRandomEntries refill the
 // lists' first entries.
-void SpecificChallengeOption::vf3()
+void SpecificChallengeOption::CopyToMenu()
 {
     auto* const menu = static_cast<MultiPlayerMenu_SpecificChallengeMenu_c*>(this->menu);
     MultiPlayerMenu_SpecificChallengeMenu_c_SetCategory(menu, values[1]);
@@ -404,7 +404,7 @@ void SpecificChallengeOption::vf3()
 }
 
 // 0x824B65F8
-void SpecificChallengeOption::vf4()
+void SpecificChallengeOption::WriteCounters()
 {
     if (kind != 2)
         return;
@@ -413,22 +413,22 @@ void SpecificChallengeOption::vf4()
 }
 
 // 0x824B6680. A category that isn't 2 or 3 becomes 3.
-void SpecificChallengeOption::vf5()
+void SpecificChallengeOption::ReadCounters()
 {
     if (kind == 2)
     {
         values[0] = Counter(kChallengeCounter);
         values[1] = Counter(kCategoryCounter);
-        if (values[1] != kCategory3 && values[1] != kCategory2)
-            values[1] = kCategory3;
+        if (values[1] != kRaceCategory && values[1] != kSportCategory)
+            values[1] = kRaceCategory;
     }
     wasLoaded = 1;
 }
 
 // 0x824B66E0
-void SpecificChallengeOption::vf6()
+void SpecificChallengeOption::ResetToDefaults()
 {
-    const int32_t values[] = {0, kCategory3};
+    const int32_t values[] = {0, kRaceCategory};
     ResetValues(this, values, 2);
 }
 
@@ -447,13 +447,13 @@ PrivateSeriesTypeOption::~PrivateSeriesTypeOption()
 }
 
 // 0x824B5C78
-void PrivateSeriesTypeOption::vf1(void* source)
+void PrivateSeriesTypeOption::SetMenu(void* source)
 {
     menu = source;
 }
 
 // 0x824B67A0
-bool PrivateSeriesTypeOption::vf2()
+bool PrivateSeriesTypeOption::CopyFromMenu()
 {
     if (!menu)
         return false;
@@ -462,26 +462,26 @@ bool PrivateSeriesTypeOption::vf2()
 }
 
 // 0x824B67C8
-void PrivateSeriesTypeOption::vf3()
+void PrivateSeriesTypeOption::CopyToMenu()
 {
     Source<MultiPlayerMenu_PrivateSeriesTypeMenu_c>(this)->seriesType = *values;
 }
 
 // 0x824B67E0
-void PrivateSeriesTypeOption::vf4()
+void PrivateSeriesTypeOption::WriteCounters()
 {
-    SetCounter(kCounter81, *values);
+    SetCounter(kSeriesTypeCounter, *values);
 }
 
 // 0x824B6810
-void PrivateSeriesTypeOption::vf5()
+void PrivateSeriesTypeOption::ReadCounters()
 {
-    *values = Counter(kCounter81);
+    *values = Counter(kSeriesTypeCounter);
     wasLoaded = 1;
 }
 
 // 0x824B6838
-void PrivateSeriesTypeOption::vf6()
+void PrivateSeriesTypeOption::ResetToDefaults()
 {
     const int32_t value = 0;
     ResetValues(this, &value, 1);
@@ -526,10 +526,10 @@ MultiplayerOptions* MultiplayerOptions_Get()
 void MultiplayerOptions_WriteCounters(MultiplayerOptions* manager)
 {
     if (manager->hasMatchType)
-        SetCounter(kCounter74, manager->matchType);
+        SetCounter(kMatchTypeCounter, manager->matchType);
     ForEachOption(manager, [](MultiplayerOption* option) {
         if (option->wasLoaded && !option->isNotSaved)
-            option->vf4();
+            option->WriteCounters();
     });
 }
 
@@ -537,12 +537,12 @@ void MultiplayerOptions_WriteCounters(MultiplayerOptions* manager)
 void MultiplayerOptions_ReadCounters(MultiplayerOptions* manager)
 {
     manager->hasMatchType = 1;
-    manager->matchType = Counter(kCounter74);
+    manager->matchType = Counter(kMatchTypeCounter);
     const bool allowsLive = UIManager_Get()->allowsLive != 0;
     const int32_t value = manager->matchType;
     if (value == 4 || (!allowsLive && (value == 0 || value == 1)))
         manager->matchType = UIManager_Get()->allowsLive ? 1 : 2;
-    ForEachOption(manager, [](MultiplayerOption* option) { option->vf5(); });
+    ForEachOption(manager, [](MultiplayerOption* option) { option->ReadCounters(); });
 }
 
 // 0x824B5A98
@@ -550,7 +550,7 @@ void MultiplayerOptions_ResetUnsaved(MultiplayerOptions* manager)
 {
     ForEachOption(manager, [](MultiplayerOption* option) {
         if (option->isNotSaved)
-            option->vf6();
+            option->ResetToDefaults();
     });
 }
 
@@ -570,7 +570,7 @@ void MultiplayerOptions_CopyFromMenus(MultiplayerOptions* manager)
     manager->hasMatchType = 1;
     for (MultiplayerOption* option : manager->options[set])
     {
-        if (option->vf2())
+        if (option->CopyFromMenu())
             option->wasLoaded = 1;
     }
 }
@@ -598,7 +598,7 @@ void MultiplayerOptions_RestoreMenu(MultiplayerOptions* manager, uint32_t kind)
     {
         if (option->menuKind == kind && option->wasLoaded)
         {
-            option->vf3();
+            option->CopyToMenu();
             return;
         }
     }
@@ -636,7 +636,7 @@ void MultiplayerOptions_AttachMenu(MultiplayerOptions* manager, void* menu, uint
 {
     ForEachOption(manager, [&](MultiplayerOption* option) {
         if (option->menuKind == kind)
-            option->vf1(menu);
+            option->SetMenu(menu);
     });
 }
 
@@ -645,7 +645,7 @@ void MultiplayerOptions_DetachMenu(MultiplayerOptions* manager, uint32_t kind)
 {
     ForEachOption(manager, [&](MultiplayerOption* option) {
         if (option->menuKind == kind)
-            option->vf1(nullptr);
+            option->SetMenu(nullptr);
     });
 }
 
@@ -684,7 +684,7 @@ void MultiPlayerMenu_SpecificChallengeMenu_c_SelectChallenge(MultiPlayerMenu_Spe
         }
     }
     XuiList_SetCurrentItem(menu->object, static_cast<int32_t>(menu->chosenEntry));
-    menu->vf28();
+    menu->Refill();
 }
 
 // 0x82578450
@@ -714,14 +714,14 @@ void MultiPlayerMenu_MatchTypeMenu_c_UpdateOtherMenus(MultiPlayerMenu_MatchTypeM
     if (owner->matchmakingMenu)
         MultiplayerOptions_RestoreMenu(MultiplayerOptions_Get(), 6);
     if (type == 3)
-        owner->mainMenu->vf28();
+        owner->mainMenu->Refill();
 }
 
 // 0x8257FF68. Shows category 3's list or the other one, keeps the chosen entry inside it and names the category.
 void MultiPlayerMenu_SpecificChallengeMenu_c_SetCategory(MultiPlayerMenu_SpecificChallengeMenu_c* menu,
                                                           int32_t category)
 {
-    const bool third = category == kCategory3;
+    const bool third = category == kRaceCategory;
     menu->showsRaces = third;
     if (menu->showsCoop)
         menu->shownChallenges = third ? &menu->coopRaceChallenges : &menu->coopSportChallenges;

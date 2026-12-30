@@ -36,11 +36,11 @@ struct ReplayChunk
     uint32_t* byteCount;     // 0x2C, a byte count the blocks are added to and taken from
 };
 
-constexpr uint32_t kAsyncLoadIdle = 0;
-constexpr uint32_t kAsyncLoadQueued = 1;
-constexpr uint32_t kAsyncLoadCompressing = 2;
-constexpr uint32_t kAsyncLoadCompressed = 3;
-constexpr uint32_t kAsyncLoadDone = 4;
+constexpr uint32_t kReplayChunkIdle = 0;
+constexpr uint32_t kReplayChunkQueued = 1;
+constexpr uint32_t kReplayChunkCompressing = 2;
+constexpr uint32_t kReplayChunkCompressed = 3;
+constexpr uint32_t kReplayChunkDone = 4;
 
 // The allocator Zlib_ZAlloc and Zlib_ZFree go through; ReplayChunk_Compress points them at its arena.
 extern void* (*g_zlibAlloc)(uint32_t size);
@@ -49,6 +49,6 @@ void* Zlib_ZAlloc(void* opaque, uint32_t items, uint32_t size); // 0x823C0DC0
 void Zlib_ZFree(void* opaque, void* address);                   // 0x823C0DD8
 
 void ReplayChunk_HandleJob(JobMessage* message); // 0x82528DA8, job types 18, 19 and 20
-bool ReplayChunk_Compress(ReplayChunk* load);          // 0x8252A4A8, also a virtual method
+bool ReplayChunk_Compress(ReplayChunk* chunk);          // 0x8252A4A8, also a virtual method
 void* CompressionArena_Alloc(uint32_t size);    // 0x8252B878, from the compression arena
 void CompressionArena_Free(void* block); // 0x8252B8D0, empties the arena once nothing is left in it

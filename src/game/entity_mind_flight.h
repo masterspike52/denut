@@ -17,14 +17,14 @@ struct MindFlock
 {
     int32_t groupKind; // 0x00, the group's kind
     float lookAngle;   // 0x04, in degrees, how far off its way it looks for others
-    float unk08;
+    float viewAngle;
     float avoidDistance;        // 0x0C, the gap to those it only avoids, and how hard it keeps it
     float avoidStrength;        // 0x10
-    float unk14;                // 0x14
+    float cohesionWeight;                // 0x14
     float leaderCentreStrength; // 0x18, how hard a leader keeps to the middle
-    float unk1C;
+    float alignmentWeight;
     float followStrength;   // 0x20, how hard the others follow the leader
-    float unk24;
+    float containmentWeight;
     float speedWhenFaster; // 0x28, its speed while it's faster than those close by
     float speedWhenSlower; // 0x2C, and while it isn't
 };
@@ -67,7 +67,7 @@ void entityMindHuman_SwayFlightOnCourse(ActorMind* mind, ActorGoal* goal, WorldP
 int32_t entityMindHuman_StepDiveBombAtTarget(ActorMind* mind, ActorGoal* goal); // 0x82439518, DiveBombAtTarget
 int32_t entityMindHuman_StepHoverAtDestination(ActorMind* mind, ActorGoal* goal); // 0x82439B08, HoverAtDestination
 void entityMindHuman_HoldHoverOverDestination(ActorMind* mind);                     // 0x82439C08, holds it over the point
-void entityMindHuman_UpdateHoverLift(ActorMind* mind, ActorGoal* goal);    // 0x82439DB0, bobs it up and down
+void entityMindHuman_UpdateHoverLift(ActorMind* mind, ActorGoal* goal);    // 0x82439DB0, holds it at the point's height
 
 // Picks a destination in the cylinders of the kind: around the entity or where it was placed, or that place itself.
 int32_t entityMindHuman_PickRandomFlyDestination(ActorMind* mind, int32_t atSetup, int32_t aroundSetup, int32_t nearest,

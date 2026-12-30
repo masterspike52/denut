@@ -33,12 +33,12 @@ namespace
 {
 constexpr uint8_t kKeyframedMotion = 6;
 constexpr uint8_t kFixedMotion = 7;
-constexpr uint32_t kPropertyPushedHard = 0x201E; // of a body
+constexpr uint32_t kPropertyMovingPart = 0x201E; // of a body
 constexpr uint32_t kLayerNotPushed = 5;          // of its filter info
 constexpr uint32_t kFilterLayer = 0x3F;
 constexpr uint32_t kTakesEachHit = 2; // of an entity's collisionFlags
 constexpr int32_t kContactExplosion = -2;
-constexpr uint32_t kChallengeScriptKind = 16;
+constexpr uint32_t kConditionPlayerTalkedToNpc = 16;
 constexpr uint16_t kElementWithEntity = 33;
 constexpr float kHitTime = 0.5f;
 
@@ -117,7 +117,7 @@ int32_t Entity_IsAwaitedByScript(Entity* entity)
     const auto* const end = reinterpret_cast<const ScriptCondition*>(conditions->end);
     return std::any_of(reinterpret_cast<const ScriptCondition*>(conditions->begin), end,
                        [entity](const ScriptCondition& condition) {
-                           return condition.type == kChallengeScriptKind && condition.firstArg.i == entity->tag;
+                           return condition.type == kConditionPlayerTalkedToNpc && condition.firstArg.i == entity->tag;
                        });
 }
 
@@ -382,7 +382,7 @@ bool RigidBody_PushAtPoint(void* body, const Vec4* point, const Vec4* direction,
     const uint8_t motion = HavokEntity_MotionType(body);
     if (motion == kKeyframedMotion || motion == kFixedMotion)
         return false;
-    const bool hard = HavokEntity_HasProperty(body, kPropertyPushedHard);
+    const bool hard = HavokEntity_HasProperty(body, kPropertyMovingPart);
     Vec4 push = *direction;
     push.y *= hard ? 1.0f : 0.5f;
     const float force = Math_Remap(hkpRigidBody_getMass(HavokEntity_Motion(body)), 0.0f, 1000.0f, 350.0f,
@@ -423,7 +423,7 @@ void HeatState_Step(HeatState* state, GameWorld* world, const Vec4* position,
         state->isChanging = 1;
         state->changeProgress += wet / state->waterChangeTime;
     }
-    else if (state->touchesLiquid && state->waterChangeTime != 0.0f)
+    else if (state->touchesSwamp && state->waterChangeTime != 0.0f)
     {
         if (!state->isHot)
             state->isChanging = 1;

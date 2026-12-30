@@ -177,7 +177,7 @@ int32_t vehicleBlockBuffer_Init(Object* object, const ObjCreateParams* created)
     self->strength = kStrength;
     self->unk4E0 = 0.0f;
     self->stateTimeLeft = 0.0f;
-    self->unk4B4 = 0;
+    self->hasHit = 0;
     self->state = params->startsOut ? kBufferOut : kBufferIn;
     self->padBone = BoneOfRole(self, kPadRole);
     self->unk4BC = BoneOfRole(self, kOtherRole);
@@ -278,7 +278,7 @@ void vehicleBlockBuffer_Update(VehicleBlock* block, Entity* vehicle, float dt)
             TurnHatch(self, self->hatchAngle);
         CountDown(&self->stateTimeLeft, g_frameTime);
         self->targetLength =
-            Math_Remap(self->stateTimeLeft, 0.0f, self->goInTime, 0.0f, self->unk4B4 ? self->goInLength : self->fullLength);
+            Math_Remap(self->stateTimeLeft, 0.0f, self->goInTime, 0.0f, self->hasHit ? self->goInLength : self->fullLength);
         if (self->stateTimeLeft <= 0.0f)
         {
             self->length = 0.0f;
@@ -300,7 +300,7 @@ void vehicleBlockBuffer_Update(VehicleBlock* block, Entity* vehicle, float dt)
             if (self->hasHatch)
                 self->goInLength = self->length;
         }
-        else if (self->unk4B4 && self->swings)
+        else if (self->hasHit && self->swings)
         {
             const float swing = Math_PolynomialSin((1.0f - self->stateTimeLeft) * self->swingFrequency * kTwoPi);
             self->length = self->goInLength + swing * (self->stateTimeLeft / self->swingDecayTime) * self->swingDistance;
@@ -416,9 +416,9 @@ void vehicleBlockBuffer_AddToPhysicsLists(VehicleBlock* block, VehiclePhysicsLis
     entry->strength = 50000.0f;
     entry->compressionDamping = 5.5f;
     entry->relaxationDamping = 10.0f;
-    entry->unk40 = 1;
-    entry->unk44 = 1;
-    entry->unk48 = 1.5f;
+    entry->actsWhenShorter = 1;
+    entry->actsWhenLonger = 1;
+    entry->friction = 1.5f;
 }
 
 // 0x8261EDE8. The Xbox gives its own 1552 bytes.
@@ -539,7 +539,7 @@ void vehicleBlockSpring_HandleMessage(Object* object, void* message)
         Block_StopSound(self->vehicle, self, self->outSoundHandle);
         break;
     case kObjMsgBanjoVehicleBlockBeingEditedChange:
-        vehicleBlock_SetModelValue(self, kEditedValue, static_cast<const VehicleMessageInt*>(message)->unk04 != 0);
+        vehicleBlock_SetModelValue(self, kEditedValue, static_cast<const VehicleMessageInt*>(message)->value != 0);
         break;
     default:
         break;
@@ -646,7 +646,7 @@ void vehicleBlockSpring_Update(VehicleBlock* block, Entity* vehicle, float dt)
             }
             else
             {
-                locator->vf1(kEffectParam, 0);
+                locator->SetParameter(kEffectParam, 0);
                 self->perturbationTime += dt;
             }
         }

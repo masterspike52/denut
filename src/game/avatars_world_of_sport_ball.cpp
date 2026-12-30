@@ -207,7 +207,7 @@ void EntityAvatarBall_StepAfterPhysics(Entity* entity, GameWorld* world)
         entity->hasNewTarget = 1;
         entity->targetLinearDamping = 0.5f;
         entity->movesToTarget = 1;
-        entity->unk5E4 = 0.0f;
+        entity->targetLinearSmoothing = 0.0f;
         entity->turnsToTarget = 1;
         entity->targetLinearPeriod = 0.8f;
         entity->targetAngularDamping = 0.5f;
@@ -283,7 +283,7 @@ void EntityAvatarBall_HandleMessage(Object* object, void* message)
     case kObjMsgBanjoChallengeMultiPlayerGetLastContactID:
         if (net)
         {
-            const uint8_t player = static_cast<uint8_t>(LastContactField(net)->vf14());
+            const uint8_t player = static_cast<uint8_t>(LastContactField(net)->GetLocalValue());
             if (player < kPlayers)
             {
                 auto* const contact = static_cast<WorldMessageLastContactID*>(message);

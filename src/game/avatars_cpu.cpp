@@ -79,7 +79,7 @@ void SendZapped(Entity* target, int32_t zapped)
 {
     VehicleMessageInt message;
     WorldMessage_Init(&message, kMsgZapperState);
-    message.unk04 = zapped;
+    message.value = zapped;
     SendTo(target, &message);
 }
 
@@ -113,7 +113,7 @@ class LiftHook final : public AnimBoneHook
 {
 public:
     // 0x824039B8
-    void vf0(const RenderGraph*, uint32_t bone, void* context, const Matrix44* parent, const Matrix44* local,
+    void PlaceBone(const RenderGraph*, uint32_t bone, void* context, const Matrix44* parent, const Matrix44* local,
              Matrix44* out) const override
     {
         auto* const entity = static_cast<Entity*>(context);
@@ -167,7 +167,7 @@ int32_t EntityAvatarCPUBrightnessControlUnit_Init(Object* object, const ObjCreat
 {
     EntityAvatarCPUBrightnessControlUnitState& own = Brightness(AsEntity(object));
     const auto& unit = *static_cast<const EntityAvatarCPUBrightnessControlUnitParams*>(params);
-    own.isTurnedUp = 0;
+    own.isTurnedDown = 0;
     own.brightnessChange = unit.brightnessChange;
     own.initialColour = unit.initialColour;
     return 1;
@@ -177,7 +177,7 @@ int32_t EntityAvatarCPUBrightnessControlUnit_Init(Object* object, const ObjCreat
 void EntityAvatarCPUBrightnessControlUnit_Step(Entity* entity, GameWorld* world)
 {
     const EntityAvatarCPUBrightnessControlUnitState& own = Brightness(entity);
-    if (!own.isTurnedUp)
+    if (!own.isTurnedDown)
     {
         float colour[4];
         Color_UnpackArgb(own.initialColour, colour);
@@ -185,7 +185,7 @@ void EntityAvatarCPUBrightnessControlUnit_Step(Entity* entity, GameWorld* world)
         avatar_SetTintColor(entity, &tint, 1.0f, 1);
         ModelInstance_SetGlow(Model(entity), 1.0f, 1.0f, 1, 1);
     }
-    else if (own.isTurnedUp == 1)
+    else if (own.isTurnedDown == 1)
     {
         ModelInstance_SetGlow(Model(entity), 0.0f, 1.0f, 1, 1);
     }
@@ -212,7 +212,7 @@ void EntityAvatarCPUBrightnessControlUnit_HandleMessage(Object* object, void* me
         Entity_RegisterBoltHead(entity, 1, 1, 0, 0.0f, 0.0f, 0);
         break;
     case kObjMsgObjectGetInteractState:
-        static_cast<WorldMessageInteractState*>(message)->state = own.isTurnedUp != 0;
+        static_cast<WorldMessageInteractState*>(message)->state = own.isTurnedDown != 0;
         return;
     case kObjMsgBanjoBoltHeadRegister:
     {
@@ -224,16 +224,16 @@ void EntityAvatarCPUBrightnessControlUnit_HandleMessage(Object* object, void* me
     case kObjMsgBanjoBoltHeadActivated:
     case kObjMsgBanjoChallengeObjectsInitialised:
     case kMsgNotifyFinish:
-        if (own.isTurnedUp == 1)
+        if (own.isTurnedDown == 1)
         {
             entity->world->environment->records[0].intensity += own.brightnessChange;
-            own.isTurnedUp = 0;
+            own.isTurnedDown = 0;
             Entity_RunCallouts(entity, kCalloutTurnedOn, nullptr);
         }
-        else if (!own.isTurnedUp && type == kObjMsgBanjoBoltHeadActivated)
+        else if (!own.isTurnedDown && type == kObjMsgBanjoBoltHeadActivated)
         {
             entity->world->environment->records[0].intensity -= own.brightnessChange;
-            own.isTurnedUp = 1;
+            own.isTurnedDown = 1;
             Entity_RunCallouts(entity, kCalloutTurnedOff, nullptr);
         }
         break;

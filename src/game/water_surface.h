@@ -28,7 +28,7 @@ void LevelWaterSurfaceSim_BeginPasses(const LevelWaterSurfaceSim* surface, D3DDe
                              D3DSurface** depth); // 0x8238A3B0
 void Render_RestoreSavedRenderTargets(D3DDevice* device, D3DSurface* const* targets, D3DSurface* depth); // 0x8238A568
 void LevelWaterSurfaceSim_EvictAndAttenuate(LevelWaterSurfaceSim* surface, D3DDevice* device, const Vec4* player, const Vec4* alongX,
-                             const Vec4* alongZ, int32_t dx, int32_t dz, float push, float unk, float unk2,
+                             const Vec4* alongZ, int32_t dx, int32_t dz, float push, float evictionStrength, float unk2,
                              int32_t inWater); // 0x823896F8
 void LevelWaterSurfaceSim_CorrectDensity(LevelWaterSurfaceSim* surface, D3DDevice* device); // 0x82389340
 void LevelWaterSurfaceSim_ExportAverageDensity(LevelWaterSurfaceSim* surface, D3DDevice* device); // 0x82389540

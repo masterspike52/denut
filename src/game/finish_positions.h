@@ -13,8 +13,8 @@ struct FinishPositions : UIScene
     FinishPositions();                          // 0x825B45A0
     ~FinishPositions() override;                // 0x825B46B0, its deleting form 0x825B4660
     int32_t OnInit(const void* data) override;  // 0x825B4700, data is a FinishPositionsParams
-    void vf6(float frameTime) override;         // 0x825B4878
-    void* vf21() override;                      // UIScene_SaveSceneIndex
+    void Update(float frameTime) override;         // 0x825B4878
+    void* SaveState() override;                      // UIScene_SaveSceneIndex
 
     uint8_t unkB1[0xF];
     uint32_t rowCount = 0;       // 0xC0, the rows shown

@@ -41,7 +41,7 @@ struct WorldMessageVehicleImpact: WorldMessage // objMsgId_Banjo_Actor_VehicleIm
     Entity* vehicle; // 0x24, a vehicle
 };
 
-constexpr uint32_t kVehicleStateBit24 = 0x1000000;     // in a vehicle's vehicleState
+constexpr uint32_t kVehicleHandbrakeOn = 0x1000000;     // in a vehicle's vehicleState
 constexpr uint32_t kVehicleStateBits17To20 = 0x1E0000; // replay event 31's bits 17 to 20
 constexpr uint32_t kShapeQueryFlags = 0x1400;          // the shape flags 0x400 and 0x1000
 

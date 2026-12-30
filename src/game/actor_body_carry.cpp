@@ -59,11 +59,11 @@ int32_t CarryKind(const ActorBody* body)
 }
 
 // Another thing keeps the set going, or stops doing so.
-void Hold(BuddyCarryAnimSet* set, uint8_t unk17)
+void Hold(BuddyCarryAnimSet* set, uint8_t hidesForCarry)
 {
     if (!set->holdCount)
     {
-        set->hidesForCarry = unk17;
+        set->hidesForCarry = hidesForCarry;
         set->fadesAfterStart = 0;
     }
     ++set->holdCount;

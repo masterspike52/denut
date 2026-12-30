@@ -105,13 +105,13 @@ int32_t EntityAvatarSpecospy_Init(Object* object, const ObjCreateParams* params)
     constexpr float kSize = 50.0f;
     Entity* const entity = AsEntity(object);
     EntityAvatarSpecospyState& own = Fields(entity);
-    const auto& own1C0 = *static_cast<const EntityAvatarSpecospyParams*>(params);
+    const auto& ownParams = *static_cast<const EntityAvatarSpecospyParams*>(params);
     own.size = kSize;
-    own.unkE4 = own1C0.unk1C4 * kRadiansPerDegree;
-    own.unkE8 = own1C0.unk1C8;
-    own.unkEC = own1C0.unk1CC;
-    own.unkF0 = own1C0.unk1D0;
-    own.unkF4 = own1C0.unk1D4;
+    own.unkE4 = ownParams.unk1C4 * kRadiansPerDegree;
+    own.unkE8 = ownParams.unk1C8;
+    own.unkEC = ownParams.unk1CC;
+    own.unkF0 = ownParams.unk1D0;
+    own.unkF4 = ownParams.unk1D4;
     Camera_Init(&own.camera, kCameraName, 2);
     own.halfSize = Vec4{own.size * 0.5f, own.size * 0.5f, own.size * 0.5f, 0.0f};
     own.unk110 = Vec4{0.0f, 0.0f, 0.0f, 0.0f};
@@ -221,8 +221,8 @@ void EntityAvatarSpecospy_Launch(Entity* entity, Entity* vehicle, const Vec4* po
 // 0x82429070. Under water, or out of an enclosed area's box, its camera's view is flagged so.
 void EntityAvatarSpecospy_UpdateCameraWaterFlags(Entity* entity)
 {
-    constexpr uint32_t kCameraFlag20 = 0x20;
-    constexpr uint32_t kCameraFlag100 = 0x100;
+    constexpr uint32_t kCameraFlagUnderwater = 0x20;
+    constexpr uint32_t kCameraFlagOtherWaterColour = 0x100;
     GameWorld* const world = entity->world;
     Camera& camera = Fields(entity).camera;
     const Vec4 position = camera.position;
@@ -233,9 +233,9 @@ void EntityAvatarSpecospy_UpdateCameraWaterFlags(Entity* entity)
     const bool water = World_GetWaterAt(world, &position, &height, &plane, &push, &hit) != 0;
     if (water && position.y < height)
     {
-        camera.flags |= kCameraFlag20;
+        camera.flags |= kCameraFlagUnderwater;
         if (hit.waterKind == 1)
-            camera.flags |= kCameraFlag100;
+            camera.flags |= kCameraFlagOtherWaterColour;
         return;
     }
 
@@ -248,11 +248,11 @@ void EntityAvatarSpecospy_UpdateCameraWaterFlags(Entity* entity)
         const EnclosedAreaBox* const box = segment->box;
         if (!box || Vec4_Dot3(box->facing, entity->position) > box->planeDistance)
         {
-            camera.flags |= kCameraFlag20;
+            camera.flags |= kCameraFlagUnderwater;
             return;
         }
     }
-    camera.flags &= ~(kCameraFlag20 | kCameraFlag100);
+    camera.flags &= ~(kCameraFlagUnderwater | kCameraFlagOtherWaterColour);
 }
 
 // 0x82429260

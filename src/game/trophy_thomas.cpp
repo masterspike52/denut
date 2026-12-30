@@ -248,7 +248,7 @@ int32_t TrophyThomas::OnInit(const void*)
 
 // 0x825D5700. Back leaves; left and right move along the toolbar, between the summary and the worlds; a won
 // challenge starts, any other plays Thomas's dialog.
-int32_t TrophyThomas::vf13(void* source, int32_t, uint8_t)
+int32_t TrophyThomas::OnPressing(void* source, int32_t, uint8_t)
 {
     if (source == backButton)
     {
@@ -328,7 +328,7 @@ int32_t TrophyThomas_c_OnSelectionChanged(TrophyThomas* scene, void* source, con
 }
 
 // 0x825D5A38. Leaving hides the menus and the full viewport; after a world change the challenges take focus again.
-void TrophyThomas::vf6(float)
+void TrophyThomas::Update(float)
 {
     if (view == kLeft)
         return;
@@ -464,7 +464,7 @@ int32_t TrophyThomas_ListToolBar::HandleMessage(XuiMessage* message)
 }
 
 // 0x825D6938. The summary's "earthicon", then each world's "worldicon_" asset where there's one.
-int32_t TrophyThomas_ListToolBar::vf10(int32_t index, GameListItem* item)
+int32_t TrophyThomas_ListToolBar::FillItem(int32_t index, GameListItem* item)
 {
     char name[64];
     const char* key = "earthicon";
@@ -479,8 +479,8 @@ int32_t TrophyThomas_ListToolBar::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t TrophyThomas_ListToolBar::vf12()
+// 0x82CC58A8, shared
+int32_t TrophyThomas_ListToolBar::GetItemCount()
 {
     return itemCount;
 }
@@ -559,7 +559,7 @@ int32_t TrophyThomas_ListChallenges::HandleMessage(XuiMessage* message)
 
 // 0x825D6270. A header shows its act and its jinjos and is disabled. A challenge of an act whose flag is set
 // shows its name and, once played, its best score with what it won, printed up to 2048 into the 256.
-int32_t TrophyThomas_ListChallenges::vf10(int32_t index, GameListItem* item)
+int32_t TrophyThomas_ListChallenges::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     TrophyThomasRow& row = rows[index];
@@ -632,7 +632,7 @@ int32_t TrophyThomas_ListChallenges::vf10(int32_t index, GameListItem* item)
 }
 
 // 0x825D68D0
-int32_t TrophyThomas_ListChallenges::vf12()
+int32_t TrophyThomas_ListChallenges::GetItemCount()
 {
     return rowCount;
 }

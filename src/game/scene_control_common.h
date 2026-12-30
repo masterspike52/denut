@@ -305,7 +305,7 @@ struct EntitySceneControlPropRespawner : SceneControlObj
     float secondAngles[3]; // 0xF0
     AssetId propAsset;     // 0xFC, the object
     int32_t challengeBits; // 0x100, the gameRef of those it counts
-    int32_t unk104;        // 0x104, a callout's id
+    int32_t callout;        // 0x104, a callout's id
     uint8_t unk108[8];
 };
 struct EntitySceneControlPropRespawnerParams : SceneControlObjParams

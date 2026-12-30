@@ -60,11 +60,11 @@ struct MessageBoxScene : UIScene
     explicit MessageBoxScene(int32_t sceneIndex); // 0x825C9BB0
     ~MessageBoxScene() override = default;        // 0x825C9C60, the deleting form
     int32_t OnInit(const void* data) override;    // 0x825C9CB8
-    void vf5() override;                          // 0x825C9ED8
-    void vf6(float frameTime) override;           // 0x825CA120
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825CA310
-    void OnPackageGone(uintptr_t) override {}     // 0x824E3AD0
-    void vf19(uintptr_t world) override;          // 0x825C9F58
+    void OnDestroy() override;                          // 0x825C9ED8
+    void Update(float frameTime) override;           // 0x825CA120
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825CA310
+    void OnWorldReturned(uintptr_t) override {}     // 0x824E3AD0
+    void OnWorldLeft(uintptr_t world) override;          // 0x825C9F58
 
     uint8_t unkB1[0xF];
     int32_t showsButtons;        // 0xC0, MessageBox_SetButtonCallbacks sets it
@@ -86,12 +86,12 @@ struct MessageBoxScene : UIScene
     void* otherButtons[12] = {};  // 0x100, the other pad buttons' elements, which do nothing
     int32_t closesNextTick = 0;   // 0x130, set to close the box on its next game tick
     uint32_t buttonBarScene = ~0u; // 0x134, the button bar scene ButtonBar_Open opened
-    int32_t isRaised = 0;          // 0x138, set while the box is raised
-    int32_t hadFocus = 0;          // 0x13C, set when it had the focus as it was raised
+    int32_t isHiddenByTransition = 0;          // 0x138, set while a transition hides the box
+    int32_t hadFocus = 0;          // 0x13C, set when it had the focus as it was hidden
     uint8_t focusUser = 0;         // 0x140, the user who had the focus
     uint8_t unk141[3];
-    int32_t raisedButtonBar = 0; // 0x144, set when raising it raised the button bar's hideCount
-    int32_t staysOpen = 0;       // 0x148, set when the show call's last argument is nonzero; vf19 leaves the box open
+    int32_t hidButtonBar = 0; // 0x144, set when hiding it hid the button bar too
+    int32_t staysOpen = 0;       // 0x148, the show call's last argument: set, OnWorldLeft leaves the box open
     int32_t isCovered = 0;       // 0x14C, set while another message box is on top; it raised hideCount
     int32_t enablesCancel;       // 0x150, MessageBox_SetButtonCallbacks enables cancelButton while it's set
     uint8_t unk154[0xC];
@@ -212,12 +212,12 @@ struct MultiPlayerMenu_c : UIScene
     ~MultiPlayerMenu_c() override; // 0x8256B030, its deleting form 0x8256AFE0
     int32_t ProcessMessage(XuiMessage* message) override; // MultiPlayerResults::ProcessMessage's body
     int32_t OnInit(const void* data) override;            // 0x8256B150
-    void vf5() override;                                  // 0x8256BEA8
-    void vf6(float frameTime) override;                   // 0x8256CD40
-    int32_t vf13(void* source, int32_t keyCode, uint8_t user) override; // 0x8256E7C0
-    void* vf16(void* target, void* from) override;        // 0x8256F170
-    void OnPackageGone(uintptr_t world) override;         // 0x8256C080, its world came: it sets itself up
-    void vf19(uintptr_t world) override;                  // 0x8256C1E8, its world went
+    void OnDestroy() override;                                  // 0x8256BEA8
+    void Update(float frameTime) override;                   // 0x8256CD40
+    int32_t OnPressing(void* source, int32_t keyCode, uint8_t user) override; // 0x8256E7C0
+    void* OnNavigate(void* target, void* from) override;        // 0x8256F170
+    void OnWorldReturned(uintptr_t world) override;         // 0x8256C080, its world came: it sets itself up
+    void OnWorldLeft(uintptr_t world) override;                  // 0x8256C1E8, its world went
 
     uint8_t unkB1[0xF];
     void* backButton = nullptr;          // 0xC0, "backButton"
@@ -608,7 +608,7 @@ struct FullButtonMenu : UIScene
     explicit FullButtonMenu(int32_t sceneIndex);  // 0x825B4C18
     ~FullButtonMenu() override = default;          // 0x825B4BC0, its deleting form
     int32_t OnInit(const void* data) override;    // 0x825B4CC8
-    void vf6(float frameTime) override;           // 0x825B5020
+    void Update(float frameTime) override;           // 0x825B5020
     void RefreshLabels();                         // 0x825B50E8
 
     uint8_t unkB1[0xF];
@@ -663,7 +663,7 @@ struct FaceButtonMenu : UIScene
 {
     FaceButtonMenu() : UIScene(15) {}
     int32_t OnInit(const void* data) override; // 0x825B43D0
-    void* vf21() override;                     // UIScene_SaveSceneIndex
+    void* SaveState() override;                     // UIScene_SaveSceneIndex
 
     uint8_t unkB1[0xF];
     void* buttonAssignments = nullptr; // 0xC0, its FaceButtonMenuControl's handle, the buttonAssignments element

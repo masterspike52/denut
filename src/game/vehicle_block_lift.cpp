@@ -118,8 +118,8 @@ void vehicleBlockAircushion_InitClass(VehicleBlockTable* table)
     table->enterWorld = vehicleBlockAircushion_EnterWorld;
     table->leaveWorld = vehicleBlockAircushion_LeaveWorld;
     table->addShapes = vehicleBlock_AddShapes;
-    table->onMerged = vehicleBlock_OnDriverEntered;
-    table->onSplit = vehicleBlock_OnDriverLeft;
+    table->onDriverEntered = vehicleBlock_OnDriverEntered;
+    table->onDriverLeft = vehicleBlock_OnDriverLeft;
 }
 
 // 0x825FEE80
@@ -317,9 +317,9 @@ void vehicleBlockAircushion_AddToPhysicsLists(VehicleBlock* block, VehiclePhysic
         entry->strength = self->springStrength;
         entry->compressionDamping = kCompression;
         entry->relaxationDamping = kRelaxation;
-        entry->unk40 = self->onCompression != 0;
-        entry->unk44 = self->onExtension != 0;
-        entry->unk48 = self->springFriction;
+        entry->actsWhenShorter = self->onCompression != 0;
+        entry->actsWhenLonger = self->onExtension != 0;
+        entry->friction = self->springFriction;
     }
 }
 
@@ -347,12 +347,12 @@ void vehicleBlockBalloon_InitClass(VehicleBlockTable* table)
     table->attachToVehicle = vehicleBlockBalloon_AttachToVehicle;
     table->detachFromVehicle = vehicleBlockBalloon_DetachFromVehicle;
     table->update = vehicleBlockBalloon_Update;
-    table->onSplit = vehicleBlockBalloon_OnDriverLeft;
+    table->onDriverLeft = vehicleBlockBalloon_OnDriverLeft;
     table->fire = vehicleBlockBalloon_Fire;
     table->stopFire = ObjectClass_DoNothing;
     table->canFire = vehicleBlock_CanFireUnlessEmp;
     table->secondUpdate = vehicleBlockBalloon_SecondUpdate;
-    table->addToPhysicsLists = vehicleBlock_AddWingToPhysicsLists<VehicleBlockBalloon>;
+    table->addToPhysicsLists = vehicleBlock_AddThrusterToPhysicsLists<VehicleBlockBalloon>;
     table->addShapes = vehicleBlockBalloon_AddShapes;
     table->sendsNetPair = ObjectClass_ReturnOne;
     table->fillNetPair = vehicleBlock_FillNetPairFromSwitch<VehicleBlockBalloon>;
@@ -365,7 +365,7 @@ int32_t vehicleBlockBalloon_Init(Object* object, const ObjCreateParams* created)
     constexpr int32_t kRoleBalloon = 87;
     auto* const self = static_cast<VehicleBlockBalloon*>(object);
     const auto* const params = static_cast<const VehicleBlockBalloonParams*>(created);
-    self->unk480 = kNowhere;
+    self->forceOffset = kNowhere;
     self->switchState = 0;
     self->lift = params->lift;
     self->fillRate = 1.0f / params->fillTime;
@@ -373,7 +373,7 @@ int32_t vehicleBlockBalloon_Init(Object* object, const ObjCreateParams* created)
     self->changeRate = 0.0f;
     self->fullness = 0.0f;
     self->fuel = params->fuel;
-    std::memcpy(&self->wingEntry, params->wingEntry, offsetof(VehicleWingEntry, block));
+    std::memcpy(&self->thrusterEntry, params->thrusterEntry, offsetof(VehicleThrusterEntry, block));
     const uint8_t* const roles = Block_BoneRoles(self);
     self->balloonBone = roles ? roles[kRoleBalloon] : kNoBone;
     self->fillSoundHandle = nullptr;
@@ -394,7 +394,7 @@ void vehicleBlockBalloon_HandleMessage(Object* object, void* message)
     bool quiet = type == kVehicleMsgVehicleRemoved;
     if (type == kObjMsgBanjoVehicleBlockBeingEditedChange)
     {
-        self->isEdited = static_cast<const VehicleMessageInt*>(message)->unk04;
+        self->isEdited = static_cast<const VehicleMessageInt*>(message)->value;
         quiet = self->isEdited != 0;
     }
     if (quiet)
@@ -458,7 +458,7 @@ void vehicleBlockBalloon_Update(VehicleBlock* block, Entity* vehicle, float dt)
     const Vec4 at = self->localTransform.r[3];
     const float thin = std::clamp((self->transform.r[3].y - kTooHigh) * kPerMetre, 0.0f, 1.0f);
     const Vec4 asked = Scale(onBlock(lift), thin);
-    self->liftShare = Vehicle_RequestBlockForce(vehicle, self->id, &self->unk480, &asked, &turn, &at, 1, 1, 0.0f, 1,
+    self->liftShare = Vehicle_RequestBlockForce(vehicle, self->id, &self->forceOffset, &asked, &turn, &at, 1, 1, 0.0f, 1,
                                             &self->forcePoint, &self->pointForce, &self->bodyForce, &self->torque);
 
     const auto stop = [&](BlockSoundHandle* sound) { Block_StopSound(self->vehicle, self, sound); };
@@ -584,14 +584,14 @@ void vehicleBlockBalloon_AddShapes(VehicleBlock* block, Entity* vehicle)
     auto* const self = Balloon(block);
     vehicleBlock_AddShapes(self, vehicle);
     const Vec4& at = self->localTransform.r[3];
-    self->wingEntry.position[0] = at.x;
-    self->wingEntry.position[1] = at.y;
-    self->wingEntry.position[2] = at.z;
-    self->wingEntry.direction[0] = 0.0f;
-    self->wingEntry.direction[1] = 0.0f;
-    self->wingEntry.direction[2] = 1.0f;
-    self->wingEntry.block = self;
-    self->wingEntry.unk2C = self->lift;
+    self->thrusterEntry.position[0] = at.x;
+    self->thrusterEntry.position[1] = at.y;
+    self->thrusterEntry.position[2] = at.z;
+    self->thrusterEntry.direction[0] = 0.0f;
+    self->thrusterEntry.direction[1] = 0.0f;
+    self->thrusterEntry.direction[2] = 1.0f;
+    self->thrusterEntry.block = self;
+    self->thrusterEntry.strength = self->lift;
 }
 
 // 0x826023D8

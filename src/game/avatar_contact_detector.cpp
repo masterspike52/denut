@@ -63,28 +63,28 @@ void EntityAvatarContactDetector_GetSize(ObjectSizes* sizes)
 int32_t EntityAvatarContactDetector_Init(Object* object, const ObjCreateParams* params)
 {
     EntityAvatarContactDetectorState& own = Fields(AsEntity(object));
-    const auto& own1C0 = *static_cast<const EntityAvatarContactDetectorParams*>(params);
-    own.unk00 = own1C0.unk20C;
-    own.inactiveDelay = own1C0.inactiveDelay;
+    const auto& ownParams = *static_cast<const EntityAvatarContactDetectorParams*>(params);
+    own.unk00 = ownParams.unk20C;
+    own.inactiveDelay = ownParams.inactiveDelay;
     own.timeSinceContact = 0.0f;
     own.isInactive = 0;
     own.hasFirstContact = 0;
     own.wasHitHard = 0;
     own.firstEntity = nullptr;
     own.firstPart = 0;
-    own.driverType = ObjType_FindByName(own1C0.driverTagName);
-    own.reportInterval = own1C0.reportInterval;
+    own.driverType = ObjType_FindByName(ownParams.driverTagName);
+    own.reportInterval = ownParams.reportInterval;
     own.reportDelayLeft = 0.0f;
     own.reportCount = 0;
     own.contactEntity = nullptr;
     own.stickyBallOwner = nullptr;
     own.flippedBy = nullptr;
-    own.snapsToLevelShape = own1C0.snapsToLevelShape;
-    own.contactKind = own1C0.contactKind;
-    own.contactCue = own1C0.contactCue;
+    own.snapsToLevelShape = ownParams.snapsToLevelShape;
+    own.contactKind = ownParams.contactKind;
+    own.contactCue = ownParams.contactCue;
     own.cueEmitter = {nullptr, 0xFFFFFFFFu, -1};
-    own.cueInterval = own1C0.cueInterval;
-    own.cueImpulse = own1C0.cueImpulse;
+    own.cueInterval = ownParams.cueInterval;
+    own.cueImpulse = ownParams.cueImpulse;
     own.cueDelayLeft = 0.0f;
     return 1;
 }
@@ -146,9 +146,9 @@ void EntityAvatarContactDetector_Step(Entity* entity, GameWorld* world)
         WorldMessageContactedObject message;
         WorldMessage_Init(&message, kObjMsgBanjoChallengeContactedObject);
         message.detector = entity;
-        message.unk08 = placed;
+        message.isForced = placed;
         message.toucher = own.contactEntity;
-        message.unk10 = own.wasHitHard && !g_isOnline;
+        message.wasHitHard = own.wasHitHard && !g_isOnline;
         WorldMessages_Post(entity->world, &message);
         own.reportDelayLeft = own.reportInterval;
         ++own.reportCount;

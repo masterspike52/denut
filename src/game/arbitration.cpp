@@ -56,7 +56,7 @@ void DropAndTell(MultiplayerSession* party, NetMachine* link)
     for (const auto& [key, other] : party->links)
         SendTo(party, new LeaveGameMsg_c(kArbitrationLeaveContext, kTellOfLeave, link->key), other);
     if (link->linkState == kLinkConnected)
-        link->vf8();
+        link->Deactivate();
     else
         MultiplayerSession_NotifyMachineDropped(link->party, link);
     link->linkState = kLinkLeft;
@@ -68,7 +68,7 @@ void Register(LiveSession* session, uint64_t nonce)
 {
     session->registrationNonce = nonce;
     session->wantsRegistration = 1;
-    session->vf1();
+    session->Update();
 }
 } // namespace
 
@@ -78,7 +78,7 @@ int32_t MultiplayerSession_CountPresentMachines(MultiplayerSession* party)
     int32_t count = 0;
     for (const auto& [key, machine] : party->machines)
     {
-        if (machine->vf4() || machine->vf3()->linkState != kLinkLeft)
+        if (machine->IsLocalMachine() || machine->GetLink()->linkState != kLinkLeft)
             ++count;
     }
     return count;
@@ -208,7 +208,7 @@ void SessionArbitration_DropUnregistered(SessionArbitration* arbitration)
         for (MultiplayerObject* const player : machine->players)
         {
             uint64_t xuid = 0;
-            PlayerFields(player)->xuid()->vf15(&xuid);
+            PlayerFields(player)->xuid()->CopyLocalBytes(&xuid);
             bool found = false;
             for (uint32_t r = 0; r < results->registrantCount; ++r)
             {
@@ -225,7 +225,7 @@ void SessionArbitration_DropUnregistered(SessionArbitration* arbitration)
         if (all)
             continue;
         dropped = true;
-        NetMachine* const link = machine->vf3();
+        NetMachine* const link = machine->GetLink();
         if (!link)
         {
             SessionArbitration_SetState(arbitration, kArbitrationFailed);

@@ -9,10 +9,10 @@
 ActorNetFieldDescs::~ActorNetFieldDescs() = default;
 
 // 0x8227F210. An actor's velocities go on their own.
-void ActorNetFieldDescs::vf1()
+void ActorNetFieldDescs::AddFields()
 {
     velocitiesFollowPosition = 0;
-    AvatarNetFieldDescs::vf1();
+    AvatarNetFieldDescs::AddFields();
     NetDef_AddToBlock(&state, this, "State");
     SetValueByte(&isTruePlayer.defaultValue, 0);
     NetDef_AddToBlock(&isTruePlayer, this, "True Player");
@@ -24,14 +24,14 @@ void ActorNetFieldDescs::vf1()
 ActorStateField::~ActorStateField() = default;
 
 // 0x8235E618
-void ActorStateField::vf1()
+void ActorStateField::OnRemoteChanging()
 {
     if (watcher)
         ActorNetObj_OnStateFieldChanged(static_cast<MultiplayerObject*>(watcher), watchedField, true);
 }
 
 // 0x8235E5F8
-void ActorStateField::vf3()
+void ActorStateField::OnRemoteChanged()
 {
     if (watcher)
         ActorNetObj_OnStateFieldChanged(static_cast<MultiplayerObject*>(watcher), watchedField, false);
@@ -52,14 +52,14 @@ void ActorNetObj_OnStateFieldChanged(MultiplayerObject* net, NetField* field, bo
 ActorEnabledField::~ActorEnabledField() = default;
 
 // 0x8235E658
-void ActorEnabledField::vf1()
+void ActorEnabledField::OnRemoteChanging()
 {
     if (watcher)
         ActorNetObj_OnEnabledFieldChanged(static_cast<MultiplayerObject*>(watcher), watchedField, true);
 }
 
 // 0x8235E638
-void ActorEnabledField::vf3()
+void ActorEnabledField::OnRemoteChanged()
 {
     if (watcher)
         ActorNetObj_OnEnabledFieldChanged(static_cast<MultiplayerObject*>(watcher), watchedField, false);
@@ -72,7 +72,7 @@ void ActorNetObj_OnEnabledFieldChanged(MultiplayerObject* net, NetField* field, 
     if (beforeChange || field != enabled)
         return;
     if (Entity* const entity = static_cast<AvatarNetObj*>(net)->GetEntity())
-        entity->isEnabled = static_cast<uint8_t>(enabled->vf14());
+        entity->isEnabled = static_cast<uint8_t>(enabled->GetLocalValue());
 }
 
 // 0x8235B120
@@ -83,9 +83,9 @@ ActorNetFields::ActorNetFields(MultiplayerObject* object) : AvatarNetFields(obje
 ActorNetFields::~ActorNetFields() = default;
 
 // 0x8227F2E8. The fields start at their descriptions' defaults.
-void ActorNetFields::vf2()
+void ActorNetFields::InstallFields()
 {
-    AvatarNetFields::vf2();
+    AvatarNetFields::InstallFields();
     auto* const descs = static_cast<ActorNetFieldDescs*>(this->descs);
     InstallField(this, &state, &descs->state);
     NetFieldValue_Assign(&state.current, &descs->state.defaultValue);
@@ -99,9 +99,9 @@ void ActorNetFields::vf2()
 PropNetFieldDescs::~PropNetFieldDescs() = default;
 
 // 0x823703B0
-void PropNetFieldDescs::vf1()
+void PropNetFieldDescs::AddFields()
 {
-    AvatarNetFieldDescs::vf1();
+    AvatarNetFieldDescs::AddFields();
 }
 
 // 0x824B7D60, the deleting destructor
@@ -109,9 +109,9 @@ void PropNetFieldDescs::vf1()
 BanjoactorNetFieldDescs::~BanjoactorNetFieldDescs() = default;
 
 // 0x823D2DB8
-void BanjoactorNetFieldDescs::vf1()
+void BanjoactorNetFieldDescs::AddFields()
 {
-    ActorNetFieldDescs::vf1();
+    ActorNetFieldDescs::AddFields();
     NetDef_SetNoKey(&groupUserKey);
     NetDef_AddToBlock(&groupUserKey, this, "Group User NetObjID");
     SetValueByte(&isLiveChallengeParticipant.defaultValue, 1);
@@ -130,9 +130,9 @@ BanjoactorNetFields::BanjoactorNetFields(MultiplayerObject* object) : ActorNetFi
 BanjoactorNetFields::~BanjoactorNetFields() = default;
 
 // 0x823D2EE8
-void BanjoactorNetFields::vf2()
+void BanjoactorNetFields::InstallFields()
 {
-    ActorNetFields::vf2();
+    ActorNetFields::InstallFields();
     auto* const descs = static_cast<BanjoactorNetFieldDescs*>(this->descs);
     InstallField(this, &groupUserKey, &descs->groupUserKey);
     InstallField(this, &isLiveChallengeParticipant, &descs->isLiveChallengeParticipant);
@@ -147,9 +147,9 @@ void BanjoactorNetFields::vf2()
 HoopNetFieldDescs::~HoopNetFieldDescs() = default;
 
 // 0x82434C50
-void HoopNetFieldDescs::vf1()
+void HoopNetFieldDescs::AddFields()
 {
-    AvatarNetFieldDescs::vf1();
+    AvatarNetFieldDescs::AddFields();
     NetDef_SetRange(&hoopScore, 0, 0, 127);
     NetDef_AddToBlock(&hoopScore, this, "Hoop Score");
 }
@@ -162,9 +162,9 @@ ProjectileNetFieldDescs::ProjectileNetFieldDescs() = default;
 ProjectileNetFieldDescs::~ProjectileNetFieldDescs() = default;
 
 // 0x82417328
-void ProjectileNetFieldDescs::vf1()
+void ProjectileNetFieldDescs::AddFields()
 {
-    AvatarNetFieldDescs::vf1();
+    AvatarNetFieldDescs::AddFields();
     NetDef_SetNoKey(&firingBlockKey);
     NetDef_AddToBlock(&firingBlockKey, this, "Firing block ID");
     NetDef_SetNoKey(&attachedVehicleKey);
@@ -189,9 +189,9 @@ ProjectileNetFields::ProjectileNetFields(MultiplayerObject* object) : AvatarNetF
 ProjectileNetFields::~ProjectileNetFields() = default;
 
 // 0x82417560
-void ProjectileNetFields::vf2()
+void ProjectileNetFields::InstallFields()
 {
-    AvatarNetFields::vf2();
+    AvatarNetFields::InstallFields();
     auto* const descs = static_cast<ProjectileNetFieldDescs*>(this->descs);
     InstallField(this, &firingBlockKey, &descs->firingBlockKey);
     InstallField(this, &attachedVehicleKey, &descs->attachedVehicleKey);

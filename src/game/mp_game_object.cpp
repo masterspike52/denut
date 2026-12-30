@@ -1,5 +1,4 @@
 #include <cstdint>
-#include <cstdlib>
 #include <string>
 
 #include "core/bit_stream.h"
@@ -92,9 +91,9 @@ void ShowDlcUpsell(LevelGameObject* game)
     if (party->state == 5)
     {
         PartyGlobalFields* const fields = PartyFields(party);
-        if (static_cast<uint8_t>(fields->matchType.vf14()) < 2)
+        if (static_cast<uint8_t>(fields->matchType.GetLocalValue()) < 2)
         {
-            show = static_cast<uint8_t>(fields->buckets.vf14()) == 8;
+            show = static_cast<uint8_t>(fields->buckets.GetLocalValue()) == 8;
         }
         else
         {
@@ -126,7 +125,7 @@ void ShowDlcUpsell(LevelGameObject* game)
 // Inlined on the Xbox: state 4 waits for the stats uploads, then tells the session and moves on.
 void SendStats(LevelGameObject* game)
 {
-    if (!game->unk90)
+    if (!game->hasStartedUploads)
     {
         LevelGameObject_StartStatsUploads(game);
         return;
@@ -149,7 +148,7 @@ void SendStats(LevelGameObject* game)
     }
     if (!done)
         return;
-    g_slaveParty->session->vf9();
+    g_slaveParty->session->RequestEnd();
     LevelGameObject_AdvanceLoadState(game, false);
     for (int32_t i = 0; i < kLocalProfiles; ++i)
     {
@@ -182,14 +181,14 @@ bool LevelGameObject_LinkLevel(LevelGameObject* game)
 void LevelGameObject_AdvanceLoadState(LevelGameObject* game, bool catchUp)
 {
     LevelGameNetFields* const fields = LevelGameFields(game);
-    const int32_t local = fields->targetLoadState.vf14();
+    const int32_t local = fields->targetLoadState.GetLocalValue();
     if (NetObj_IsLocal(game))
     {
         if (local < 5)
             NetField_SetUIntInRange(&fields->targetLoadState, static_cast<uint32_t>(local + 1));
         return;
     }
-    const int32_t remote = fields->currentLoadState.vf14();
+    const int32_t remote = fields->currentLoadState.GetLocalValue();
     if (!catchUp || remote < local)
         NetField_SetUIntInRange(&fields->currentLoadState, static_cast<uint32_t>(remote + 1));
 }
@@ -203,7 +202,7 @@ bool LevelGameObject_AreLinksAtLoadState(LevelGameObject* game, int32_t state)
         switch (machine->linkState)
         {
         case 1: {
-            const int32_t value = LevelGameFields(game)->currentLoadState.vf13(machine);
+            const int32_t value = LevelGameFields(game)->currentLoadState.GetValueForMachine(machine);
             all = all && value == state;
             break;
         }
@@ -223,7 +222,7 @@ bool LevelGameObject_HasLinkReachedLoadState(LevelGameObject* game, int32_t stat
     bool any = false;
     for (const auto& [key, machine] : game->party->links)
     {
-        const int32_t value = LevelGameFields(game)->currentLoadState.vf13(machine);
+        const int32_t value = LevelGameFields(game)->currentLoadState.GetValueForMachine(machine);
         any = any || value >= state;
     }
     return any;
@@ -252,7 +251,7 @@ void LevelGameObject_StartStatsUploads(LevelGameObject* game)
     MultiplayerSession* const party = g_slaveParty;
     if ((!party->session->isRankedMatch && !SlaveParty_IsHosting()) || party->mode == 1 || party->mode == 3)
     {
-        game->unk90 = 1;
+        game->hasStartedUploads = 1;
         return;
     }
     bool has = false;
@@ -302,7 +301,7 @@ void LevelGameObject_StartStatsUploads(LevelGameObject* game)
             StatsUpload_Start(upload);
         }
     }
-    game->unk90 = 1;
+    game->hasStartedUploads = 1;
 }
 
 // 0x823D6538
@@ -362,7 +361,7 @@ void LevelGameObject_RecoverTeamScorer(LevelGameObject* game)
     for (const auto& [key, machine] : game->party->links)
     {
         uint8_t bytes[8] = {};
-        fields->teamScorerAcknowledge.vf13(bytes, machine);
+        fields->teamScorerAcknowledge.CopyBytesForMachine(bytes, machine);
         BitStream stream{0, 0, bytes, 2, bytes, 2};
         uint32_t values[4] = {};
         for (int32_t i = 0; i < 4; ++i)
@@ -394,7 +393,7 @@ void LevelGameObject_Update(LevelGameObject* game)
     case 0:
         if (game->isLevelReady)
             LevelGameObject_AdvanceLoadState(game, false);
-        game->unk90 = 0;
+        game->hasStartedUploads = 0;
         break;
     case 1:
         if (!game->areObjectsSent)
@@ -442,7 +441,7 @@ LevelGameObject::LevelGameObject(WorldLevel* level) : MultiplayerObject(g_slaveP
     deferTime = 0;
     lastUpsellTime = 0;
     side = 0;
-    unk90 = 0;
+    hasStartedUploads = 0;
     isHostReady = 1;
     WatchFields(this);
     for (StatsUpload*& upload : statsUploads)
@@ -460,7 +459,7 @@ LevelGameObject::LevelGameObject(const RemoteObjectParams* params) : Multiplayer
     deferTime = 0;
     lastUpsellTime = 0;
     side = 0;
-    unk90 = 0;
+    hasStartedUploads = 0;
     isHostReady = 1;
     WatchFields(this);
     for (StatsUpload*& upload : statsUploads)
@@ -495,7 +494,7 @@ LevelGameObject::~LevelGameObject()
 }
 
 // 0x823D5688
-void LevelGameObject::vf0(int32_t flags)
+void LevelGameObject::Destroy(int32_t flags)
 {
     this->~LevelGameObject();
     if (flags & 1)
@@ -503,55 +502,55 @@ void LevelGameObject::vf0(int32_t flags)
 }
 
 // 0x824B11A0
-Object* LevelGameObject::vf1()
+Object* LevelGameObject::GetConstFields()
 {
     return reinterpret_cast<Object*>(fields);
 }
 
 // 0x824B11A0
-uint8_t* LevelGameObject::vf2()
+uint8_t* LevelGameObject::GetFields()
 {
     return reinterpret_cast<uint8_t*>(fields);
 }
 
 // 0x823D5800
-bool LevelGameObject::vf3()
+bool LevelGameObject::TryFinishSetup()
 {
     return LevelGameObject_LinkLevel(this);
 }
 
 // 0x8267EE90
-std::string LevelGameObject::vf4(bool html)
+std::string LevelGameObject::FormatDebugString(bool html)
 {
     return NetObj_FormatDebugString(this, html);
 }
 
 // 0x826B9BD0
-bool LevelGameObject::vf5()
+bool LevelGameObject::CanPassToHost()
 {
     return true;
 }
 
 // 0x82356FE8
-float LevelGameObject::vf6()
+float LevelGameObject::GetDestroyDelay()
 {
     return 5.0f;
 }
 
 // 0x826B9BD0
-bool LevelGameObject::vf7()
+bool LevelGameObject::CanRequestOwnership()
 {
     return true;
 }
 
 // 0x824B1228
-NetObjOwnershipPermission LevelGameObject::vf8()
+NetObjOwnershipPermission LevelGameObject::GetOwnershipPermission()
 {
     return {1, 0};
 }
 
 // 0x823D64B8
-void LevelGameObject::vf9(NetMachine*)
+void LevelGameObject::OnOwnerChanged(NetMachine*)
 {
     if (!NetObj_IsLocal(this))
         return;
@@ -561,93 +560,36 @@ void LevelGameObject::vf9(NetMachine*)
 }
 
 // 0x824E3AD0
-void LevelGameObject::vf10(NetPriorityOrigin*) {}
+void LevelGameObject::FillPriorityOrigin(NetPriorityOrigin*) {}
 
 // 0x82357AA8
-NetObjHandoverPriority LevelGameObject::vf11()
+NetObjHandoverPriority LevelGameObject::GetHandoverPriority()
 {
     return {0.0f};
 }
 
 // 0x826B9BC8
-bool LevelGameObject::vf12()
+bool LevelGameObject::TakesNearbyObjects()
 {
     return false;
 }
 
 // 0x826B9BD0
-bool LevelGameObject::vf13(NetMachine*)
+bool LevelGameObject::ShouldSendUpdateTo(NetMachine*)
 {
     return true;
 }
 
 // 0x823D5680
-uint16_t LevelGameObject::vf14()
+uint16_t LevelGameObject::GetClassId()
 {
     return kGameObjectClass;
 }
 
 // 0x826B9BC8
-bool LevelGameObject::vf15()
+bool LevelGameObject::CarriesVoice()
 {
     return false;
-}
-
-// 0x826B9BD0
-bool LevelGameObject::vf16()
-{
-    return true;
-}
-
-// Slots 17 to 26 aren't in the Xbox vtable; a call through them would run whatever follows it.
-bool LevelGameObject::vf17()
-{
-    std::abort();
-}
-
-intptr_t LevelGameObject::vf18()
-{
-    std::abort();
-}
-
-bool LevelGameObject::vf19()
-{
-    std::abort();
-}
-
-void LevelGameObject::vf20()
-{
-    std::abort();
-}
-
-void LevelGameObject::vf21()
-{
-    std::abort();
-}
-
-void LevelGameObject::vf22()
-{
-    std::abort();
-}
-
-bool LevelGameObject::vf23(int32_t)
-{
-    std::abort();
-}
-
-int32_t LevelGameObject::vf24()
-{
-    std::abort();
-}
-
-uint32_t LevelGameObject::vf25()
-{
-    std::abort();
-}
-
-bool LevelGameObject::vf26()
-{
-    std::abort();
 }
 
 // 0x824C1690. Bit widths from unk_82143384.
@@ -667,7 +609,7 @@ LiveChallengeChoice* NetField_GetChallengeChoice(LiveChallengeChoice* out, NetFi
 {
     static constexpr int32_t kWidths[2] = {6, 1};
     uint8_t bytes[16];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream{0, 0, bytes, 1, bytes, 1};
     uint32_t values[2];
     for (int32_t i = 0; i < 2; ++i)

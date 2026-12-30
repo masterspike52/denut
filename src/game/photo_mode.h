@@ -30,7 +30,7 @@ struct PhotoMode
     float focalLengthBefore; // 0x154, the camera's before the zoom
     float focusDistance;     // 0x158, the eased distance to what the camera looks at
     float flash;             // 0x15C, the flash, from 1.3 down by 0.15 a step
-    class D3DXBuffer* photoBuffer;     // 0x160, cleared by PhotoMode_Init; PhotoMode_Shutdown releases it by slot 2
+    class D3DXBuffer* photoBuffer;     // 0x160, cleared by PhotoMode_Init; PhotoMode_Shutdown releases it
     class D3DXBuffer* thumbnailBuffer; // 0x164, likewise
     int32_t albumScene;  // 0x168, a scene id, -1 from PhotoMode_Init
     int32_t savingBox;   // 0x16C, state 7's saving box, or -1
@@ -72,7 +72,7 @@ extern int32_t g_isPhotoAlbumOpen; // set while the photo album scene (30) is up
 void PhotoMode_SetState(PhotoMode* mode, int32_t state);                    // 0x825163C0
 struct EnclosedArea* PhotoMode_FindStartArea(PhotoMode* mode, Profile* player,
                                                       const void* key); // 0x82516A48, the starting group
-void PhotoMode_UpdateUnderwaterFlag(PhotoMode* mode); // 0x82516800, flags the camera under water or outside its group
+void PhotoMode_UpdateUnderwaterFlag(PhotoMode* mode); // 0x82516800, whether the camera is under water
 bool PhotoMode_OnErrorDismissed(void* mode, Profile* owner);                 // 0x82516F40
 void PhotoMode_OnStoragePicked(uintptr_t mode, Profile* profile); // 0x82516F68
 bool PhotoMode_OnNoStorageDismissed(void* mode, Profile* owner);             // 0x82516F70

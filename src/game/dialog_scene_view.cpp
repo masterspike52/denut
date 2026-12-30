@@ -46,7 +46,7 @@ RenderFrameMessage MakeMessage(DrawContext* context, int32_t mode, uint32_t fram
     message.viewport = 0;
     message.color = colour;
     message.skipsAttachments = 0;
-    message.unk24 = 0.0f;
+    message.tintPulse = 0.0f;
     message.drawFlags = 3;
     return message;
 }

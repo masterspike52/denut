@@ -22,16 +22,16 @@ struct VehicleBlockParams : ObjCreateParams
     int32_t placeKind; // 0x9C, its first place's kind
     char textKey[0x40]; // 0xA0, its "vehicleblock_loctext" key
     char unkE0[0x40];   // 0xE0
-    uint32_t unk120;    // 0x120
+    uint32_t hintDialog;    // 0x120
     AssetId modelAsset; // 0x124, its model
     uint8_t unk128[4];
     AssetId cellsAsset;         // 0x12C, the asset whose sections give its size, points and shapes
     char paintColourName[0x20]; // 0x130, a "paint_colours" entry's name, or empty
-    char unk150[0x40];
+    char seenFlagName[0x40];
     float mass;   // 0x190, its mass
     float health; // 0x194, the block's baseHealth
     float fuel;  // 0x198, the fuel an engine holds
-    uint8_t unk19C[0x24];
+    int32_t propertyLevels[9]; // 0x19C, each "property_" level from 1 (very low) to 5 (very high), or 0 for none
     struct
     {
         AssetId animation; // 0x00, the animation
@@ -41,11 +41,11 @@ struct VehicleBlockParams : ObjCreateParams
     int32_t mirrorTurnY;  // 0x214
     int32_t mirrorTurnZ;  // 0x218
     int32_t ignoresTurn;  // 0x21C
-    int32_t hasFixedDrag; // 0x220, set, its shapes' drag and faces' unk04 are fixed
-    int32_t unk224;       // 0x224, set, it takes flag 0x40
-    char unk228[0x40];             // 0x228
-    char unk268[0x40];             // 0x268
-    char unk2A8[0x40];             // 0x2A8
+    int32_t hasFixedUnderwaterWeight; // 0x220, set, its shapes' underwaterWeight and faces' unk04 are fixed
+    int32_t leavesCellFree;       // 0x224, set, it takes flag 0x40
+    char className[0x40];             // 0x228
+    char sub1Name[0x40];             // 0x268
+    char sub2Name[0x40];             // 0x2A8
     char collisionSoundName[0x40]; // 0x2E8, its collision sounds' name
     char damageTypeName[0x40];     // 0x328, its damage type's name in the world's collisionEffects
     char damageColumnName[0x40];   // 0x368, and its damage column's
@@ -70,8 +70,8 @@ struct VehicleBlockTable : ObjectClass
     void (*leaveWorld)(VehicleBlock* block, Entity* vehicle, GameWorld* world);        // 0x28
     void (*addShapes)(VehicleBlock* block, Entity* vehicle);                           // 0x2C
     void (*removePhysics)(VehicleBlock* block, Entity* vehicle);                       // 0x30
-    void (*onMerged)(VehicleBlock* block, Entity* vehicle);                            // 0x34
-    void (*onSplit)(VehicleBlock* block, Entity* vehicle);                             // 0x38
+    void (*onDriverEntered)(VehicleBlock* block, Entity* vehicle);                            // 0x34
+    void (*onDriverLeft)(VehicleBlock* block, Entity* vehicle);                             // 0x38
     void (*addToPhysicsLists)(VehicleBlock* block, VehiclePhysicsLists* lists);        // 0x3C
     void (*readPhysicsLists)(VehicleBlock* block, VehiclePhysicsLists* lists);         // 0x40
     void (*refill)(VehicleBlock* block, Entity* vehicle);                              // 0x44
@@ -101,7 +101,7 @@ const ObjectClass* VehicleBlockTable_Get()
 // What a block's shapes chunk's blockShapes holds for each shape, 132 bytes.
 struct BlockShapeRecord
 {
-    int32_t unk00;
+    int32_t modelValueCount;
     uint32_t modelValueIndex; // 0x04, the model value it goes by
     uint8_t unk08[0x3C];
     uint32_t modelValue; // 0x44, the value it's there with
@@ -132,7 +132,7 @@ void Block_RecordEvent(VehicleBlock* block, int32_t type, Event event)
     if (const ScriptHandle* const entry = ScriptHandles_Find(&script->handles, block, 0))
     {
         event.id = entry->id;
-        script->recorder->vf4(script, type, &event);
+        script->recorder->RecordEvent(script, type, &event);
     }
 }
 
@@ -200,7 +200,7 @@ inline bool Block_HasSoundSlot(const VehicleBlock* block, int32_t slot)
 }
 
 uint32_t vehicleBlock_GetReceivedNetState(const VehicleBlock* block); // 0x82617190, its pair as its net object has it
-// The step several classes' slot 7 inlines: a block that isn't local takes the pair its net object has.
+// The step several classes' Update inlines: a block that isn't local takes the pair its net object has.
 void Block_TakeNetPair(VehicleBlock* block, Entity* vehicle);
 
 // The base class's steps.

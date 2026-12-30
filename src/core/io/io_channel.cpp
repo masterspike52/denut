@@ -160,7 +160,7 @@ uint32_t IoChannel_PollTransfers(IoChannel* channel, uint32_t* count)
             Mem_Free(transfer);
         }
 
-        const uint32_t loopStatus = command->vf6();
+        const uint32_t loopStatus = command->GetLoopStatus();
         if (status == kIoSuccess)
         {
             IoCommand_CompleteWithSuccess(command);

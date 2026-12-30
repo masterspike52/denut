@@ -64,16 +64,16 @@ Vec4 Spread(const Vec4& q, const Vec4& values, const Vec4& a, const Vec4& b)
 }
 } // namespace
 
-// ---- The wing surface ----
+// ---- The thrust surface ----
 
 // 0x825E4580
-int32_t VehicleThrustSurface::vf3(const VehicleFlight* flight)
+int32_t VehicleThrustSurface::FacesWrongWay(const VehicleFlight* flight)
 {
     return Dot3(facing, flight->defaultUp) < -0.9f;
 }
 
 // 0x825E45C0
-int32_t VehicleThrustSurface::vf4(const VehicleFlight* flight, void*, const Matrix44*, Vec4*, Vec4*,
+int32_t VehicleThrustSurface::UpdateForwardDirection(const VehicleFlight* flight, void*, const Matrix44*, Vec4*, Vec4*,
                                     float* most)
 {
     *most = 1.0f;
@@ -83,7 +83,7 @@ int32_t VehicleThrustSurface::vf4(const VehicleFlight* flight, void*, const Matr
 }
 
 // 0x825E4670
-void VehicleThrustSurface::vf5(const VehicleFlight* flight, void*, const Matrix44*, const Vec4* direction,
+void VehicleThrustSurface::GetLiftDirection(const VehicleFlight* flight, void*, const Matrix44*, const Vec4* direction,
                                  Vec4* out, Vec4* out2, float* best)
 {
     if (isUsed && std::fabs(push) > 0.1f)
@@ -100,7 +100,7 @@ void VehicleThrustSurface::vf5(const VehicleFlight* flight, void*, const Matrix4
 }
 
 // 0x825E4740
-void VehicleThrustSurface::vf7(void*, const VehicleFlightListener* controller, const Matrix44*, float* a, float* b,
+void VehicleThrustSurface::AddTurnStrengths(void*, const VehicleFlightListener* controller, const Matrix44*, float* a, float* b,
                                  float* c, float* d, float* e)
 {
     const float least = controller->flight->isFlying ? 0.1f : 0.0f;
@@ -116,7 +116,7 @@ void VehicleThrustSurface::vf7(void*, const VehicleFlightListener* controller, c
 }
 
 // 0x825E47F0
-void VehicleThrustSurface::vf8(float scale, float deltaTime)
+void VehicleThrustSurface::UpdateStepPush(float scale, float deltaTime)
 {
     const float value = push * deltaTime;
     stepPush = value;
@@ -125,7 +125,7 @@ void VehicleThrustSurface::vf8(float scale, float deltaTime)
 }
 
 // 0x825E4818
-void VehicleThrustSurface::vf9(Vec4*, Vec4* b, Vec4* c, float* d)
+void VehicleThrustSurface::AddStepPush(Vec4*, Vec4* b, Vec4* c, float* d)
 {
     *d += stepPush;
     Vec4 push = Scale(pushDirection, stepPush);
@@ -135,10 +135,10 @@ void VehicleThrustSurface::vf9(Vec4*, Vec4* b, Vec4* c, float* d)
     *c = Add(*c, pushDirection);
 }
 
-// ---- The block surface ----
+// ---- The wing surface ----
 
 // 0x825E5D18
-int32_t VehicleWingSurface::vf3(const VehicleFlight* flight)
+int32_t VehicleWingSurface::FacesWrongWay(const VehicleFlight* flight)
 {
     if (!isUsed)
         return 0;
@@ -146,11 +146,11 @@ int32_t VehicleWingSurface::vf3(const VehicleFlight* flight)
 }
 
 // 0x825E5D68
-int32_t VehicleWingSurface::vf4(const VehicleFlight*, void* body, const Matrix44* transform, Vec4* out,
+int32_t VehicleWingSurface::UpdateForwardDirection(const VehicleFlight*, void* body, const Matrix44* transform, Vec4* out,
                                     Vec4* out2, float* most)
 {
     isUsed = 0;
-    if (!unkC4)
+    if (!canBeUsed)
         return 0;
     const Matrix44& m = *transform;
     const Vec4 point = Add(Add(Add(Scale(m.r[0], position.x), Scale(m.r[1], position.y)), Scale(m.r[2], position.z)), m.r[3]);
@@ -177,7 +177,7 @@ int32_t VehicleWingSurface::vf4(const VehicleFlight*, void* body, const Matrix44
 }
 
 // 0x825E5F48
-void VehicleWingSurface::vf5(const VehicleFlight*, void*, const Matrix44* transform, const Vec4* direction,
+void VehicleWingSurface::GetLiftDirection(const VehicleFlight*, void*, const Matrix44* transform, const Vec4* direction,
                                  Vec4* out, Vec4* out2, float* best)
 {
     if (!isUsed)
@@ -202,7 +202,7 @@ void VehicleWingSurface::vf5(const VehicleFlight*, void*, const Matrix44* transf
 }
 
 // 0x825E60A0
-void VehicleWingSurface::vf7(void*, const VehicleFlightListener* controller, const Matrix44*, float* a, float* b,
+void VehicleWingSurface::AddTurnStrengths(void*, const VehicleFlightListener* controller, const Matrix44*, float* a, float* b,
                                  float* c, float* d, float* e)
 {
     const VehicleFlight* const flight = controller->flight;
@@ -228,20 +228,20 @@ void VehicleWingSurface::vf7(void*, const VehicleFlightListener* controller, con
 }
 
 // 0x825E65A0
-void VehicleWingSurface::vf8(float scale, float deltaTime)
+void VehicleWingSurface::UpdateStepPush(float scale, float deltaTime)
 {
     stepPush = givesNoPush ? 0.0f : push * scale * deltaTime;
 }
 
 // 0x825E65D0
-void VehicleWingSurface::vf9(Vec4* a, Vec4*, Vec4*, float* d)
+void VehicleWingSurface::AddStepPush(Vec4* a, Vec4*, Vec4*, float* d)
 {
     *d *= 2.0f;
     *a = Add(Scale(pushDirection, stepPush), *a);
 }
 
 // 0x825E63C0
-void VehicleWingSurface::vf10(const VehicleFlightListener* controller, float a, float b, float c, float d)
+void VehicleWingSurface::UpdateFlapTargets(const VehicleFlightListener* controller, float a, float b, float c, float d)
 {
     if (!hasFlaps)
         return;
@@ -272,7 +272,7 @@ void VehicleWingSurface::vf10(const VehicleFlightListener* controller, float a, 
 }
 
 // 0x825E6610
-void VehicleWingSurface::vf13()
+void VehicleWingSurface::ClearStepState()
 {
     push = 0.0f;
     alignment = 0.0f;

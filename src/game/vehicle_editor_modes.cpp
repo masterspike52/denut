@@ -349,9 +349,9 @@ bool VehicleEditor_UpdateCursor(VehicleEditor* editor, Camera* camera, WorldPad*
     const PadSample& sample = Pad(pad);
     bool moved = false;
     bool layer = false;
-    if (!editor->locksLayer && sample.pressed & (kTrigger10000 | kTrigger20000))
+    if (!editor->locksLayer && sample.pressed & (kTriggerLeft | kTriggerRight))
     {
-        moved = VehicleEditor_MoveCursorIfClear(editor, camera, sample.pressed & kTrigger10000 ? 5 : 4);
+        moved = VehicleEditor_MoveCursorIfClear(editor, camera, sample.pressed & kTriggerLeft ? 5 : 4);
         layer = true;
     }
     else
@@ -682,7 +682,7 @@ void VehicleEditor_StepSelecting(VehicleEditor* editor, WorldPad* pad, Camera* c
         Hint(editor, 43);
         return;
     }
-    if (sample.pressed & kButton100 && inReach)
+    if (sample.pressed & kButtonLeftShoulder && inReach)
     {
         if (cursor && Selected(editor, cursor))
             BlockFlags(editor, cursor) &= ~kSelectedFlag;
@@ -696,7 +696,7 @@ void VehicleEditor_StepSelecting(VehicleEditor* editor, WorldPad* pad, Camera* c
             Garage_BackToWorkshopMode(editor->garage, player);
         return;
     }
-    if (sample.pressed & kButton200)
+    if (sample.pressed & kButtonRightShoulder)
     {
         VehicleMessageSettingsList message{};
         WorldMessage_Init(&message, kVehicleMsgGetAdvancedSettingsList);
@@ -1098,7 +1098,7 @@ void VehicleEditor_StepPicking(VehicleEditor* editor, WorldPad* pad, Camera* cam
     const PadSample& sample = Pad(pad);
     Entity* const picked = editor->pickedVehicle;
     VehicleBlock* const single = picked ? Vehicle_GetSingleBlock(picked) : nullptr;
-    if (single && sample.pressed & kButton200)
+    if (single && sample.pressed & kButtonRightShoulder)
     {
         IngameView_ShowComponentInfoForBlock(player, VehicleEditor_OnPickedInfoClosed, editor, &single->asset, 0, 1, 0,
                                              nullptr, 0, nullptr, nullptr);

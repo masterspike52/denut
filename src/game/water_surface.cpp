@@ -230,18 +230,18 @@ void Render_RestoreSavedRenderTargets(D3DDevice* device, D3DSurface* const* targ
 // 0x823896F8. While the player is in the water, the eviction pass pushes the state around them; then the
 // attenuation pass always runs.
 void LevelWaterSurfaceSim_EvictAndAttenuate(LevelWaterSurfaceSim* surface, D3DDevice* device, const Vec4* player, const Vec4* alongX,
-                             const Vec4* alongZ, int32_t dx, int32_t dz, float push, float unk, float unk2,
+                             const Vec4* alongZ, int32_t dx, int32_t dz, float push, float evictionStrength, float evictionDensity,
                              int32_t inWater)
 {
-    constexpr float kAttenuation = 0x1.AAAAA4p+2f; // flt_8210A33C, about 6.67
-    constexpr float kAttenuation2 = 0x1.147AE6p-4f; // flt_8210A348, about 0.0675
+    constexpr float kAttenuationScale = 0x1.AAAAA4p+2f; // flt_8210A33C, about 6.67
+    constexpr float kAttenuationOffset = 0x1.147AE6p-4f; // flt_8210A348, about 0.0675
     if (inWater)
     {
         D3DDevice_SetVertexShader(device, g_textureVertexShader);
         D3DDevice_SetPixelShader(device, g_waterEvictionPixelShader);
         D3DDevice_SetBoolConstants(device, 0, &inWater, 1);
         Put(device->pixelConstant254, (alongZ->x + alongX->x) * surface->simU + surface->corner.x,
-            (alongZ->z + alongX->z) * surface->simV + surface->corner.z, unk2, push * push);
+            (alongZ->z + alongX->z) * surface->simV + surface->corner.z, evictionDensity, push * push);
         device->dirtyPixelConstants |= 1;
         const float scale = surface->simShare;
         Put(device->pixelConstants249To253[4], scale * alongX->x, scale * alongX->z, scale * alongZ->x, scale * alongZ->z);
@@ -252,7 +252,7 @@ void LevelWaterSurfaceSim_EvictAndAttenuate(LevelWaterSurfaceSim* surface, D3DDe
         device->dirtyPixelConstants |= 2;
         const float size = static_cast<float>(surface->size);
         const float inner = static_cast<float>(surface->size - 2);
-        Put(device->pixelConstants249To253[1], -1.0f / size, (size - 1.0f) / size, size / inner, unk);
+        Put(device->pixelConstants249To253[1], -1.0f / size, (size - 1.0f) / size, size / inner, evictionStrength);
         device->dirtyPixelConstants |= 2;
         const float sizeAgain = static_cast<float>(surface->size);
         const float stepX = static_cast<float>(dx) / sizeAgain;
@@ -263,9 +263,9 @@ void LevelWaterSurfaceSim_EvictAndAttenuate(LevelWaterSurfaceSim* surface, D3DDe
     }
     D3DDevice_SetVertexShader(device, g_textureVertexShader);
     D3DDevice_SetPixelShader(device, g_waterAttenuationPixelShader);
-    Put(device->pixelConstant254, static_cast<float>(surface->size), kAttenuation, kAttenuation2, 0.5f);
+    Put(device->pixelConstant254, static_cast<float>(surface->size), kAttenuationScale, kAttenuationOffset, 0.5f);
     device->dirtyPixelConstants |= 1;
-    Put(device->pixelConstants249To253[4], 1.0f / static_cast<float>(surface->size - 1), kAttenuation, kAttenuation2, 0.5f);
+    Put(device->pixelConstants249To253[4], 1.0f / static_cast<float>(surface->size - 1), kAttenuationScale, kAttenuationOffset, 0.5f);
     device->dirtyPixelConstants |= 1;
     Render_DrawFullscreenAndResolve(surface, device, surface->stateTexture, surface->stateTexture);
 }
@@ -416,8 +416,8 @@ void LevelWaterSurfaceSim_Step(LevelWaterSurfaceSim* surface, D3DDevice* device,
     const float reach = settings->pushReach + 0.3f; // flt_821003F8
     const float vectorRate = settings->vectorDiffusion;
     const float scalarRate = settings->scalarDiffusion;
-    const float evictUnk = settings->unk5C;
-    const float evictUnk2 = settings->unk60;
+    const float evictionStrength = settings->evictionStrength;
+    const float evictionDensity = settings->evictionDensity;
     int32_t inWater = 1;
     int32_t dx = 0;
     int32_t dz = 0;
@@ -503,7 +503,7 @@ void LevelWaterSurfaceSim_Step(LevelWaterSurfaceSim* surface, D3DDevice* device,
         if (!(surface->timeSincePlayer < surface->water->simHoldTime + surface->water->simFadeTime))
             LevelWaterSurfaceSim_Clear(surface, device);
     }
-    LevelWaterSurfaceSim_EvictAndAttenuate(surface, device, &position, &alongX, &alongZ, dx, dz, push, evictUnk, evictUnk2,
+    LevelWaterSurfaceSim_EvictAndAttenuate(surface, device, &position, &alongX, &alongZ, dx, dz, push, evictionStrength, evictionDensity,
                             inWater);
     LevelWaterSurfaceSim_CorrectDensity(surface, device);
     const int32_t passes = surface->water->diffusionPasses;
@@ -520,7 +520,7 @@ void LevelWaterSurfaceSim_Step(LevelWaterSurfaceSim* surface, D3DDevice* device,
     surface->playerPosition = position;
     D3DDevice_SetVertexShader(device, g_textureVertexShader);
     D3DDevice_SetPixelShader(device, g_waterNormalPixelShader);
-    Put(device->pixelConstant254, surface->water->unk64, alongX.y, alongX.z, alongX.w);
+    Put(device->pixelConstant254, surface->water->normalFlatness, alongX.y, alongX.z, alongX.w);
     device->dirtyPixelConstants |= 1;
     Render_DrawFullscreenAndResolve(surface, device, surface->stateTexture, surface->normalMap);
     Render_RestoreSavedRenderTargets(device, targets, depth);

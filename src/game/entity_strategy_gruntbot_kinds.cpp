@@ -26,7 +26,7 @@ constexpr int32_t kArmedCallout = 49; // ActorRigidMover::deathState of an armed
 constexpr int32_t kMoveCallout = 63;
 constexpr int32_t kFlyCallout = 64;
 constexpr uint8_t kAttackKindOwn = 5; // AttackReactionSource::attackKind
-constexpr uint32_t kTypeFlag10 = 0x10;
+constexpr uint32_t kCountsAsDestroyed = 0x10;
 
 struct GruntbotExploderStrategy : GruntbotStrategy // 652 bytes on the Xbox
 {
@@ -37,14 +37,14 @@ struct GruntbotExploderStrategy : GruntbotStrategy // 652 bytes on the Xbox
     AssetId armedCue;   // 0x270, the cue it plays then
     AudioEmitterHandle armedSound; // 0x274, its sound
     int32_t explodesOutsideShape; // 0x284, set, it explodes outside its shape
-    int32_t unk288;               // 0x288, set, that clears its object's flag 0x10
+    int32_t skipsCountOutsideShape;               // 0x288, set, that clears its object's flag 0x10
 };
 struct GruntbotExploderParams : GruntbotStrategyParams
 {
     float emergeTime;             // 0x38C
     AssetId armedCue;             // 0x390
     int32_t explodesOutsideShape; // 0x394
-    int32_t unk398;               // 0x398, unk288
+    int32_t skipsCountOutsideShape;               // 0x398
 };
 static_assert(sizeof(GruntbotExploderParams) == 0x39C);
 
@@ -67,7 +67,7 @@ struct GruntbotJinjoCombatStrategy : GruntbotStrategy // 672 bytes on the Xbox
     float firstEdgePercent;  // 0x274, two shares of it in percent that firstEdgeRadius and secondEdgeRadius leave out
     float secondEdgePercent; // 0x278
     float backOffAngle;      // 0x27C, how far off its facing a target makes it back off
-    int32_t arenaZone;       // 0x280, what 82483A10 says of where it is
+    int32_t arenaZone;       // 0x280, what entityStrategyGruntbotJinjoCombat_FindArenaZone says of where it is
     float edgeDistance;      // 0x284, how far from the edge it is
     float secondEdgeRadius;  // 0x288
     float firstEdgeRadius;   // 0x28C
@@ -125,7 +125,7 @@ static int32_t entityStrategyGruntbotExploder_Init(Object* object, const ObjCrea
     self->emergeTime = own->emergeTime;
     self->armedCue = own->armedCue;
     self->explodesOutsideShape = own->explodesOutsideShape;
-    self->unk288 = own->unk398;
+    self->skipsCountOutsideShape = own->skipsCountOutsideShape;
     if (self->emergeTime != 0.0f)
         self->entryStrategy = kActorStrategyActionEnabledDelay;
     SetFlag(self->entity->body, kActorBodyFlagIsGruntbotExploder);
@@ -169,8 +169,8 @@ static void entityStrategyGruntbotExploder_Step(Object* object, ActorMind* mind,
     }
     if (self->explodesOutsideShape && entity->targetShape && !LevelShape_ContainsPoint(&entity->position, entity->targetShape))
     {
-        if (self->unk288)
-            entity->typeBits &= ~kTypeFlag10;
+        if (self->skipsCountOutsideShape)
+            entity->typeBits &= ~kCountsAsDestroyed;
         actorStrategy_SetState(self, self->attackStrategy);
     }
     if (actorStrategy_CanChangeStrategy(self) && self->isArmed)

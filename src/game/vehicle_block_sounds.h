@@ -118,7 +118,7 @@ struct BlockSounds
 };
 
 void BlockSounds_Destroy(BlockSounds* sounds);                            // 0x823A1778, frees all it holds
-BlockSoundGroup* BlockSounds_FindOrAddGroup(BlockSounds* sounds, const char* name); // 0x823A18B8, makes a new one
+BlockSoundGroup* BlockSounds_FindOrAddGroup(BlockSounds* sounds, const char* name); // 0x823A18B8, makes one if there's none
 BlockSoundHandle* BlockSounds_AcquireHandle(BlockSounds* sounds, const BlockSoundRecord* record,
                                          VehicleBlockSoundCallback callback); // 0x823A1A58, null for an empty record
 void BlockSounds_SetWorld(BlockSounds* sounds, GameWorld* world);  // 0x823A1C40

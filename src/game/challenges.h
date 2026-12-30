@@ -45,7 +45,7 @@ struct GaragePlayerSlot
     Entity* entity;       // 0xA0, the entity
     int32_t previousMode; // 0xA4, the mode before mode
     int32_t mode;         // 0xA8, the mode
-    int32_t queuedMode;   // 0xAC, the mode SetGarageMode was asked to queue
+    int32_t queuedMode;   // 0xAC, the mode Garage_SetMode was asked to queue
     Camera camera;        // 0xB0, "garage_player_%d"
     uint8_t unk17C[4];
     WorldPad* pad;         // 0x180, the player's pad
@@ -53,8 +53,8 @@ struct GaragePlayerSlot
     int32_t isEntering;             // 0x188, set by Garage_BeginEntering
     int32_t openedWithBlueprint;    // 0x18C, set when a blueprint went on the bench as the garage opened
     int32_t isLeaving;              // 0x190, set once Garage_Exit starts leaving
-    int32_t isLeavingToMultiplayer; // 0x194, likewise for the test track and multiplayer exits
-    int32_t isLeavingToTestTrack;   // 0x198, set by them
+    int32_t isLeavingForTestDriveOrMultiplayer; // 0x194, likewise for a test drive, or any exit when online
+    int32_t isLeavingIntoDlcTestTrack;   // 0x198, likewise in the garage of the DLC test track
     int32_t placesBenchVehicle;     // 0x19C, set for the bench vehicle to be placed in the test track
     int32_t buttonHoldoffFrames;    // 0x1A0, 2 from the exit and workshop modes
     int32_t partsDisplayIsBusy;     // 0x1A4, set by the parts display while its parts move or a button is pressed
@@ -82,7 +82,7 @@ struct GaragePlayerSlot
     int32_t blockGroupsAreJoined; // 0x220, set while they are all joined
     AssetId spawnBlock;           // 0x224, the block Garage_SpawnPickedBlock spawns
     int32_t awaitsSpawnedVehicle; // 0x228
-    int32_t unk22C;               // 0x22C
+    int32_t isPlacingDone;               // 0x22C
     uint32_t pickedColor;         // 0x230, the colour GaragePaintsDisplay picked
     uint8_t unk234[8];
     AssetId blueprintId;          // 0x23C, the blueprint id the last load or save used
@@ -185,9 +185,10 @@ struct PitStopGarage
 };
 
 uint32_t Player_SlotFromController(Profile* profile);           // 0x8221A350
-bool Garage_IncludesPlayer(PitStopGarage* challenges, Profile* profile); // 0x824ED228
-// Starts the player's challenge from the entity's place: it hides every world group and may begin a transition.
-bool Garage_BeginEntering(PitStopGarage* challenges, Entity* entity, Profile* player, int32_t transition); // 0x824ED278
+bool Garage_IncludesPlayer(PitStopGarage* garage, Profile* profile); // 0x824ED228
+// Starts taking the player into the garage from the entity's place: it holds every world group and may begin a
+// transition.
+bool Garage_BeginEntering(PitStopGarage* garage, Entity* entity, Profile* player, int32_t transition); // 0x824ED278
 void Garage_Destroy(PitStopGarage* garage); // 0x824EC148
 // Shows the hint of the garage's hints for the player unless their tutorial is running.
 bool Garage_ShowHint(PitStopGarage* garage, Profile* player, int32_t hint); // 0x824F0208
@@ -198,8 +199,8 @@ void Garage_SetMode(PitStopGarage* garage, Profile* player, int32_t mode, int32_
 // Ends the player's tutorial, then leaves the garage when exit is set and the tutorial didn't run from a mode.
 void Garage_EndTutorial(PitStopGarage* garage, Profile* player, int32_t exit); // 0x824F0AD0
 bool Garage_Exit(PitStopGarage* garage, Profile* player);                      // 0x824EF2D8
-bool Garage_LeaveIntoDlcTestTrack(PitStopGarage* garage, Profile* player); // 0x824EE588, leaves for the test track
-bool Garage_LeaveForTestDriveOrMultiplayer(PitStopGarage* garage, Profile* player); // 0x824EE648, leaves for multiplayer
+bool Garage_LeaveIntoDlcTestTrack(PitStopGarage* garage, Profile* player); // 0x824EE588, onto the DLC test track around it
+bool Garage_LeaveForTestDriveOrMultiplayer(PitStopGarage* garage, Profile* player); // 0x824EE648, the car park when online
 void Garage_EndFirstPageCutscene(PitStopGarage* garage, Profile* player); // 0x824EAAF0, restarts firstCutsceneDelay
 void Garage_EndSecondPageCutscene(PitStopGarage* garage, Profile* player); // 0x824EABA0, restarts secondCutsceneDelay
 // Takes back the slot's spawnedVehicle (which 0) or benchVehicle (which 1), giving its blocks back to the player.

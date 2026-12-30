@@ -49,7 +49,7 @@ uint8_t g_finishedGameThumbnail[0x3D00]; // 0x82E0C084
 uint8_t g_finishedGameName[0x20];        // 0x82E0C04C
 float g_finishedGameValue;               // 0x82E0C06C
 int32_t g_finishedGameByScore;           // 0x82E0C070
-int32_t dword_82E0C074;
+int32_t g_finishedGameShowsMedals;
 int32_t g_finishedGamePlace;         // 0x82E0C078
 int32_t g_spawnsGameAward;           // 0x82E0C080
 int32_t g_recordsLevels = 1;         // 0x82D8C268

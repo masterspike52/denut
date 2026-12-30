@@ -31,12 +31,12 @@ public:
     static void* operator new(size_t size) noexcept;
     static void operator delete(void* block);
 
-    virtual ~ReplayRecordingBase(); // vf0
+    virtual ~ReplayRecordingBase();
     // Adds the record, starting a chunk when the last one is full or already handed off.
-    virtual bool vf1(LevelScript* script, int32_t event, const void* arg, float time);
-    virtual bool vf2(void* buffer, uint32_t* size); // the chunks' compressed data; sizes only with no buffer
-    virtual void vf3();                              // waits for every chunk to be compressed
-    virtual bool vf4(LevelScript* script, int32_t event, const void* arg) = 0;
+    virtual bool RecordEventAtTime(LevelScript* script, int32_t event, const void* arg, float time);
+    virtual bool CopyCompressedData(void* buffer, uint32_t* size); // the chunks' compressed data; sizes only with no buffer
+    virtual void WaitForCompression();                              // waits for every chunk to be compressed
+    virtual bool RecordEvent(LevelScript* script, int32_t event, const void* arg) = 0;
 
     ReplayChunk* firstChunk = nullptr; // 0x04, the first chunk
     ReplayChunk* lastChunk = nullptr;  // 0x08, the last
@@ -52,7 +52,7 @@ public:
 class ReplayKeyframe : public ReplayRecordingBase
 {
 public:
-    bool vf4(LevelScript* script, int32_t event, const void* arg) override;
+    bool RecordEvent(LevelScript* script, int32_t event, const void* arg) override;
 };
 
 // Vtable 0x820012BC: a level script's recording; it drops its oldest chunks when out of room.
@@ -63,9 +63,9 @@ public:
     {
         byteCounter = &byteCount;
     }
-    bool vf2(void* buffer, uint32_t* size) override; // firstSavedChunk's keyframe, then the chunks up to lastSavedChunk
-    void vf3() override;
-    bool vf4(LevelScript* script, int32_t event, const void* arg) override;
+    bool CopyCompressedData(void* buffer, uint32_t* size) override; // firstSavedChunk's keyframe, then the chunks up to lastSavedChunk
+    void WaitForCompression() override;
+    bool RecordEvent(LevelScript* script, int32_t event, const void* arg) override;
 
     uint32_t byteCount = 0;         // 0x24, the bytes its chunks hold
     float lastKeyframeTime = -1.0f; // 0x28, the time of the last keyframe
@@ -153,7 +153,7 @@ bool Replay_SaveDataAsAsset(const AssetId* id, const char* name, const char16_t*
 void LevelScript_RecordGameResults(LevelScript* script); // 0x82530B90
 void LevelScript_ReleaseReplaySave(LevelScript* script); // 0x82530D80
 void LevelScript_RecordScreenBlurs(LevelScript* script);              // 0x821B4DD8
-void LevelScript_RecordIsInChallenges(LevelScript* script, int32_t force); // 0x82530A30
+void LevelScript_RecordIsInGarage(LevelScript* script, int32_t force); // 0x82530A30
 void LevelScript_RecordPlayerRide(LevelScript* script, int32_t force); // 0x82530908
 void LevelScript_RecordIsInCutscene(LevelScript* script, int32_t force); // 0x82530AF8
 void LevelScript_RecordScores(LevelScript* script, int32_t force); // 0x8252FE70, the multiplayer scores
@@ -200,12 +200,12 @@ void LevelScript_RecordGamePlayers(LevelScript* script);               // 0x8227
 void LevelScript_RecordScoreTimeAward(LevelScript* script);                      // 0x8252D7D0
 float vehicleBlock_GetAnimTime(const VehicleBlock* block);                  // 0x825FFD50
 
-// The entity kinds' vf25, which record a keyframe of the handle's state; the other kinds' vtables are shorter.
+// The entity kinds' functions that record a keyframe of the handle's state; the other kinds' vtables are shorter.
 void ScriptHandleKind_RecordEntityKeyframe(const void* kind, LevelScript* script, ScriptHandle* entry); // 0x8252C188
 void ScriptHandleKind_RecordVehicleKeyframe(const void* kind, LevelScript* script, ScriptHandle* entry, int32_t force); // 0x8252CC80, word 3's
 void ScriptHandleKind_RecordAirGateKeyframe(const void* kind, LevelScript* script, ScriptHandle* entry); // 0x82529F18, word 10's
 void ScriptHandleKind_RecordMrPatchKeyframe(const void* kind, LevelScript* script, ScriptHandle* entry); // 0x8252A060, word 22's
-// Their vf26, which record the entity's state and the handle's 0x1C0 bytes from 0x70.
+// Those that record the entity's state and the handle's 0x1C0 bytes from 0x70.
 void ScriptHandleKind_RecordEntityState(const void* kind, LevelScript* script, ScriptHandle* entry);      // 0x8252C118, words 2 and 14
 void ScriptHandleKind_RecordVehicleState(const void* kind, LevelScript* script, ScriptHandle* entry); // 0x8252CD20, word 3's
 void ScriptHandleKind_RecordBackgroundState(const void* kind, LevelScript* script, ScriptHandle* entry);   // 0x8252A2A0, word 7's
@@ -214,7 +214,7 @@ void ScriptHandleKind_RecordActorState(const void* kind, LevelScript* script, Sc
 void ScriptHandleKind_RecordScoreboardState(const void* kind, LevelScript* script, ScriptHandle* entry);   // 0x8252CE30, word 18's
 void ScriptHandleKind_RecordMrPatchState(const void* kind, LevelScript* script, ScriptHandle* entry);   // 0x8252A190, word 22's
 
-// 0x1C4 bytes: what the vf26 functions record, the handle's id first.
+// 0x1C4 bytes: what those functions record, the handle's id first.
 struct LevelScriptEntityState
 {
     uint32_t id;
@@ -229,7 +229,7 @@ struct LevelScriptEntityState
 };
 static_assert(sizeof(LevelScriptEntityState) == 0x1C4);
 void LevelScriptEntityState_Fill(Entity* entity, LevelScriptEntityState* out, const void* state); // 0x8252F7C8
-void LevelScript_RecordMovingPart(LevelScript* script, MovingPart* entry, bool isAvatar); // 0x8252D890
+void LevelScript_RecordMovingPart(LevelScript* script, MovingPart* entry, bool isDartboardPlatform); // 0x8252D890
 void LevelScript_RecordMovingPartBone(LevelScript* script, MovingPart* entry);                // 0x8252DC48
 void LevelScript_RecordBlockPlacement(LevelScript* script, VehicleBlock* block, bool relative,
                                  bool force);                    // 0x8252F390

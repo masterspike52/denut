@@ -58,7 +58,7 @@ constexpr int32_t kToldTypes[2] = {307, 337};
 constexpr int32_t kCalloutBallFound = 9;
 constexpr int32_t kCalloutDone = 195;
 constexpr int32_t kCalloutBallIn = 237;
-constexpr uint32_t kEntityFlag10 = 0x10; // in bodyFlags
+constexpr uint32_t kEntityAttachable = 0x10; // in bodyFlags
 constexpr float kRadiusOnceMoving = 10.0f;
 constexpr float kRise = 8.5f;
 
@@ -181,7 +181,7 @@ void StepBody(Entity* entity, GameWorld* world)
     {
         if (!HavokEntity_World(body))
             WorldPhysics_AddBody(&world->physics, body, 1);
-        own.unk190 = HavokRigidBody_GetCurrentPosition(body);
+        own.carrierPosition = HavokRigidBody_GetCurrentPosition(body);
         own.carrierMoveTimeLeft = std::max(own.carrierMoveTimeLeft - entity->frameTime, 0.0f);
         const Vec4 target = own.carrierTarget;
         hkpKeyFrameUtility_applyHardKeyFrame(&target, &kIdentityRotation, own.carrierMoveTimeLeft > 0.0f ? 1.0f / own.carrierMoveTimeLeft : 0.0f, body);
@@ -302,25 +302,25 @@ void EntityAvatarSphereDock_GetSize(ObjectSizes* sizes)
 int32_t EntityAvatarSphereDock_Init(Object* object, const ObjCreateParams* params)
 {
     constexpr int32_t kMotionKeyframed = 6;
-    constexpr uint32_t kDrawFlag40000 = 0x40000;
+    constexpr uint32_t kPosedFlag = 0x40000;
     Entity* const entity = AsEntity(object);
     EntityAvatarSphereDockState& own = Fields(entity);
-    const auto& own1C0 = *static_cast<const EntityAvatarSphereDockParams*>(params);
+    const auto& ownParams = *static_cast<const EntityAvatarSphereDockParams*>(params);
     own.stepRequests = 0;
-    own.gameFlag = GameFlagByName(own1C0.gameFlagName);
-    own.ballType = ObjType_FindByName(own1C0.ballTypeName);
+    own.gameFlag = GameFlagByName(ownParams.gameFlagName);
+    own.ballType = ObjType_FindByName(ownParams.ballTypeName);
     own.shownBallTransform = g_identityMatrix;
-    if (own1C0.doneShape)
+    if (ownParams.doneShape)
     {
-        AssetId id = own1C0.doneShape;
+        AssetId id = ownParams.doneShape;
         AssetId_SetType(&id, AssetType_Havok);
         const AssetKey key(id);
         if (FileManager_Contains(&key, kAssetDatabaseAny))
             own.doneShape = static_cast<HavokAsset*>(Asset_Get(&id, 0));
     }
-    if (own1C0.carrierShape)
+    if (ownParams.carrierShape)
     {
-        own.carrierBody = RigidBody_CreateFromAssetId(&own.carrierShape, &own1C0.carrierShape, 0.0f, 0.5f, 0.5f, entity->position,
+        own.carrierBody = RigidBody_CreateFromAssetId(&own.carrierShape, &ownParams.carrierShape, 0.0f, 0.5f, 0.5f, entity->position,
                                                           entity->rotation);
         if (own.carrierBody)
         {
@@ -337,18 +337,18 @@ int32_t EntityAvatarSphereDock_Init(Object* object, const ObjCreateParams* param
             hkpRigidBody_SetMotionType(static_cast<HavokRigidBody*>(own.carrierBody), kMotionKeyframed, 1, 0);
         }
     }
-    own.cutscene = own1C0.cutscene;
-    own.doneScript = own1C0.doneScript;
-    own.ballParams = own1C0.ballParams;
+    own.cutscene = ownParams.cutscene;
+    own.doneScript = ownParams.doneScript;
+    own.ballParams = ownParams.ballParams;
     InlineArray_Init(&own.unk68, 4, 0, 0);
-    entity->drawFlags |= kDrawFlag40000;
+    entity->drawFlags |= kPosedFlag;
     Avatar_SetAnimLayerWrapMode(entity, 0, 1);
     Avatar_HoldAnimLayer(entity, 0);
-    if (own1C0.modelTexture)
+    if (ownParams.modelTexture)
     {
         if (ModelInstance* const model = Model(entity))
         {
-            own.modelTexture = static_cast<TextureAsset*>(Asset_Get(&own1C0.modelTexture, 0));
+            own.modelTexture = static_cast<TextureAsset*>(Asset_Get(&ownParams.modelTexture, 0));
             D3DTexture* texture = nullptr;
             TextureResource_D3DTexture(own.modelTexture, &texture);
             model->renderGraph->attachmentTexture = texture;
@@ -358,7 +358,7 @@ int32_t EntityAvatarSphereDock_Init(Object* object, const ObjCreateParams* param
     {
         Avatar_SetAnimLayerTime(entity, 0, 1.0f);
         own.state = kDone;
-        entity->bodyFlags &= ~kEntityFlag10;
+        entity->bodyFlags &= ~kEntityAttachable;
         entity->sphereRadius = kRadiusOnceMoving;
     }
     else
@@ -550,7 +550,7 @@ void EntityAvatarSphereDock_SetState(Entity* entity, uint32_t state)
     {
     case kWaiting:
         own.stepRequests = kFindBall;
-        entity->bodyFlags |= kEntityFlag10;
+        entity->bodyFlags |= kEntityAttachable;
         break;
     case kDrawingIn:
         own.ball->ball.isBodyCentred = 0;
@@ -588,7 +588,7 @@ void EntityAvatarSphereDock_SetState(Entity* entity, uint32_t state)
         {
             TellOthers(entity);
         }
-        entity->bodyFlags &= ~kEntityFlag10;
+        entity->bodyFlags &= ~kEntityAttachable;
         Entity_RunCallouts(entity, kCalloutDone, nullptr);
         break;
     default:

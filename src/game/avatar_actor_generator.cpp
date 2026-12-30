@@ -47,7 +47,7 @@ int32_t EntityAvatarActorGenerator_Init(Object* object, const ObjCreateParams* c
     EntityAvatarActorGeneratorState& own = entity->actorGenerator;
     own.maxActors = params->maxActors;
     own.replacesGone = params->replacesGone;
-    own.unk08 = params->unk1C8;
+    own.actorTypeBits = params->actorTypeBits;
     own.actorAsset = params->actorAsset;
     own.actorExtraAsset = params->actorExtraAsset;
     own.picksFromList = params->picksFromList;

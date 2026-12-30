@@ -294,7 +294,7 @@ int32_t PhysicsAudio_TryPlayContactImpact(CollisionSounds* sounds, const Collisi
     }
     if (impulse < min)
         return 0;
-    if ((flags & 1) && sounds->unk50)
+    if ((flags & 1) && sounds->holdCount)
         return 0;
 
     const CollisionContact& contact = ContactOf(info, record);
@@ -1051,7 +1051,7 @@ void PhysicsAudio_Update(CollisionSounds* sounds, CollisionInfo* info, Entity* e
     if (sounds->impacts)
         PhysicsAudio_UpdateImpactVoices(sounds, position, rotation);
 
-    const bool onlyImpacts = silent || sounds->unk50;
+    const bool onlyImpacts = silent || sounds->holdCount;
     PhysicsAudio_UpdateCreak(sounds, begin, end, entity, workspace, onlyImpacts, soundPosition, angularVelocity);
     PhysicsAudio_UpdateRoll(sounds, info, begin, end, entity, workspace, onlyImpacts, position, rotation,
                             soundPosition, velocity, angularVelocity);

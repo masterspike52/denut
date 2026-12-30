@@ -104,7 +104,7 @@ struct EntityStateAnim2TreadWater : ActorState
     StickSteering steering;          // 0x88
     SteeredSpeed steeredSpeed;       // 0xC0
     StateFlagButtons flagPressState; // 0xC8
-    StateOffFloor offFloorState;     // 0xD4
+    StateOnFloor onFloorState;     // 0xD4
     StateButtons leaveWaterState;    // 0xE0
     StateButtons pressState;         // 0xE8
     StateInteractions interactions;  // 0xF0
@@ -131,9 +131,9 @@ struct EntityStateAnim2TreadWaterParams : ActorStateParams
     int32_t liesDown;                      // 0x20C, set, its body lies down
     AssetId steering;                      // 0x210
     StateFlagButtonsParams flagPressState; // 0x214
-    char offFloorState[0x40];              // 0x298
-    int32_t offFloorIgnoresMovable;        // 0x2D8
-    int32_t offFloorIgnoresTarget;         // 0x2DC
+    char onFloorState[0x40];              // 0x298
+    int32_t onFloorIgnoresMovable;        // 0x2D8
+    int32_t onFloorIgnoresTarget;         // 0x2DC
     char leaveWaterState[0x40];            // 0x2E0
     uint32_t leaveWaterButtons;            // 0x320
     char pressState[0x40];                 // 0x324
@@ -471,7 +471,7 @@ int32_t entityStateAnim2TreadWater_Init(Object* object, const ObjCreateParams* p
     self->hasSteering = StickSteering_LoadAsset(&self->steering, &own->steering);
     SteeredSpeed_Init(&self->steeredSpeed, body);
     StateFlagButtons_ReadParams(&self->flagPressState, &own->flagPressState);
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     self->leaveWaterState = {StateByName(own->leaveWaterState), own->leaveWaterButtons};
     self->pressState = {StateByName(own->pressState), own->pressButtons};
     StateInteractions_ReadParams(&self->interactions, &own->interactions);
@@ -553,7 +553,7 @@ void entityStateAnim2TreadWater_Step(Object* object, ActorBody* body, Entity* en
         offBy = actorBody_TurnWithStick(body, entity, pad, 0, &self->yaw);
     }
     if (actorState_UpdateInteractions(entity, self, pad, &self->interactions) ||
-        (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState)) ||
+        (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState)) ||
         actorState_ChangeOnPressToLeaveWater(self, pad, &self->leaveWaterState) || actorState_ChangeOnPressOrCeilingHit(self, pad, &self->pressState) ||
         actorState_ChangeOnPressUnlessFlagged(self, pad, &self->flagPressState))
         return;

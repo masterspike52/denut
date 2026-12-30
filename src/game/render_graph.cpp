@@ -164,7 +164,7 @@ void RenderStateProgram_Resolve(RenderStateProgram* program, RenderStateResolver
 }
 
 // 0x82BC4670
-void RenderStateProgram_Resolve_RenderGraph_DefaultResolver(RenderStateProgram* program)
+void RenderStateProgram_ResolveWithDefaults(RenderStateProgram* program)
 {
     RenderStateProgram_Resolve(program, RenderGraph_DefaultResolver);
 }
@@ -226,7 +226,7 @@ int32_t RenderGraph_Init(void*, const RenderGraph* graph)
         return 1;
     RenderResources_Init(CaffAt<RenderResources>(graph->resources));
     if (graph->statePrograms)
-        RenderStateProgram_Resolve_RenderGraph_DefaultResolver(CaffAt<RenderStateProgram>(graph->statePrograms));
+        RenderStateProgram_ResolveWithDefaults(CaffAt<RenderStateProgram>(graph->statePrograms));
     return 0;
 }
 
@@ -442,7 +442,7 @@ struct RenderGraphHierarchyRoot
     uint8_t unk46[0xA];
     uint32_t unk50; // 0x50
     uint32_t unk54; // 0x54
-    uint32_t unk58; // 0x58
+    uint32_t rootBytesSize; // 0x58
     uint8_t unk5C[4];
     uint32_t itemBytesSize;   // 0x60, the size of the item state's itemBytes
     uint32_t stateOffset;     // 0x64, the root offset of its RenderGraphHierarchyRootState
@@ -556,7 +556,7 @@ struct RenderGraphHierarchyRootState
     uint32_t unk9C; // 0x9C, 12 bytes per root unk3C, after this
     uint32_t unkA0; // 0xA0, then 16 per unk3C, plus 16
     uint32_t unkA4; // 0xA4, then 8 per unk3C, plus 8
-    uint32_t unkA8; // 0xA8, then the root's unk58 bytes
+    uint32_t rootBytes; // 0xA8, then the root's rootBytesSize bytes
     uint32_t unkAC; // 0xAC, past them
 };
 static_assert(sizeof(RenderGraphHierarchyRootState) == 0xB0);
@@ -761,8 +761,8 @@ void RenderGraphHierarchyRoot_ResetOwnRootState(const RenderGraphHierarchyRoot* 
     uint8_t* const third = second + 16 * (root->unk3C + 1);
     state->unkA4 = Caff_Address(third);
     uint8_t* const fourth = third + 8 * (root->unk3C + 1);
-    state->unkA8 = Caff_Address(fourth);
-    state->unkAC = Caff_Address(fourth + root->unk58);
+    state->rootBytes = Caff_Address(fourth);
+    state->unkAC = Caff_Address(fourth + root->rootBytesSize);
     const auto* const links = CaffAt<const uint32_t>(root->links);
     for (uint32_t i = 0; i < root->linkCount; ++i)
     {

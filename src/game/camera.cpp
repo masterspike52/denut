@@ -186,7 +186,7 @@ void Camera_Init(Camera* camera, const char* name, uint32_t flags)
     camera->flags = flags;
     camera->position = kZero;
     camera->lookAt = kZero;
-    if (flags & kCameraFlag1)
+    if (flags & kCameraFlagUsesAngles)
     {
         camera->roll = 0.0f;
         camera->yaw = 0.0f;
@@ -226,7 +226,7 @@ void CameraSystem_Init()
     g_viewportIsStale = 1;
     dword_82E1B6D0 = 0;
     if (g_app)
-        AudioListener_Attach(g_app->layoutStack, g_uiWorld, 0);
+        ViewportLayoutStack_SetLayout(g_app->layoutStack, g_uiWorld, 0);
     g_displayAspectMode = g_isWidescreen != 0;
     g_viewportViews[0].isActive = 0;
     g_viewportViews[1].isActive = 0;
@@ -285,7 +285,7 @@ void SplitScreen_Update()
         return;
     }
     if (g_app)
-        AudioListener_Attach(g_app->layoutStack, g_uiWorld, layout);
+        ViewportLayoutStack_SetLayout(g_app->layoutStack, g_uiWorld, layout);
 }
 
 // 0x822DB248. Makes each viewport's camera current in turn to record its values, then restores the current one.
@@ -353,14 +353,14 @@ float Camera_LodScaleSquared(float angle, float height)
     return scale * scale;
 }
 
-// 0x821D66C8. The Xbox calls the CRT's double tan (Group821EAE98, 0x821EAE98) and rounds the result.
+// 0x821D66C8. The Xbox calls the CRT's double tan (0x821EAE98) and rounds the result.
 float Math_Tan(float x)
 {
     return static_cast<float>(std::tan(static_cast<double>(x)));
 }
 
 // 0x823B8178. Tells the scenes the old top's world is left, then pushes an entry for the world.
-ViewportLayoutEntry* AudioListener_SetWorld(ViewportLayoutStack* owner, GameWorld* world)
+ViewportLayoutEntry* ViewportLayoutStack_PushWorld(ViewportLayoutStack* owner, GameWorld* world)
 {
     const ViewportLayoutEntry* const top = ViewportLayoutStack_GetTop(owner);
     if (top && top->world != world)
@@ -413,7 +413,7 @@ void ViewportLayoutStack_PopWorld(ViewportLayoutStack* owner, GameWorld* world)
 }
 
 // 0x823B85B8. Opens the scene for the viewport layout on the top entry, then tells the world when it changed.
-void AudioListener_Attach(ViewportLayoutStack* owner, GameWorld* world, int32_t layout)
+void ViewportLayoutStack_SetLayout(ViewportLayoutStack* owner, GameWorld* world, int32_t layout)
 {
     ViewportLayoutEntry* const entry = ViewportLayoutStack_GetTop(owner);
     if (!entry)
@@ -446,7 +446,7 @@ void AudioListener_Attach(ViewportLayoutStack* owner, GameWorld* world, int32_t 
     alignas(16) uint8_t message[0x40];
     WorldMessage_Init(message, 126);
     for (WorldActorEntry* it = world->actors; it < world->actorsEnd; ++it)
-        it->actor->vf3(message);
+        it->actor->HandleMessage(message);
     WorldMessages_Post(world, message);
 }
 
@@ -821,7 +821,7 @@ void Restart_Begin()
     g_currentCamera->projectionScale = cosine / sine * height * 0.5f;
 
     Camera* const camera = g_currentCamera;
-    if (camera->flags & kCameraFlag1)
+    if (camera->flags & kCameraFlagUsesAngles)
         camera->rotation = QuaternionFromAngles(camera->pitch, camera->yaw, camera->roll);
 
     // The view: move by the negated position, then turn by the conjugate.
@@ -965,7 +965,7 @@ bool CameraList_SelectByName(uint32_t viewport, const char* name)
     if ((camera->flags & 2) && active && !(active->flags & 4))
     {
         camera->position = active->position;
-        if (camera->flags & kCameraFlag1)
+        if (camera->flags & kCameraFlagUsesAngles)
         {
             Vec4 direction;
             Camera_GetDirection(g_viewportCameras[viewport], &direction);
@@ -1015,7 +1015,7 @@ void CameraSystem_AddCamera(uint32_t viewport, Camera* camera, int32_t priority)
 // 0x821B8DF8. With flag 1 the camera takes the rotation as angles, turned half way round; otherwise as is.
 void Camera_SetRotation(Camera* camera, const Vec4* rotation)
 {
-    if (!(camera->flags & kCameraFlag1))
+    if (!(camera->flags & kCameraFlagUsesAngles))
     {
         camera->rotation = *rotation;
         return;
@@ -1037,7 +1037,7 @@ void Camera_LookAt(Camera* camera, const Vec4* target)
     float yaw;
     Vector3_ToPitchYaw(&pitch, &yaw, Vec4{camera->position.x - target->x, camera->position.y - target->y,
                                           camera->position.z - target->z, camera->position.w - target->w});
-    if (camera->flags & kCameraFlag1)
+    if (camera->flags & kCameraFlagUsesAngles)
     {
         camera->pitch = pitch;
         camera->yaw = yaw;
@@ -1166,7 +1166,7 @@ bool Camera_MakeCurrent(GameWorld* world, int32_t viewport, Camera* camera, int3
         return false;
     if (update)
     {
-        if (camera->flags & kCameraFlag1)
+        if (camera->flags & kCameraFlagUsesAngles)
         {
             CameraEffects_Apply(&camera->position, &camera->pitch);
             camera->rotation = Quat_Normalize(Quat_FromEuler(&camera->pitch));
@@ -1182,7 +1182,7 @@ bool Camera_MakeCurrent(GameWorld* world, int32_t viewport, Camera* camera, int3
         if (world)
         {
             WorldDepthOfField* const block = world->depthOfField;
-            const bool values = (camera->flags & kCameraFlag10) && !(camera->flags & 0xA0);
+            const bool values = (camera->flags & kCameraFlagDepthOfField) && !(camera->flags & 0xA0);
             if (values)
             {
                 for (int i = 0; i < 5; ++i)

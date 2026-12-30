@@ -45,7 +45,7 @@ struct CharPairTable
 struct TextStyle
 {
     int32_t font;   // 0x00, the font
-    int32_t unk04;  // set by Text_ResetStyle, cleared by Text_EndAndResetStyle
+    int32_t isDrawing;  // set by Text_ResetStyle, cleared by Text_EndAndResetStyle
     int32_t colour; // 0x08, the RGBA colour
     float scaleX;   // 0x0C, the scale across
     float scaleY;   // 0x10, the scale down

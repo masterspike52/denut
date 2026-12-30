@@ -252,10 +252,10 @@ void avatar_StepNetObject(Entity* entity)
 // 0x8236A890
 void avatar_SendNetChanges(Entity* entity)
 {
-    MultiplayerObject* const net = entity->netObject;
-    if (!net || !NetObj_IsLocal(net) || !g_sendsNetObjects || !net->vf16())
+    auto* const net = static_cast<ObjNetObj*>(entity->netObject);
+    if (!net || !NetObj_IsLocal(net) || !g_sendsNetObjects || !net->CanBeSent())
         return;
-    net->vf22();
+    net->WriteBlockList();
     NetObj_SendCreateToAll(net);
 }
 

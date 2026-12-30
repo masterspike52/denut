@@ -550,7 +550,7 @@ bool VehicleNetObj_RemovesRustBalls(MultiplayerObject* net)
         const bool nearlyGone = reinterpret_cast<const Entity*>(net->linkedObject)->healthShare < kNearlyGone;
         NetField_SetBool(&fields->removesRustballs, nearlyGone);
     }
-    return fields->removesRustballs.vf14() != 0;
+    return fields->removesRustballs.GetLocalValue() != 0;
 }
 
 // 0x825FB960
@@ -572,7 +572,7 @@ void Vehicle_OverlayBlocksFromCell(Entity* vehicle, const TextureAsset* overlay,
             WorldMessageFreezeProperties message{};
             WorldMessage_Init(&message, kObjMsgBanjoVehicleBlockGetFreezeProperties);
             Send(block, &message);
-            if (message.unk04)
+            if (message.hidesOverlay)
                 continue;
         }
         const uint32_t offset = PackedGridPos_Sub(*cell, block->cell);

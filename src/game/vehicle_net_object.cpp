@@ -96,7 +96,7 @@ VehicleNetObj::~VehicleNetObj()
 
 // 0x825F00D8
 // 0x825F3F00, from the 0x68 sub-object
-void VehicleNetObj::vf0(int32_t flags)
+void VehicleNetObj::Destroy(int32_t flags)
 {
     this->~VehicleNetObj();
     if (flags & 1)
@@ -104,9 +104,9 @@ void VehicleNetObj::vf0(int32_t flags)
 }
 
 // 0x825F3018
-bool VehicleNetObj::vf3()
+bool VehicleNetObj::TryFinishSetup()
 {
-    const bool ready = ObjNetObj::vf3();
+    const bool ready = ObjNetObj::TryFinishSetup();
     if (pendingBlocks.empty())
         return ready;
     VehicleNetObj_LinkPendingBlocks(this);
@@ -114,7 +114,7 @@ bool VehicleNetObj::vf3()
 }
 
 // 0x825F15E0
-bool VehicleNetObj::vf5()
+bool VehicleNetObj::CanPassToHost()
 {
     if (Online())
         return false;
@@ -123,15 +123,15 @@ bool VehicleNetObj::vf5()
 }
 
 // 0x825F1318
-bool VehicleNetObj::vf7()
+bool VehicleNetObj::CanRequestOwnership()
 {
-    return !creditsKiller && AvatarNetObj::vf7();
+    return !creditsKiller && AvatarNetObj::CanRequestOwnership();
 }
 
 // 0x825F1330
-NetObjOwnershipPermission VehicleNetObj::vf8()
+NetObjOwnershipPermission VehicleNetObj::GetOwnershipPermission()
 {
-    const NetObjOwnershipPermission allowed = AvatarNetObj::vf8();
+    const NetObjOwnershipPermission allowed = AvatarNetObj::GetOwnershipPermission();
     if (!allowed.isAllowed)
         return allowed;
     if (Online())
@@ -143,14 +143,14 @@ NetObjOwnershipPermission VehicleNetObj::vf8()
         return {0, 18};
     if (!pendingBlocks.empty())
         return {0, 11};
-    if (static_cast<uint8_t>(VehicleFields(this)->damagedEffect.vf14()))
+    if (static_cast<uint8_t>(VehicleFields(this)->damagedEffect.GetLocalValue()))
         return {0, 12};
     for (const FoundBlockNetObj& entry : foundBlocks)
     {
         MultiplayerObject* const block = entry.link.Owner();
         if (!block)
             return {0, 26};
-        if (!block->vf8().isAllowed)
+        if (!block->GetOwnershipPermission().isAllowed)
             return {0, 13};
         if (!NetObj_IsCreatedOnAllLinks(block))
             return {0, 14};
@@ -166,9 +166,9 @@ NetObjOwnershipPermission VehicleNetObj::vf8()
 }
 
 // 0x825F10C0. Reads from address 0x78 for a block's object that's gone.
-void VehicleNetObj::vf9(NetMachine* oldOwner)
+void VehicleNetObj::OnOwnerChanged(NetMachine* oldOwner)
 {
-    AvatarNetObj::vf9(oldOwner);
+    AvatarNetObj::OnOwnerChanged(oldOwner);
     Entity* const vehicle = VehicleOf(this);
     if (!vehicle)
         return;
@@ -185,7 +185,7 @@ void VehicleNetObj::vf9(NetMachine* oldOwner)
         }
         NetField_SetBool(&VehicleFields(this)->isRewinding, false);
     }
-    else if (oldOwner->vf4())
+    else if (oldOwner->IsLocalMachine())
     {
         if (vehicle->wreckTimeLeft > 0.0f)
         {
@@ -216,29 +216,29 @@ void VehicleNetObj::vf9(NetMachine* oldOwner)
 }
 
 // 0x825F1BE8
-NetObjHandoverPriority VehicleNetObj::vf11()
+NetObjHandoverPriority VehicleNetObj::GetHandoverPriority()
 {
     constexpr int32_t kPartKind = 2;
     const Entity* const vehicle = VehicleOf(this);
     if (vehicle && Vehicle_CountRiders(vehicle, kPartKind) > 0)
         return {0.0f};
-    return AvatarNetObj::vf11();
+    return AvatarNetObj::GetHandoverPriority();
 }
 
 // 0x826B9BD0
-bool VehicleNetObj::vf12()
+bool VehicleNetObj::TakesNearbyObjects()
 {
     return true;
 }
 
 // 0x826BCC98
-uint16_t VehicleNetObj::vf14()
+uint16_t VehicleNetObj::GetClassId()
 {
     return kVehicleObjectClass;
 }
 
 // 0x825F1030. Doesn't check that it has its vehicle.
-bool VehicleNetObj::vf16()
+bool VehicleNetObj::CanBeSent()
 {
     const Entity* const vehicle = VehicleOf(this);
     return vehicle->world && (Online() || vehicleFlags[1]);
@@ -246,7 +246,7 @@ bool VehicleNetObj::vf16()
 
 // 0x825F0368. A bare vehicle, which a second one made of the blocks is then merged into.
 // Doesn't check that either was made.
-bool VehicleNetObj::vf17()
+bool VehicleNetObj::CreateLinkedObject()
 {
     constexpr int32_t kUnloading = 2;
     constexpr uint32_t kMostBlocks = 255;
@@ -254,7 +254,7 @@ bool VehicleNetObj::vf17()
         return false;
 
     VehicleNetFields* const fields = VehicleFields(this);
-    const auto slotValue = static_cast<uint8_t>(fields->sceneId.vf14());
+    const auto slotValue = static_cast<uint8_t>(fields->sceneId.GetLocalValue());
     GameWorld* world = nullptr;
     for (const WorldSlot& slot : g_worldSlots)
     {
@@ -274,19 +274,19 @@ bool VehicleNetObj::vf17()
     NetVehicleSpawner bare(world, &position, &rotation);
     bare.netObject = this;
     bare.blueprintId = 0;
-    bare.staysAfterGame = static_cast<uint8_t>(fields->isGlobal.vf14());
-    bare.gameRef = fields->gameRef.vf14();
+    bare.staysAfterGame = static_cast<uint8_t>(fields->isGlobal.GetLocalValue());
+    bare.gameRef = fields->gameRef.GetLocalValue();
     Entity* const vehicle = NetVehicleSpawner_Spawn(&bare);
     vehicle->isHeldPlaceNew = 1;
     vehicle->heldPosition = position;
     vehicle->heldRotation = rotation;
 
-    const int32_t player = fields->creatorPlayerId.vf14();
+    const int32_t player = fields->creatorPlayerId.GetLocalValue();
     if (player != -1)
         vehicle->onlineOwner = Session_FindPlayerByValue(player);
 
     const auto* const list = reinterpret_cast<const VehicleBlockList*>(
-        Caff_Pointer(static_cast<uint32_t>(fields->blockList.vf14())));
+        Caff_Pointer(static_cast<uint32_t>(fields->blockList.GetLocalValue())));
     Array* blocks = Array_Create(sizeof(VehicleBlock*), kMostBlocks);
     const uint32_t count = list ? static_cast<uint32_t>(list->blocks.size()) : 0;
     for (uint32_t i = 0; i < count; ++i)
@@ -317,15 +317,14 @@ bool VehicleNetObj::vf17()
 }
 
 // 0x825F0800
-intptr_t VehicleNetObj::vf18()
+void VehicleNetObj::DestroyLinkedObject()
 {
     if (Entity* const vehicle = VehicleOf(this))
         vehicle->waitsForBlocks = 1;
-    return 0;
 }
 
 // 0x825F1670. The blocks go by y, then z, then x, all unsigned, and blocks gets them in that order.
-void VehicleNetObj::vf22()
+void VehicleNetObj::WriteBlockList()
 {
     constexpr uint8_t kRepainted = 0x80;
     struct Sent
@@ -376,7 +375,7 @@ void VehicleNetObj::vf22()
 }
 
 // 0x826B9BC8
-bool VehicleNetObj::vf27()
+bool VehicleNetObj::SendsTransform()
 {
     return false;
 }
@@ -415,7 +414,7 @@ void VehicleNetObj_ResetState(VehicleNetObj* net)
     net->hasLivesBadge = 0;
     VehicleNetFields* const fields = VehicleFields(net);
     fields->isRewinding.watcher = net;
-    if (const auto value = static_cast<uint8_t>(fields->isRewinding.vf14()))
+    if (const auto value = static_cast<uint8_t>(fields->isRewinding.GetLocalValue()))
     {
         if (Entity* const vehicle = VehicleOf(net))
             vehicle->isRewinding = value;
@@ -446,8 +445,8 @@ void VehicleNetObj_LinkPendingBlocks(VehicleNetObj* net)
             NetObj_SetLinkedObject(object, block);
             block->netObject = object;
             block->isNetworked = 1;
-            object->ObjNetObj::vf19();
-            object->vf19();
+            object->ObjNetObj::OnObjectLinked();
+            object->OnObjectLinked();
         }
         it = net->pendingBlocks.erase(it);
     }

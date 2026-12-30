@@ -96,8 +96,8 @@ struct DrawContext
     int32_t objectBitsSlot; // 0xA858, the slot of the graph's object bits a draw tests
     float time;           // 0xA85C, a time DrawContext_SetTimeConstants and 82374E48 scale
     float animationSpeed; // 0xA860
-    float unkA864;        // 0xA864
-    float unkA868;        // 0xA868
+    float swayAmount;        // 0xA864
+    float waveScale;        // 0xA868
     float nearPlane;      // 0xA86C, the near distance
     float farPlane;       // 0xA870, the far distance
     float aspect;         // 0xA874, the aspect: the half width over the half height

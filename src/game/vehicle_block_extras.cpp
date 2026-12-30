@@ -805,7 +805,7 @@ void vehicleBlockWeight_InitClass(VehicleBlockTable* table)
     table->detachFromVehicle = vehicleBlockWeight_DetachFromVehicle;
     table->update = vehicleBlockWeight_Update;
     table->secondUpdate = vehicleBlockWeight_SecondUpdate;
-    table->onSplit = vehicleBlock_OnDriverLeft;
+    table->onDriverLeft = vehicleBlock_OnDriverLeft;
     table->addToPhysicsLists = vehicleBlockWeight_AddToPhysicsLists;
     table->fire = vehicleBlockWeight_Fire;
     table->takeNetPair = vehicleBlockWeight_TakeNetPair;
@@ -841,7 +841,7 @@ void vehicleBlockWeight_HandleMessage(Object* object, void* message)
     auto* const self = static_cast<VehicleBlockWeight*>(object);
     if (*static_cast<const int32_t*>(message) == kObjMsgBanjoVehicleBlockBeingEditedChange && self->usesButton)
     {
-        if (static_cast<const VehicleMessageInt*>(message)->unk04)
+        if (static_cast<const VehicleMessageInt*>(message)->value)
         {
             if (!self->wantsOn)
             {
@@ -950,10 +950,10 @@ void vehicleBlockWeight_SecondUpdate(VehicleBlock* block, Entity* vehicle, float
         {
             if (probe)
             {
-                probe->unk104 = std::fmin(std::fmax(vehicle->unk61C - kLess, 0.0f), probe->totalVolume * kMostOfAll);
-                vehicle->unk620 = probe->totalVolume > 0.0f ? probe->unk104 / probe->totalVolume : 0.0f;
+                probe->unk104 = std::fmin(std::fmax(vehicle->probeShareVolume - kLess, 0.0f), probe->totalVolume * kMostOfAll);
+                vehicle->probeVolumeShare = probe->totalVolume > 0.0f ? probe->unk104 / probe->totalVolume : 0.0f;
             }
-            vehicle->unk61C = probe ? probe->unk104 : 0.0f;
+            vehicle->probeShareVolume = probe ? probe->unk104 : 0.0f;
         }
         self->needsProbeChange = 0;
     }

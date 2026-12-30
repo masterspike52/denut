@@ -25,7 +25,7 @@ constexpr int32_t kResultsScene = 97;
 constexpr int32_t kWinCue = 14;
 constexpr int32_t kLoseCue = 15;
 constexpr int32_t kWinsCounter = 4;
-constexpr int32_t kWinsForAchievement50 = 20;
+constexpr int32_t kWinsForTrophyThomas = 20;
 constexpr uint32_t kDlcMapFlagFirst = 1407; // one flag a DLC map, seven of them
 constexpr uint32_t kDlcMapFlagCount = 7;
 
@@ -85,8 +85,8 @@ struct SeriesPointsOrder
 };
 
 // 0x824DF6B0. The Xbox clears the side entries, the multimaps and the vectors again after making them.
-MatchResults::MatchResults(uint8_t hasSides, uint32_t scoreMode, uint32_t lowerIsBetter, uint32_t unk4, uint32_t gameKind, uint8_t showsDnf)
-    : hasSides(hasSides), scoreMode(scoreMode), lowerIsBetter(lowerIsBetter), unk0C(unk4), gameKind(gameKind), resultCount(0), showsDnf(showsDnf), playedAgainstDev(0)
+MatchResults::MatchResults(uint8_t hasSides, uint32_t scoreMode, uint32_t lowerIsBetter, uint32_t sideScoreRule, uint32_t sidePlaceRule, uint8_t showsDnf)
+    : hasSides(hasSides), scoreMode(scoreMode), lowerIsBetter(lowerIsBetter), sideScoreRule(sideScoreRule), sidePlaceRule(sidePlaceRule), resultCount(0), showsDnf(showsDnf), playedAgainstDev(0)
 {
     for (int i = 0; i < 2; ++i)
     {
@@ -207,7 +207,7 @@ void MultiplayerResults_RecordPlayer(MultiplayerResultsState* prompts, Profile* 
     result.stayed = stayed;
     block->resultsByPlace[place].push_back(result);
     ++block->resultCount;
-    if (player->hasAchievement41)
+    if (player->hasDevAchievement)
         block->playedAgainstDev = 1;
     if (block->hasSides)
     {
@@ -252,7 +252,7 @@ void MultiplayerResults_RecordPlayer(MultiplayerResultsState* prompts, Profile* 
     MultiplayerObject* const net = NetPlayer_FindByProfile(player);
     if (!net)
         return;
-    if (net->unk90 && !Multiplayer_IsTeamGame())
+    if (net->pickedCustomVehicle && !Multiplayer_IsTeamGame())
         Player_AwardAchievement(player, 47);
     if (!Multiplayer_IsTeamGame())
     {
@@ -302,7 +302,7 @@ void MultiplayerResults_RankAndAward(MultiplayerResultsState* prompts)
             return;
         ++player->counters[kWinsCounter];
         Player_NoteProgressTime(player);
-        if (static_cast<uint32_t>(player->counters[kWinsCounter]) >= kWinsForAchievement50)
+        if (static_cast<uint32_t>(player->counters[kWinsCounter]) >= kWinsForTrophyThomas)
             Player_AwardAchievement(player, 50);
         const CurrentLiveChallenge* const game = Multiplayer_Get();
         if (!game->isDlc)
@@ -378,7 +378,7 @@ void MultiplayerResults_RankAndAward(MultiplayerResultsState* prompts)
     {
         ForEachResult(block, [](const PlayerMatchResult& result) {
             Profile* const player = Profile_FindByKey(result.playerId);
-            player->hasAchievement41 = 1;
+            player->hasDevAchievement = 1;
             Player_AwardAchievement(player, 41);
         });
     }

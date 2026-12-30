@@ -35,7 +35,7 @@ namespace
 constexpr int kModelSizeSlot = 5;    // ModelChunks 0x14
 constexpr int kModelSphereSlot = 10; // ModelChunks 0x28
 constexpr int kModelChunk19Slot = 19; // ModelChunks 0x4C
-constexpr int32_t kRandomValue15 = 4; // a params' modelVariant for a random value from 0 to 3
+constexpr int32_t kRandomVariant = 4; // a params' modelVariant for a random value from 0 to 3
 constexpr uint8_t kModelValue = 15;
 constexpr uint32_t kNavigationActor = 3;
 constexpr uint32_t kNavigationNone = 4;
@@ -96,7 +96,7 @@ Navigation* NewNavigation(Entity* entity, uint32_t kind)
         holder->walk->stepReachSquared = 250000;
     }
     holder->kind = static_cast<int32_t>(kind);
-    navigation->unk14 = 1.0f;
+    navigation->agentRetryDelay = 1.0f;
     navigation->holder = holder;
     navigation->findQueryIndex = -1;
     navigation->stepQueryIndex = -1;
@@ -307,7 +307,7 @@ bool avatar_SetModel(Entity* entity, const AssetId* id, GameWorld* world)
         return true;
     entity->model = reinterpret_cast<void**>(ModelInstance_Create(id, 0, nullptr, world));
     int32_t value = entity->modelVariant;
-    if (value == kRandomValue15)
+    if (value == kRandomVariant)
         value = static_cast<int32_t>(scene_control::Random() * 4.0f);
     Entity_SetModelValue(entity, kModelValue, static_cast<uint8_t>(value), false);
     return entity->model != nullptr;

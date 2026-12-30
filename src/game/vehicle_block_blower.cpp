@@ -73,7 +73,7 @@ class BlowerBoneHook final : public AnimBoneHook
 {
 public:
     // 0x82604000. Turns the bone about x where it is, its own rotation left out.
-    void vf0(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
+    void PlaceBone(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
              Matrix44* out) const override
     {
         Matrix44 move, rotation, own;
@@ -433,7 +433,7 @@ void vehicleBlockBlower_TakeNetPair(VehicleBlock* block, Entity*, int32_t* pair)
     vehicleBlockBlower_SetMode(block, pair[0]);
 }
 
-// 0x826038D8. Multiplies the two turns the other way round than slot 8 does, until that one's next step.
+// 0x826038D8. Multiplies the two turns the other way round than SecondUpdate does, until its next step.
 void vehicleBlockBlower_StartAirEffect(VehicleBlock* block, GameWorld* world)
 {
     auto* const self = Blower(block);

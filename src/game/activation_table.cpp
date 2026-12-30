@@ -358,7 +358,7 @@ MovingPart* Entity_AddMovingPart(Entity* entity, void* body, void* entityBody, u
     entry->attachment = attachment;
     entry->spareBody = static_cast<HavokRigidBody*>(entityBody);
     entry->scale = scale;
-    entry->unk3E0 = sinks;
+    entry->sinks = sinks;
     entry->probeDragLevel = 3;
     entry->attachmentNameId = attachment ? AssetId_FromName(attachment->name, 0) : 0;
     if (ScriptIgnoresHandles() && static_cast<uint32_t>(entity->type) == kScriptedAvatar)

@@ -421,7 +421,7 @@ struct EntityAvatarActorGeneratorParams : AvatarParams
 {
     uint32_t maxActors;           // 0x1C0, how many actors it makes, 0 for no end
     int32_t replacesGone;         // 0x1C4, set to make another for one gone
-    uint32_t unk1C8;              // 0x1C8
+    uint32_t actorTypeBits;              // 0x1C8
     float firstDelay;             // 0x1CC, the time to the first
     float spawnInterval;          // 0x1D0, that after one is made
     float spawnIntervalVariation; // 0x1D4, and the most a random part adds to it
@@ -451,7 +451,7 @@ static_assert(sizeof(EntityAvatarActorGeneratorParams) == 0x2FC);
 // Type 103: a police spawner, an actor generator whose officer comes on a path at the times of day it works in.
 struct EntityAvatarShowDownTownPoliceSpawnerParams : EntityAvatarActorGeneratorParams
 {
-    int32_t unk2FC;      // 0x2FC, whether 0x10 of the officer's body's flags64 is set
+    int32_t spawnsSergeant;      // 0x2FC, whether 0x10 of the officer's body's flags64 is set
     uint16_t timesOfDay; // 0x300, a bit for each time of day
     uint8_t unk302[2];
 };

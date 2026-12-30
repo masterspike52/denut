@@ -39,13 +39,13 @@ struct MultiPlayerMenu_StartLobby_c : XuiClassList
     MultiPlayerMenu_StartLobby_c();                           // 0x82580DE8
     ~MultiPlayerMenu_StartLobby_c() override;                 // 0x82580F10, the deleting form
     int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_HandleMessageAndCount
-    void vf2() override;                                      // 0x825810C8
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82581130
-    int32_t vf12() override;                                  // the shared Get32_50, rowCount
+    void OnInit() override;                                      // 0x825810C8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82581130
+    int32_t GetItemCount() override;                                  // the shared 0x82A550F8: rowCount
     // Rebuilds the rows; whether the list was refilled rather than updated in place.
-    virtual bool vf23(); // 0x82581510
+    virtual bool RefreshRows(); // 0x82581510
     // The button bar's labels; its callers also pass a 7 it never reads.
-    virtual void vf24(ButtonBarLabels* labels); // 0x82581B30
+    virtual void FillButtonBarLabels(ButtonBarLabels* labels); // 0x82581B30
 
     int32_t groupState = 3;      // 0x1C, the status group: 0 coming in, 1 shown, 2 going out, 3 hidden
     int32_t wantsGroup = 0;      // 0x20, set while the group should be shown, as for the challenge waiting for players
@@ -69,7 +69,7 @@ struct MultiPlayerMenu_StartLobby_c : XuiClassList
     AssetId muteIcon;             // 0x78, "multiplayer_muteicon"
     uint8_t areMachinesReady = 0; // 0x7C, set while every machine of the slave party is counted ready
     uint8_t isLoading = 0;        // 0x7D, set while loading
-    uint8_t needsRefill = 0;      // 0x7E, set to have vf23 refill the list
+    uint8_t needsRefill = 0;      // 0x7E, set to have RefreshRows refill the list
     uint8_t unk7F;
     std::vector<StartLobbyEntry> rows; // 0x80, the rows
     uint8_t wasStatusPushed = 0;     // 0x98, set when a status line is pushed

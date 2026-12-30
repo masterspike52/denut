@@ -102,7 +102,7 @@ int32_t HealthIndicator::OnInit(const void*)
 }
 
 // The vtable holds UIScene_SaveSceneIndex itself.
-void* HealthIndicator::vf21()
+void* HealthIndicator::SaveState()
 {
     return UIScene_SaveSceneIndex(this);
 }
@@ -166,7 +166,7 @@ int32_t BanjoHealthIndicator::OnInit(const void*)
 }
 
 // 0x825A58B0
-void BanjoHealthIndicator::vf5()
+void BanjoHealthIndicator::OnDestroy()
 {
     ReleaseTexture(containerBack);
     ReleaseTexture(containerFront);
@@ -176,7 +176,7 @@ void BanjoHealthIndicator::vf5()
 }
 
 // 0x821C5288. Finds the named frames once, then moves the state on when a transition reaches its last frame.
-void BanjoHealthIndicator::vf6(float)
+void BanjoHealthIndicator::Update(float)
 {
     if (!framesFound)
     {
@@ -210,7 +210,7 @@ void BanjoHealthIndicator::vf6(float)
 }
 
 // The vtable holds UIScene_SaveSceneIndex itself.
-void* BanjoHealthIndicator::vf21()
+void* BanjoHealthIndicator::SaveState()
 {
     return UIScene_SaveSceneIndex(this);
 }
@@ -254,7 +254,7 @@ void BanjoHealthIndicator_c_UpdateHealth(BanjoHealthIndicator* scene)
         {
             WorldMessageHealth message{};
             WorldMessage_Init(&message, kObjMsgObjectGetHealth);
-            reinterpret_cast<WorldEntityObject*>(avatar)->vf3(&message);
+            reinterpret_cast<WorldEntityObject*>(avatar)->HandleMessage(&message);
             const float health = message.health;
             const float previous = scene->previousHealth;
             scene->health = health;

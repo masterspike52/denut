@@ -95,14 +95,14 @@ int32_t NotesDisplay::OnInit(const void* data)
 }
 
 // The vtable holds UIScene_SaveSceneIndex itself.
-void* NotesDisplay::vf21()
+void* NotesDisplay::SaveState()
 {
     return UIScene_SaveSceneIndex(this);
 }
 
 // 0x8225A920. Shows only while the health gauge is hidden; steps the count each interval, cycling the item icon,
 // and once done and unheld closes after stayTime.
-void NotesDisplay::vf6(float frameTime)
+void NotesDisplay::Update(float frameTime)
 {
     Profile* const first = Session_GetLocalPlayerInSlot(0, false);
     const auto* const gauge =

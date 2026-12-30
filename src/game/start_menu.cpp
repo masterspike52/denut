@@ -55,7 +55,7 @@ void* g_startMenuPhotosListBaseClass;  // 0x82E1058C
 namespace
 {
 constexpr int32_t kStateRoot = -1;
-constexpr int32_t kStateUnk = -2; // FrontEnd_OnMenusRebuilt doesn't send it back to the root
+constexpr int32_t kStateWaitsForTransition = -2; // FrontEnd_OnMenusRebuilt doesn't send it back to the root
 constexpr int32_t kStateSinglePlayer = 0;
 constexpr int32_t kStateMultiPlayer = 1;
 constexpr int32_t kStateGameInformation = 2;
@@ -88,7 +88,7 @@ constexpr uint32_t kFlagIntroSeen = 426;
 constexpr uint32_t kFlagIntroSkip = 1804;
 constexpr uint32_t kTitleId = 0x4D5307ED;
 constexpr int32_t kNotifyFocusMoved = 4;
-constexpr int32_t kNotify11 = 11;
+constexpr int32_t kNotifySliderMoved = 11;
 constexpr uint32_t kMessageNotify = 14;
 
 struct MenuEntry
@@ -169,7 +169,7 @@ struct AlbumSceneParams
 };
 
 // A friend in the party's list, 120 bytes on the Xbox: their XUID, the title they play and its session.
-struct PartyFriend
+struct XboxPartyUser
 {
     uint64_t xuid;        // 0x00, the XUID
     uint8_t unk08[0x18];
@@ -179,21 +179,21 @@ struct PartyFriend
     uint8_t unk64[0x14];
 };
 
-// The party's listedFriends: the friends the library last listed.
-struct PartyFriends
+// The party's xboxParty: the users the library last listed.
+struct XboxParty
 {
-    uint32_t friendCount; // 0x00, the count
+    uint32_t userCount; // 0x00, the count
     uint8_t unk04[4];
-    PartyFriend friends[32]; // 0x08
+    XboxPartyUser users[32]; // 0x08
 };
-static_assert(sizeof(PartyFriends) == 0xF08);
+static_assert(sizeof(XboxParty) == 0xF08);
 
-const PartyFriends& Friends(const MultiplayerSession* party)
+const XboxParty& PartyUsers(const MultiplayerSession* party)
 {
-    return *reinterpret_cast<const PartyFriends*>(party->listedFriends);
+    return *reinterpret_cast<const XboxParty*>(party->xboxParty);
 }
 
-bool InGameSession(const PartyFriend& entry)
+bool InGameSession(const XboxPartyUser& entry)
 {
     constexpr uint8_t kNoSession[8] = {};
     return entry.titleId == kTitleId && std::memcmp(entry.sessionInfo, kNoSession, sizeof(kNoSession)) != 0;
@@ -201,10 +201,10 @@ bool InGameSession(const PartyFriend& entry)
 
 bool InParty(const MultiplayerSession* party, uint64_t xuid)
 {
-    const PartyFriends& friends = Friends(party);
-    for (uint32_t i = 0; i < friends.friendCount; ++i)
+    const XboxParty& users = PartyUsers(party);
+    for (uint32_t i = 0; i < users.userCount; ++i)
     {
-        if (friends.friends[i].xuid == xuid)
+        if (users.users[i].xuid == xuid)
             return true;
     }
     return false;
@@ -495,7 +495,7 @@ void StartMenu_SetState(StartMenu* menu, int32_t state)
     }
 
     menu->currentState = state;
-    StartMenu_1A8* const camera = menu->houseInterior;
+    EntitySceneControlBanjoXHouseInterior* const camera = menu->houseInterior;
     if (!camera)
         return;
     menu->isPagePending = 1;
@@ -538,7 +538,7 @@ void FrontEnd_OnMenusRebuilt()
     const int32_t state = menu->currentState;
     if (state == 0 || state == 1)
         return;
-    if (state != kStateUnk)
+    if (state != kStateWaitsForTransition)
         StartMenu_SetState(menu, kStateRoot);
     StartMenu_CloseConfirmOverwrite(menu);
 }
@@ -579,7 +579,7 @@ int32_t StartMenu::ProcessMessage(XuiMessage* message)
         message->isHandled = 0;
         return 0;
     }
-    if (message->id == kMessageNotify && static_cast<const XuiNotifyData*>(message->payload)->kind == kNotify11)
+    if (message->id == kMessageNotify && static_cast<const XuiNotifyData*>(message->payload)->kind == kNotifySliderMoved)
         return 0;
     return UIScene::ProcessMessage(message);
 }
@@ -617,7 +617,7 @@ int32_t StartMenu::OnInit(const void* data)
     GameText_GetFrontEnd(kToolbar[index].text, text, kTextSize, 1);
     XuiTextElement_SetText(titleText, text);
 
-    houseInterior = static_cast<StartMenu_1A8*>(const_cast<void*>(data));
+    houseInterior = static_cast<EntitySceneControlBanjoXHouseInterior*>(const_cast<void*>(data));
     for (Profile*& player : g_session.releasedPlayers)
         player = nullptr;
     g_session.retiredPlayerIndices.clear();
@@ -626,7 +626,7 @@ int32_t StartMenu::OnInit(const void* data)
 }
 
 // 0x8259F550. Closes its boxes, albums and bar, pops its music and lets its text and movie list go.
-void StartMenu::vf5()
+void StartMenu::OnDestroy()
 {
     isClosing = 1;
     if (joinPartyBox != kNoScene)
@@ -668,11 +668,11 @@ void StartMenu::vf5()
 
 // 0x8259FDA8. The join-party and booted boxes, the invite's hold on the bar, the idle timeout back to the start
 // screen, the music, then the state's own update.
-void StartMenu::vf6(float frameTime)
+void StartMenu::Update(float frameTime)
 {
     MultiplayerSession* const party = g_partyParty;
     const bool join = g_session.hasFirstPlayer && InParty(party, g_session.players[0]->xuid) &&
-                      MultiplayerSession_HasFriendInGame(party);
+                      MultiplayerSession_HasPartyUserInGame(party);
     if (join && !hasShownJoinPartyBox && joinPartyBox == kNoScene)
     {
         hasShownJoinPartyBox = 1;
@@ -777,7 +777,7 @@ void StartMenu::vf6(float frameTime)
 
     switch (currentState)
     {
-    case kStateUnk:
+    case kStateWaitsForTransition:
         if (Transitions_IsIdle() && !isBootedBoxOpen)
         {
             Profile* const owner = Owner(this);
@@ -821,11 +821,11 @@ void StartMenu::OnTransitionIn()
         UIScene_RegisterFocus(this);
     if (menuMusic == -1)
         menuMusic = Audio_PushMusicFromTable(g_frontendSounds, g_uiWorld);
-    StartMenu_SetState(this, kStateUnk);
+    StartMenu_SetState(this, kStateWaitsForTransition);
 }
 
 // 0x825A0458. Presses go to the state's page while no cutscene plays, from the owner or anyone for a shared menu.
-int32_t StartMenu::vf13(void* source, int32_t, uint8_t user)
+int32_t StartMenu::OnPressing(void* source, int32_t, uint8_t user)
 {
     if (isPagePending)
         return 1;
@@ -871,7 +871,7 @@ int32_t StartMenu_OnSelectionChanged(StartMenu* menu, void* source, const int32_
         XuiTextElement_SetText(menu->titleText, text);
         PlaySound(kMoveSound);
         g_hasStartMenuPageMoved = 1;
-        StartMenu_1A8* const house = menu->houseInterior;
+        EntitySceneControlBanjoXHouseInterior* const house = menu->houseInterior;
         if (house->pickedPage != -1)
             EntitySceneControlBanjoXHouseInterior_PlayAttachmentAnim(house, house->pickedPage, 0, 1);
         if (index != -1)
@@ -880,7 +880,7 @@ int32_t StartMenu_OnSelectionChanged(StartMenu* menu, void* source, const int32_
     }
     switch (menu->currentState)
     {
-    case kStateUnk: return 1;
+    case kStateWaitsForTransition: return 1;
     case kStateSinglePlayer:
         if (source == menu->singlePlayerList)
             PlaySound(kMoveSound);
@@ -933,7 +933,7 @@ int32_t StartMenu_HandleToolbarPress(StartMenu* menu, void* source, uint8_t user
 void StartMenu_UpdateRoot(StartMenu* menu)
 {
     const PadState& pad = g_controllerPads[menu->userIndex]->padState;
-    if ((pad.samples[pad.latestIndex].pressed & kButtonX) && menu->currentState == kStateRoot && !menu->unk171 &&
+    if ((pad.samples[pad.latestIndex].pressed & kButtonX) && menu->currentState == kStateRoot && !menu->blocksStoragePicker &&
         !menu->isBootedBoxOpen && !menu->isPagePending && !menu->holdsBarForInvite && !menu->isClosing)
     {
         Profile* const player = Owner(menu);
@@ -972,8 +972,8 @@ bool StartMenu_OnJoinPartyConfirmed(void*, Profile* player)
     if (!g_session.hasFirstPlayer || player != g_session.players[0])
         return true;
     MultiplayerSession* const party = g_partyParty;
-    if (InParty(party, player->xuid) && MultiplayerSession_HasFriendInGame(party))
-        MultiplayerSession_RequestJoinToFriend(party, player->padIndex);
+    if (InParty(party, player->xuid) && MultiplayerSession_HasPartyUserInGame(party))
+        MultiplayerSession_RequestJoinToPartyUser(party, player->padIndex);
     return true;
 }
 
@@ -990,7 +990,7 @@ int32_t StartMenu_ToolBarList::HandleMessage(XuiMessage* message)
 }
 
 // 0x825A0A70. The page's icon.
-int32_t StartMenu_ToolBarList::vf10(int32_t index, GameListItem* item)
+int32_t StartMenu_ToolBarList::FillItem(int32_t index, GameListItem* item)
 {
     AssetId icon = 0;
     NamedAssets_Find(kToolbar[index].icon, &icon);
@@ -998,8 +998,8 @@ int32_t StartMenu_ToolBarList::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t StartMenu_ToolBarList::vf12()
+// 0x82CC58A8, shared
+int32_t StartMenu_ToolBarList::GetItemCount()
 {
     return itemCount;
 }
@@ -1330,7 +1330,7 @@ int32_t StartMenu_MultiPlayer::HandleMessage(XuiMessage* message)
 }
 
 // 0x825A19F8. The entry's text, and its icon in column 1.
-int32_t StartMenu_MultiPlayer::vf10(int32_t index, GameListItem* item)
+int32_t StartMenu_MultiPlayer::FillItem(int32_t index, GameListItem* item)
 {
     const MenuEntry& entry = kMultiPlayer[index];
     char16_t text[kTextSize] = {};
@@ -1342,8 +1342,8 @@ int32_t StartMenu_MultiPlayer::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t StartMenu_MultiPlayer::vf12()
+// 0x82CC58A8, shared
+int32_t StartMenu_MultiPlayer::GetItemCount()
 {
     return itemCount;
 }
@@ -1541,7 +1541,7 @@ int32_t StartMenu_PhotosAndVideos_c::HandleMessage(XuiMessage* message)
 }
 
 // 0x825A23A8. The entry's text, and its icon in column 1.
-int32_t StartMenu_PhotosAndVideos_c::vf10(int32_t index, GameListItem* item)
+int32_t StartMenu_PhotosAndVideos_c::FillItem(int32_t index, GameListItem* item)
 {
     const MenuEntry& entry = kPhotos[index];
     char16_t text[kTextSize] = {};
@@ -1553,8 +1553,8 @@ int32_t StartMenu_PhotosAndVideos_c::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t StartMenu_PhotosAndVideos_c::vf12()
+// 0x82CC58A8, shared
+int32_t StartMenu_PhotosAndVideos_c::GetItemCount()
 {
     return itemCount;
 }
@@ -1772,7 +1772,7 @@ int32_t StartMenu_SinglePlayer::HandleMessage(XuiMessage* message)
 }
 
 // 0x82266690. The entry's text, and its icon in column 1.
-int32_t StartMenu_SinglePlayer::vf10(int32_t index, GameListItem* item)
+int32_t StartMenu_SinglePlayer::FillItem(int32_t index, GameListItem* item)
 {
     const MenuEntry& entry = kSinglePlayer[index];
     char16_t text[kTextSize] = {};
@@ -1784,8 +1784,8 @@ int32_t StartMenu_SinglePlayer::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t StartMenu_SinglePlayer::vf12()
+// 0x82CC58A8, shared
+int32_t StartMenu_SinglePlayer::GetItemCount()
 {
     return itemCount;
 }
@@ -1999,7 +1999,7 @@ void Multiplayer_RequireOnlineSignIn()
 }
 
 // 0x824470C8. The camera cutscene is done when it's over and no dialog holds it, or when something holds it.
-bool StartMenu_IsHouseCameraDone(const StartMenu_1A8* house)
+bool StartMenu_IsHouseCameraDone(const EntitySceneControlBanjoXHouseInterior* house)
 {
     const Cutscene* const cutscene = house->world->cutscenePlayer->current;
     if (cutscene && !cutscene->isHeldByDialog && (cutscene->isSkipped || cutscene->time >= cutscene->length))
@@ -2009,7 +2009,7 @@ bool StartMenu_IsHouseCameraDone(const StartMenu_1A8* house)
 }
 
 // 0x82447130. Stops the house's sounds, then plays the attachment's picked or unpicked anim.
-void EntitySceneControlBanjoXHouseInterior_PlayAttachmentAnim(StartMenu_1A8* house, int32_t index, int32_t on,
+void EntitySceneControlBanjoXHouseInterior_PlayAttachmentAnim(EntitySceneControlBanjoXHouseInterior* house, int32_t index, int32_t on,
                                                               int32_t blend)
 {
     if (!house->animPlayers[index])
@@ -2032,30 +2032,30 @@ void EntitySceneControlBanjoXHouseInterior_PlayAttachmentAnim(StartMenu_1A8* hou
 }
 
 // 0x826ADB40
-bool MultiplayerSession_HasFriendInGame(const MultiplayerSession* party)
+bool MultiplayerSession_HasPartyUserInGame(const MultiplayerSession* party)
 {
-    const PartyFriends& friends = Friends(party);
-    for (uint32_t i = 0; i < friends.friendCount; ++i)
+    const XboxParty& users = PartyUsers(party);
+    for (uint32_t i = 0; i < users.userCount; ++i)
     {
-        if (InGameSession(friends.friends[i]))
+        if (InGameSession(users.users[i]))
             return true;
     }
     return false;
 }
 
-// 0x826ADBD0. Once, the first friend in a session of this title becomes the session to join.
-void MultiplayerSession_RequestJoinToFriend(MultiplayerSession* party, int32_t pad)
+// 0x826ADBD0. Once, the first party user in a session of this title becomes the session to join.
+void MultiplayerSession_RequestJoinToPartyUser(MultiplayerSession* party, int32_t pad)
 {
     if (party->isJoinPending)
         return;
-    const PartyFriends& friends = Friends(party);
-    for (uint32_t i = 0; i < friends.friendCount; ++i)
+    const XboxParty& users = PartyUsers(party);
+    for (uint32_t i = 0; i < users.userCount; ++i)
     {
-        if (!InGameSession(friends.friends[i]))
+        if (!InGameSession(users.users[i]))
             continue;
         party->isJoinPending = 1;
-        static_assert(sizeof(party->joinSession) == sizeof(PartyFriend::sessionInfo));
-        std::memcpy(&party->joinSession, friends.friends[i].sessionInfo, sizeof(party->joinSession));
+        static_assert(sizeof(party->joinSession) == sizeof(XboxPartyUser::sessionInfo));
+        std::memcpy(&party->joinSession, users.users[i].sessionInfo, sizeof(party->joinSession));
         party->joinUser = pad;
         party->forcesJoin = 1;
         return;
@@ -2096,7 +2096,7 @@ int32_t StartScreen_CreateInstance(void* object, void** instance)
 }
 
 // 0x825A3448
-void StartScreen::vf5()
+void StartScreen::OnDestroy()
 {
     XuiTextureCache_Release(logoTexture, 1);
     Asset_Release(logoAsset);
@@ -2150,7 +2150,7 @@ int32_t StartScreen::OnInit(const void*)
 }
 
 // 0x82272588. Finds the timeline's named frames once, then tells the helper the frame last reached.
-void StartScreen::vf6(float)
+void StartScreen::Update(float)
 {
     if (!hasNamedFrames)
     {

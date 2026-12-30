@@ -189,7 +189,7 @@ int32_t AudioSettings::OnInit(const void* data)
 }
 
 // 0x8255DFF8. Lets the icons and the speaker go, and stops its line.
-void AudioSettings::vf5()
+void AudioSettings::OnDestroy()
 {
     VolumeSlider_ReleaseIcon(kSliderSpeech);
     VolumeSlider_ReleaseIcon(kSliderSfx);
@@ -211,7 +211,7 @@ void AudioSettings::vf5()
 }
 
 // The vtable holds ReturnZero itself here.
-int32_t AudioSettings::vf13(void*, int32_t, uint8_t)
+int32_t AudioSettings::OnPressing(void*, int32_t, uint8_t)
 {
     return 0;
 }
@@ -348,7 +348,7 @@ int32_t ControlSettings::HandleMessage(XuiMessage* message)
 }
 
 // 0x82560580. The row's text, its icon in column 1, and its tick.
-int32_t ControlSettings::vf10(int32_t index, GameListItem* item)
+int32_t ControlSettings::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     const ControlSettingsRow& row = kControlSettingsRows[index];
@@ -361,8 +361,8 @@ int32_t ControlSettings::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t ControlSettings::vf12()
+// 0x82CC58A8, shared
+int32_t ControlSettings::GetItemCount()
 {
     return itemCount;
 }
@@ -490,14 +490,14 @@ int32_t DisplaySettingsScene::OnInit(const void* data)
 }
 
 // 0x82560C28
-void DisplaySettingsScene::vf5()
+void DisplaySettingsScene::OnDestroy()
 {
     VolumeSlider_ReleaseIcon(kSliderBrightness);
     VolumeSlider_ReleaseIcon(kSliderContrast);
 }
 
 // 0x82560D38
-int32_t DisplaySettingsScene::vf13(void* source, int32_t, uint8_t)
+int32_t DisplaySettingsScene::OnPressing(void* source, int32_t, uint8_t)
 {
     if (source != bigFontButton)
         return 0;
@@ -635,7 +635,7 @@ int32_t FakePauseScreen::OnInit(const void*)
 }
 
 // 0x825610C8
-void FakePauseScreen::vf5()
+void FakePauseScreen::OnDestroy()
 {
     if (frontendText.data)
     {

@@ -126,7 +126,7 @@ int32_t EntityPropsNuttyAcresCookingEgg_Init(Object* object, const ObjCreatePara
     auto* const self = AsEgg(AsEntity(object));
     const auto* const world = reinterpret_cast<const GameWorld*>(Caff_Pointer(params->worldAddress));
     self->isCooked = 0;
-    self->unkBEC = 0;
+    self->isInFlames = 0;
     self->unkBC0 = params->unk2FC;
     self->flamesCookTime = params->flamesCookTime;
     self->waterCookTime = params->waterCookTime;
@@ -174,7 +174,7 @@ void EntityPropsNuttyAcresCookingEgg_Step(Entity* entity, GameWorld* world)
     else
     {
         self->tintWeight -= dt * 0.5f;
-        if (self->flamesTimeLeft > 0.0f || self->unkBEC)
+        if (self->flamesTimeLeft > 0.0f || self->isInFlames)
             self->tintWeight = self->tintWeight > kWarmTint ? kWarmTint : self->tintWeight + dt;
     }
     self->tintWeight = Clamp01(self->tintWeight);

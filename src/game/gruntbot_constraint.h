@@ -16,7 +16,7 @@ void GruntbotConstraint_Attach(GruntbotConstraint* constraint, Entity* entity, E
                                         float thresholdTime); // 0x8253C540
 // Lets go of what leaves the world, and follows its vehicle through a break-up or a merge.
 void GruntbotConstraint_HandleMessage(GruntbotConstraint* constraint, void* message); // 0x8253C800
-// Whether nothing holds: its constraint broke or can't, or it waits to be made.
+// Whether it holds: its constraint is there and unbroken, or waits to be made again.
 bool GruntbotConstraint_IsHolding(const GruntbotConstraint* constraint); // 0x8253C9B0
 // The point in the vehicle's space, from the block or else its own place.
 Vec4 GruntbotConstraint_GetLocalPoint(Entity* vehicle, const VehicleBlock* block,

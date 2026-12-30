@@ -139,7 +139,7 @@ struct CommonShopValueItem
     int32_t unk00;
     int32_t unk04;
     char textKey[44]; // 0x08, the text key
-    uint32_t unk34;   // 0x34, type 9's set to buy time; type 11's level, type 14's script
+    uint32_t actionArgument;   // 0x34, type 9's set to buy time; type 11's level, type 14's script
     uint8_t unk38[0x2C];
     uint32_t addedSeconds;  // 0x64, type 9's seconds added
 };
@@ -182,8 +182,8 @@ struct CommonShop_MenuList : XuiClassList
     CommonShop_MenuList();
     ~CommonShop_MenuList() override;                     // 0x825CECC0, its deleting form
     int32_t HandleMessage(XuiMessage* message) override; // XuiClassList_HandleMessageAndCount
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825CF340
-    int32_t vf12() override;                                       // 0x825CF688
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825CF340
+    int32_t GetItemCount() override;                                       // 0x825CF688
 
     LocTextReader locText{};                        // 0x1C, the header's loctext
     const CommonShopRecord* items[kCommonShopMaxItems]; // 0x40, the items listed
@@ -203,9 +203,9 @@ struct CommonShop : UIScene
     CommonShop();                                                   // 0x825CD270
     int32_t ProcessMessage(XuiMessage* message) override;           // 0x825CD170
     int32_t OnInit(const void* data) override;                      // 0x825CD478, data is the shop asset's id
-    void vf5() override;                                            // 0x825CD318
-    void vf6(float frameTime) override;                             // 0x825CD770
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825CDA48
+    void OnDestroy() override;                                            // 0x825CD318
+    void Update(float frameTime) override;                             // 0x825CD770
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825CDA48
 
     uint8_t unkB1[0xF];
     void* shopMenuList = nullptr;    // 0xC0, "shopMenuList"

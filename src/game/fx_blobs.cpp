@@ -485,7 +485,7 @@ FxBlobsSystem::~FxBlobsSystem()
 // 0x822FD1E8, FxBlobsSystem's deleting destructor: the body above, then Mem_Free.
 
 // 0x822FD2D0. The first effect of a type makes the type's blob set; none without a world.
-EffectInstance* FxBlobsSystem::vf1(void* asset, Effect* effect, float time, const AssetId* id, void*)
+EffectInstance* FxBlobsSystem::CreateInstance(void* asset, Effect* effect, float time, const AssetId* id, void*)
 {
     const auto* const params = static_cast<const FxBlobsEffectAsset*>(asset);
     if (!typeInstances[params->blobType])
@@ -503,7 +503,7 @@ EffectInstance* FxBlobsSystem::vf1(void* asset, Effect* effect, float time, cons
 }
 
 // 0x822FD3B8. A blob set nobody spawns into draws while its blobs last; a near enough instance draws its set too.
-void FxBlobsSystem::vf3(GameWorld*, float time)
+void FxBlobsSystem::Update(GameWorld*, float time)
 {
     for (FxBlobsInstance* instance : typeInstances)
     {
@@ -544,7 +544,7 @@ void FxBlobsSystem::vf3(GameWorld*, float time)
 }
 
 // 0x822FD590. Moves the blobs of each set still live, then the trails of every instance.
-void FxBlobsSystem::vf4(float time, float step, GameWorld* world)
+void FxBlobsSystem::StepAfterPhysics(float time, float step, GameWorld* world)
 {
     for (FxBlobSetEntry* entry = world->blobsManager.sets; entry; entry = entry->next)
     {
@@ -556,7 +556,7 @@ void FxBlobsSystem::vf4(float time, float step, GameWorld* world)
 }
 
 // 0x822FD630
-void FxBlobsSystem::vf9(float time)
+void FxBlobsSystem::ReleaseUnused(float time)
 {
     if (!ownerWorld)
         return;
@@ -849,9 +849,9 @@ void FxBlobs_Render(FxBlobs* blobs, float time, uint32_t viewport)
     D3DDevice_SetPixelShader(g_device, blobs->ballPixelShader);
     device = g_device;
     const uint32_t savedBit31 = device->blendEnable >> 31;
-    const uint32_t saved2948 = device->rasterMode & 7;
-    const uint32_t savedBit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t saved2E6C = device->depthEnabled;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedDepthTest = device->depthEnabled;
     device->depthStencil &= ~4u;
     device->dirtyStates |= 0x800;
     D3DDevice_SetAlphaBlendEnable(g_device, 1);
@@ -947,11 +947,11 @@ void FxBlobs_Render(FxBlobs* blobs, float time, uint32_t viewport)
     device->dirtyStates |= 0x100;
     D3DDevice_SetAlphaBlendEnable(g_device, savedBit31);
     device = g_device;
-    device->rasterMode = (device->rasterMode & ~7u) | saved2948;
+    device->rasterMode = (device->rasterMode & ~7u) | savedCullMode;
     device->dirtyStates |= 0x40;
-    SetDepthTest(g_device, saved2E6C);
+    SetDepthTest(g_device, savedDepthTest);
     device = g_device;
-    device->depthStencil = (device->depthStencil & ~4u) | (savedBit2934 << 2);
+    device->depthStencil = (device->depthStencil & ~4u) | (savedDepthWrite << 2);
     device->dirtyStates |= 0x800;
 }
 
@@ -984,7 +984,7 @@ void FxBlobs_MoveBlobs(FxBlobs* blobs, GameWorld* world, float time)
                     {
                         WorldMessageHitByLiquid message;
                         WorldMessage_Init(&message, kObjMsgAvatarHitByLiquid);
-                        object->vf3(&message);
+                        object->HandleMessage(&message);
                     }
                 }
                 if (blob.bounce == 0.0f)

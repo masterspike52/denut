@@ -27,11 +27,11 @@ constexpr float kBoxTolerance = 0.001f; // flt_820FEFEC
 constexpr uint16_t kFloorPoint = 19;
 constexpr uint32_t kPropertyInContainer = 8228;
 constexpr uint32_t kPropertyCounted = 8227;
-constexpr uint32_t kPropertyNotTaken = 8203;
+constexpr uint32_t kPropertyCollectable = 8203;
 constexpr int32_t kPhantomMemoryClass = 49;
 constexpr uint8_t kMotionKeyframed = 6;
 constexpr uint8_t kMotionFixed = 7;
-constexpr uint32_t kVehicleFlag10 = 0x10; // of a vehicle's bodyFlags
+constexpr uint32_t kEntityAttachable = 0x10; // of a vehicle's bodyFlags
 
 VehicleBlockContainer* Container(VehicleBlock* block)
 {
@@ -135,20 +135,20 @@ void SpawnEffect(VehicleBlockContainer* self, Entity* vehicle, GameWorld* world)
 // Awards achievement 29 once three things of tag 382 with different assets are inside.
 void AwardForThree(const VehicleBlockContainer* self, const GameWorld* world)
 {
-    constexpr uint32_t kAchievement29 = 29;
-    constexpr int32_t kCountedTag = 382;
+    constexpr uint32_t kAchievementUltimateCombo = 29;
+    constexpr int32_t kSpaceJunkTag = 382;
     constexpr uint32_t kWanted = 3;
-    constexpr int32_t kLevel6 = 6;
+    constexpr int32_t kLevelTerrorium = 6;
     if (g_isOnline || !g_session.hasFirstPlayer)
         return;
     Profile* const player = g_session.players[0];
-    if ((player->globalFlags->data[kAchievement29 >> 3] & (1u << (kAchievement29 & 7))) || world->levelNumber != kLevel6)
+    if ((player->globalFlags->data[kAchievementUltimateCombo >> 3] & (1u << (kAchievementUltimateCombo & 7))) || world->levelNumber != kLevelTerrorium)
         return;
     uint32_t assets[kWanted];
     uint32_t count = 0;
     for (const auto* it = Begin(self); it < End(self) && count < kWanted; ++it)
     {
-        if (it->entity->tag != kCountedTag)
+        if (it->entity->tag != kSpaceJunkTag)
             continue;
         const uint32_t asset = reinterpret_cast<const Object*>(it->entity)->assetId;
         uint32_t i = 0;
@@ -158,7 +158,7 @@ void AwardForThree(const VehicleBlockContainer* self, const GameWorld* world)
             assets[count++] = asset;
     }
     if (count == kWanted)
-        Player_AwardAchievement(player, kAchievement29);
+        Player_AwardAchievement(player, kAchievementUltimateCombo);
 }
 } // namespace
 
@@ -169,7 +169,7 @@ void VehicleContainerPhantom::operator delete(void* p, std::size_t size)
 }
 
 // 0x8234AAD0
-void VehicleContainerPhantom::vf7(const HavokCdBody* collidable)
+void VehicleContainerPhantom::AddOverlappingCollidable(const HavokCdBody* collidable)
 {
     const auto skips = [this](void* object) {
         if (!object)
@@ -178,7 +178,7 @@ void VehicleContainerPhantom::vf7(const HavokCdBody* collidable)
         return owner == vehicle || owner == driver;
     };
     if (!skips(HavokCollidable_Entity(collidable)) && !skips(HavokCollidable_Phantom(collidable)))
-        HavokAabbPhantom::vf7(collidable);
+        HavokAabbPhantom::AddOverlappingCollidable(collidable);
 }
 
 // 0x82607DD0. The Xbox gives its own 1296 bytes.
@@ -311,7 +311,7 @@ void VehicleBlockContainer_HandleMessage(Object* object, void* message)
     }
     case kObjMsgBanjoVehicleBlockBeingEditedChange:
     {
-        const int32_t edited = static_cast<const VehicleMessageInt*>(message)->unk04;
+        const int32_t edited = static_cast<const VehicleMessageInt*>(message)->value;
         if (!edited || !self->entries.count)
             vehicleBlock_SetModelValue(self, 1, edited != 0);
         break;
@@ -385,7 +385,7 @@ void VehicleBlockContainer_EnterWorld(VehicleBlock* block, Entity* vehicle,
         hkpAabbPhantom_SetAabb(self->phantom, aabb);
         if (world->physics.havokWorld)
             hkpWorld_AddPhantom(world->physics.havokWorld, self->phantom);
-        vehicle->bodyFlags |= kVehicleFlag10;
+        vehicle->bodyFlags |= kEntityAttachable;
     }
     if (self->emptyEffectAsset)
         SpawnEffect(self, vehicle, world);
@@ -494,7 +494,7 @@ void VehicleBlockContainer_UpdateKeptObject(Entity* vehicle, VehicleBlockContain
     hkpAabbPhantom__linearCast(block->phantom, &collidable, &input, &collector, &collector);
     void* const body = collector.castRoot ? HavokCollidable_Entity(collector.hitRoot) : nullptr;
     auto* const entity = body ? static_cast<Entity*>(HavokEntity_UserData(body)) : nullptr;
-    if (!entity || HavokEntity_HasProperty(body, kPropertyNotTaken))
+    if (!entity || HavokEntity_HasProperty(body, kPropertyCollectable))
         return;
 
     VehicleMessageBung message{};
@@ -521,7 +521,7 @@ void VehicleBlockContainer_UpdateKeptObject(Entity* vehicle, VehicleBlockContain
         entity->newMotionType = kMotionFixed;
         entity->setsMotionType = 1;
     }
-    vehicle->bodyFlags &= ~kVehicleFlag10;
+    vehicle->bodyFlags &= ~kEntityAttachable;
     if (block->emptyEffect)
         Effect_Deactivate(block->emptyEffect);
 }

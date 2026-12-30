@@ -11,7 +11,7 @@ struct LevelElementLists;
 class WorldPathPoint : public WorldPathPart
 {
 public:
-    void vf0(int32_t flags) override; // 0x822D0A10
+    void Destroy(int32_t flags) override; // 0x822D0A10
 
     Vec4 position{};         // 0x10, the element's position
     Vec4 innerPoint{};       // 0x20, position moved along sideDirection by the element's innerOffset
@@ -34,12 +34,12 @@ public:
 class WorldPathSegment : public WorldPathPart
 {
 public:
-    void vf0(int32_t flags) override; // 0x822D0EE0
-    virtual void vf1() = 0;
-    virtual float vf2(const Vec4& position) const; // 0x822D1300
-    virtual bool vf3(const Vec4& position, float margin) const = 0;
-    virtual float vf4(float t) const = 0;
-    virtual float vf5(const Vec4& a, const Vec4& b) const = 0;
+    void Destroy(int32_t flags) override; // 0x822D0EE0
+    virtual void BuildPlanes() = 0;
+    virtual float GetFractionAt(const Vec4& position) const; // 0x822D1300
+    virtual bool ContainsPoint(const Vec4& position, float margin) const = 0;
+    virtual float GetHeightAt(float t) const = 0;
+    virtual float GetDistanceBetween(const Vec4& a, const Vec4& b) const = 0;
 
     WorldPathPoint* startPoint = nullptr; // 0x10, its first point
     WorldPathPoint* endPoint = nullptr;   // 0x14, its second
@@ -62,27 +62,27 @@ public:
 class WorldPathGroundSegment : public WorldPathSegment
 {
 public:
-    void vf1() override;                                       // 0x822D11F0
-    bool vf3(const Vec4& position, float margin) const override; // 0x822D1358
-    float vf4(float t) const override;                         // 0x8223DA98
-    float vf5(const Vec4& a, const Vec4& b) const override;    // 0x821E41C8, Vector3_DistanceXZ
+    void BuildPlanes() override;                                       // 0x822D11F0
+    bool ContainsPoint(const Vec4& position, float margin) const override; // 0x822D1358
+    float GetHeightAt(float t) const override;                         // 0x8223DA98
+    float GetDistanceBetween(const Vec4& a, const Vec4& b) const override;    // 0x821E41C8, Vector3_DistanceXZ
 };
 
 // vtable 0x82110FBC, 112 bytes on the Xbox: a segment to a point of type 1.
 class WorldPathPointHeightSegment : public WorldPathGroundSegment
 {
 public:
-    float vf4(float t) const override; // 0x822D1420
+    float GetHeightAt(float t) const override; // 0x822D1420
 };
 
 // vtable 0x82110FA4, 160 bytes on the Xbox: a segment to a point of type 2, with floor and ceiling planes.
 class WorldPathFlyingSegment : public WorldPathSegment
 {
 public:
-    void vf1() override;                                       // 0x822D0F28
-    bool vf3(const Vec4& position, float margin) const override; // 0x82235DC8
-    float vf4(float t) const override;                         // 0x822D1420
-    float vf5(const Vec4& a, const Vec4& b) const override;    // 0x822D11A8
+    void BuildPlanes() override;                                       // 0x822D0F28
+    bool ContainsPoint(const Vec4& position, float margin) const override; // 0x82235DC8
+    float GetHeightAt(float t) const override;                         // 0x822D1420
+    float GetDistanceBetween(const Vec4& a, const Vec4& b) const override;    // 0x822D11A8
 
     Vec4 floorNormal{};        // 0x70, the floor plane's normal; floorDistance is its distance
     Vec4 ceilingNormal{};      // 0x80, the ceiling's, with ceilingDistance

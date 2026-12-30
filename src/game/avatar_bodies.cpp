@@ -101,11 +101,11 @@ const AssetId* SwappedAsset(const AssetId* id)
 void AddAttachmentAsset(Entity* entity, ModelInstanceAttachment* attachment, const AssetId& id, const Matrix44& frame,
                         bool scaled)
 {
-    constexpr uint32_t kChunk5 = 5;
+    constexpr uint32_t kChunkRagdoll = 5;
     constexpr uint32_t kPropertyAsset = 0x2012; // the id the body came from
     constexpr uint32_t kAttachmentPlacedAlone = 0x80000000;
     auto* const asset = static_cast<HavokAsset*>(Asset_Get(&id, 0));
-    if ((!asset->physicsData && !asset->mainObject) || FindChunk<uint8_t>(asset, kChunk5))
+    if ((!asset->physicsData && !asset->mainObject) || FindChunk<uint8_t>(asset, kChunkRagdoll))
     {
         Asset_Release(asset);
         return;
@@ -234,13 +234,13 @@ void CreateBodyFromAsset(Entity* entity, HavokAsset* asset)
 
 void CreateBodyFromReplay(Entity* entity)
 {
-    constexpr int32_t kReplayKind17 = 17;
+    constexpr int32_t kReplayKindActor = 17;
     constexpr float kMargin = 0.05f;
     constexpr float kCapsuleMass = 30.0f;
     constexpr int32_t kCapsuleSize = 64;
     constexpr int32_t kShapeMemoryClass = 39;
     const ReplayObject* const object = ReplayObjects_FindByKey(Level_CurrentScript(), entity);
-    if (!object || object->kind != kReplayKind17)
+    if (!object || object->kind != kReplayKindActor)
         return;
     const float height = object->bodyHeight;
     const float radius = object->bodyRadius;

@@ -277,14 +277,14 @@ bool QuietCollisions(ActorBody* body)
     Entity* const entity = body->entity;
     if (entity->isHeld)
         return false;
-    ++entity->collisionInfo.sounds.unk50;
+    ++entity->collisionInfo.sounds.holdCount;
     ++entity->collisionInfo.effects.holdCount;
     return true;
 }
 
 void RestoreCollisions(ActorBody* body)
 {
-    --body->entity->collisionInfo.sounds.unk50;
+    --body->entity->collisionInfo.sounds.holdCount;
     --body->entity->collisionInfo.effects.holdCount;
 }
 
@@ -435,7 +435,7 @@ bool actorState_ChangeOnRecentPress(ActorState* state, const WorldPad* pad, cons
     return ChangeTo(state, record->state);
 }
 
-// 0x821F3030. An entity of type 385 it touches makes it, unless a contact with flag 4 is what it is.
+// 0x821F3030. Touching an entity with tag 385, a vehicle, makes it, unless the contact has flag 4.
 bool actorState_ChangeOnTouchingVehicle(ActorState* state, const int32_t* next)
 {
     Entity* const entity = state->body->entity;
@@ -499,10 +499,10 @@ bool actorState_ChangeOnBoltHeadPress(ActorState* state, const WorldPad* pad, co
     Entity* const entity = body->entity;
     if (body->buddy && body->buddy->phase > 1)
         return false;
-    if (!entity->talkTarget || entity->talkTarget != entity->standingTalkTarget)
+    if (!entity->nearBoltHead || entity->nearBoltHead != entity->seenBoltHead)
         return false;
     *found = 1;
-    Entity_ShowIndicator(entity, 110, static_cast<Object*>(entity->talkTarget), nullptr, 0);
+    Entity_ShowIndicator(entity, 110, static_cast<Object*>(entity->nearBoltHead), nullptr, 0);
     if (!(Pressed(pad, entity) & record->buttons))
         return false;
     return ChangeTo(state, record->state);
@@ -521,7 +521,7 @@ void Entity_OutlineBodyInReach(Entity* entity, void* body, Entity* other, bool v
         ShowOutline(outline, slot);
         return;
     }
-    if (other->unk1B6[0])
+    if (other->hasGrabJoints)
     {
         WorldMessageFindJoint find{};
         WorldMessage_Init(&find, kObjMsgBanjoAvatarGrabFindJointToCarry);
@@ -606,7 +606,7 @@ bool actorState_PickUpOrLetGo(Entity* entity, ActorState* state, const WorldPad*
     }
     if (Steerable(body) && Entity_IsGroupReleased(entity))
         Entity_OutlineBodyInReach(entity, found.body, found.entity, (found.flags & kActorReachVehicle) != 0,
-                                    (found.flags & kActorReach1000) != 0, (found.flags & kActorReach4000) != 0);
+                                    (found.flags & kActorReachCollectable) != 0, (found.flags & kActorReachRopeEnd) != 0);
     if (!(Pressed(pad, state->body->entity) & record->carryButtons))
         return false;
     body->pickUpEntity = found.entity;
@@ -720,7 +720,7 @@ bool actorState_ChangeOnReachingClimbPole(ActorState* state, const int32_t* next
 }
 
 // 0x82540248
-bool actorState_ChangeOnDryFloor(ActorState* state, const StateOffFloor* record)
+bool actorState_ChangeOnDryFloor(ActorState* state, const StateOnFloor* record)
 {
     ActorBody* const body = state->body;
     const bool inWater = body->isUnderwater && !Flag(body, kActorBodyFlagSupressWater);
@@ -792,7 +792,7 @@ bool actorState_FlipCarriedOrInReach(ActorState* state, const StateInteractions*
     ActorWrenchCarry* const carried = body->capsule ? body->capsule->carry : nullptr;
     if (carried && carried->spring && !carried->letsGo)
     {
-        carried->unk3D = held;
+        carried->flipsUpright = held;
         carried->flipStepsLeft = 1;
         return false;
     }

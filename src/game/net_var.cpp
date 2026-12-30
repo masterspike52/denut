@@ -69,10 +69,10 @@ NetFieldCodec* Codec(const MultiplayerSession* party, int32_t kind)
 uint8_t* OwnerBits(NetField* field)
 {
     NetFieldOwner* const owner = field->owner;
-    if (owner && owner->vf1())
-        return owner->vf1()->pendingPeers;
-    if (owner && owner->vf5())
-        return owner->vf5()->pendingPeers;
+    if (owner && owner->AsPeers())
+        return owner->AsPeers()->pendingPeers;
+    if (owner && owner->AsOwnerValues())
+        return owner->AsOwnerValues()->pendingPeers;
     return nullptr;
 }
 
@@ -88,7 +88,7 @@ NetVarMsg_c* FindQueued(NetMachine* machine, const NetField* field)
         if (!cursor.message)
             return nullptr;
     }
-    while (cursor.message->vf1() != kNetVarMsgType || static_cast<NetVarMsg_c*>(cursor.message)->netField != field)
+    while (cursor.message->GetType() != kNetVarMsgType || static_cast<NetVarMsg_c*>(cursor.message)->netField != field)
     {
         NetPeerMessageCursor_Advance(&cursor);
         if (!cursor.message)
@@ -286,7 +286,7 @@ void NetFieldPeerValues_Destroy(NetFieldPeerValues* values)
         {
             auto* const object = reinterpret_cast<NetFieldCounted*>(Caff_Pointer(slot));
             if (object && --object->referenceCount == 0)
-                object->vf4(1);
+                object->Destroy(1);
             slot = 0;
         }
     }
@@ -360,85 +360,85 @@ NetFieldPeersWithValues::~NetFieldPeersWithValues()
 }
 
 // 0x8267ABF0
-void NetFieldPeersWithValues::vf10(uint32_t peer, const NetFieldValue* value)
+void NetFieldPeersWithValues::SetPeerValue(uint32_t peer, const NetFieldValue* value)
 {
     NetFieldPeerValues_SetPeerValue(&peerValues, peer, value);
 }
 
 // 0x8267ABF8, also slots 12 and 13
-void NetFieldPeersWithValues::vf11(uint32_t peer, uint8_t value)
+void NetFieldPeersWithValues::SetPeerBool(uint32_t peer, uint8_t value)
 {
     *reinterpret_cast<uint8_t*>(&peerValues.contents[peer]) = value;
 }
 
-void NetFieldPeersWithValues::vf12(uint32_t peer, uint8_t value)
+void NetFieldPeersWithValues::SetPeerSignedByte(uint32_t peer, uint8_t value)
 {
     *reinterpret_cast<uint8_t*>(&peerValues.contents[peer]) = value;
 }
 
-void NetFieldPeersWithValues::vf13(uint32_t peer, uint8_t value)
+void NetFieldPeersWithValues::SetPeerByte(uint32_t peer, uint8_t value)
 {
     *reinterpret_cast<uint8_t*>(&peerValues.contents[peer]) = value;
 }
 
 // 0x8267AC08, also slot 15
-void NetFieldPeersWithValues::vf14(uint32_t peer, uint32_t value)
+void NetFieldPeersWithValues::SetPeerInt(uint32_t peer, uint32_t value)
 {
     peerValues.contents[peer] = value;
 }
 
-void NetFieldPeersWithValues::vf15(uint32_t peer, uint32_t value)
+void NetFieldPeersWithValues::SetPeerUInt(uint32_t peer, uint32_t value)
 {
     peerValues.contents[peer] = value;
 }
 
 // 0x8267AC18
-void NetFieldPeersWithValues::vf16(uint32_t peer, float value)
+void NetFieldPeersWithValues::SetPeerFloat(uint32_t peer, float value)
 {
     *reinterpret_cast<float*>(&peerValues.contents[peer]) = value;
 }
 
 // 0x8267AC28, also slots 18 and 19
-uint8_t NetFieldPeersWithValues::vf17(uint32_t peer)
+uint8_t NetFieldPeersWithValues::GetPeerBool(uint32_t peer)
 {
     return *reinterpret_cast<const uint8_t*>(&peerValues.contents[peer]);
 }
 
-uint8_t NetFieldPeersWithValues::vf18(uint32_t peer)
+uint8_t NetFieldPeersWithValues::GetPeerSignedByte(uint32_t peer)
 {
     return *reinterpret_cast<const uint8_t*>(&peerValues.contents[peer]);
 }
 
-uint8_t NetFieldPeersWithValues::vf19(uint32_t peer)
+uint8_t NetFieldPeersWithValues::GetPeerByte(uint32_t peer)
 {
     return *reinterpret_cast<const uint8_t*>(&peerValues.contents[peer]);
 }
 
 // 0x8267AC38, also slot 21
-uint32_t NetFieldPeersWithValues::vf20(uint32_t peer)
+uint32_t NetFieldPeersWithValues::GetPeerInt(uint32_t peer)
 {
     return peerValues.contents[peer];
 }
 
-uint32_t NetFieldPeersWithValues::vf21(uint32_t peer)
+uint32_t NetFieldPeersWithValues::GetPeerUInt(uint32_t peer)
 {
     return peerValues.contents[peer];
 }
 
 // 0x8267AC48
-float NetFieldPeersWithValues::vf22(uint32_t peer)
+float NetFieldPeersWithValues::GetPeerFloat(uint32_t peer)
 {
     return *reinterpret_cast<const float*>(&peerValues.contents[peer]);
 }
 
 // 0x8267AD78
-bool NetFieldPeersWithValues::vf23(uint32_t peer, const NetFieldValue* value)
+bool NetFieldPeersWithValues::PeerValueEquals(uint32_t peer, const NetFieldValue* value)
 {
     return NetFieldPeerValues_PeerValueEquals(&peerValues, peer, value);
 }
 
 // 0x8267AD80
-void NetFieldPeersWithValues::vf24(uint32_t peer, const NetFieldValue* value)
+void NetFieldPeersWithValues::SetAndIncrementPeerValue(uint32_t peer, const NetFieldValue* value)
 {
     NetFieldPeerValues_SetPeerValue(&peerValues, peer, value);
     ++peerValues.contents[peer];
@@ -470,21 +470,21 @@ void NetField_MakeOwnerSide(NetField* field, NetMachine* machine, bool initial)
     {
     case 1:
         if (initial)
-            NetField_InitPeersSide(field, machine->vf4(), machine);
+            NetField_InitPeersSide(field, machine->IsLocalMachine(), machine);
         else
-            NetField_RemakePeersSide(field, machine->vf4(), machine);
+            NetField_RemakePeersSide(field, machine->IsLocalMachine(), machine);
         break;
     case 2:
         if (initial)
-            NetField_InitToOwnerSide(field, !machine->vf4(), machine);
+            NetField_InitToOwnerSide(field, !machine->IsLocalMachine(), machine);
         else
-            NetField_RemakeToOwnerSide(field, !machine->vf4(), machine);
+            NetField_RemakeToOwnerSide(field, !machine->IsLocalMachine(), machine);
         break;
     case 3:
         if (initial)
-            NetField_InitPerPeerSide(field, machine->vf4(), machine);
+            NetField_InitPerPeerSide(field, machine->IsLocalMachine(), machine);
         else
-            NetField_RemakePerPeerSide(field, machine->vf4(), machine);
+            NetField_RemakePerPeerSide(field, machine->IsLocalMachine(), machine);
         break;
     }
 }
@@ -584,7 +584,7 @@ void NetField_RemakePeersSide(NetField* field, bool local, NetMachine* machine)
     }
     auto* const owner = new NetFieldPeersWithValues(field->desc);
     field->owner = owner;
-    owner->vf10(machine->peerSlot, &field->current);
+    owner->SetPeerValue(machine->peerSlot, &field->current);
     if (field->desc->bypassesDirtyList)
     {
         for (uint32_t& state : owner->updateCounts)
@@ -641,7 +641,7 @@ void NetField_RemakePerPeerSide(NetField* field, bool local, NetMachine* machine
 void NetField_DropQueuedMessageTo(NetField* field, NetMachine* machine)
 {
     NetFieldOwner* const owner = field->owner;
-    if (owner && (owner->vf1() || owner->vf5()))
+    if (owner && (owner->AsPeers() || owner->AsOwnerValues()))
     {
         if (NetVarMsg_c* const message = NetField_FindQueuedMessageTo(field, machine))
             delete message;
@@ -651,7 +651,7 @@ void NetField_DropQueuedMessageTo(NetField* field, NetMachine* machine)
 // 0x826780A8
 void NetField_DropQueuedMessageToOwner(NetField* field)
 {
-    if (field->owner && field->owner->vf3())
+    if (field->owner && field->owner->AsDirect())
     {
         if (NetVarMsg_c* const message = NetField_FindQueuedMessageToOwner(field))
             delete message;
@@ -662,16 +662,16 @@ void NetField_DropQueuedMessageToOwner(NetField* field)
 void NetField_DeleteOwnerSide(NetField* field)
 {
     NetFieldOwner* const owner = field->owner;
-    if (owner && owner->vf1())
+    if (owner && owner->AsPeers())
     {
         for (const auto& [key, machine] : field->party->machines)
             NetField_DropQueuedMessageTo(field, machine);
     }
-    else if (owner && owner->vf3())
+    else if (owner && owner->AsDirect())
     {
         NetField_DropQueuedMessageToOwner(field);
     }
-    else if (owner && owner->vf5())
+    else if (owner && owner->AsOwnerValues())
     {
         for (const auto& [key, machine] : field->party->machines)
             NetField_DropQueuedMessageTo(field, machine);
@@ -738,44 +738,44 @@ NetVarMsg_c::~NetVarMsg_c()
 }
 
 // 0x82299350
-int32_t NetVarMsg_c::vf1()
+int32_t NetVarMsg_c::GetType()
 {
     return kNetVarMsgType;
 }
 
 // 0x826ADE28
-void NetVarMsg_c::vf20(BitStream* stream)
+void NetVarMsg_c::WriteFields(BitStream* stream)
 {
     MultiplayerSession* const party = this->party;
     NetFieldDesc* const desc = this->desc;
     BitStream_WriteBits(stream, static_cast<uint32_t>(scope.kind), 2);
-    Codec(party, scope.kind)->vf10(party, stream, &scope, desc);
+    Codec(party, scope.kind)->WriteFieldId(party, stream, &scope, desc);
     BitStream_WriteBits(stream, syncNumber, 8);
-    this->desc->vf1(this->party, stream, &fieldValue);
+    this->desc->WriteValue(this->party, stream, &fieldValue);
 }
 
 // 0x826ADED8
-void NetVarMsg_c::vf21(BitStream* stream)
+void NetVarMsg_c::ReadFields(BitStream* stream)
 {
     MultiplayerSession* const party = this->party;
     desc = nullptr;
     const auto kind = static_cast<int32_t>(BitStream_ReadBitsChecked(stream, 2));
-    Codec(party, kind)->vf11(party, stream, &scope, &desc);
+    Codec(party, kind)->ReadFieldId(party, stream, &scope, &desc);
     syncNumber = static_cast<uint8_t>(BitStream_ReadBitsChecked(stream, 8));
-    desc->vf2(this->party, stream, &fieldValue);
+    desc->ReadValue(this->party, stream, &fieldValue);
 }
 
 // 0x826AE020
-std::string NetVarMsg_c::vf24(int32_t asHtml)
+std::string NetVarMsg_c::FormatMessageText(int32_t asHtml)
 {
     std::ostringstream text;
     MultiplayerSession* const party = this->party;
     NetFieldCodec* const codec = Codec(party, this->scope.kind);
     NetFieldDesc* const desc = this->desc;
     const uint32_t index = desc->index;
-    const std::string value = desc->vf3(asHtml, &fieldValue);
+    const std::string value = desc->FormatValue(asHtml, &fieldValue);
     const int32_t sync = syncNumber;
-    const std::string scope = codec->vf13(asHtml, &this->scope, party);
+    const std::string scope = codec->FormatScope(asHtml, &this->scope, party);
     text << "NetVarMsg_c - scope {" << scope << "}, def id {\"" << desc->name << "\", "
          << static_cast<unsigned long>(index) << "}, sync num {" << static_cast<long>(sync) << "}, value {" << value
          << "}";
@@ -783,9 +783,9 @@ std::string NetVarMsg_c::vf24(int32_t asHtml)
 }
 
 // 0x826ADFE0
-bool NetVarMsg_c::vf27()
+bool NetVarMsg_c::HandleForParty()
 {
-    return Codec(party, scope.kind)->vf8(this);
+    return Codec(party, scope.kind)->HandleMessage(this);
 }
 
 // 0x82677C18
@@ -805,49 +805,49 @@ void NetField_SetPeerPending(NetField* field, uint32_t peer, bool set)
 void NetField_SetOwnerPending(NetField* field, bool set)
 {
     NetFieldOwner* const owner = field->owner;
-    if (owner && owner->vf3())
-        owner->vf3()->isPending = set;
+    if (owner && owner->AsDirect())
+        owner->AsDirect()->isPending = set;
 }
 
 // 0x826779E8
 bool NetField_IsOwnerPending(const NetField* field)
 {
     NetFieldOwner* const owner = field->owner;
-    if (!owner || !owner->vf3())
+    if (!owner || !owner->AsDirect())
         return false;
-    return owner->vf3()->isPending != 0;
+    return owner->AsDirect()->isPending != 0;
 }
 
 // 0x82677A80
 bool NetField_IsAnyPending(const NetField* field)
 {
     NetFieldOwner* const owner = field->owner;
-    if (owner && owner->vf1())
+    if (owner && owner->AsPeers())
     {
-        const uint8_t* const bits = owner->vf1()->pendingPeers;
+        const uint8_t* const bits = owner->AsPeers()->pendingPeers;
         return bits[0] || bits[1];
     }
-    if (owner && owner->vf5())
+    if (owner && owner->AsOwnerValues())
     {
-        const uint8_t* const bits = owner->vf5()->pendingPeers;
+        const uint8_t* const bits = owner->AsOwnerValues()->pendingPeers;
         return bits[0] || bits[1];
     }
-    if (!owner || !owner->vf3())
+    if (!owner || !owner->AsDirect())
         return false;
-    return owner->vf3()->isPending != 0;
+    return owner->AsDirect()->isPending != 0;
 }
 
 // 0x82679628
 bool NetField_IsOwnerUpToDate(NetField* field)
 {
     NetFieldOwner* const owner = field->owner;
-    NetFieldDirect* const direct = owner ? owner->vf3() : nullptr;
+    NetFieldDirect* const direct = owner ? owner->AsDirect() : nullptr;
     if (!direct)
-        return owner && owner->vf4();
+        return owner && owner->AsReceived();
     NetMachine* const machine = direct->machine;
     if (!machine)
         return false;
-    if (machine->vf4())
+    if (machine->IsLocalMachine())
         return true;
     if (NetField_IsOwnerPending(field))
         return false;
@@ -867,9 +867,9 @@ void MultiplayerSession_SendDirtyFields(MultiplayerSession* party, NetMachine* l
             {
                 NetFieldOwner* const owner = field->owner;
                 bool done = true;
-                if (owner && (owner->vf1() || owner->vf5()))
+                if (owner && (owner->AsPeers() || owner->AsOwnerValues()))
                     done = NetField_HasReachedAll(field);
-                else if (owner && owner->vf3())
+                else if (owner && owner->AsDirect())
                     done = NetField_IsOwnerUpToDate(field);
                 if (done)
                     MultiplayerSession_RemoveDirtyField(party, field);
@@ -894,9 +894,9 @@ void NetPeerMessageCursor_Advance(NetPeerMessageCursor* cursor)
 NetVarMsg_c* NetField_FindQueuedMessageTo(NetField* field, NetMachine* machine)
 {
     NetFieldOwner* const owner = field->owner;
-    if (!(owner && owner->vf1()) && !(owner && owner->vf5()))
+    if (!(owner && owner->AsPeers()) && !(owner && owner->AsOwnerValues()))
         return nullptr;
-    if (!NetField_IsSendPending(field, machine) || !machine->vf5())
+    if (!NetField_IsSendPending(field, machine) || !machine->IsRemoteMachine())
         return nullptr;
     return FindQueued(machine, field);
 }
@@ -905,10 +905,10 @@ NetVarMsg_c* NetField_FindQueuedMessageTo(NetField* field, NetMachine* machine)
 NetVarMsg_c* NetField_FindQueuedMessageToOwner(NetField* field)
 {
     NetFieldOwner* const owner = field->owner;
-    if (!owner || !owner->vf3() || !NetField_IsOwnerPending(field))
+    if (!owner || !owner->AsDirect() || !NetField_IsOwnerPending(field))
         return nullptr;
-    NetMachine* const machine = owner->vf3()->machine;
-    if (!machine || !machine->vf5())
+    NetMachine* const machine = owner->AsDirect()->machine;
+    if (!machine || !machine->IsRemoteMachine())
         return nullptr;
     return FindQueued(machine, field);
 }
@@ -917,29 +917,29 @@ NetVarMsg_c* NetField_FindQueuedMessageToOwner(NetField* field)
 void NetField_ClearMessagePending(NetField* field, NetVarMsg_c* message)
 {
     NetFieldOwner* const owner = field->owner;
-    if (owner && owner->vf1())
+    if (owner && owner->AsPeers())
         NetField_SetPeerPending(field, static_cast<uint32_t>(message->targetPeer), false);
-    else if (owner && owner->vf3())
+    else if (owner && owner->AsDirect())
         NetField_SetOwnerPending(field, false);
-    else if (owner && owner->vf5())
+    else if (owner && owner->AsOwnerValues())
         NetField_SetPeerPending(field, static_cast<uint32_t>(message->targetPeer), false);
 }
 
 // 0x82678D40. Owner calls the Xbox makes twice to cast the result are made once.
 NetFieldState* NetField_SendOrTakeState(NetField* field, NetMachine* machine, bool create, bool includesAll)
 {
-    const bool wanted = field->block->vf1(field, machine);
+    const bool wanted = field->block->CanSendField(field, machine);
     NetFieldOwner* const owner = field->owner;
     NetFieldDesc* const desc = field->desc;
     if (field->checksDefaultOnly)
     {
         field->checksDefaultOnly = 0;
         bool leaveOut = false;
-        if (owner && owner->vf2())
+        if (owner && owner->AsPeersSource())
             leaveOut = desc->leftOutOfCreate != 0;
-        else if (owner && owner->vf3())
+        else if (owner && owner->AsDirect())
             leaveOut = false;
-        else if (owner && owner->vf6())
+        else if (owner && owner->AsOwnerValuesSource())
             leaveOut = desc->leftOutOfCreate != 0;
         if (NetFieldValue_Equals(&field->current, &desc->defaultValue) || leaveOut)
             return nullptr;
@@ -950,33 +950,33 @@ NetFieldState* NetField_SendOrTakeState(NetField* field, NetMachine* machine, bo
     const uint32_t peer = machine->peerSlot;
     const bool leaveOut = !includesAll && desc->leftOutOfCreate;
 
-    if (owner && owner->vf1())
+    if (owner && owner->AsPeers())
     {
-        NetFieldPeers* const peers = owner->vf1();
+        NetFieldPeers* const peers = owner->AsPeers();
         if (NetVarMsg_c* const queued = NetField_FindQueuedMessageTo(field, machine))
         {
             if (NetFieldValue_Equals(&queued->fieldValue, &field->current))
                 return nullptr;
             delete queued;
         }
-        else if (peers->vf23(peer, &field->current))
+        else if (peers->PeerValueEquals(peer, &field->current))
         {
             return nullptr;
         }
-        peers->vf9(peer);
-        peers->vf10(peer, &field->current);
+        peers->IncrementSyncNumber(peer);
+        peers->SetPeerValue(peer, &field->current);
         if (create)
             return leaveOut ? nullptr : new NetFieldState(field->party, field, &field->current);
-        auto* const message = new NetVarMsg_c(field, &field->current, peers->vf7(peer), static_cast<int32_t>(peer));
+        auto* const message = new NetVarMsg_c(field, &field->current, peers->GetSyncNumber(peer), static_cast<int32_t>(peer));
         NetMessage_SetResendInterval(message, -1);
         NetField_SetPeerPending(field, peer, true);
         MultiplayerSession_SendMessage(field->party, message, NetMachine_GetPeer(machine));
         return nullptr;
     }
 
-    if (owner && owner->vf3())
+    if (owner && owner->AsDirect())
     {
-        NetFieldDirect* const direct = owner->vf3();
+        NetFieldDirect* const direct = owner->AsDirect();
         if (machine != direct->machine)
             return nullptr;
         if (NetVarMsg_c* const queued = NetField_FindQueuedMessageToOwner(field))
@@ -989,7 +989,7 @@ NetFieldState* NetField_SendOrTakeState(NetField* field, NetMachine* machine, bo
         {
             return nullptr;
         }
-        direct->vf7();
+        direct->IncrementSyncNumber();
         NetFieldValue_Assign(&direct->sentValue, &field->current);
         if (create)
             return new NetFieldState(field->party, field, &field->current);
@@ -1000,7 +1000,7 @@ NetFieldState* NetField_SendOrTakeState(NetField* field, NetMachine* machine, bo
         return nullptr;
     }
 
-    NetFieldOwnerValues* const values = owner ? owner->vf5() : nullptr;
+    NetFieldOwnerValues* const values = owner ? owner->AsOwnerValues() : nullptr;
     if (!values)
         return nullptr;
     if (NetVarMsg_c* const queued = NetField_FindQueuedMessageTo(field, machine))
@@ -1013,7 +1013,7 @@ NetFieldState* NetField_SendOrTakeState(NetField* field, NetMachine* machine, bo
     {
         return nullptr;
     }
-    values->vf7(peer);
+    values->IncrementSyncNumber(peer);
     NetFieldPeerValues_CopyPeerValue(&values->sentValues, peer, &values->peerValues, peer);
     if (create)
         return leaveOut ? nullptr : new NetFieldState(field->party, field, &values->peerValues, peer);
@@ -1031,12 +1031,12 @@ void NetField_RecordPeerValue(NetField* field, NetMachine* machine, NetFieldStat
     const NetFieldValue* const source = value ? &value->fieldValue : &field->current;
     const uint32_t peer = machine->peerSlot;
     NetFieldValue copy{0, kAsMade, 0, 0};
-    if (owner && owner->vf1())
+    if (owner && owner->AsPeers())
     {
-        NetFieldPeers* const peers = owner->vf1();
+        NetFieldPeers* const peers = owner->AsPeers();
         NetFieldValue_InitCopy(&copy, source);
-        peers->vf10(peer, &copy);
-        if (!peers->vf23(peer, &field->current))
+        peers->SetPeerValue(peer, &copy);
+        if (!peers->PeerValueEquals(peer, &field->current))
         {
             if (field->desc->bypassesDirtyList)
             {
@@ -1056,16 +1056,16 @@ void NetField_RecordPeerValue(NetField* field, NetMachine* machine, NetFieldStat
         NetFieldValue_Destroy(&copy);
         return;
     }
-    if (owner && owner->vf4())
+    if (owner && owner->AsReceived())
     {
         NetFieldValue_InitCopy(&copy, source);
-        NetFieldPeerValues_SetPeerValue(&owner->vf4()->peerValues, peer, &copy);
+        NetFieldPeerValues_SetPeerValue(&owner->AsReceived()->peerValues, peer, &copy);
         NetFieldValue_Destroy(&copy);
         return;
     }
-    if (owner && owner->vf5())
+    if (owner && owner->AsOwnerValues())
     {
-        NetFieldOwnerValues* const values = owner->vf5();
+        NetFieldOwnerValues* const values = owner->AsOwnerValues();
         NetFieldValue_InitCopy(&copy, source);
         NetFieldPeerValues_SetPeerValue(&values->sentValues, peer, &copy);
         NetFieldPeerValues_SetPeerValue(&values->peerValues, peer, &copy);
@@ -1084,7 +1084,7 @@ void NetField_MarkToSendWhole(NetField* field, int32_t peer)
         NetFieldBlock* const block = field->block;
         NetField* const sibling = desc->index < block->descs->fieldCount ? block->fields[desc->index] : nullptr;
         NetFieldOwner* const owner = sibling->owner;
-        NetFieldPeers* const peers = owner ? owner->vf1() : nullptr;
+        NetFieldPeers* const peers = owner ? owner->AsPeers() : nullptr;
         if (peer == -1)
         {
             for (uint32_t& state : peers->updateCounts)
@@ -1103,30 +1103,30 @@ void NetField_ResetPeer(NetField* field, NetMachine* machine)
     NetFieldOwner* const owner = field->owner;
     const NetFieldValue* const initial = &field->desc->defaultValue;
     const uint32_t peer = machine->peerSlot;
-    if (owner && owner->vf1())
+    if (owner && owner->AsPeers())
     {
-        NetFieldPeers* const peers = owner->vf1();
+        NetFieldPeers* const peers = owner->AsPeers();
         if (peer >= kNetPeers)
             return;
-        peers->vf8(peer);
-        peers->vf10(peer, initial);
+        peers->ResetSyncNumber(peer);
+        peers->SetPeerValue(peer, initial);
         peers->pendingPeers[peer / 8] &= static_cast<uint8_t>(~(1 << peer % 8));
         if (!NetFieldValue_Equals(&field->current, initial))
             MultiplayerSession_AddDirtyField(field->party, field);
         return;
     }
-    if (owner && owner->vf4())
+    if (owner && owner->AsReceived())
     {
-        NetFieldReceived* const pending = owner->vf4();
+        NetFieldReceived* const pending = owner->AsReceived();
         if (peer >= kNetPeers)
             return;
         pending->syncNumbers[peer] = 0;
         NetFieldPeerValues_SetPeerValue(&pending->peerValues, peer, initial);
         return;
     }
-    if (owner && owner->vf5())
+    if (owner && owner->AsOwnerValues())
     {
-        NetFieldOwnerValues* const values = owner->vf5();
+        NetFieldOwnerValues* const values = owner->AsOwnerValues();
         if (peer >= kNetPeers)
             return;
         NetFieldPeerValues_SetPeerValue(&values->peerValues, peer, initial);
@@ -1143,14 +1143,14 @@ bool NetField_ReceiveValue(NetField* field, NetMachine* machine, bool checkSync,
     NetFieldOwner* const owner = field->owner;
     NetMachine* from = nullptr;
     uint8_t* last = nullptr;
-    if (owner && owner->vf2())
+    if (owner && owner->AsPeersSource())
     {
-        from = owner->vf2()->machine;
-        last = &owner->vf2()->lastSync;
+        from = owner->AsPeersSource()->machine;
+        last = &owner->AsPeersSource()->lastSync;
     }
-    else if (owner && owner->vf4())
+    else if (owner && owner->AsReceived())
     {
-        NetFieldReceived* const pending = owner->vf4();
+        NetFieldReceived* const pending = owner->AsReceived();
         const uint32_t peer = machine->peerSlot;
         if (checkSync)
         {
@@ -1158,20 +1158,20 @@ bool NetField_ReceiveValue(NetField* field, NetMachine* machine, bool checkSync,
                 return true;
             pending->syncNumbers[peer] = sync;
         }
-        field->vf6(machine);
+        field->OnPeerValueReceiving(machine);
         if (!NetFieldPeerValues_PeerValueEquals(&pending->peerValues, peer, value))
         {
-            field->vf2(machine);
+            field->OnPeerValueChanging(machine);
             NetFieldPeerValues_SetPeerValue(&pending->peerValues, peer, value);
-            field->vf4(machine);
+            field->OnPeerValueChanged(machine);
         }
-        field->vf8(machine);
+        field->OnPeerValueReceived(machine);
         return true;
     }
-    else if (owner && owner->vf6())
+    else if (owner && owner->AsOwnerValuesSource())
     {
-        from = owner->vf6()->machine;
-        last = &owner->vf6()->lastSync;
+        from = owner->AsOwnerValuesSource()->machine;
+        last = &owner->AsOwnerValuesSource()->lastSync;
     }
     else
     {
@@ -1186,13 +1186,13 @@ bool NetField_ReceiveValue(NetField* field, NetMachine* machine, bool checkSync,
             return true;
         *last = sync;
     }
-    field->vf5();
+    field->OnReceiving();
     if (!NetFieldValue_Equals(&field->current, value))
     {
-        field->vf1();
+        field->OnRemoteChanging();
         NetFieldValue_Assign(&field->current, value);
-        field->vf3();
+        field->OnRemoteChanged();
     }
-    field->vf7();
+    field->OnReceived();
     return true;
 }

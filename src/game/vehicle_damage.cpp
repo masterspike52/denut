@@ -53,7 +53,7 @@ struct CollisionDamageTable
 
 void SendMessage(void* object, void* message)
 {
-    static_cast<WorldActorObject*>(object)->vf3(message);
+    static_cast<WorldActorObject*>(object)->HandleMessage(message);
 }
 
 bool IsLocal(MultiplayerObject* net, int32_t local)
@@ -159,8 +159,8 @@ bool Vehicle_CanUseControls(const Entity* vehicle)
 {
     const WorldLevel* const level = vehicle->world->level;
     if (level->gameState && vehicle->ownerPlayer)
-        return level->playerEndlessResources[Session_LookupPlayerValue(vehicle->ownerPlayer)] == 0;
-    return level->endlessResources == 0;
+        return level->playerControlsLocked[Session_LookupPlayerValue(vehicle->ownerPlayer)] == 0;
+    return level->controlsLocked == 0;
 }
 
 // 0x825D8AC0. The vehicle's blockReadiness value for the key, 0 without one or while Vehicle_CanUseControls fails.
@@ -226,7 +226,7 @@ bool vehicleBlock_TakeDamage(VehicleBlock* block, float damage)
             if (const ScriptHandle* const entry = ScriptHandles_Find(&script->handles, block, 0))
             {
                 BlockFloatEvent event{entry->id, block->flashTime};
-                script->recorder->vf4(script, kEvent, &event);
+                script->recorder->RecordEvent(script, kEvent, &event);
             }
         }
     }
@@ -242,7 +242,7 @@ void Vehicle_DamageBlock(Entity* vehicle, VehicleBlock* block, float damage, con
     constexpr uint16_t kVisitedCapacity = 10;
     if (vehicle->vehicleFlags & kInvulnerableFlag)
         return;
-    if (BlockCount(vehicle) == 1 || (contact && (contact->flags & 1) && vehicle->unk36C))
+    if (BlockCount(vehicle) == 1 || (contact && (contact->flags & 1) && vehicle->isHeldByActuator))
         return;
     if (Array_Count(vehicle->chargedShields) || g_isOnline)
     {
@@ -315,7 +315,7 @@ void Vehicle_SpawnInvulnerableEffect(Entity* vehicle)
     {
         NetField* const field = &VehicleFields(vehicle->netObject)->invulnerableSignal;
         const uint32_t end = field->desc->maxWord + 1;
-        uint32_t next = static_cast<uint32_t>(field->vf14()) + 1;
+        uint32_t next = static_cast<uint32_t>(field->GetLocalValue()) + 1;
         if (next >= end)
             next -= end;
         NetField_SetUIntInRange(field, next);
@@ -494,8 +494,8 @@ void Vehicle_UpdateRecovery(Entity* vehicle, float deltaTime)
     Vehicle_SpawnInvulnerableEffect(vehicle);
 }
 
-// 0x825DB3C0. Online, hides the vehicle's damage from each viewport but its driver's, where it goes once recoverDelay
-// is up.
+// 0x825DB3C0. Online, shows the vehicle's health badges in each viewport but its local driver's, where they fade out
+// once recoverDelay is up.
 void Vehicle_UpdateHealthBadges(Entity* vehicle)
 {
     constexpr int32_t kViewports = 2;
@@ -574,7 +574,7 @@ void Vehicle_SetAttachedVehicles(Entity* vehicle, const InlineArray* attached)
         {
             for (const VehicleBlockEntry* entry = other->blocks; entry < other->blocksEnd; ++entry)
             {
-                BlockClass(entry->block)->vf13(other);
+                BlockClass(entry->block)->OnDriverEntered(other);
                 if (entry->flags & kPairFlag)
                     Vehicle_SyncBlockStateWithSameKind(vehicle, entry->block);
             }
@@ -595,7 +595,7 @@ void Vehicle_SetAttachedVehicles(Entity* vehicle, const InlineArray* attached)
         {
             for (const VehicleBlockEntry* entry = other->blocks; entry < other->blocksEnd; ++entry)
             {
-                BlockClass(entry->block)->vf14(other);
+                BlockClass(entry->block)->OnDriverLeft(other);
                 const auto entries = static_cast<int32_t>(entry->block->buttonEntryCount);
                 for (int32_t i = 0; i < entries; ++i)
                     vehicleBlock_StopFireEntry(entry->block, other, i);

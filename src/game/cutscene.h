@@ -65,7 +65,7 @@ struct Cutscene
     CutsceneAsset* asset;  // 0x8C, its asset
     int32_t actorCount;    // 0x90, how many actors
     CutsceneActor* actors; // 0x94, its actors
-    Entity* avatar;        // 0x98, the world's avatar when it was made
+    Entity* scenery;        // 0x98, the world's background, the level's scenery, when it was made
     uint8_t unk9C[4];
     CutsceneEventState eventState; // 0xA0
     float lookAheadDistance; // 0xB4, 6 at first
@@ -83,7 +83,7 @@ struct Cutscene
     float seekTime;         // 0xE4, otherwise where to seek; -1 for nowhere
     int32_t dialogId;       // 0xE8, the dialog playing, or -1
     void (*stopDialog)(Cutscene* cutscene); // 0xEC, stops that dialog
-    int32_t unkF0;                      // 0xF0
+    int32_t usesUnderwaterView;                      // 0xF0
 };
 
 // An anim event type: what runs as its events start, end, run and finish, and what runs on each as it loads.

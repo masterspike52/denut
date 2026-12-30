@@ -274,17 +274,17 @@ struct VehicleFrictionCinfo
 } // namespace
 
 // 0x825341B0
-int32_t VehicleWingEntry_CompareTopSpeed(const void* a, const void* b)
+int32_t VehicleThrusterEntry_CompareTopSpeed(const void* a, const void* b)
 {
-    return CompareDescending(static_cast<const VehicleWingEntry*>(a)->topSpeed,
-                             static_cast<const VehicleWingEntry*>(b)->topSpeed);
+    return CompareDescending(static_cast<const VehicleThrusterEntry*>(a)->topSpeed,
+                             static_cast<const VehicleThrusterEntry*>(b)->topSpeed);
 }
 
 // 0x825341E0
-int32_t VehicleWingEntry_CompareForceShare(const void* a, const void* b)
+int32_t VehicleThrusterEntry_CompareForceShare(const void* a, const void* b)
 {
-    return CompareDescending(static_cast<const VehicleWingEntry*>(a)->forceShares[0],
-                             static_cast<const VehicleWingEntry*>(b)->forceShares[0]);
+    return CompareDescending(static_cast<const VehicleThrusterEntry*>(a)->forceShares[0],
+                             static_cast<const VehicleThrusterEntry*>(b)->forceShares[0]);
 }
 
 // 0x82534490
@@ -458,7 +458,7 @@ void VehicleSteering::operator delete(void* p, std::size_t size)
 void VehicleSteering::CalcSteering(float deltaTime, VehicleInstance* instance,
                                            const VehicleDriverInputOutput* input, VehicleSteeringOutput* out)
 {
-    const float speed = instance->vf12();
+    const float speed = instance->CalcMPH();
     out->mainAngle = input->steering;
     const float steer = out->mainAngle;
     const float inverse = 1.0f / deltaTime;
@@ -699,20 +699,20 @@ void VehicleData::operator delete(void* p, std::size_t size)
 // ---- The wheel collide ----
 
 // 0x82341700
-void VehicleWheelRayCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
+void VehicleWheelRayCollector::AddRayHit(const HavokCdBody* body, const HavokRayHit* hit)
 {
-    HavokClosestRayHitCollector::vf0(body, hit);
+    HavokClosestRayHitCollector::AddRayHit(body, hit);
 }
 
 // 0x82341750
-void VehicleWheelCollideListener::vf0(HavokCollidableAddedEvent* event)
+void VehicleWheelCollideListener::CollidableAddedCallback(HavokCollidableAddedEvent* event)
 {
     void* const owner = HavokCollidable_Entity(event->collidable);
     if (owner && owner == chassis)
         event->isRejected = 1;
 }
 
-void VehicleWheelCollideListener::vf1(HavokCollidableAddedEvent*)
+void VehicleWheelCollideListener::CollidableRemovedCallback(HavokCollidableAddedEvent*)
 {
 }
 
@@ -1269,7 +1269,7 @@ void VehicleInstance::ApplyAction(const HavokStepInfo* step)
         }
         else if (HavokEntity_MotionType(body) == 7)
         {
-            vf13(body, &solved[a]);
+            HandleFixedGroundAccum(body, &solved[a]);
         }
         else if (a > 0 && body == ground[0])
         {
@@ -1425,7 +1425,7 @@ void VehicleCar::Init()
 // ---- The springs ----
 
 // 0x8233B3D8. Hits on skippedEntity are skipped; the key kept is the triangle's, or the list or mesh child's above it.
-void VehicleSpringRayCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
+void VehicleSpringRayCollector::AddRayHit(const HavokCdBody* body, const HavokRayHit* hit)
 {
     const HavokCdBody* root = body;
     while (const HavokCdBody* const parent = HavokCdBody_Parent(root))
@@ -1433,7 +1433,7 @@ void VehicleSpringRayCollector::vf0(const HavokCdBody* body, const HavokRayHit* 
     void* const entity = HavokCollidable_Entity(root);
     if (entity == skippedEntity)
         return;
-    HavokClosestRayHitCollector::vf0(body, hit);
+    HavokClosestRayHitCollector::AddRayHit(body, hit);
     if (!entity)
         return;
 
@@ -1665,14 +1665,14 @@ VehicleFlightSurface::VehicleFlightSurface(int32_t id) : blockId(id), pushAxis(g
 }
 
 // 0x825DF768
-void VehicleFlightSurface::vf0(const Vec4* position, const Vec4* centred)
+void VehicleFlightSurface::SetPosition(const Vec4* position, const Vec4* centred)
 {
     this->position = *position;
     centredPosition = *centred;
 }
 
 // 0x825DF788
-void VehicleFlightSurface::vf1(float a, float b, float c, float d, float e)
+void VehicleFlightSurface::SetTurnStrengths(float a, float b, float c, float d, float e)
 {
     rollStrength = a;
     pitchStrength = b;
@@ -1706,21 +1706,21 @@ VehicleThrustSurface* VehicleFlight_AddThrustSurface(VehicleFlight* flight, int3
 void VehiclePhysicsLists_AddThrustSurfaces(VehiclePhysicsLists* lists, VehicleFlight* flight, Entity* vehicle)
 {
     const Vec4 centre = Vehicle_GetGridCentreOffset(vehicle);
-    for (VehicleWingEntry* wing = InlineArray_Begin<VehicleWingEntry>(lists->wings);
-         wing < InlineArray_End<VehicleWingEntry>(lists->wings); ++wing)
+    for (VehicleThrusterEntry* thruster = InlineArray_Begin<VehicleThrusterEntry>(lists->thrusters);
+         thruster < InlineArray_End<VehicleThrusterEntry>(lists->thrusters); ++thruster)
     {
-        VehicleThrustSurface* const surface = VehicleFlight_AddThrustSurface(flight, wing->block->id);
-        const Vec4 position = Xyz(wing->position);
+        VehicleThrustSurface* const surface = VehicleFlight_AddThrustSurface(flight, thruster->block->id);
+        const Vec4 position = Xyz(thruster->position);
         const Vec4 centred = Add(position, centre);
-        surface->vf0(&position, &centred);
-        surface->strength = wing->unk2C;
-        surface->unkA8 = wing->unk00 != 0;
+        surface->SetPosition(&position, &centred);
+        surface->strength = thruster->strength;
+        surface->canSteer = thruster->canSteer != 0;
         surface->takesProbePushes = 0;
         surface->pushesBackward = 0;
-        const Vec4 direction = Xyz(wing->direction);
+        const Vec4 direction = Xyz(thruster->direction);
         surface->facing = direction;
         surface->pushAxis = direction;
-        surface->vf1(wing->surfaceValues[1], wing->surfaceValues[0], wing->surfaceValues[2], wing->surfaceValues[3], wing->surfaceValues[4]);
+        surface->SetTurnStrengths(thruster->surfaceValues[1], thruster->surfaceValues[0], thruster->surfaceValues[2], thruster->surfaceValues[3], thruster->surfaceValues[4]);
     }
 }
 
@@ -1738,15 +1738,15 @@ void VehiclePhysicsLists_AddWingSurfaces(VehiclePhysicsLists* lists, VehicleFlig
         surface->facing = Xyz(entry->along);
         surface->takesProbePushes = 1;
         surface->hasFlaps = (entry->flags >> 1) & 1;
-        surface->unkC4 = entry->flags & 1;
-        surface->topSpeed = entry->unk18;
+        surface->canBeUsed = entry->flags & 1;
+        surface->liftArea = entry->liftArea;
         surface->unkFC = 0.0f;
         surface->liftDirection = Vec3_Cross(surface->spanDirection, surface->facing);
         surface->pushAxis = surface->liftDirection;
         const Vec4 position = Xyz(entry->position);
         const Vec4 centred = Add(position, centre);
-        surface->vf0(&position, &centred);
-        surface->vf1(entry->surfaceValues[1], entry->surfaceValues[0], entry->surfaceValues[2], entry->surfaceValues[3], entry->surfaceValues[4]);
+        surface->SetPosition(&position, &centred);
+        surface->SetTurnStrengths(entry->surfaceValues[1], entry->surfaceValues[0], entry->surfaceValues[2], entry->surfaceValues[3], entry->surfaceValues[4]);
     }
 }
 
@@ -1786,16 +1786,16 @@ void VehiclePhysicsLists_FillBoatFloats(VehiclePhysicsLists* lists, VehicleBoat*
     }
 }
 
-// 0x825338E8. Surface entries make a plane; a wing pointing straight up makes a helicopter, or both with surfaces.
+// 0x825338E8. Surface entries make a plane; a thruster pointing straight up makes a helicopter, or both with surfaces.
 void Vehicle_SetUpFlight(const LevelTubes* params, VehiclePhysicsLists* lists,
                                   Entity* vehicle)
 {
     int32_t both = 0;
     int32_t kind = lists->surfaces.count != 0;
-    for (const VehicleWingEntry* wing = InlineArray_Begin<VehicleWingEntry>(lists->wings);
-         wing < InlineArray_End<VehicleWingEntry>(lists->wings); ++wing)
+    for (const VehicleThrusterEntry* thruster = InlineArray_Begin<VehicleThrusterEntry>(lists->thrusters);
+         thruster < InlineArray_End<VehicleThrusterEntry>(lists->thrusters); ++thruster)
     {
-        const float up = wing->direction[1];
+        const float up = thruster->direction[1];
         if (up >= 0.99900001f && up <= 1.001f)
         {
             if (kind == 1)
@@ -1844,37 +1844,37 @@ void Vehicle_SetUpFlight(const LevelTubes* params, VehiclePhysicsLists* lists,
     VehiclePhysicsLists_AddWingSurfaces(lists, flight, vehicle);
 }
 
-// 0x82534018. The wings sorted greatest first, each after the first counting half as much as the one before.
+// 0x82534018. The thrusters sorted greatest first, each after the first counting half as much as the one before.
 void VehiclePhysicsLists_BlendThrust(VehiclePhysicsLists* lists)
 {
-    const uint32_t count = lists->wings.count;
-    VehicleWingEntry* const wings = InlineArray_Begin<VehicleWingEntry>(lists->wings);
+    const uint32_t count = lists->thrusters.count;
+    VehicleThrusterEntry* const thrusters = InlineArray_Begin<VehicleThrusterEntry>(lists->thrusters);
     VehicleDriveSummary& summary = lists->driveSummary;
     if (count == 1)
     {
-        summary.wingTopSpeed = wings[0].topSpeed;
-        summary.wingForceShare = wings[0].forceShares[0];
-        summary.thrustShareSum = wings[0].thrustShare;
+        summary.thrusterTopSpeed = thrusters[0].topSpeed;
+        summary.thrusterForceShare = thrusters[0].forceShares[0];
+        summary.thrustShareSum = thrusters[0].thrustShare;
         return;
     }
     if (count <= 1)
         return;
-    std::qsort(wings, count, sizeof(VehicleWingEntry), VehicleWingEntry_CompareTopSpeed);
-    summary.wingTopSpeed = wings[0].topSpeed;
+    std::qsort(thrusters, count, sizeof(VehicleThrusterEntry), VehicleThrusterEntry_CompareTopSpeed);
+    summary.thrusterTopSpeed = thrusters[0].topSpeed;
     float weight = 0.5f;
     for (uint32_t k = 1; k < count; ++k)
     {
-        summary.wingTopSpeed += wings[k].topSpeed * weight;
+        summary.thrusterTopSpeed += thrusters[k].topSpeed * weight;
         weight *= 0.5f;
     }
-    std::qsort(wings, count, sizeof(VehicleWingEntry), VehicleWingEntry_CompareForceShare);
-    summary.wingForceShare = wings[0].forceShares[0];
-    summary.thrustShareSum = wings[0].thrustShare;
+    std::qsort(thrusters, count, sizeof(VehicleThrusterEntry), VehicleThrusterEntry_CompareForceShare);
+    summary.thrusterForceShare = thrusters[0].forceShares[0];
+    summary.thrustShareSum = thrusters[0].thrustShare;
     for (uint32_t k = 1; k < count; ++k)
     {
-        const float sum = summary.wingForceShare + wings[k].forceShares[std::min<uint32_t>(k, 2)];
-        summary.wingForceShare = sum - 1.0f >= 0.0f ? 1.0f : sum;
-        summary.thrustShareSum += wings[k].thrustShare;
+        const float sum = summary.thrusterForceShare + thrusters[k].forceShares[std::min<uint32_t>(k, 2)];
+        summary.thrusterForceShare = sum - 1.0f >= 0.0f ? 1.0f : sum;
+        summary.thrustShareSum += thrusters[k].thrustShare;
     }
 }
 
@@ -1927,10 +1927,10 @@ void Vehicle_CreateHavokSprings(GameWorld* world, VehiclePhysicsLists* lists, En
         spring.strength = entry->strength;
         spring.compressionDamping = entry->compressionDamping;
         spring.relaxationDamping = entry->relaxationDamping;
-        spring.actsWhenShorter = entry->unk40;
-        spring.actsWhenLonger = entry->unk44;
+        spring.actsWhenShorter = entry->actsWhenShorter;
+        spring.actsWhenLonger = entry->actsWhenLonger;
         spring.isCasting = 1;
-        spring.friction = entry->unk48;
+        spring.friction = entry->friction;
         spring.hitEntity = nullptr;
         spring.hitShapeKey = 0xFFFFFFFFu;
         spring.pushedEntity = nullptr;
@@ -2478,7 +2478,7 @@ void Vehicle_CreateHavokSteering(VehiclePhysicsLists* lists, int32_t index, floa
                 {
                     curve.ownSamples[k][0] = w->steerSpeeds[k];
                     curve.ownSamples[k][1] = w->forwardSide >= 0.0f ? w->steerAngles[k] : -w->steerAngles[k];
-                    curve.ownSamples[k][2] = w->unkD8[k];
+                    curve.ownSamples[k][2] = w->steerRates[k];
                     steerAngles[k] += w->steerAngles[k];
                     steerSpeeds[k] += w->steerSpeeds[k];
                 }
@@ -2655,7 +2655,7 @@ void Vehicle_CreateHavokCars(GameWorld* world, VehiclePhysicsLists* lists, Entit
             WorldMessage_Init(&message, kObjMsgBanjoVehicleSampleRegisterWheel);
             message.car = car;
             message.wheelIndex = wheel;
-            reinterpret_cast<WorldActorObject*>(w->block)->vf3(&message);
+            reinterpret_cast<WorldActorObject*>(w->block)->HandleMessage(&message);
 
             auto* const block = static_cast<VehicleBlockWheel*>(w->block);
             const VehicleWheelEntry& own = block->wheelEntry;
@@ -2686,7 +2686,7 @@ int32_t Vehicle_BuildPhysicsFromBlocks(GameWorld* world, LevelTubes* params, Ent
     lists->inputStatus = nullptr;
     lists->velocityDamper = nullptr;
     std::memset(&lists->engineBlend, 0, sizeof(lists->engineBlend));
-    for (InlineArray* list : {&lists->wheels, &lists->engines, &lists->wings, &lists->surfaces, &lists->boatEntries,
+    for (InlineArray* list : {&lists->wheels, &lists->engines, &lists->thrusters, &lists->surfaces, &lists->boatEntries,
                               &lists->aircushionIds, &lists->wheelGroups, &lists->springs})
     {
         list->end = list->data;
@@ -2697,7 +2697,7 @@ int32_t Vehicle_BuildPhysicsFromBlocks(GameWorld* world, LevelTubes* params, Ent
     for (VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
     {
         if (entry->flags & 0x1000)
-            reinterpret_cast<VehicleBlockClass*>(entry->block)->vf15(lists);
+            reinterpret_cast<VehicleBlockClass*>(entry->block)->AddToPhysicsLists(lists);
     }
     lists->mass = vehicle->mass;
     if (auto* const boat = static_cast<VehicleBoat*>(vehicle->controllers[2]))
@@ -2731,7 +2731,7 @@ int32_t Vehicle_BuildPhysicsFromBlocks(GameWorld* world, LevelTubes* params, Ent
     for (VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
     {
         if (entry->flags & 0x2000)
-            reinterpret_cast<VehicleBlockClass*>(entry->block)->vf16(lists);
+            reinterpret_cast<VehicleBlockClass*>(entry->block)->ReadPhysicsLists(lists);
     }
     return static_cast<int32_t>(lists->wheelGroupCount);
 }

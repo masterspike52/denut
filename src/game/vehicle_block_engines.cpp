@@ -26,7 +26,7 @@ namespace
 constexpr int32_t kResourceUsed = 0;
 constexpr int32_t kResourceFuel = 2;
 constexpr uint32_t kVehicleStepped = 0x80; // of a vehicle's vehicleState
-constexpr uint32_t kVehicleFlag100 = 0x100;
+constexpr uint32_t kVehicleCarReversing = 0x100;
 constexpr int32_t kDriverPart = 2;
 constexpr float kLeastWobbleTime = 1.5f;
 constexpr float kLeastWobble = 0.60000002f;
@@ -81,7 +81,7 @@ float StepThrottle(VehicleBlockEngine* self, Entity* vehicle, float dt)
     if (!pad)
         return 0.0f;
     const float most = vehicle->fuelShare;
-    float throttle = Vehicle_GetTriggerInput(vehicle, pad, (vehicle->vehicleState & kVehicleFlag100) == 0);
+    float throttle = Vehicle_GetTriggerInput(vehicle, pad, (vehicle->vehicleState & kVehicleCarReversing) == 0);
     throttle = throttle > 0.0f ? std::fmin(throttle, most) : std::fmax(throttle, -most);
     const bool fed = Vehicle_ConsumeResource(vehicle, kResourceUsed, self->consumption * throttle * dt);
     if (!fed && self->isFed)
@@ -110,8 +110,8 @@ const ObjectClass* VehicleBlockEngine_GetClass()
         table->attachToVehicle = VehicleBlockEngine_AttachToVehicle;
         table->detachFromVehicle = VehicleBlockEngine_DetachFromVehicle;
         table->update = VehicleBlockEngine_Update;
-        table->onMerged = VehicleBlockEngine_OnDriverEntered;
-        table->onSplit = VehicleBlockEngine_OnDriverLeft;
+        table->onDriverEntered = VehicleBlockEngine_OnDriverEntered;
+        table->onDriverLeft = VehicleBlockEngine_OnDriverLeft;
         table->addToPhysicsLists = VehicleBlockEngine_AddToPhysicsLists;
     }>();
 }
@@ -365,7 +365,7 @@ void vehicleBlock_SetNamedEffectsRunning(const VehicleBlock* block, const GameWo
         if (start)
         {
             if (restart)
-                effect->vf1(kRestart, 0);
+                effect->SetParameter(kRestart, 0);
             Effect_Activate(effect->ownerEffect);
         }
         else

@@ -21,7 +21,7 @@ inline float AudioSystem_GetBackLeftShare(const AudioSystem_c* system) { return 
 inline float AudioSystem_GetBackRightShare(const AudioSystem_c* system) { return system->rearShares[1]; }                         // 0x82B49348
 inline int32_t AudioSystem_GetLoudSoundThreshold(const AudioSystem_c* system) { return system->loudSoundThreshold; }                   // 0x82B49408
 inline float AudioSystem_GetMetresPerUnit(const AudioSystem_c* system) { return system->metresPerUnit; }                         // 0x82B49480
-inline float AudioSystem_GetSpeedOfSound(const AudioSystem_c* system) { return system->unk180; }                                // 0x82B49488
+inline float AudioSystem_GetSpeedOfSound(const AudioSystem_c* system) { return system->speedOfSound; }                                // 0x82B49488
 inline const float* AudioSystem_GetSpeakerAngles(const AudioSystem_c* system) { return system->speakerAngles; }                  // 0x82B49490
 inline uint32_t AudioSystem_GetReverbVoiceStage(const AudioSystem_c* system) { return system->reverbVoiceStage; }                    // 0x82B49498
 inline uint8_t AudioSystem_ZeroesCentre(const AudioSystem_c* system) { return system->zeroesCentre; } // 0x8223A380

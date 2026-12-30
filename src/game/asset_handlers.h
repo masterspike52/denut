@@ -118,7 +118,7 @@ public:
     virtual void vf1() = 0;
     virtual void vf2() = 0;
     virtual void vf3() = 0;
-    virtual void vf4() = 0; // called on every object before any reference is dropped
+    virtual void OnBeforeRelease() = 0; // called on every object before any reference is dropped
 
     uint16_t memSizeAndFlags; // 0 for an asset's objects, which only go with what owns them
     int16_t referenceCount;

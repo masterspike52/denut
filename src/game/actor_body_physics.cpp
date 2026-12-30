@@ -45,18 +45,18 @@ constexpr uint8_t kPlayerEntity = 2;    // an entityKind
 constexpr uint32_t kPropertyCharacter = 0x2011;
 constexpr uint32_t kPropertyPlayerCharacter = 0x200C;
 constexpr uint32_t kPropertyOtherCharacter = 0x200D;
-constexpr uint32_t kProperty201D = 0x201D;
+constexpr uint32_t kWarpsProperty = 0x201D;
 constexpr float kTriggerRest = 0.1254902f; // where trigger starts to count
 
 // ActorCapsule::flags.
 constexpr uint32_t kPhysicsAssetShape = 0x1; // shape is its model's, not its own
-constexpr uint32_t kPhysicsFlag2 = 0x2;
+constexpr uint32_t kPhysicsStuckTest = 0x2;
 constexpr uint32_t kPhysicsFindGround = 0x4; // looks for the ground each step, into ground
 constexpr uint32_t kPhysicsNoCollision = 0x8;
 constexpr uint32_t kPhysicsKeepInverse = 0x20;
 constexpr uint32_t kPhysicsPlayer = 0x60;
 constexpr uint32_t kPhysicsClimbSteps = 0x80;
-constexpr uint32_t kPhysicsLayer6 = 0x400;
+constexpr uint32_t kPhysicsUsesLayerSix = 0x400;
 
 // ActorWrenchCarry::flags.
 constexpr uint32_t kCarryTowards = 0x1; // goes to targetPosition
@@ -169,7 +169,7 @@ class StepCollector final : public HavokCdPointCollector
 {
 public:
     // 0x82342268
-    void vf1(const HavokCdPoint* point) override
+    void AddCdPoint(const HavokCdPoint* point) override
     {
         const HavokCdBody* body = point->hitBody;
         while (const HavokCdBody* const parent = HavokCdBody_Parent(body))
@@ -203,8 +203,8 @@ void SendFlip(ActorCapsule* physics, ActorWrenchCarry* carry)
     WorldMessage_Init(&message, kObjMsgAvatarFlip);
     message.body = carry->heldBody;
     message.flipper = holder;
-    message.unk08 = 1;
-    message.unk10 = carry->unk3D == 0;
+    message.isForced = 1;
+    message.ignoresUpVector = carry->flipsUpright == 0;
     float yaw;
     if (const PlayerCamera* const camera = holder->camera)
     {
@@ -222,7 +222,7 @@ void SendFlip(ActorCapsule* physics, ActorWrenchCarry* carry)
         }
     }
     message.rotation = YawRotation(yaw);
-    message.unk0C = carry->unk3D;
+    message.flipsUpright = carry->flipsUpright;
     Send(carry->heldEntity, &message);
     if (message.wasFlipped)
     {
@@ -372,7 +372,7 @@ Vec4 Quat_GetShortestTurnAxis(const Vec4& rotation)
 // 0x823422E0
 ActorCapsule* EntityBodyHuman_CreateCapsule(ActorBody* body, float height, float radius,
                                                                  float step, float maxForce, float angle, float decay,
-                                                                 int32_t flag2, int32_t flag4)
+                                                                 int32_t testsStuck, int32_t findsGround)
 {
     Entity* const entity = body->entity;
     auto* const physics = static_cast<ActorCapsule*>(Mem_AllocZeroed(sizeof(ActorCapsule)));
@@ -382,9 +382,9 @@ ActorCapsule* EntityBodyHuman_CreateCapsule(ActorBody* body, float height, float
         physics->carry = static_cast<ActorWrenchCarry*>(Mem_AllocZeroed(sizeof(ActorWrenchCarry)));
     physics->turn = Vec4{0.0f, 0.0f, 0.0f, 1.0f};
     physics->targetTurn = Vec4{0.0f, 0.0f, 0.0f, 1.0f};
-    if (flag2)
-        physics->flags |= kPhysicsFlag2;
-    if (flag4)
+    if (testsStuck)
+        physics->flags |= kPhysicsStuckTest;
+    if (findsGround)
         physics->flags |= kPhysicsFindGround;
     if (entity->entityKind == kPlayerEntity)
         physics->flags |= kPhysicsPlayer;
@@ -464,7 +464,7 @@ void actorBody_CreateCapsuleRigidBody(GameWorld* world, ActorCapsule* physics, c
     const bool player = own->entityKind == kPlayerEntity || Entity_IsLocalHumanPlayer(own) || (own->actorFlags & 1);
     hkpWorldObject_AddProperty(capsule, player ? kPropertyPlayerCharacter : kPropertyOtherCharacter, 1);
     if (Entity_IsLocalHumanPlayer(own))
-        hkpWorldObject_AddProperty(capsule, kProperty201D, 1);
+        hkpWorldObject_AddProperty(capsule, kWarpsProperty, 1);
     hkpWorld_AddEntity(havokWorld, capsule, 1);
     if (physics->flags & kPhysicsKeepInverse)
     {
@@ -498,14 +498,14 @@ void EntityBodyHuman_UpdateCollisionFilter(ActorCapsule* physics, void* capsule)
     else if (physics->entity->usesLayerSix)
     {
         layer = 6;
-        flag = kPhysicsLayer6;
+        flag = kPhysicsUsesLayerSix;
     }
     else
     {
         layer = 5;
         flag = 0;
     }
-    constexpr uint32_t kLayerFlags = kPhysicsNoCollision | kPhysicsLayer6;
+    constexpr uint32_t kLayerFlags = kPhysicsNoCollision | kPhysicsUsesLayerSix;
     if (flag ? (physics->flags & flag) != 0 : !(physics->flags & kLayerFlags))
         return;
     HavokEntity_SetFilterInfo(capsule, layer);
@@ -821,7 +821,7 @@ void EntityBodyHuman_StepCarry(ActorCapsule* physics)
     else
         carry->flags &= ~kCarryTurned;
     if (carry->flipStepsLeft > 0 && --carry->flipStepsLeft == 0)
-        carry->unk3D = 0;
+        carry->flipsUpright = 0;
     carry->flags &= ~(kCarryTowards | kCarryTurn | kCarryRest);
 }
 

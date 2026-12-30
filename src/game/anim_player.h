@@ -31,7 +31,7 @@ using AnimBoneCallback = void (*)(const Matrix44* parent, const Matrix44* local,
 class AnimBoneHook
 {
 public:
-    virtual void vf0(const RenderGraph* graph, uint32_t bone, void* context, const Matrix44* parent,
+    virtual void PlaceBone(const RenderGraph* graph, uint32_t bone, void* context, const Matrix44* parent,
                      const Matrix44* local, Matrix44* out) const = 0;
 };
 struct AnimBoneHookEntry

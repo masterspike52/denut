@@ -48,7 +48,7 @@ struct VehicleBlockBuffer : VehicleBlock
     float targetLength; // 0x48C, the length it's going to
     float goInLength;   // 0x490, the length it was at as it began to go in
     int32_t state;       // 0x4B0, 0 its hatch opens, 1 it goes out, 2 in, 3 out, 4 its hatch closes, 5 in
-    int32_t unk4B4;      // 0x4B4, nothing seen sets it
+    int32_t hasHit;      // 0x4B4, nothing seen sets it
     int32_t padBone;     // 0x4B8, its bone of role 86, 255 for none
     int32_t unk4BC;      // 0x4BC, and of role 85
     float stateTimeLeft; // 0x4C0, the time left of its state
@@ -71,7 +71,7 @@ struct VehicleBlockBuffer : VehicleBlock
     int32_t unk5B8;        // 0x5B8
     Vec4 direction;        // 0x5C0, the way it goes
     AssetId hitEffect;     // 0x5D0
-    int32_t swings;        // 0x5D4, set, its length swings while unk4B4 is set too
+    int32_t swings;        // 0x5D4, set, its length swings while hasHit is set too
     float unk5D8;          // 0x5D8
     float unk5DC;          // 0x5DC
     float swingFrequency;  // 0x5E0, how often
@@ -162,11 +162,11 @@ void vehicleBlockBuffer_DetachFromVehicle(VehicleBlock* block, Entity* vehicle,
                                           GameWorld* world);                    // 0x82605E78
 void vehicleBlockBuffer_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x82605F00
 void vehicleBlockBuffer_SecondUpdate(VehicleBlock* block, Entity* vehicle,
-                                                    float dt); // 0x82606440, slot 8
+                                                    float dt); // 0x82606440
 void vehicleBlockBuffer_Fire(VehicleBlock* block, Entity* vehicle,
-                                                    int32_t index); // 0x82606710, slot 18
+                                                    int32_t index); // 0x82606710
 void vehicleBlockBuffer_AddToPhysicsLists(VehicleBlock* block,
-                                                    VehiclePhysicsLists* lists); // 0x826067C8, slot 15
+                                                    VehiclePhysicsLists* lists); // 0x826067C8
 
 const ObjectClass* VehicleBlockSpring_GetClass();                                // 0x8261EE00
 void vehicleBlockSpring_InitClass(VehicleBlockTable* table);                     // 0x8261EE48
@@ -176,9 +176,9 @@ void vehicleBlockSpring_HandleMessage(Object* object, void* message);           
 int32_t vehicleBlockSpring_AttachToVehicle(VehicleBlock* block, Entity* vehicle, uint32_t position, int32_t rotation,
                                  uint32_t* shift, uint32_t flags);               // 0x8261F160
 void vehicleBlockSpring_DetachFromVehicle(VehicleBlock* block, Entity* vehicle, GameWorld* world); // 0x8261F230
-void vehicleBlockSpring_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x8226F938, slot 7
+void vehicleBlockSpring_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x8226F938
 void vehicleBlockSpring_SecondUpdate(VehicleBlock* block, Entity* vehicle,
-                                                    float dt); // 0x821B8500, slot 8
+                                                    float dt); // 0x821B8500
 void vehicleBlockSpring_EnterWorld(VehicleBlock* block, Entity* vehicle, GameWorld* world);  // 0x8261F2C8
 void vehicleBlockSpring_LeaveWorld(VehicleBlock* block, Entity* vehicle, GameWorld* world); // 0x8261F6B0
 void vehicleBlockSpring_Fire(VehicleBlock* block, Entity* vehicle, int32_t index);    // 0x8261F7C8

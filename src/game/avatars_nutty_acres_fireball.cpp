@@ -21,8 +21,8 @@ constexpr int32_t kObjMsgObjectGetIndicatorOverrideData = 157; // objMsgId_Objec
 constexpr int32_t kCalloutWentCold = 76;
 constexpr int32_t kCalloutChanging = 80;
 constexpr int32_t kCalloutBurns = 196;
-constexpr uint8_t kMaterial11 = 11;
-constexpr uint8_t kMaterial12 = 12;
+constexpr uint8_t kSurfaceSwamp = 11;
+constexpr uint8_t kHotSurface = 12;
 constexpr uint32_t kProbeLayers = 2;
 constexpr float kProbeHeight = 10.0f;
 constexpr float kColdTint = 0.4f;
@@ -163,8 +163,8 @@ int32_t EntityAvatarNuttyAcresFireball_Init(Object* object, const ObjCreateParam
     self->timeSinceChange = 0.0f;
     self->wasCollected = 0;
     self->burnOutTime = params->burnOutTime;
-    self->unkB24 = params->unk1C0;
-    self->unkB28 = params->unk1C4;
+    self->challengeKind = params->challengeKind;
+    self->challengeBits = params->challengeBits;
     self->indicatorAsset = params->indicatorAsset;
 
     HeatState& state = self->heat;
@@ -253,7 +253,7 @@ void EntityAvatarNuttyAcresFireball_HandleMessage(Object* object, void* message)
         break;
     case kObjMsgActorStandingOnSolidObject:
         if (hot)
-            static_cast<WorldMessageStandingOnSolidObject*>(message)->material = kMaterial12;
+            static_cast<WorldMessageStandingOnSolidObject*>(message)->material = kHotSurface;
         break;
     case kObjMsgSceneBegin:
         if (!self->world->level->gameId)
@@ -289,7 +289,7 @@ void EntityAvatarNuttyAcresFireball_HandleMessage(Object* object, void* message)
         break;
     case kMsgBanjoChallengeFullyInitialised:
     case kMsgBanjoChallengeNotifyFinish:
-        if (self->unkB24)
+        if (self->challengeKind)
         {
             int32_t index; // never used
             WorldChallenges_FindActOfLevel(&self->world->assetId, &index, nullptr);
@@ -352,8 +352,8 @@ void EntityAvatarNuttyAcresFireball_SetUpHeatHaze(Entity* entity)
     const uint32_t value = std::bit_cast<uint32_t>(4.0f);
     for (EffectInstance* effect = LocatorList_FindInstanceByName(effects, kLocator); effect;)
     {
-        effect->vf1(3, value);
-        effect->vf1(2, value);
+        effect->SetParameter(3, value);
+        effect->SetParameter(2, value);
         const Effect* const next = LocatorList_FindNextByName(effects, kLocator, effect->ownerEffect);
         effect = next ? next->instance : nullptr;
     }
@@ -375,10 +375,10 @@ int32_t HeatState_ProbeSurfaces(HeatState* state, GameWorld* world, const Vec4* 
         for (int32_t i = 0; i < query.entry->resultCount; ++i)
         {
             const uint8_t material = query.First(i).surface;
-            if (material == kMaterial12)
+            if (material == kHotSurface)
                 state->isInFlames = 1;
-            else if (material == kMaterial11)
-                state->touchesLiquid = 1;
+            else if (material == kSurfaceSwamp)
+                state->touchesSwamp = 1;
         }
     }
     return state->isInFlames;

@@ -63,11 +63,11 @@ int32_t StateFor(const ActorBody* body, int32_t onLand, int32_t inWater)
 void KeepHit(ActorBody* body, const ActorHit* hit, int32_t taken)
 {
     body->damageTaken = taken;
-    body->blamedEntity = hit->unk48;
+    body->blamedEntity = hit->blamedEntity;
     body->attackingActor = hit->attacker;
     body->attacker = hit->hitter;
     body->hitKind = hit->attackKind;
-    body->unk454 = 0;
+    body->hasRecoveredFromHit = 0;
     body->hitPush = hit->impulse;
 }
 
@@ -95,7 +95,7 @@ bool HasHit(const ActorBody* body, const void* other)
 void TellListeners(const GameWorld* world, void* message)
 {
     for (const WorldActorEntry* entry = world->actors; entry < world->actorsEnd; ++entry)
-        entry->actor->vf3(message);
+        entry->actor->HandleMessage(message);
 }
 } // namespace
 
@@ -150,9 +150,9 @@ void banjoactorBody_TakeHit(ActorBody* body, ActorHit* hit, ActorHitResult* out)
     WorldMessage_Init(&message, kObjMsgSceneActorHit);
     message.actor = entity;
     message.attacker = hit->attacker;
-    message.unk0C = static_cast<int32_t>(out->damage);
-    message.unk10 = out->isKnockDown;
-    message.unk18 = hit->tellsAttacker;
+    message.damage = static_cast<int32_t>(out->damage);
+    message.isKnockDown = out->isKnockDown;
+    message.tellsAttacker = hit->tellsAttacker;
     TellListeners(entity->world, &message);
     if (!listenersOnly)
         ScriptEvents_Add(&entity->world->scriptEvents, &message, nullptr, 0.0f, 0.0f);
@@ -186,7 +186,7 @@ void banjoactorBody_CheckContactHits(ActorBody* body)
     constexpr float kHardEnough = 15.0f;
     constexpr float kHardest = 30.0f;
     constexpr uint32_t kSkipped = 0x10005; // CollisionContactRecord::flags
-    constexpr uint32_t kOwn = 2;
+    constexpr uint32_t kRecordFromForce = 2;
     constexpr uint32_t kThrows = 0x10; // CollisionContact::flags
     constexpr uint32_t kTwice = 0x80;
     constexpr uint32_t kFreezes = 0x200;
@@ -204,7 +204,7 @@ void banjoactorBody_CheckContactHits(ActorBody* body)
     for (const auto* record = InlineArray_Begin<CollisionContactRecord>(entity->collisionInfo.records); record < last;
          ++record, ++contact)
     {
-        if ((record->flags & kSkipped) || (body->physicsKind == 1 && (record->flags & kOwn)))
+        if ((record->flags & kSkipped) || (body->physicsKind == 1 && (record->flags & kRecordFromForce)))
             continue;
         if (contact->otherBody && (contact->otherBody == HeldBody(body) || HasHit(body, contact->otherBody)))
             continue;

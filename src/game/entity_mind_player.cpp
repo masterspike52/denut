@@ -259,13 +259,13 @@ bool BlueprintLocked(const Entity* vehicle)
 {
     constexpr uint32_t kPlayerClass = 1;
     if (vehicle->netObject)
-        return static_cast<VehicleNetFields*>(vehicle->netObject->fields)->isBlueprintLocked.vf14() != 0;
+        return static_cast<VehicleNetFields*>(vehicle->netObject->fields)->isBlueprintLocked.GetLocalValue() != 0;
     if (!vehicle->ownerPlayer)
         return false;
     for (const auto& [key, object] : MultiplayerObjectMaps_Get(g_partyParty->netObjects->objectsByClass, kPlayerClass))
     {
         if (object->profile == vehicle->ownerPlayer)
-            return static_cast<PartyPlayerFieldBlock*>(object->fields)->isBlueprintLocked.vf14() != 0;
+            return static_cast<PartyPlayerFieldBlock*>(object->fields)->isBlueprintLocked.GetLocalValue() != 0;
     }
     return false;
 }
@@ -408,14 +408,14 @@ void entityMindPlayer_HandleMessage(Object* object, void* data)
     case kObjMsgSceneActorHit:
     {
         const auto* const message = static_cast<const WorldMessageActorHit*>(data);
-        if (message->actor == entity || (message->attacker == entity && message->unk18))
-            entityMindPlayer_RunImpactCallout(mind, message->unk10 ? 2 : 1);
+        if (message->actor == entity || (message->attacker == entity && message->tellsAttacker))
+            entityMindPlayer_RunImpactCallout(mind, message->isKnockDown ? 2 : 1);
         break;
     }
     case kObjMsgSceneActorHitInvulnerable:
     {
         const auto* const message = static_cast<const WorldMessageActorHit*>(data);
-        if (message->attacker == entity && message->unk0C)
+        if (message->attacker == entity && message->damage)
             entityMindPlayer_RunImpactCallout(mind, 1);
         break;
     }
@@ -544,13 +544,13 @@ void entityMindPlayer_OnSceneInsert(EntityMindPlayer* mind, Entity* entity)
     constexpr float kNearSq = 2500.0f;
     constexpr int32_t kPlayerScene = 3;
     GameWorld* const world = entity->world;
-    if (!entity->unkBEC[1])
+    if (!entity->isInWorldArrays[1])
     {
         auto* const entry = static_cast<WorldPlayerActor*>(InlineArray_Push(&world->playerActorArray));
         entry->actor = entity;
         entry->type = entity->tag;
         entry->kind = entity->entityKind;
-        entity->unkBEC[1] = 1;
+        entity->isInWorldArrays[1] = 1;
     }
 
     Profile* player;
@@ -1552,7 +1552,7 @@ void entityMindPlayer_CheckGarageButton(EntityMindPlayer* mind, WorldPad* pad, E
 {
     constexpr int32_t kGarageAbility = 1;
     WorldLevel* const level = world->level;
-    PitStopGarage* const garage = level->challenges;
+    PitStopGarage* const garage = level->garage;
     if (BodyBusy(body) || !Entity_HasAbility(entity, kGarageAbility) ||
         !entityMindPlayer_IsGarageButtonHeld(pad, garage, world))
         return;

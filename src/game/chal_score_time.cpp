@@ -175,7 +175,7 @@ int32_t ChalScoreTime::OnInit(const void* data)
         XuiElementGetChildById(child.parent ? Element(this, child.parent) : object, child.id, Slot(this, child.offset));
 
     barShowsScore = params->rankMode == kRankByScore && !params->isOnline;
-    unk194 = static_cast<int32_t>(params->unk28);
+    lowerIsBetter = static_cast<int32_t>(params->lowerIsBetter);
     rowsHaveNoScores = params->isOnline && !params->showsScore;
     showsPosition = static_cast<int32_t>(params->scoreIsPosition);
     tracksHealth = static_cast<int32_t>(params->showsHealth);
@@ -260,7 +260,7 @@ int32_t ChalScoreTime::OnInit(const void* data)
 }
 
 // 0x825AF730. Its saved state is 68 bytes with only the scene index set.
-void* ChalScoreTime::vf21()
+void* ChalScoreTime::SaveState()
 {
     constexpr uint32_t kStateSize = 68;
     auto* const state = static_cast<int32_t*>(Mem_Alloc(kStateSize));
@@ -447,7 +447,7 @@ void ChalScoreTime_c_SetRowFillColours(ChalScoreTime* scene, uint32_t row, uint3
     XUIElementPropVal_Clear(&fill);
 }
 
-// 0x82553FC8. Fills a row of the player's pause holder scene: the score, the "position%d" text, the name and the
+// 0x82553FC8. Fills a row of the player's score and time scene: the score, the "position%d" text, the name and the
 // fill's colours; rowsHaveNoScores picks the set of elements.
 void ChalScoreTime_c_ShowRowForPlayer(Profile* player, uint32_t row, int32_t score, int32_t position, uint32_t color,
                               uint32_t color2, const char16_t* name)
@@ -475,8 +475,8 @@ void ChalScoreTime_c_ShowRowForPlayer(Profile* player, uint32_t row, int32_t sco
     ChalScoreTime_c_SetRowFillColours(scene, row, color, color2);
 }
 
-// 0x82554128. Shows or hides the time and the two elements at 0x160 and 0x164 on the player's pause holder scene,
-// recording it with event 111.
+// 0x82554128. Shows or hides the time and the two elements at 0x160 and 0x164 on the player's score and time
+// scene, recording it with event 111.
 void ChalScoreTime_c_ShowTimeForPlayer(Profile* player, bool show)
 {
     auto* const scene = static_cast<ChalScoreTime*>(IngameView_GetChallengeScoreTimeScene(g_app->layoutStack, player));

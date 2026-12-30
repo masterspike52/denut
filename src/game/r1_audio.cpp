@@ -293,7 +293,7 @@ void AudioSystem_AddSoundbankCue(AudioSystem_c* system, const AudioCueDesc* desc
 }
 
 // 0x82B4C540. Builds a cue outside any soundbank and files it by cue id.
-void AudioSystem_c::vf6(const AudioCueDesc2* desc)
+void AudioSystem_c::AddCue(const AudioCueDesc2* desc)
 {
     void* memory = R1_Audio_Alloc(sizeof(AudioCueInfo_c)); // 0x2C0 bytes in the game
     AudioCueInfo_c* info = memory ? new (memory) AudioCueInfo_c(desc) : nullptr;
@@ -461,7 +461,7 @@ AudioSoundSourceManager_c* R1_Audio_AudioSoundSourceManager_c_GetManager(uint32_
 // 0x82222F40
 int32_t AudioEmitter_GetSourceId(void* handle)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     if (workspace == kInvalidWorkspace)
         return -1;
     return R1_Audio_AudioSoundSourceManager_c_FindSourceIdByHandle(
@@ -471,13 +471,13 @@ int32_t AudioEmitter_GetSourceId(void* handle)
 // 0x82B5F4C8. The Xbox warns when XAudio refuses.
 void R1_Audio_AudioDSPManager_c_EnableCompressor(IXAudioSubmixVoice* manager, bool enable)
 {
-    AudioDSP_SetLocked(manager, kCompressorEffect, enable);
+    AudioDSP_SetEffectState(manager, kCompressorEffect, enable);
 }
 
 // 0x82B5F290. The Xbox warns when XAudio refuses.
 void R1_Audio_AudioDSPManager_c_EnableBitQuantiseEffect(IXAudioSubmixVoice* manager, bool enable)
 {
-    AudioDSP_SetLocked(manager, kBitQuantiseEffect, enable);
+    AudioDSP_SetEffectState(manager, kBitQuantiseEffect, enable);
 }
 
 // 0x82B5F1D0. Sets the quantiser's parameters 1 and 0; the Xbox warns on each failure.
@@ -645,7 +645,7 @@ void AudioSoundSourceManager_SetDeletesWhenSilent(AudioSoundSourceManager_c* man
 // 0x82223038
 void AudioEmitter_SetSliderValue(void* handle, const char* name, float value)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace != kInvalidWorkspace && source != -1)
         R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->SetSliderValue(source, handle, name, value);
@@ -709,10 +709,10 @@ void* R1_Audio_audioCuePrepareDispatcher(uint32_t cue, const float* position, En
         {
             const int32_t chain = found->effectChain;
             const int32_t chain2 = AudioWorkspace_GetSecondEffectChain(found);
-            R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->vf13(source, point, 0, path, chain, chain2);
+            R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->InitSoundSource(source, point, 0, path, chain, chain2);
             AudioSoundSourceManager_SetDeletesWhenSilent(R1_Audio_AudioSoundSourceManager_c_GetManager(workspace),
                                                                source, 1);
-            R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->vf14(source, entity, index);
+            R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->SetSoundSourceEntity(source, entity, index);
             handle = R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->PrepareSound(source, cue, 0, 0.0f, 0);
             if (!handle)
                 R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->DestroySoundSource(source);
@@ -753,7 +753,7 @@ void* Audio_PlayCue2d(uint32_t cue, uint32_t workspace)
 // 0x82B48DB8. Plays a prepared cue; the sound source may replace the handle.
 void* audioCuePlayPrepared(void* handle)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace == kInvalidWorkspace || source == -1)
         return nullptr;
@@ -764,7 +764,7 @@ void* audioCuePlayPrepared(void* handle)
 // 0x821ED008
 void Audio_SetSoundVolume(void* handle, float volume)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace != kInvalidWorkspace && source != -1)
         R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->SetSoundVolume(source, handle, volume);
@@ -795,10 +795,10 @@ AudioSystem_c::AudioSystem_c()
     channelAzimuths[12] = 2.3561945f;
 }
 
-// 0x82B4D898. Shuts the engine down through vf1; the members then go with the object.
+// 0x82B4D898. Shuts the engine down through ShutDown; the members then go with the object.
 AudioSystem_c::~AudioSystem_c()
 {
-    vf1();
+    ShutDown();
 }
 
 // 0x82B6CEE8 is the body of AudioSpecialEffect's defaulted destructor, which the deleting form 0x82B6CEF8 calls.
@@ -812,7 +812,7 @@ void AudioSpecialEffect_dtor(void* block)
     Allocator_OrDefault(g_fileAllocator)->Free(block, info);
 }
 
-// 0x82B4D058. Copies the config, makes the managers and starts XAudio; XACT starts in vf2.
+// 0x82B4D058. Copies the config, makes the managers and starts XAudio; XACT starts in LoadSystemData.
 // The Xbox warns and returns when already initialised or given no config, and warns when getFrame is null.
 void AudioSystem_c::Init(const AudioManagerConfig* config)
 {
@@ -856,7 +856,7 @@ void AudioSystem_c::Init(const AudioManagerConfig* config)
     cullsSounds = config->cullsSounds;
     distanceScalar = config->distanceScalar > 0.0f ? config->distanceScalar : 1.0f;
     metresPerUnit = config->metresPerUnit;
-    unk180 = config->unk8C;
+    speedOfSound = config->unk8C;
     loadsWavebanksOnDemand = config->loadsWavebanksOnDemand;
     wavebankMemoryLimit = config->wavebankMemoryLimit;
     wavebankUnloadDelay = config->wavebankUnloadDelay;
@@ -900,7 +900,7 @@ void AudioSystem_c::Init(const AudioManagerConfig* config)
 }
 
 // 0x82B4D518. Starts XACT the first time, loads the banks and stores the global variable defaults.
-void AudioSystem_c::vf2(const AudioSystemData* data, const char* directory, AssetId id)
+void AudioSystem_c::LoadSystemData(const AudioSystemData* data, const char* directory, AssetId id)
 {
     if (status == kStatusInitialised)
         R1_Audio_AudioSystem_c_InitXACT(this, data->settings, data->settingsSize, id);
@@ -940,7 +940,7 @@ void AudioSystem_c::Tick(float frameTime)
         AudioSystem_DeleteLoudSoundRecords(this);
         R1_Audio_AudioSystem_c_NotificationTick(this, 0);
         R1_Audio_AudioSystem_c_TickWavebanks(wavebankManager, frameTime);
-        workspaceManager->vf17(frameTime);
+        workspaceManager->Update(frameTime);
         AudioCategoryManager_Tick(categoryManager, frameTime);
         xactEngine->DoWork();
     }
@@ -949,7 +949,7 @@ void AudioSystem_c::Tick(float frameTime)
         R1_Audio_AudioSystem_c_NotificationTick(this, 0);
         R1_Audio_AudioSystem_c_TickWavebanks(AudioSystem_GetInstance()->wavebankManager, frameTime);
         R1_Audio_AudioSystem_c_NotificationTick(this, 0);
-        AudioWorkspaceManager_GetInstance()->vf17(0.0f);
+        AudioWorkspaceManager_GetInstance()->Update(0.0f);
         if (xactEngine)
             xactEngine->DoWork();
     }
@@ -962,7 +962,7 @@ uint32_t AudioSystem_c::GetEngineStatus()
 }
 
 // 0x82B49320
-void AudioSystem_c::vf7(float value)
+void AudioSystem_c::SetDefaultDistanceScalar(float value)
 {
     distanceScalar = value;
 }
@@ -983,7 +983,7 @@ void AudioSystem_c::GlobalVariableSetValue(const char* name, float value)
         xactEngine->SetGlobalVariable(index, value);
 }
 
-// 0x82B4AAE0. Back to the default vf2 stored; the Xbox warns when there's none.
+// 0x82B4AAE0. Back to the default LoadSystemData stored; the Xbox warns when there's none.
 void AudioSystem_c::GlobalVariableResetValue(const char* name)
 {
     if (!xactEngine)
@@ -1006,7 +1006,7 @@ float AudioSystem_c::GlobalVariableGetValue(const char* name)
 }
 
 // 0x82B4ABC0
-void AudioSystem_c::vf32()
+void AudioSystem_c::ResetGlobalVariables()
 {
     if (!xactEngine)
         return;
@@ -1014,7 +1014,7 @@ void AudioSystem_c::vf32()
         AudioSystem_GetInstance()->GlobalVariableSetValue(name.c_str(), value);
 }
 
-// 0x82B4AD90. One debug line per global variable vf2 stored, with its current value.
+// 0x82B4AD90. One debug line per global variable LoadSystemData stored, with its current value.
 void AudioSystem_c::PrintGlobalVariables()
 {
     if (!variableDefaults)
@@ -1244,7 +1244,7 @@ uint32_t AudioSystem_c::GetNextCueId(uint32_t cue)
 }
 
 // 0x82B4C0C0. The pick runs from 0 to the cue count inclusive, so it can miss and give 0xFFFFFFFF.
-uint32_t AudioSystem_c::vf29()
+uint32_t AudioSystem_c::GetRandomCueId()
 {
     if (AudioSystem_GetInstance()->status != kStatusRunning)
         return 0xFFFFFFFF;
@@ -1272,7 +1272,7 @@ bool AudioSystem_c::IsCueAttachedToSlider(uint32_t cue, uint32_t slider)
 }
 
 // 0x82B4C408
-bool AudioSystem_c::vf19(uint32_t cue, uint32_t cue2)
+bool AudioSystem_c::IsSameCue(uint32_t cue, uint32_t cue2)
 {
     const AudioCueInfo_c* info = AudioSystem_FindCueInfo(this, cue);
     const AudioCueInfo_c* info2 = AudioSystem_FindCueInfo(this, cue2);
@@ -1282,7 +1282,7 @@ bool AudioSystem_c::vf19(uint32_t cue, uint32_t cue2)
 }
 
 // 0x82B4D630. Drops the asset's cues, soundbanks and wavebanks; XACT's own asset shuts XACT down.
-void AudioSystem_c::vf3(AssetId id)
+void AudioSystem_c::UnloadAsset(AssetId id)
 {
     if (xactAsset == id)
     {
@@ -1575,7 +1575,7 @@ int32_t AudioSystem_ReadXactFile(void* file, void* buffer, uint32_t size, uint32
         if (size >= left)
             size = left;
     }
-    j_SetLastError(kErrorIoPending);
+    SetLastError(kErrorIoPending);
     AudioSystem_GetInstance()->readFile(static_cast<AssetFileReader*>(file), pending->offset, size, buffer,
                                     AudioSystem_OnXactReadDone, overlapped);
     return 1;
@@ -1765,7 +1765,7 @@ void AudioSystem_DeleteLoudSoundRecords(AudioSystem_c* system)
 }
 
 // 0x82B4D7A8. Stops XACT, then destroys every manager and map Init made.
-void AudioSystem_c::vf1()
+void AudioSystem_c::ShutDown()
 {
     R1_Audio_AudioSystem_c_ShutDownXACT(this);
     R1_Audio_AudioWorkspaceManager_c_DestroyManager();
@@ -1909,35 +1909,35 @@ float AudioWorkspaceManager_c::GetDistanceScalar(uint32_t workspace)
 }
 
 // 0x82B4F8C0
-void AudioWorkspaceManager_c::vf12(uint32_t workspace, int32_t printsText, int32_t drawsShapes)
+void AudioWorkspaceManager_c::DebugPrintCues(uint32_t workspace, int32_t printsText, int32_t drawsShapes)
 {
     if (AudioWorkspace_c* found = AudioWorkspaceManager_FindWorkspace(this, workspace))
         AudioWorkspace_DebugPrintCues(found, printsText, drawsShapes);
 }
 
 // 0x821BD168
-void AudioWorkspaceManager_c::vf13(uint32_t workspace)
+void AudioWorkspaceManager_c::BeginOcclusionQueries(uint32_t workspace)
 {
     if (AudioWorkspace_c* found = AudioWorkspaceManager_FindWorkspace(this, workspace))
         AudioWorkspace_BeginOcclusionQueries(found);
 }
 
 // 0x82259560
-void* AudioWorkspaceManager_c::vf14(uint32_t workspace)
+void* AudioWorkspaceManager_c::GetNextOcclusionQuery(uint32_t workspace)
 {
     AudioWorkspace_c* found = AudioWorkspaceManager_FindWorkspace(this, workspace);
     return found ? AudioWorkspace_GetNextOcclusionQuery(found) : nullptr;
 }
 
 // 0x82267710
-void AudioWorkspaceManager_c::vf15(uint32_t workspace)
+void AudioWorkspaceManager_c::EndOcclusionQueries(uint32_t workspace)
 {
     if (AudioWorkspace_c* found = AudioWorkspaceManager_FindWorkspace(this, workspace))
         AudioWorkspace_EndOcclusionQueries(found);
 }
 
 // 0x822510C8. Deletes the destroyed workspaces and updates the active ones.
-void AudioWorkspaceManager_c::vf17(float frameTime)
+void AudioWorkspaceManager_c::Update(float frameTime)
 {
     for (auto it = workspaces.begin(); it != workspaces.end();)
     {
@@ -1950,21 +1950,21 @@ void AudioWorkspaceManager_c::vf17(float frameTime)
 }
 
 // 0x82B4F910
-void AudioWorkspaceManager_c::vf18(uint32_t workspace, bool enable)
+void AudioWorkspaceManager_c::EnableLowPassFiltering(uint32_t workspace, bool enable)
 {
     if (AudioWorkspace_c* found = AudioWorkspaceManager_FindWorkspace(this, workspace))
         AudioWorkspace_EnableLowPassFiltering(found, enable);
 }
 
-// 0x82B4FA10. The Xbox warns when the workspace is unknown, as does vf20.
-void AudioWorkspaceManager_c::vf19(uint32_t workspace)
+// 0x82B4FA10. The Xbox warns when the workspace is unknown, as does ResumeWorkspace.
+void AudioWorkspaceManager_c::SuspendWorkspace(uint32_t workspace)
 {
     if (AudioWorkspace_c* found = AudioWorkspaceManager_FindWorkspace(this, workspace))
         AudioWorkspace_Suspend(found);
 }
 
 // 0x82B4FA40
-void AudioWorkspaceManager_c::vf20(uint32_t workspace)
+void AudioWorkspaceManager_c::ResumeWorkspace(uint32_t workspace)
 {
     if (AudioWorkspace_c* found = AudioWorkspaceManager_FindWorkspace(this, workspace))
         AudioWorkspace_Resume(found);
@@ -2056,7 +2056,7 @@ void R1_Audio_AudioWorkspace_c_DeleteAudioWorkspace_c(AudioWorkspace_c* workspac
 void R1_Audio_UpdateManagers(AudioWorkspace_c* workspace, float frameTime)
 {
     R1_Audio_AudioDSPManager_c_Update(workspace->dspManager, frameTime);
-    workspace->listenerManager->vf11();
+    workspace->listenerManager->UpdateListeners();
     R1_Audio_AudioSubmixVoiceManager_c_ResetAllClusters(workspace->voiceManager);
     AudioSoundSourceManager_UpdateAll(workspace->sourceManager);
     R1_Audio_AudioSubmixVoiceManager_c_Update(workspace->voiceManager, frameTime);
@@ -2067,7 +2067,7 @@ void R1_Audio_AudioWorkspace_c_StopAllSounds(AudioWorkspace_c* workspace, uint32
 {
     for (const AudioWorkspaceSound* sound : workspace->sounds)
         if (sound)
-            workspace->sourceManager->vf32(sound->source, sound->handle, immediate != 0);
+            workspace->sourceManager->StopSound(sound->source, sound->handle, immediate != 0);
 }
 
 // 0x82B61D80
@@ -2241,7 +2241,7 @@ void AudioOcclusionQueue_DeleteQueuedItems(AudioOcclusionQueue* queue)
         AudioSpecialEffect_dtor(queue->queries.front());
         queue->queries.pop_front();
     }
-    queue->unk10 = 0;
+    queue->activeQueryCount = 0;
 }
 
 // 0x82B6C6E8
@@ -2282,13 +2282,13 @@ void R1_Audio_AudioSubmixVoiceManager_c_Update(AudioSubmixVoiceManager_c* manage
             continue;
         if (R1_Audio_AudioSubmixVoice_c_CanBeDeleted(cluster))
         {
-            manager->workspace->sourceManager->vf52(it->first);
+            manager->workspace->sourceManager->ForgetCluster(it->first);
             delete cluster;
             it = manager->clusters.erase(it);
         }
         else
         {
-            cluster->vf2(frameTime);
+            cluster->Update(frameTime);
             ++it;
         }
     }
@@ -2304,7 +2304,7 @@ void R1_Audio_AudioSubmixVoiceManager_c_Update(AudioSubmixVoiceManager_c* manage
         }
         else
         {
-            voice->vf2(frameTime);
+            voice->Update(frameTime);
             ++it;
         }
     }
@@ -2334,13 +2334,13 @@ AudioListenerManager_c::AudioListenerManager_c(AudioWorkspace_c* workspace)
 }
 
 // 0x82B50010
-int32_t AudioListenerManager_c::vf0(int32_t owner, int32_t reverb, float reverbLevel)
+int32_t AudioListenerManager_c::AddListener(int32_t owner, int32_t reverb, float reverbLevel)
 {
-    return vf10(nextListenerId, owner, reverb, reverbLevel);
+    return AddListenerWithId(nextListenerId, owner, reverb, reverbLevel);
 }
 
 // 0x821BA298
-void AudioListenerManager_c::vf1(int32_t listener)
+void AudioListenerManager_c::RemoveListener(int32_t listener)
 {
     AudioListener* found = AudioListenerManager_FindListener(this, listener);
     if (!found)
@@ -2351,7 +2351,7 @@ void AudioListenerManager_c::vf1(int32_t listener)
 }
 
 // 0x82B50318
-void AudioListenerManager_c::vf2(int32_t listener, const float* front, const float* top, const float* position,
+void AudioListenerManager_c::SetListenerFrameAndReverb(int32_t listener, const float* front, const float* top, const float* position,
                                  const float* velocity, int32_t reverb, float reverbLevel)
 {
     if (AudioListener* found = AudioListenerManager_FindListener(this, listener))
@@ -2363,21 +2363,21 @@ void AudioListenerManager_c::vf2(int32_t listener, const float* front, const flo
 }
 
 // 0x82B501D8
-void AudioListenerManager_c::vf3(int32_t listener, int32_t reverb)
+void AudioListenerManager_c::SetListenerReverb(int32_t listener, int32_t reverb)
 {
     if (AudioListener* found = AudioListenerManager_FindListener(this, listener))
         AudioListener_SetReverb(found, reverb);
 }
 
 // 0x82B50218
-void AudioListenerManager_c::vf4(int32_t listener, float reverbLevel)
+void AudioListenerManager_c::SetListenerReverbLevel(int32_t listener, float reverbLevel)
 {
     if (AudioListener* found = AudioListenerManager_FindListener(this, listener))
         AudioListener_SetReverbLevel(found, reverbLevel);
 }
 
 // 0x82202F48
-const float* AudioListenerManager_c::vf5(int32_t listener)
+const float* AudioListenerManager_c::GetListenerPosition(int32_t listener)
 {
     const AudioListener* found = AudioListenerManager_FindListener(this, listener);
     return found ? found->position : nullptr;
@@ -2419,14 +2419,14 @@ int32_t AudioListenerManager_c::GetClosestListener(const float* position, float*
 }
 
 // 0x82B50258
-void AudioListenerManager_c::vf7(int32_t listener, bool enable)
+void AudioListenerManager_c::EnableListener(int32_t listener, bool enable)
 {
     if (AudioListener* found = AudioListenerManager_FindListener(this, listener))
         AudioListener_SetEnabled(found, enable);
 }
 
 // 0x82B50298
-bool AudioListenerManager_c::vf8(int32_t listener)
+bool AudioListenerManager_c::IsListenerEnabled(int32_t listener)
 {
     const AudioListener* found = AudioListenerManager_FindListener(this, listener);
     return found && AudioListener_IsEnabled(found);
@@ -2445,7 +2445,7 @@ AudioListenerManager_c::~AudioListenerManager_c()
 
 // 0x821B9E18. Owner -1 means the listener's own id. When it's the viewport mode's listener, the first
 // five sound sources go to it.
-int32_t AudioListenerManager_c::vf10(int32_t listener, int32_t owner, int32_t reverb, float reverbLevel)
+int32_t AudioListenerManager_c::AddListenerWithId(int32_t listener, int32_t owner, int32_t reverb, float reverbLevel)
 {
     if (listeners.count(listener))
         return -1;
@@ -2467,17 +2467,17 @@ int32_t AudioListenerManager_c::vf10(int32_t listener, int32_t owner, int32_t re
     if (AudioSystem_UsesListenerReverbOnly(system) && AudioSystem_GetViewportMode(system) == listener)
     {
         AudioSoundSourceManager_c* sources = workspace->sourceManager;
-        R1_Audio_AudioSoundSourceManager_c_SetSoundSourceListener(sources, sources->vf0(), listener);
-        R1_Audio_AudioSoundSourceManager_c_SetSoundSourceListener(sources, sources->vf1(), listener);
-        R1_Audio_AudioSoundSourceManager_c_SetSoundSourceListener(sources, sources->vf3(), listener);
-        R1_Audio_AudioSoundSourceManager_c_SetSoundSourceListener(sources, sources->vf4(), listener);
-        R1_Audio_AudioSoundSourceManager_c_SetSoundSourceListener(sources, sources->vf2(), listener);
+        R1_Audio_AudioSoundSourceManager_c_SetSoundSourceListener(sources, sources->GetCentreSource(), listener);
+        R1_Audio_AudioSoundSourceManager_c_SetSoundSourceListener(sources, sources->GetLfeSource(), listener);
+        R1_Audio_AudioSoundSourceManager_c_SetSoundSourceListener(sources, sources->GetQuadSource(), listener);
+        R1_Audio_AudioSoundSourceManager_c_SetSoundSourceListener(sources, sources->GetSurroundSource(), listener);
+        R1_Audio_AudioSoundSourceManager_c_SetSoundSourceListener(sources, sources->GetStereoSource(), listener);
     }
     return listener;
 }
 
 // 0x822585D0
-void AudioListenerManager_c::vf11()
+void AudioListenerManager_c::UpdateListeners()
 {
     for (const auto& [id, listener] : listeners)
         AudioListener_UpdateFromGame(listener);
@@ -2696,7 +2696,7 @@ void AudioPathManager_c::AddAudioNodeSimple(int32_t path, const float* position,
 }
 
 // 0x82B650E8. A node of a group; the Xbox leaks the one a repeated id replaces.
-void AudioPathManager_c::vf3(const float* position, int32_t behaviour, float variableValue, int32_t, int32_t node, int32_t group)
+void AudioPathManager_c::AddAudioNode(const float* position, int32_t behaviour, float variableValue, int32_t, int32_t node, int32_t group)
 {
     auto& nodes = nodeGroups[group];
     void* memory = R1_Audio_Alloc(sizeof(AudioPathNodeInfo));
@@ -2709,7 +2709,7 @@ void AudioPathManager_c::vf3(const float* position, int32_t behaviour, float var
 }
 
 // 0x82B65260. A link of a group.
-void AudioPathManager_c::vf4(int32_t group, int32_t firstNode, int32_t secondNode)
+void AudioPathManager_c::AddAudioLink(int32_t group, int32_t firstNode, int32_t secondNode)
 {
     auto& links = linkGroups[group];
     void* memory = R1_Audio_Alloc(sizeof(AudioPathLinkInfo));
@@ -2722,7 +2722,7 @@ void AudioPathManager_c::vf4(int32_t group, int32_t firstNode, int32_t secondNod
 }
 
 // 0x82B653B0. The first call for a group sets its first end, the later ones its second.
-void AudioPathManager_c::vf5(const float* position, int32_t kind, int32_t, int32_t group)
+void AudioPathManager_c::AddAudioPathEnd(const float* position, int32_t kind, int32_t, int32_t group)
 {
     const auto it = groupEnds.find(group);
     if (it != groupEnds.end())
@@ -2910,7 +2910,7 @@ void AudioCategoryManager_DestroyManager()
 }
 
 // 0x82B49328
-void AudioSystem_c::vf12(uint32_t value)
+void AudioSystem_c::SetMeterWorkspace(uint32_t value)
 {
     meterWorkspace = value;
 }
@@ -2922,7 +2922,7 @@ uint32_t AudioSystem_c::GetMeterWorkspace()
 }
 
 // 0x82222E90
-uint32_t AudioSystem_c::vf17(const void* handle)
+uint32_t AudioSystem_c::GetSoundWorkspace(const void* handle)
 {
     if (!cueWorkspaces)
         return kInvalidWorkspace;
@@ -2931,9 +2931,9 @@ uint32_t AudioSystem_c::vf17(const void* handle)
 }
 
 // 0x82B48EB0
-int32_t AudioSystem_c::vf18(const void* handle)
+int32_t AudioSystem_c::GetSoundCueId(const void* handle)
 {
-    const uint32_t workspace = vf17(handle);
+    const uint32_t workspace = GetSoundWorkspace(handle);
     if (workspace == kInvalidWorkspace)
         return -1;
     const int32_t source = R1_Audio_AudioSoundSourceManager_c_FindSourceIdByHandle(
@@ -2956,7 +2956,7 @@ void AudioSystem_c::vf21(uint32_t value)
 }
 
 // 0x82B48E98
-void AudioSystem_c::vf35()
+void AudioSystem_c::ToggleLoudSoundChecks()
 {
     g_checksLoudSounds = !g_checksLoudSounds;
 }
@@ -2976,7 +2976,7 @@ int32_t R1_Audio_AudioSoundSourceManager_c_FindSourceIdByHandle(AudioSoundSource
 }
 
 // 0x82B4AF48
-void AudioSystem_c::vf14(std::vector<void*>* out)
+void AudioSystem_c::GetLoudSoundRecords(std::vector<void*>* out)
 {
     AudioPointerVector_Clear(out);
     *out = loudSoundRecords;
@@ -3256,27 +3256,27 @@ void AudioCategoryEntry_PrintVolume(const AudioCategoryEntry_c* entry)
 // 0x82B4EA10 is the body of the defaulted destructor, which the deleting form 0x82B4EBB8 calls.
 
 // 0x82B4F010
-void AudioCategoryManager_c::vf0(const char* category, float target, float duration)
+void AudioCategoryManager_c::FadeCategory(const char* category, float target, float duration)
 {
     R1_Audio_AudioCategoryEntry_c_FadeVolumeTo(&FindOrAddCategory(this, category), target, duration);
 }
 
 // 0x82B4F128. Returns the duck's id.
-uint32_t AudioCategoryManager_c::vf1(const char* category, float target, float duration)
+uint32_t AudioCategoryManager_c::DuckCategory(const char* category, float target, float duration)
 {
     AudioCategoryEntry_c& entry = FindOrAddCategory(this, category);
     return AudioCategoryEntry_AddDuck(&entry, target, duration, false, nextDuckId++);
 }
 
 // 0x82B4F258. Ducks to silence, pausing the category at the end; returns the duck's id.
-uint32_t AudioCategoryManager_c::vf2(const char* category, float duration)
+uint32_t AudioCategoryManager_c::DuckAndPauseCategory(const char* category, float duration)
 {
     AudioCategoryEntry_c& entry = FindOrAddCategory(this, category);
     return AudioCategoryEntry_AddDuck(&entry, 0.0f, duration, true, nextDuckId++);
 }
 
 // 0x82B4DF10. Stops at the first category with the duck.
-void AudioCategoryManager_c::vf3(uint32_t duck, float duration)
+void AudioCategoryManager_c::ReleaseDuck(uint32_t duck, float duration)
 {
     for (auto& [name, entry] : categories)
     {
@@ -3297,7 +3297,7 @@ void AudioCategoryManager_c::Stop(const char* category, bool immediate)
 }
 
 // 0x82B4DD00
-void AudioCategoryManager_c::vf5()
+void AudioCategoryManager_c::PrintVolumes()
 {
     for (const auto& [name, entry] : categories)
         AudioCategoryEntry_PrintVolume(&entry);
@@ -3579,7 +3579,7 @@ bool AudioWavebankManager_MakeRoom(AudioWavebankManager_c* manager, uint32_t siz
 // 0x82B596D0 is the body of the defaulted destructor, which the deleting form 0x82B59950 calls.
 
 // 0x82B59A08
-void AudioWavebankManager_c::vf0(uint32_t wavebank, bool load, bool keep)
+void AudioWavebankManager_c::RequestWavebank(uint32_t wavebank, bool load, bool keep)
 {
     if (wavebank == 0xFFFFFFFF)
     {
@@ -3593,14 +3593,14 @@ void AudioWavebankManager_c::vf0(uint32_t wavebank, bool load, bool keep)
 }
 
 // 0x82B59AB8
-bool AudioWavebankManager_c::vf1(uint32_t wavebank)
+bool AudioWavebankManager_c::IsWavebankReady(uint32_t wavebank)
 {
     const AudioWavebank_c* found = AudioWavebankManager_FindById(this, wavebank);
     return found && found->state == kWavebankReady;
 }
 
 // 0x82B59E70
-bool AudioWavebankManager_c::vf2()
+bool AudioWavebankManager_c::UnloadIdleWavebanks()
 {
     const uint32_t limit = AudioSystem_GetInstance()->wavebankMemoryLimit;
     return !limit || AudioWavebankManager_MakeRoom(this, limit);

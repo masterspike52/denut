@@ -122,7 +122,7 @@ SpeechBubble::~SpeechBubble()
     --g_speechBubbleCount;
 }
 
-// The vtable holds UIScene's ObjectProc, which hands the message to slot 1.
+// The vtable holds UIScene's ObjectProc, which hands the message to HandleMessage.
 int32_t SpeechBubble::ObjectProc(XuiMessage* message)
 {
     return HandleMessage(message);
@@ -133,7 +133,7 @@ int32_t SpeechBubble::HandleMessage(XuiMessage* message)
 {
     constexpr uint32_t kMessageDestroy = 10;
     constexpr uint32_t kMessageInit = 19;
-    constexpr uint32_t kMessage36 = 36;
+    constexpr uint32_t kMessageKey = 36;
     switch (message->id)
     {
     case kMessageInit:
@@ -142,7 +142,7 @@ int32_t SpeechBubble::HandleMessage(XuiMessage* message)
     case kMessageDestroy:
         HtmlTextBuffer_Release(&text);
         break;
-    case kMessage36:
+    case kMessageKey:
         message->isHandled = 1;
         break;
     default:

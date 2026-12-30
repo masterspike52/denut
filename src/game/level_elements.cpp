@@ -207,6 +207,7 @@ constexpr int32_t kIndicatorPlayer2Only = 171;
 
 // Element fields from 0x34; each type's own layout.
 
+// Type 5.
 struct LevelElementAvatar : LevelElement
 {
     AssetId modelId;           // 0x34
@@ -218,7 +219,7 @@ struct LevelElementAvatar : LevelElement
     char indicatorName[1]; // 0x4C, a HUD indicator name
 };
 
-// An actor spawn, sent a drone action toward its linkedElementId element; points chained from there follow it.
+// Type 6: an actor spawn, sent a drone action toward its linkedElementId element; points chained from there follow it.
 struct LevelElementActor : LevelElement
 {
     int32_t placesByBase;       // 0x34
@@ -247,6 +248,7 @@ const char* const kDroneActionNames[] = {
 };
 static_assert(std::size(kDroneActionNames) == 23);
 
+// Type 8; type 13, a box, uses it too.
 struct LevelElementShape : LevelElement
 {
     AssetId shapeFlags;       // 0x34
@@ -263,6 +265,7 @@ struct LevelElementShape : LevelElement
     uint16_t amount; // 0x8A
 };
 
+// Type 9.
 struct LevelElementSceneControlFx : LevelElement
 {
     uint32_t effect;           // 0x34
@@ -272,6 +275,7 @@ struct LevelElementSceneControlFx : LevelElement
     float ratesAndRunAhead[3]; // 0x50
 };
 
+// Type 14.
 struct LevelElementObject : LevelElement
 {
     AssetId objectAsset;   // 0x34
@@ -279,18 +283,21 @@ struct LevelElementObject : LevelElement
     char indicatorName[1]; // 0x3C, a HUD indicator name
 };
 
+// Type 15.
 struct LevelElementTargetCylinder : LevelElement
 {
     float height; // 0x34
     float radius; // 0x38
 };
 
+// Type 18.
 struct LevelElementCollectable : LevelElement
 {
     AssetId objectAsset;    // 0x34
     uint32_t collectableId; // 0x38
 };
 
+// Type 24.
 struct LevelElementProp : LevelElement
 {
     AssetId propAsset;       // 0x34
@@ -302,6 +309,7 @@ struct LevelElementProp : LevelElement
     char indicatorName[1];   // 0x48, a HUD indicator name
 };
 
+// Type 25.
 struct LevelElementCollectableArc : LevelElement
 {
     uint8_t unk34[4];
@@ -310,6 +318,7 @@ struct LevelElementCollectableArc : LevelElement
     AssetId objectAssets; // 0x48, a list of object assets
 };
 
+// Type 28.
 struct LevelElementPortal : LevelElement
 {
     float unk34;              // 0x34, not read
@@ -323,6 +332,7 @@ struct LevelElementPortal : LevelElement
     char indicatorName[0x40]; // 0x90
 };
 
+// Type 33.
 struct LevelElementBoltHead : LevelElement
 {
     AssetId boltHeadAsset;    // 0x34
@@ -332,12 +342,14 @@ struct LevelElementBoltHead : LevelElement
     float waitTime; // 0x7C
 };
 
+// Type 34.
 struct LevelElementIndicator : LevelElement
 {
     char indicatorName[0x40]; // 0x34, a HUD indicator name
     AssetId hologramModel;    // 0x74, the hologram model
 };
 
+// Type 35.
 struct LevelElementWeightSwitch : LevelElement
 {
     AssetId switchAsset; // 0x34
@@ -346,7 +358,7 @@ struct LevelElementWeightSwitch : LevelElement
     float requiredWeight; // 0x3C
 };
 
-// An object that waits on game state flags, put back where a pending task left it.
+// Type 36: an object that waits on game state flags, put back where a pending task left it.
 struct LevelElementComponentCrate : LevelElement
 {
     AssetId crateAsset;        // 0x34, its params
@@ -363,14 +375,14 @@ struct LevelElementComponentCrate : LevelElement
     char riderLeftFlagName[0x40]; // 0x108, a flag: no second object once it is set
 };
 
-// The params of LevelElementComponentCrate's object.
+// The params of the object LevelElementComponentCrate, type 36, makes.
 struct LevelElementComponentCrateParams : AvatarParams
 {
     uint32_t unk1C0;           // 0x1C0
     char unlockFlagName[0x40]; // 0x1C4, the element's when that flag exists
 };
 
-// The params of its second object.
+// The params of type 36's second object.
 struct LevelElementComponentCrateRiderParams : AvatarParams
 {
     uint8_t unk1C0[0x10];
@@ -378,13 +390,15 @@ struct LevelElementComponentCrateRiderParams : AvatarParams
     uint32_t seat;     // 0x1D4, the first object, as a 32-bit address
 };
 
+// Type 37.
 struct LevelElementWarpPad : LevelElement
 {
     AssetId objectAsset; // 0x34
-    uint32_t unk38;      // 0x38
+    uint32_t padId;      // 0x38
     uint32_t unk3C;      // 0x3C
 };
 
+// Type 38.
 struct LevelElementDialogEvent : LevelElement
 {
     uint32_t dialogAsset; // 0x34
@@ -393,6 +407,7 @@ struct LevelElementDialogEvent : LevelElement
     float interval;       // 0x40
 };
 
+// Type 39.
 struct LevelElementEnclosedAreaBox : LevelElement
 {
     uint8_t areaId;      // 0x34, the group the box joins
@@ -401,12 +416,14 @@ struct LevelElementEnclosedAreaBox : LevelElement
     float halfSize[3]; // 0x38, the box's half size
 };
 
+// Type 40.
 struct LevelElementTightrope : LevelElement
 {
     uint32_t hasNoTube;  // 0x34, set for a capsule without a tube
     AssetId tubeTexture; // 0x38, the tube's texture
 };
 
+// Type 41.
 struct LevelElementCylinderVolume : LevelElement
 {
     uint8_t unk34; // 0x34
@@ -416,24 +433,28 @@ struct LevelElementCylinderVolume : LevelElement
     float height;      // 0x40, a height
 };
 
+// Type 42.
 struct LevelElementJinjoHouse : LevelElement
 {
     uint32_t houseColor; // 0x34, a colour, red in the top byte
     char tagName[0x40];  // 0x38
 };
 
+// Type 43.
 struct LevelElementJinjoLockup : LevelElement
 {
     char tagName[0x40];    // 0x34
     uint32_t lockupDialog; // 0x74
 };
 
+// Type 44.
 struct LevelElementTaggedObject : LevelElement
 {
     AssetId objectAsset; // 0x34
     char tagName[0x40];  // 0x38
 };
 
+// Type 11.
 struct LevelElementTownsfolkSpot : LevelElement
 {
     uint32_t kind;     // 0x34, the entry's kind
@@ -450,9 +471,10 @@ struct LevelElement45 : LevelElement
     uint32_t unk3C; // 0x3C
 };
 
+// Type 47.
 struct LevelElementFillerRegion : LevelElement
 {
-    uint32_t unk34;        // 0x34
+    uint32_t dialogIndex;        // 0x34
     float width;           // 0x38
     float depth;           // 0x3C
     float height;          // 0x40
@@ -462,13 +484,15 @@ struct LevelElementFillerRegion : LevelElement
     uint32_t objectAssets; // 0x50
 };
 
+// Type 48.
 struct LevelElementCourseAvatar : LevelElement
 {
     AssetId objectAsset;  // 0x34
     int32_t modelVariant; // 0x38
-    int32_t isDisabled;   // 0x3C, nothing is made while it is set
+    int32_t checkpointBits;   // 0x3C, the checkpoints it's there from; the course makes it if any is set
 };
 
+// Type 49.
 struct LevelElementChanceObject : LevelElement
 {
     AssetId objectAsset;         // 0x34
@@ -476,6 +500,7 @@ struct LevelElementChanceObject : LevelElement
     int32_t needsAffordableItem; // 0x3C, only made while JollyShop_HasAffordableItem holds
 };
 
+// Type 50.
 struct LevelElementNavigationLink : LevelElement
 {
     int32_t linksOnward; // 0x34, set to link from this side
@@ -483,7 +508,7 @@ struct LevelElementNavigationLink : LevelElement
     float linkPenalty;   // 0x3C, its penalty, in metres
 };
 
-// Params of the classes the elements make, beyond the avatar's.
+// Params of the classes the elements make, beyond the avatar's; here type 24's.
 struct LevelElementPropParams : AvatarParams
 {
     uint8_t unk1C0[0xB0];
@@ -495,6 +520,7 @@ struct LevelElementPropParams : AvatarParams
     uint32_t leftoverAsset; // 0x278
 };
 
+// Type 28's.
 struct LevelElementPortalParams : AvatarParams
 {
     uint32_t level;           // 0x1C0
@@ -505,6 +531,7 @@ struct LevelElementPortalParams : AvatarParams
     char indicatorName[0x40]; // 0x210
 };
 
+// Type 33's.
 struct LevelElementBoltHeadParams : AvatarParams
 {
     uint8_t unk1C0[4];
@@ -514,18 +541,21 @@ struct LevelElementBoltHeadParams : AvatarParams
     float waitTime; // 0x208
 };
 
+// Type 35's.
 struct LevelElementWeightSwitchParams : AvatarParams
 {
     int32_t requiredWeight; // 0x1C0
     uint8_t switchId;       // 0x1C4
 };
 
+// Type 37's.
 struct LevelElementWarpPadParams : AvatarParams
 {
-    uint32_t unk1C0; // 0x1C0
+    uint32_t padId; // 0x1C0
     uint32_t unk1C4; // 0x1C4
 };
 
+// Type 43's.
 struct LevelElementJinjoLockupParams : AvatarParams
 {
     uint8_t unk1C0[0x40];
@@ -656,7 +686,7 @@ void AvatarParams_SetFromElement(AvatarParams* params, const LevelElement* eleme
 }
 
 // 0x82364AA0. The value of the first element on the list whose type applies, or -1.
-int32_t LevelElementType_int32_t(GameWorld* world, LevelElement* element)
+int32_t LevelElementGroup_GetAppliedValue(GameWorld* world, LevelElement* element)
 {
     const auto* ids = reinterpret_cast<const Array*>(Caff_Pointer(static_cast<LevelElementGroup*>(element)->memberIds));
     for (const uint8_t* entry = ids->begin; entry < ids->end; entry += sizeof(uint16_t))
@@ -732,7 +762,7 @@ void LevelElements_RunDeferred(GameWorld* world)
 }
 
 // 0x823662D0. Whether an element may run online: its groupElementId element's list must be met; without one, ids are
-// deferred while g_lobby's vf26 holds.
+// deferred while g_lobby's DefersLevelElements holds.
 bool LevelElement_CanRunOnline(LevelElement* element, GameWorld* world)
 {
     if (!element->isNetworked)
@@ -741,7 +771,7 @@ bool LevelElement_CanRunOnline(LevelElement* element, GameWorld* world)
         return false;
     if (element->groupElementId)
         return LevelElementGroup_AreMembersMet(world, LevelElements_FindById(Elements(world), element->groupElementId));
-    if (!g_runsDeferredElements && g_lobby && g_lobby->vf26())
+    if (!g_runsDeferredElements && g_lobby && g_lobby->DefersLevelElements())
     {
         g_deferredElementIds.push_back(element->id);
         return false;
@@ -1382,7 +1412,7 @@ bool LevelElementPlayerSpawn_FindPlayer(LevelElement* element, MultiplayerObject
     const auto* self = static_cast<const LevelElementPlayerSpawn*>(element);
     for (auto& [key, object] : g_slaveParty->netObjects->localObjectsByClass.at(1))
     {
-        if (!static_cast<uint8_t>(PlayerFields(object)->isAi()->vf14()) && self->spawnId == object->playerValue)
+        if (!static_cast<uint8_t>(PlayerFields(object)->isAi()->GetLocalValue()) && self->spawnId == object->playerValue)
         {
             if (found)
                 *found = object;
@@ -1392,8 +1422,8 @@ bool LevelElementPlayerSpawn_FindPlayer(LevelElement* element, MultiplayerObject
     return false;
 }
 
-// 0x824F40E8. Spawns the player's actor at the element, online only for the element's net player, and sends it the
-// element's drone action. After a scene frame it stands at the frame's matrix and gets a golf cart beside it.
+// 0x824F40E8, type 4. Spawns the player's actor at the element, online only for the element's net player, and sends it
+// the element's drone action. After a scene frame it stands at the frame's matrix and gets a golf cart beside it.
 void LevelElementPlayerSpawn_Run(LevelElement* element, GameWorld* world, uint32_t onRequest)
 {
     const auto* const self = static_cast<const LevelElementPlayerSpawn*>(element);
@@ -1502,7 +1532,7 @@ void LevelElementPlayerSpawn_SendDroneActions(GameWorld* world, Object* object, 
         message.angles[1] = angles[1];
         message.angles[2] = angles[2];
         message.action = action;
-        target->vf3(&message);
+        target->HandleMessage(&message);
         return;
     }
     while (element->linkedElementId)
@@ -1517,41 +1547,42 @@ void LevelElementPlayerSpawn_SendDroneActions(GameWorld* world, Object* object, 
         message.action = action;
         message.world = world;
         message.hasMorePoints = element->linkedElementId != 0;
-        target->vf3(&message);
+        target->HandleMessage(&message);
     }
 }
 
-// 0x824F4940
+// 0x824F4940, type 4.
 bool LevelElementPlayerSpawn_IsMet(LevelElement* element)
 {
     return LevelElementPlayerSpawn_FindPlayer(element, nullptr);
 }
 
-// 0x82A6DD90. Returns the word at 0x34.
+// 0x82A6DD90, type 4. Returns the word at 0x34.
 int32_t LevelElementPlayerSpawn_Value(LevelElement* element)
 {
     return static_cast<LevelElementPlayerSpawn*>(element)->spawnId;
 }
 
-// 0x824F59E8
+// 0x824F59E8, type 21.
 bool LevelElementCompetitorSpawn_Applies(LevelElement* element)
 {
     return static_cast<LevelElementCompetitorSpawn*>(element)->firstAsset != 0;
 }
 
-// 0x824F59F8
+// 0x824F59F8, type 21.
 bool LevelElementCompetitorSpawn_IsMet(LevelElement*)
 {
     return SlaveParty_IsHosting();
 }
 
-// 0x824F5A00. The playerValue of the local object in the second map of objectsByClass whose aiNumber matches, or -1.
+// 0x824F5A00, type 21. The playerValue of the local object in the second map of objectsByClass whose aiNumber matches,
+// or -1.
 int32_t LevelElementCompetitorSpawn_Value(LevelElement* element)
 {
     const auto* self = static_cast<const LevelElementCompetitorSpawn*>(element);
     for (auto& [key, object] : g_slaveParty->netObjects->objectsByClass.at(1))
     {
-        if (NetObj_IsLocal(object) && static_cast<uint8_t>(PlayerFields(object)->isAi()->vf14()) &&
+        if (NetObj_IsLocal(object) && static_cast<uint8_t>(PlayerFields(object)->isAi()->GetLocalValue()) &&
             object->aiNumber == self->spawnId)
             return object->playerValue;
     }
@@ -1587,7 +1618,7 @@ void EnclosedArea_AddBox(LevelElement* element, EnclosedArea* group)
     box->surfaceKind = self->surfaceKind;
 }
 
-// 0x823645F0. Adds the box to every group of the element's areaId, or to a new group when there is none.
+// 0x823645F0, type 39. Adds the box to every group of the element's areaId, or to a new group when there is none.
 void LevelElementEnclosedAreaBox_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     const auto* self = static_cast<const LevelElementEnclosedAreaBox*>(element);
@@ -1614,7 +1645,7 @@ void LevelElementEnclosedAreaBox_Run(LevelElement* element, GameWorld* world, ui
     EnclosedArea_AddBox(element, group);
 }
 
-// 0x823642B8. Makes an avatar at the element.
+// 0x823642B8, type 5. Makes an avatar at the element.
 void LevelElementAvatar_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementAvatar*>(element);
@@ -1675,7 +1706,7 @@ Object* World_SpawnActorWithDroneAction(
     message.angles[2] = destinationAngles[2];
     message.world = world;
     message.hasMorePoints = more;
-    reinterpret_cast<WorldActorObject*>(object)->vf3(&message);
+    reinterpret_cast<WorldActorObject*>(object)->HandleMessage(&message);
     return object;
 }
 
@@ -1693,13 +1724,13 @@ void LevelElementActor_SendDroneActions(Object* object, LevelElementLists* lists
         message.angles[2] = element->anglesAndScale[2];
         message.action = action;
         message.hasMorePoints = element->linkedElementId != 0;
-        reinterpret_cast<WorldActorObject*>(object)->vf3(&message);
+        reinterpret_cast<WorldActorObject*>(object)->HandleMessage(&message);
         id = element->linkedElementId;
     }
 }
 
-// 0x82363F28. Spawns the actor (or a random one of randomActorAssets's list) and sends it its drone action toward the
-// linkedElementId element, whose own chain follows.
+// 0x82363F28, type 6. Spawns the actor (or a random one of randomActorAssets's list) and sends it its drone action
+// toward the linkedElementId element, whose own chain follows.
 void LevelElementActor_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* const self = static_cast<LevelElementActor*>(element);
@@ -1759,7 +1790,7 @@ void LevelElementActor_Run(LevelElement* element, GameWorld* world, uint32_t)
                                  LevelElements_FindById(lists, element->linkedElementId)->linkedElementId, action);
 }
 
-// 0x82364D30. Spawns the element's effect, endless, at its position with w 0 and y turned by its angles.
+// 0x82364D30, type 30. Spawns the element's effect, endless, at its position with w 0 and y turned by its angles.
 void LevelElementEffect_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     constexpr float kNoDuration = -1.0f; // flt_820FF2E8
@@ -1790,8 +1821,8 @@ void LevelElementEffect_Run(LevelElement* element, GameWorld* world, uint32_t)
                  0, 0);
 }
 
-// 0x823651E0. Alone, plays its cue at the element. Otherwise the chain from it, up to the first repeat (which makes
-// the path a loop), becomes the audio path of its id; the cue then plays along it.
+// 0x823651E0, type 7. Alone, plays its cue at the element. Otherwise the chain from it, up to the first repeat (which
+// makes the path a loop), becomes the audio path of its id; the cue then plays along it.
 void LevelElementSound_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* const self = static_cast<LevelElementSound*>(element);
@@ -1840,7 +1871,7 @@ void LevelElementSound_Run(LevelElement* element, GameWorld* world, uint32_t)
         sceneSfxPlayOnPath(world, element->id, &self->cue);
 }
 
-// 0x82364E58. Adds a cylinder shape, or a polygon from the chain of type-1 elements linkedElementId starts.
+// 0x82364E58, type 8. Adds a cylinder shape, or a polygon from the chain of type-1 elements linkedElementId starts.
 void LevelElementShape_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementShape*>(element);
@@ -1851,7 +1882,7 @@ void LevelElementShape_Run(LevelElement* element, GameWorld* world, uint32_t)
     if (g_isOnline && element->groupElementId)
     {
         LevelElement* owner = LevelElements_FindById(Elements(world), element->groupElementId);
-        const int32_t slot = LevelElementType_int32_t(world, owner);
+        const int32_t slot = LevelElementGroup_GetAppliedValue(world, owner);
         if (slot >= 0 && !NetPlayer_FindBySlot(slot))
             return;
     }
@@ -1907,7 +1938,7 @@ void LevelElementShape_Run(LevelElement* element, GameWorld* world, uint32_t)
     Mem_Free(points);
 }
 
-// 0x823644D8. Makes an entitySceneControlFx at the element.
+// 0x823644D8, type 9. Makes an entitySceneControlFx at the element.
 void LevelElementSceneControlFx_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementSceneControlFx*>(element);
@@ -1936,7 +1967,7 @@ void LevelElementSceneControlFx_Run(LevelElement* element, GameWorld* world, uin
     CreateFromParams(&params);
 }
 
-// 0x823650D8. Adds a box shape.
+// 0x823650D8, type 13. Adds a box shape.
 void LevelElementBoxShape_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementShape*>(element);
@@ -1955,7 +1986,7 @@ void LevelElementBoxShape_Run(LevelElement* element, GameWorld* world, uint32_t)
     shape->center = position;
 }
 
-// 0x82364398. Makes the element's object and ties it to a player.
+// 0x82364398, type 14. Makes the element's object and ties it to a player.
 void LevelElementObject_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementObject*>(element);
@@ -1977,7 +2008,7 @@ void LevelElementObject_Run(LevelElement* element, GameWorld* world, uint32_t)
     if (element->groupElementId)
     {
         LevelElement* owner = LevelElements_FindById(Elements(world), element->groupElementId);
-        value = LevelElementType_int32_t(world, owner);
+        value = LevelElementGroup_GetAppliedValue(world, owner);
     }
     else if (element->isNetworked)
     {
@@ -1995,7 +2026,7 @@ void LevelElementObject_Run(LevelElement* element, GameWorld* world, uint32_t)
     Mem_Free(params);
 }
 
-// 0x823646A8
+// 0x823646A8, type 15.
 void LevelElementTargetCylinder_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementTargetCylinder*>(element);
@@ -2013,7 +2044,7 @@ void LevelElementTargetCylinder_Run(LevelElement* element, GameWorld* world, uin
     TargetBox_Create(&world->targets, target, 3, 0, 0, &shape, 1, 1);
 }
 
-// 0x824F3528. Places the element's object.
+// 0x824F3528, type 18. Places the element's object.
 void LevelElementCollectable_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementCollectable*>(element);
@@ -2104,7 +2135,7 @@ Object* LevelElementCheckpoint_CreateGateAvatar(GameWorld* world, const Vec4* po
     return object;
 }
 
-// 0x824F3EE0
+// 0x824F3EE0, type 22.
 void LevelElementCheckpoint_Run(LevelElement* element, GameWorld* world, uint32_t onRequest)
 {
     const int32_t kind = static_cast<LevelElementCheckpoint*>(element)->gateShape;
@@ -2138,8 +2169,8 @@ void Polyline_SetPoint(LevelPole* polyline, int32_t index, const Vec4* position,
     before.directionAndLength.w = lengthSq * inverse;
 }
 
-// 0x824F32C8. Makes a polyline through the chain of elements from this one; the last in the chain isn't a point,
-// but its position is kept. Chains of fewer than three make nothing.
+// 0x824F32C8, type 19. Makes a polyline through the chain of elements from this one; the last in the chain isn't a
+// point, but its position is kept. Chains of fewer than three make nothing.
 void LevelElementPole_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     const auto position = [](const LevelElement* e) {
@@ -2162,8 +2193,8 @@ void LevelElementPole_Run(LevelElement* element, GameWorld* world, uint32_t)
         static_cast<LevelPole*>(InlineArray_PushZeroed(&world->level->poles));
     polyline->points = static_cast<LevelPolePoint*>(
         Mem_AllocZeroed(static_cast<uint32_t>(sizeof(LevelPolePoint) * points)));
-    polyline->unk3C = self->unk35 == 0;
-    polyline->unk34 = std::fabs(self->unk3C);
+    polyline->hasTopState = self->hasNoTopState == 0;
+    polyline->maxRoundAngle = std::fabs(self->maxRoundAngle);
     polyline->radius = self->radius;
     polyline->kind = self->kind;
     polyline->pointCapacity = points;
@@ -2209,7 +2240,7 @@ void LevelElementPole_Run(LevelElement* element, GameWorld* world, uint32_t)
     }
 }
 
-// 0x824F5308. Without a player value, spawns its three objects and the blueprint's vehicle, which keeps them.
+// 0x824F5308, type 21. Without a player value, spawns its three objects and the blueprint's vehicle, which keeps them.
 // Entity_PlaceByBase runs on the first object without checking one was made.
 void LevelElementCompetitorSpawn_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
@@ -2252,7 +2283,7 @@ void LevelElementCompetitorSpawn_Run(LevelElement* element, GameWorld* world, ui
         vehicle->spawnBlueprintId = spawn.blueprintId;
 }
 
-// 0x824F5AE0. Makes the element's block into a vehicle at its position and angles.
+// 0x824F5AE0, type 23. Makes the element's block into a vehicle at its position and angles.
 void LevelElementVehicleBlock_Run(LevelElement* element, GameWorld* world, uint32_t onRequest)
 {
     auto* self = static_cast<LevelElementVehicleBlock*>(element);
@@ -2303,9 +2334,9 @@ struct RopeSpanParams : AvatarParams
     uint32_t endKind;     // 0x270
     uint32_t startAttach; // 0x274, the start's point, as a 32-bit address
     uint32_t endAttach;   // 0x278, the end's
-    uint32_t unk27C;      // 0x27C
+    uint32_t limitsActiveCount;      // 0x27C
     uint8_t unk280[4];
-    uint32_t unk284;   // 0x284
+    uint32_t limitsLastActive;   // 0x284
 };
 
 // The point's place in the world: by its entity's rotation and position, or by body's.
@@ -2382,15 +2413,15 @@ Object* World_CreateRope(GameWorld* world, const AssetId* asset, const Vec4* sta
     params->ropeLength = measuresLength ? std::sqrt(deltaSq) : length;
     params->startKind = startIsMagnet;
     params->endKind = endIsMagnet;
-    params->unk27C = 0;
-    params->unk284 = 0;
+    params->limitsActiveCount = 0;
+    params->limitsLastActive = 0;
     Object* const object = Object_Create(ObjectTypes_Find(ObjCreateParams_ClassName(params)), params, nullptr);
     Mem_Free(params);
     return object;
 }
 
-// 0x824F4CA0. Joins the element to its linkedElementId element with the ropeAsset object, as long as the gap plus
-// extraLength; an end with 1 is held on the avatar, turned by the element's angles.
+// 0x824F4CA0, type 27. Joins the element to its linkedElementId element with the ropeAsset object, as long as the gap
+// plus extraLength; an end with 1 is held on the avatar, turned by the element's angles.
 void LevelElementRope_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* const self = static_cast<LevelElementRope*>(element);
@@ -2436,7 +2467,7 @@ void LevelElementRope_Run(LevelElement* element, GameWorld* world, uint32_t)
                          endPoint, 0, 0);
 }
 
-// 0x824F6148. Adds a water point at the element, turned by its angles and a quarter turn back about x, then spawns
+// 0x824F6148, type 31. Adds a pusher at the element, turned by its angles and a quarter turn back about x, then spawns
 // effect there along y turned by the angles.
 void LevelElementPusher_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
@@ -2474,7 +2505,7 @@ void LevelElementPusher_Run(LevelElement* element, GameWorld* world, uint32_t)
                  kNoDuration, 0, 0);
 }
 
-// 0x824F3B38. Makes a props object; other classes are dropped.
+// 0x824F3B38, type 24. Makes a props object; other classes are dropped.
 void LevelElementProp_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementProp*>(element);
@@ -2499,7 +2530,7 @@ void LevelElementProp_Run(LevelElement* element, GameWorld* world, uint32_t)
     Mem_Free(params);
 }
 
-// 0x824F4F70. Places each object of the list, spread over a half circle when there are several.
+// 0x824F4F70, type 25. Places each object of the list, spread over a half circle when there are several.
 void LevelElementCollectableArc_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementCollectableArc*>(element);
@@ -2539,7 +2570,7 @@ void LevelElementCollectableArc_Run(LevelElement* element, GameWorld* world, uin
     Asset_Release(const_cast<AssetId*>(first));
 }
 
-// 0x824F4B08
+// 0x824F4B08, type 28.
 void LevelElementPortal_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementPortal*>(element);
@@ -2558,7 +2589,7 @@ void LevelElementPortal_Run(LevelElement* element, GameWorld* world, uint32_t)
     Mem_Free(params);
 }
 
-// 0x824F3230
+// 0x824F3230, type 33.
 void LevelElementBoltHead_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementBoltHead*>(element);
@@ -2577,7 +2608,7 @@ void LevelElementBoltHead_Run(LevelElement* element, GameWorld* world, uint32_t)
     Mem_Free(params);
 }
 
-// 0x824F3CE8. Adds the named indicator at the element for each local player still playing.
+// 0x824F3CE8, type 34. Adds the named indicator at the element for each local player still playing.
 void LevelElementIndicator_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementIndicator*>(element);
@@ -2600,7 +2631,7 @@ void LevelElementIndicator_Run(LevelElement* element, GameWorld* world, uint32_t
     }
 }
 
-// 0x824F60B8
+// 0x824F60B8, type 35.
 void LevelElementWeightSwitch_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementWeightSwitch*>(element);
@@ -2677,7 +2708,7 @@ bool WorldPendingTask_MoveToPlayerFrame(const GameWorld* world, const WorldPendi
 
 namespace
 {
-// The params Collectable_CreateOrQueue reads past the avatar's.
+// Type 18's params, what Collectable_CreateOrQueue reads past the avatar's.
 struct LevelElementCollectableParams : AvatarParams
 {
     int32_t kind;   // 0x1C0, the kind: 1 a collectable, 3 made at once, any other queued on the world slot
@@ -2795,8 +2826,8 @@ CollectablePlacement* CollectableQueue_Add(CollectableQueue* queue,
     return item;
 }
 
-// 0x824F35B8. Once neededFlagName is set and while unlockFlagName isn't, makes the object where the world's pending
-// task left it, then a second one from riderAsset while its flag isn't set.
+// 0x824F35B8, type 36. Once neededFlagName is set and while unlockFlagName isn't, makes the object where the world's
+// pending task left it, then a second one from riderAsset while its flag isn't set.
 void LevelElementComponentCrate_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementComponentCrate*>(element);
@@ -2892,7 +2923,7 @@ void LevelElementComponentCrate_Run(LevelElement* element, GameWorld* world, uin
     Mem_Free(params);
 }
 
-// 0x824F6040
+// 0x824F6040, type 37.
 void LevelElementWarpPad_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementWarpPad*>(element);
@@ -2903,13 +2934,13 @@ void LevelElementWarpPad_Run(LevelElement* element, GameWorld* world, uint32_t)
         return;
 
     AvatarParams_SetFromElement(params, element, world);
-    params->unk1C0 = self->unk38;
+    params->padId = self->padId;
     params->unk1C4 = self->unk3C;
     CreateFromParams(params);
     Mem_Free(params);
 }
 
-// 0x824F3BF8. Adds an entry at the element to the level's 0x471C array.
+// 0x824F3BF8, type 38. Adds an entry at the element to the level's 0x471C array.
 void LevelElementDialogEvent_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementDialogEvent*>(element);
@@ -2925,7 +2956,7 @@ void LevelElementDialogEvent_Run(LevelElement* element, GameWorld* world, uint32
     entry->position = position;
 }
 
-// 0x824F5138
+// 0x824F5138, type 40.
 void LevelElementTightrope_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementTightrope*>(element);
@@ -3006,7 +3037,7 @@ void LevelTubes_Add(LevelTubes* block, uint32_t noTube, const AssetId* texture,
     info.materialAndLimits[2] = 0.0f;
     info.shape = shape;
     info.materialAndLimits[3] = 1.0f;
-    info.unkB5 = 2;
+    info.contactShapeKeyCount = 2;
     info.rotation = rotation;
     void* const bodyMemory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kBodySize, kBodyMemoryClass);
     static_cast<HavokReferencedObject*>(bodyMemory)->memSizeAndFlags = kBodySize;
@@ -3016,7 +3047,7 @@ void LevelTubes_Add(LevelTubes* block, uint32_t noTube, const AssetId* texture,
     hkReferencedObject_removeReference(shape);
 }
 
-// 0x824F3DD0. Adds a cylinder at the element to the world's 0x668 array.
+// 0x824F3DD0, type 41. Adds a cylinder at the element to the world's 0x668 array.
 void LevelElementCylinderVolume_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementCylinderVolume*>(element);
@@ -3034,7 +3065,7 @@ void LevelElementCylinderVolume_Run(LevelElement* element, GameWorld* world, uin
     entry->center = Vec4{position.x, self->height * 0.5f + position.y, position.z, 0.0f};
 }
 
-// 0x824F3F00. Makes a "jinjo_house" and tints it with the element's colour.
+// 0x824F3F00, type 42. Makes a "jinjo_house" and tints it with the element's colour.
 void LevelElementJinjoHouse_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementJinjoHouse*>(element);
@@ -3057,7 +3088,7 @@ void LevelElementJinjoHouse_Run(LevelElement* element, GameWorld* world, uint32_
     Mem_Free(params);
 }
 
-// 0x824F3FE8. Makes a "jinjo_lockup".
+// 0x824F3FE8, type 43. Makes a "jinjo_lockup".
 void LevelElementJinjoLockup_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementJinjoLockup*>(element);
@@ -3075,7 +3106,7 @@ void LevelElementJinjoLockup_Run(LevelElement* element, GameWorld* world, uint32
     Mem_Free(params);
 }
 
-// 0x824F4070
+// 0x824F4070, type 44.
 void LevelElementTaggedObject_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementTaggedObject*>(element);
@@ -3105,7 +3136,7 @@ void LevelElement45_Run(LevelElement* element, GameWorld* world, uint32_t)
     Mem_Free(params);
 }
 
-// 0x824F39E8. Adds an entry for the element's facing box to the level's 0x4734 array; its grid entry is filled
+// 0x824F39E8, type 11. Adds an entry for the element's facing box to the level's 0x4734 array; its grid entry is filled
 // in by TownsfolkSpots_AddToGrid.
 void LevelElementTownsfolkSpot_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
@@ -3456,7 +3487,7 @@ bool LevelFillers_QueueRandomFiller(LevelFillers* block, LevelElementFillerRegio
     placed.unk30 = unk;
     std::memcpy(InlineArray_Push(&block->queuedFillers), &placed, block->queuedFillers.elementSize);
     ++entry->placedCount;
-    block->unk48 = 0;
+    block->stepsSinceQueued = 0;
     return true;
 }
 
@@ -3518,13 +3549,13 @@ void LevelFillers_SpawnQueued(LevelFillers* fillers)
     }
 }
 
-// 0x824F51D0. Adds an entry at the element to the level's 0x4784 array.
+// 0x824F51D0, type 47. Adds an entry at the element to the level's 0x4784 array.
 void LevelElementFillerRegion_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementFillerRegion*>(element);
     InlineArray& entries = world->level->fillers.regions;
     LevelElementFillerRegionEntry entry{};
-    entry.dialogIndex = self->unk34;
+    entry.dialogIndex = self->dialogIndex;
     entry.position = LoadPoint(element->position);
     entry.angles[0] = 0.0f;
     entry.angles[1] = element->anglesAndScale[1];
@@ -3541,11 +3572,11 @@ void LevelElementFillerRegion_Run(LevelElement* element, GameWorld* world, uint3
     std::memcpy(InlineArray_Push(&entries), &entry, entries.elementSize);
 }
 
-// 0x824F4F00
+// 0x824F4F00, type 48.
 void LevelElementCourseAvatar_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementCourseAvatar*>(element);
-    if (self->isDisabled || !self->objectAsset)
+    if (self->checkpointBits || !self->objectAsset)
         return;
 
     auto* params = static_cast<AvatarParams*>(Asset_AllocCopy(&self->objectAsset));
@@ -3599,7 +3630,7 @@ bool JollyShop_HasAffordableItem()
     return found;
 }
 
-// 0x824F4BA0. Makes the object here or, by chance, at an element further along the linkedElementId chain.
+// 0x824F4BA0, type 49. Makes the object here or, by chance, at an element further along the linkedElementId chain.
 void LevelElementChanceObject_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementChanceObject*>(element);
@@ -3645,7 +3676,7 @@ bool PathEnginePosition_Equals(const PathEnginePosition* a, const PathEnginePosi
 
 // 0x82397228. Adds an off-mesh connection from one point to the other to the job's list; when the mesh holds its
 // connections already, the one between the two end points is looked up instead.
-void WorldNavigation_AddLink(WorldNavigation* job, uint32_t kind, float penalty, uint32_t unk2, const Vec4& from,
+void WorldNavigation_AddLink(WorldNavigation* job, uint32_t kind, float penalty, uint32_t gameRef, const Vec4& from,
                                const Vec4& to)
 {
     constexpr float kNavigationScale = 100.0f; // flt_82000AD8
@@ -3655,7 +3686,7 @@ void WorldNavigation_AddLink(WorldNavigation* job, uint32_t kind, float penalty,
     link.connectionIndex = -1;
     link.kind = kind;
     link.penalty = static_cast<int32_t>(penalty * kNavigationScale);
-    link.unk2C = unk2;
+    link.gameRef = gameRef;
     NavigationSetup* const setup = job->meshOwner->setup;
     const PathEnginePosition start = NavigationSetup_FindPositionBelow(setup, ToNavigation(from));
     const PathEnginePosition end = NavigationSetup_FindPositionBelow(setup, ToNavigation(to));
@@ -3708,7 +3739,8 @@ void WorldNavigation_AddLink(WorldNavigation* job, uint32_t kind, float penalty,
     std::memcpy(InlineArray_Push(&job->links), &link, job->links.elementSize);
 }
 
-// 0x82364C30. Links the element and its linkedElementId element both ways, each from the side with linksOnward set.
+// 0x82364C30, type 50. Links the element and its linkedElementId element both ways, each from the side with linksOnward
+// set.
 void LevelElementNavigationLink_Run(LevelElement* element, GameWorld* world, uint32_t)
 {
     auto* self = static_cast<LevelElementNavigationLink*>(element);

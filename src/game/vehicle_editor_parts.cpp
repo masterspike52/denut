@@ -24,7 +24,7 @@ namespace
 {
 constexpr Vec4 kIdentity{0.0f, 0.0f, 0.0f, 1.0f}; // kDefaultRotation
 constexpr int32_t kMaxBlocks = 250;
-constexpr int32_t kPartKind2 = 2;
+constexpr int32_t kDriverPart = 2;
 
 // What 82631048 hands its visitor.
 struct BlockOverlapSearch
@@ -52,7 +52,7 @@ const VehicleSeat* HeldPart(const Entity* held)
 {
     for (const VehiclePart* it = held->parts; it < held->partsEnd; ++it)
     {
-        if (it->kind == kPartKind2)
+        if (it->kind == kDriverPart)
             return it->block;
     }
     return nullptr;
@@ -167,7 +167,7 @@ void VehicleEditor_StepPlacing(VehicleEditor* editor, WorldPad* pad, Camera* cam
             Hint(editor, blocks > kMaxBlocks ? 34 : 33);
         }
     }
-    if (editor->placesBlocks && !busy && sample.pressed & kButton200)
+    if (editor->placesBlocks && !busy && sample.pressed & kButtonRightShoulder)
     {
         if (VehicleBlock* const single = Vehicle_GetSingleBlock(held))
             IngameView_ShowComponentInfoForBlock(player, VehicleEditor_OnHeldInfoClosed, editor,
@@ -185,7 +185,7 @@ void VehicleEditor_StepPlacing(VehicleEditor* editor, WorldPad* pad, Camera* cam
         {
             const bool drops = VehicleEditor_CanDropHeld(editor);
             FullButtonMenu_SetLeftBumperLabel(player, drops ? "drop" : "");
-            if (sample.pressed & kButton100)
+            if (sample.pressed & kButtonLeftShoulder)
             {
                 if (drops)
                 {
@@ -233,7 +233,7 @@ void VehicleEditor_PlaceHeld(VehicleEditor* editor)
     Profile* const player = editor->player;
     PitStopGarage* const garage = editor->garage;
     editor->hasAnotherBlock = 0;
-    if (editor->placesBlocks && !GarageSlot(editor).unk22C)
+    if (editor->placesBlocks && !GarageSlot(editor).isPlacingDone)
         editor->hasAnotherBlock = GarageBlocks_HasEnoughForVehicle(editor->held, player);
     if (!IsLocal(editor->vehicle))
         return;
@@ -245,7 +245,7 @@ void VehicleEditor_PlaceHeld(VehicleEditor* editor)
     const bool needsEngine = held->engineJetCount != 0;
     const bool needsAmmo = held->armedWeaponCount - held->weaponCounts[2] - held->weaponCounts[1] - held->weaponCounts[0] > 0;
     const Entity* const vehicle = editor->vehicle;
-    const bool unk5 = std::any_of(vehicle->blocks, vehicle->blocksEnd,
+    const bool hasButtonBlock = std::any_of(vehicle->blocks, vehicle->blocksEnd,
                                   [](const VehicleBlockEntry& entry) { return (entry.flags & 4) != 0; });
     if (!VehicleEditor_JoinHeldAtCell(editor, &editor->heldOrigin))
     {
@@ -280,14 +280,14 @@ void VehicleEditor_PlaceHeld(VehicleEditor* editor)
         }
         else if (!editor->isInTutorial)
         {
-            const bool first = !GarageSlot(editor).unk22C;
+            const bool first = !GarageSlot(editor).isPlacingDone;
             Garage_BackToWorkshopMode(garage, player);
             if (first)
                 Hint(editor, 32);
         }
     }
     if (editor->isInGarage && editor->vehicle)
-        VehicleEditor_ShowHintAfterPlacing(editor, loose, needsFuel, needsEngine, needsAmmo, unk5);
+        VehicleEditor_ShowHintAfterPlacing(editor, loose, needsFuel, needsEngine, needsAmmo, hasButtonBlock);
 }
 
 // 0x82630F88
@@ -378,7 +378,7 @@ int32_t VehicleEditor_OnHeldInfoClosed(void* data, int32_t, ComponentInfoEntry*,
 
 // 0x82631498
 bool VehicleEditor_ShowHintAfterPlacing(VehicleEditor* editor, int32_t isLoose, int32_t needsFuel, int32_t needsEngine, int32_t needsAmmo,
-                                         int32_t unk5)
+                                         int32_t hasButtonBlock)
 {
     constexpr float kHeavy = 2000.0f;
     constexpr uint32_t kTall = 12;
@@ -405,9 +405,9 @@ bool VehicleEditor_ShowHintAfterPlacing(VehicleEditor* editor, int32_t isLoose, 
         return true;
     if (static_cast<uint32_t>(VehicleBlockGrid_GetSize(grid, 1)) > kTall && hint(47))
         return true;
-    if (std::max(vehicle->driveSummary.topSpeed, vehicle->driveSummary.wingTopSpeed) > kFast && hint(48))
+    if (std::max(vehicle->driveSummary.topSpeed, vehicle->driveSummary.thrusterTopSpeed) > kFast && hint(48))
         return true;
-    if (unk5 && hint(37))
+    if (hasButtonBlock && hint(37))
         return true;
 
     WorldLevel* const level = garage->world->level;

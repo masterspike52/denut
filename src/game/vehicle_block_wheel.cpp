@@ -447,8 +447,8 @@ void vehicleBlockWheel_InitClass(VehicleBlockTable* table)
     table->enterWorld = vehicleBlockWheel_EnterWorld;
     table->leaveWorld = vehicleBlockWheel_LeaveWorld;
     table->addShapes = vehicleBlockWheel_AddShapes;
-    table->onMerged = vehicleBlock_OnDriverEntered;
-    table->onSplit = vehicleBlock_OnDriverLeft;
+    table->onDriverEntered = vehicleBlock_OnDriverEntered;
+    table->onDriverLeft = vehicleBlock_OnDriverLeft;
     table->addToPhysicsLists = vehicleBlockWheel_AddToPhysicsLists;
     table->readPhysicsLists = vehicleBlockWheel_ReadPhysicsLists;
 }
@@ -478,7 +478,8 @@ void vehicleBlockWheel_SetUpModelForSetting(const VehicleBlockWheel* wheel, Mode
     {
     case kAutomatic:
     {
-        // Unlike slot 16 it goes by automaticFlags, and has the driven and steering values the other way round.
+        // Unlike ReadPhysicsLists it goes by automaticFlags, and has the driven and steering values the other way
+        // round.
         const uint32_t flags = wheel->wheelEntry.automaticFlags;
         if (flags & kSteers)
             bits = wheel->modelValues[flags & kDriven ? 3 : 1];
@@ -538,7 +539,7 @@ void vehicleBlockWheel_EnterWorld(VehicleBlock* block, Entity* vehicle, GameWorl
         const auto* const records = reinterpret_cast<const BlockShapeRecord*>(Caff_Pointer(chunk->blockShapes));
         for (int32_t i = 0; i < chunk->shapeCount; ++i)
         {
-            if (records[i].unk00 <= 0 || records[i].modelValueIndex != kWheelValue || records[i].modelValue != 1)
+            if (records[i].modelValueCount <= 0 || records[i].modelValueIndex != kWheelValue || records[i].modelValue != 1)
                 continue;
             hkpListShape_setCollisionFilterInfo(shapes, block->firstShapeIndex + i, kFilter);
             changed = true;
@@ -1024,5 +1025,5 @@ void Vehicle_RecordSkidQuad(Entity* vehicle, const Vec4* corners, const Vec4* va
     event.id = entry->id;
     std::copy(uvs, uvs + 8, event.uvs);
     event.lifetime = kForever;
-    script->recorder->vf4(script, kQuadEvent, &event);
+    script->recorder->RecordEvent(script, kQuadEvent, &event);
 }

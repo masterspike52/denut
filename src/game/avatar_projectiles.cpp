@@ -51,17 +51,17 @@ constexpr int32_t kCalloutTimeOut = 76;
 constexpr int32_t kCalloutHit = 77;
 constexpr int32_t kCalloutDive = 96;
 constexpr int32_t kCalloutFlight = 196;
-constexpr int32_t kCalloutPhase1 = 245; // ClockworkKazooie's
-constexpr int32_t kCalloutPhase3 = 247; // likewise, as it dives and as it's over
+constexpr int32_t kCalloutTrailFly = 245; // ClockworkKazooie's
+constexpr int32_t kCalloutTurnOff = 247; // likewise, as it dives and as it's over
 constexpr float kPi = 3.1415927f;
 constexpr float kTwoPi = 6.2831855f;
 constexpr float kDegree = 0.017453292f;
 constexpr Vec4 kZero{0.0f, 0.0f, 0.0f, 0.0f};
 constexpr Vec4 kUp{0.0f, 1.0f, 0.0f, 0.0f};
 
-constexpr uint32_t kRecordOngoing = 1;            // a CollisionContactRecord's flags: not a new contact
-constexpr uint32_t kRecordFlag4 = 4;
-constexpr uint32_t kRecordFlag800000 = 0x800000;
+constexpr uint32_t kRecordUnmovable = 1;            // a CollisionContactRecord's flags: the other body can't move
+constexpr uint32_t kRecordSliding = 4;
+constexpr uint32_t kRecordFromPhysics = 0x800000;
 
 struct EmpMessage : WorldMessage // objMsgId_Banjo_Avatar_HitByEMP, 16 bytes on the Xbox
 {
@@ -190,14 +190,14 @@ void EndAsOwner(AvatarProjectile* self)
 {
     if (self->ownerTimedOut)
     {
-        entityAvatarProjectile_SetState(self, kProjectileState4);
+        entityAvatarProjectile_SetState(self, kProjectileStateTimedOut);
     }
     else if (self->ownerHit)
     {
         Entity_MoveToPosition(self, &self->ownerHitPosition, nullptr, 0, 0);
         self->hitPosition = self->ownerHitPosition;
         Entity_RunHitCallouts(self, &self->ownerHitPosition, &kUp);
-        entityAvatarProjectile_SetState(self, kProjectileState3);
+        entityAvatarProjectile_SetState(self, kProjectileStateExploding);
     }
 }
 // The hit half of that for the ones that set their position themselves.
@@ -207,7 +207,7 @@ void MoveToOwnersHit(AvatarProjectile* self)
     self->hitPosition = self->ownerHitPosition;
     Entity_RunHitCallouts(self, &self->ownerHitPosition, &kUp);
     EndFlight(self);
-    entityAvatarProjectile_SetState(self, kProjectileState3);
+    entityAvatarProjectile_SetState(self, kProjectileStateExploding);
 }
 
 // Whether a contact of its own body counts, as Takes has it for a query's hit.
@@ -251,7 +251,7 @@ void SendFire(Entity* entity, float time)
 {
     VehicleMessageFloat message{};
     WorldMessage_Init(&message, kVehicleMsgHitByFire);
-    message.unk04 = time;
+    message.seconds = time;
     Send(entity, &message);
 }
 
@@ -330,7 +330,7 @@ void StopAtHit(AvatarProjectile* self, float radius)
         self->hitPosition = point;
         if (Dot3(self->flightVelocity, self->flightVelocity) > kLeastSpeedSq)
             self->hitPosition = AddScaled(point, Direction(self->flightVelocity), kBackOff);
-        entityAvatarProjectile_SetState(self, kProjectileState3);
+        entityAvatarProjectile_SetState(self, kProjectileStateExploding);
     }
     else if (skipped)
     {
@@ -387,7 +387,7 @@ void entityAvatarProjectileCitrusSlick_ReduceGrip(ProjectileCitrusSlick* self)
 {
     ForContacts(self, [self](const CollisionContact& contact, uint32_t flags) {
         auto* const entity = static_cast<Entity*>(contact.otherEntity);
-        if (self->hasReducedGrip || (flags & kRecordOngoing) || !TakesContact(self, contact))
+        if (self->hasReducedGrip || (flags & kRecordUnmovable) || !TakesContact(self, contact))
             return false;
         VehicleMessageGrip message{};
         WorldMessage_Init(&message, kVehicleMsgReduceGrip);
@@ -422,7 +422,7 @@ void entityAvatarProjectileCitrusSlick_StepFlight(AvatarProjectile* projectile)
     auto* const self = As<ProjectileCitrusSlick>(projectile);
     if (!self->hasReducedGrip)
         return;
-    entityAvatarProjectile_SetState(self, kProjectileState5);
+    entityAvatarProjectile_SetState(self, kProjectileStateOver);
     self->hasReducedGrip = 0;
 }
 
@@ -431,7 +431,7 @@ void entityAvatarProjectileCitrusSlick_StepTimedOut(AvatarProjectile* self)
 {
     Entity_RunCallouts(self, kCalloutTimeOut, nullptr);
     EndFlight(self);
-    entityAvatarProjectile_SetState(self, kProjectileState5);
+    entityAvatarProjectile_SetState(self, kProjectileStateOver);
 }
 
 // 0x82411DF8
@@ -494,8 +494,8 @@ void EntityAvatarProjectileClockworkKazooie_HandleMessage(Object* object, void* 
              static_cast<const WorldMessageTargetRemoved*>(message)->target == self->target)
     {
         self->target = nullptr;
-        if (self->state != kProjectileState3)
-            entityAvatarProjectile_SetState(self, kProjectileState3);
+        if (self->state != kProjectileStateExploding)
+            entityAvatarProjectile_SetState(self, kProjectileStateExploding);
     }
     entityAvatarProjectile_HandleMessage(object, message);
 }
@@ -542,7 +542,7 @@ void EntityAvatarProjectileClockworkKazooie_Rise(ProjectileClockworkKazooie* sel
     const bool remote = IsRemote(self);
     if (!remote && !self->target)
     {
-        entityAvatarProjectile_SetState(self, kProjectileState3);
+        entityAvatarProjectile_SetState(self, kProjectileStateExploding);
         return;
     }
     const Vec4 position = self->position;
@@ -557,7 +557,7 @@ void EntityAvatarProjectileClockworkKazooie_Rise(ProjectileClockworkKazooie* sel
     {
         self->phaseTime = 0.0f;
         self->phase = 1;
-        Entity_RunCallouts(self, kCalloutPhase1, nullptr);
+        Entity_RunCallouts(self, kCalloutTrailFly, nullptr);
     }
 }
 
@@ -573,7 +573,7 @@ void EntityAvatarProjectileClockworkKazooie_Approach(ProjectileClockworkKazooie*
         return;
     if (!self->target)
     {
-        entityAvatarProjectile_SetState(self, kProjectileState3);
+        entityAvatarProjectile_SetState(self, kProjectileStateExploding);
         return;
     }
     const Vec4 position = self->position;
@@ -610,7 +610,7 @@ void EntityAvatarProjectileClockworkKazooie_SlowDown(ProjectileClockworkKazooie*
         return;
     if (!self->target)
     {
-        entityAvatarProjectile_SetState(self, kProjectileState3);
+        entityAvatarProjectile_SetState(self, kProjectileStateExploding);
         return;
     }
     const Vec4 position = self->position;
@@ -634,7 +634,7 @@ void EntityAvatarProjectileClockworkKazooie_SlowDown(ProjectileClockworkKazooie*
     {
         EntityAvatarProjectileClockworkKazooie_AimDive(self);
         self->phase = 3;
-        Entity_RunCallouts(self, kCalloutPhase3, nullptr);
+        Entity_RunCallouts(self, kCalloutTurnOff, nullptr);
         Entity_RunCallouts(self, kCalloutDive, nullptr);
     }
 }
@@ -646,7 +646,7 @@ void EntityAvatarProjectileClockworkKazooie_Dive(ProjectileClockworkKazooie* sel
         return;
     if (!self->target)
     {
-        entityAvatarProjectile_SetState(self, kProjectileState3);
+        entityAvatarProjectile_SetState(self, kProjectileStateExploding);
         return;
     }
     const Vec4 position = self->position;
@@ -667,7 +667,7 @@ void EntityAvatarProjectileClockworkKazooie_StepLaunched(AvatarProjectile* proje
     auto* const self = As<ProjectileClockworkKazooie>(projectile);
     if (!IsRemote(self) && !self->target)
     {
-        entityAvatarProjectile_SetState(self, kProjectileState3);
+        entityAvatarProjectile_SetState(self, kProjectileStateExploding);
         return;
     }
     self->phase = 0;
@@ -677,7 +677,7 @@ void EntityAvatarProjectileClockworkKazooie_StepLaunched(AvatarProjectile* proje
     Entity_GetWorldAngles(self, angles);
     self->flightVelocity = Scale(Vector3_RotateByEulerXYZ(angles, kUp), self->flightSpeed);
     StartFlight(self);
-    entityAvatarProjectile_SetState(self, kProjectileState2);
+    entityAvatarProjectile_SetState(self, kProjectileStateFlight);
 }
 
 // 0x82412408
@@ -705,7 +705,7 @@ void EntityAvatarProjectileClockworkKazooie_StepFlight(AvatarProjectile* project
     if (!remote)
         EntityAvatarProjectileClockworkKazooie_StopAtHit(self);
     else if (EntityAvatarProjectileNetObj* const net = Net(self))
-        self->phase = FieldsOf(net)->subState.vf14();
+        self->phase = FieldsOf(net)->subState.GetLocalValue();
     entityAvatarProjectile_UpdateWaterEntry(self);
     CalloutEffects_MoveToEntity(self, &self->flightEffects);
     if (!remote)
@@ -715,7 +715,7 @@ void EntityAvatarProjectileClockworkKazooie_StepFlight(AvatarProjectile* project
             NetField_SetIntInRange(&FieldsOf(net)->subState, self->phase);
     }
     if (self->ownerTimedOut)
-        entityAvatarProjectile_SetState(self, kProjectileState4);
+        entityAvatarProjectile_SetState(self, kProjectileStateTimedOut);
     else if (self->ownerHit)
         MoveToOwnersHit(self);
 }
@@ -723,8 +723,8 @@ void EntityAvatarProjectileClockworkKazooie_StepFlight(AvatarProjectile* project
 // 0x824127B8
 void EntityAvatarProjectileClockworkKazooie_LeaveState(AvatarProjectile* self, int32_t old, int32_t state)
 {
-    if (old == kProjectileState2 && state != kProjectileState2)
-        Entity_RunCallouts(self, kCalloutPhase3, nullptr);
+    if (old == kProjectileStateFlight && state != kProjectileStateFlight)
+        Entity_RunCallouts(self, kCalloutTurnOff, nullptr);
     entityAvatarProjectile_LeaveState(self, old, state);
 }
 
@@ -767,7 +767,7 @@ void entityAvatarProjectileEgg_EnterState(AvatarProjectile* projectile, int32_t 
     constexpr float kLeastSpin = 50.265484f;
     constexpr float kSpinRange = 25.13274f;
     auto* const self = As<ProjectileEgg>(projectile);
-    if (state == kProjectileState2)
+    if (state == kProjectileStateFlight)
     {
         self->launchTime = self->world->clock.time;
         float s;
@@ -816,7 +816,7 @@ void entityAvatarProjectileEgg_CheckHit(ProjectileEgg* self)
             if (Takes(self, hit))
             {
                 entityAvatarProjectileEgg_HitEntity(self, HitEntity(query.entry->results[i]), &hit, nullptr, 1);
-                entityAvatarProjectile_SetState(self, kProjectileState5);
+                entityAvatarProjectile_SetState(self, kProjectileStateOver);
                 break;
             }
             skipped = true;
@@ -909,33 +909,33 @@ void entityAvatarProjectileEmp_StepLaunched(AvatarProjectile* self)
     self->explosion.reachOverride = entityAvatarProjectileEmp_SendHitByEmp;
     self->explosion.queryFlags = kExplosionFlags;
     self->explosion.contactFlags &= ~0x10u;
-    entityAvatarProjectile_SetState(self, kProjectileState2);
+    entityAvatarProjectile_SetState(self, kProjectileStateFlight);
 }
 
 // 0x82414260
 void entityAvatarProjectileEmp_StepFlight(AvatarProjectile* projectile)
 {
-    constexpr int32_t kParam7 = 7;
-    constexpr int32_t kParam10 = 10;
+    constexpr int32_t kParamDuration = 7;
+    constexpr int32_t kParamRadius = 10;
     auto* const self = As<ProjectileEmp>(projectile);
     self->hitPosition = self->position;
     Entity_RunCallouts(self, kCalloutHit, nullptr);
     if (EffectInstance* const pulse = FiringEffect(self, "empPulse"))
     {
         const float time = self->explosion.duration;
-        pulse->vf1(kParam10, std::bit_cast<uint32_t>(self->explosion.endRadius));
-        pulse->vf1(kParam7, std::bit_cast<uint32_t>(time));
+        pulse->SetParameter(kParamRadius, std::bit_cast<uint32_t>(self->explosion.endRadius));
+        pulse->SetParameter(kParamDuration, std::bit_cast<uint32_t>(time));
     }
     if (self->cue)
         World_PlayCue(self->world, &self->cue, &self->position, nullptr, 1.0f);
-    entityAvatarProjectile_SetState(self, kProjectileState3);
+    entityAvatarProjectile_SetState(self, kProjectileStateExploding);
 }
 
 // 0x82414380
 void entityAvatarProjectileEmp_StepExploding(AvatarProjectile* self)
 {
     if (!self->explosion.isRunning || Explosion_Step(&self->explosion))
-        entityAvatarProjectile_SetState(self, kProjectileState5);
+        entityAvatarProjectile_SetState(self, kProjectileStateOver);
 }
 
 // 0x82414150
@@ -1022,7 +1022,7 @@ void entityAvatarProjectileFreezeezy_HandleMessage(Object* object, void* message
 void entityAvatarProjectileFreezeezy_EnterState(AvatarProjectile* projectile, int32_t state, int32_t old)
 {
     auto* const self = As<ProjectileFreezeezy>(projectile);
-    if (state == kProjectileState2 && !self->trailEffect)
+    if (state == kProjectileStateFlight && !self->trailEffect)
         self->trailEffect = SpawnTrail(self);
     entityAvatarProjectile_EnterState(self, state, old);
 }
@@ -1042,7 +1042,7 @@ void entityAvatarProjectileFreezeezy_StepLaunched(AvatarProjectile* projectile)
         trail->placedPosition = self->position;
         Effect_Activate(trail);
     }
-    entityAvatarProjectile_SetState(self, kProjectileState2);
+    entityAvatarProjectile_SetState(self, kProjectileStateFlight);
 }
 
 // 0x82414D38
@@ -1093,7 +1093,7 @@ void entityAvatarProjectileFreezeezy_CheckHits(ProjectileFreezeezy* self)
     if (hit)
     {
         StopTrail(self);
-        entityAvatarProjectile_SetState(self, kProjectileState3);
+        entityAvatarProjectile_SetState(self, kProjectileStateExploding);
     }
     else if (skipped)
     {
@@ -1175,7 +1175,7 @@ void entityAvatarProjectileGrenade_OnReach(Entity* entity, Entity* owner)
 void entityAvatarProjectileGrenade_StepLaunched(AvatarProjectile* self)
 {
     self->explosion.onReach = entityAvatarProjectileGrenade_OnReach;
-    entityAvatarProjectile_SetState(self, kProjectileState2);
+    entityAvatarProjectile_SetState(self, kProjectileStateFlight);
 }
 
 // 0x824155A8. Launched, it tumbles at random.
@@ -1183,7 +1183,7 @@ void entityAvatarProjectileGrenade_EnterState(AvatarProjectile* projectile, int3
 {
     constexpr float kSpin = 37.699112f;
     auto* const self = As<ProjectileGrenade>(projectile);
-    if (state == kProjectileState2)
+    if (state == kProjectileStateFlight)
     {
         const float z = Random() * (kSpin * 2.0f) - kSpin;
         const float y = Random() * (kSpin * 2.0f) - kSpin;
@@ -1193,7 +1193,7 @@ void entityAvatarProjectileGrenade_EnterState(AvatarProjectile* projectile, int3
         self->bounceCount = 0;
         StartFlight(self);
     }
-    else if (state == kProjectileState3)
+    else if (state == kProjectileStateExploding)
     {
         EndFlight(self);
         Entity_RunHitCallouts(self, &self->hitPosition, &kZero);
@@ -1206,9 +1206,9 @@ void entityAvatarProjectileGrenade_CheckContacts(ProjectileGrenade* self)
 {
     bool counted = false;
     ForContacts(self, [self, &counted](const CollisionContact& contact, uint32_t flags) {
-        if (flags & kRecordOngoing)
+        if (flags & kRecordUnmovable)
         {
-            if ((flags & kRecordFlag4) || counted)
+            if ((flags & kRecordSliding) || counted)
                 return false;
             if (++self->bounceCount != self->maxBounces)
             {
@@ -1242,7 +1242,7 @@ void entityAvatarProjectileGrenade_StepFlight(AvatarProjectile* projectile)
     if (self->hasGoneOff)
     {
         self->hitPosition = self->position;
-        entityAvatarProjectile_SetState(self, kProjectileState3);
+        entityAvatarProjectile_SetState(self, kProjectileStateExploding);
         self->hasGoneOff = 0;
     }
     EndAsOwner(self);
@@ -1308,7 +1308,7 @@ void EntityAvatarProjectileGruntbotSpawner_StepTimedOut(AvatarProjectile* projec
     float angles[3];
     Entity_GetWorldAngles(self, angles);
     World_SpawnObjectFromAssetUnscaled(self->world, &position, angles, id, nullptr, nullptr, 0, 0, 0);
-    entityAvatarProjectile_SetState(self, kProjectileState5);
+    entityAvatarProjectile_SetState(self, kProjectileStateOver);
 }
 
 // 0x82415940
@@ -1359,7 +1359,7 @@ void EntityAvatarProjectileLaser_StepLaunched(AvatarProjectile* projectile)
     auto* const self = As<ProjectileLaser>(projectile);
     if (self->firedFrom)
         SendFire(self->firedFrom, self->burnTime);
-    entityAvatarProjectile_SetState(self, kProjectileState2);
+    entityAvatarProjectile_SetState(self, kProjectileStateFlight);
 }
 
 // 0x82415E28. Burns everything along the way, the last result first.
@@ -1390,23 +1390,23 @@ void EntityAvatarProjectileLaser_BurnAlongBeam(ProjectileLaser* self)
 // 0x82415CE8
 void EntityAvatarProjectileLaser_StepFlight(AvatarProjectile* projectile)
 {
-    constexpr int32_t kParam4 = 4;
-    constexpr int32_t kParam7 = 7;
-    constexpr int32_t kLaw1746 = 1746;
+    constexpr int32_t kParamBeamLength = 4;
+    constexpr int32_t kParamDuration = 7;
+    constexpr int32_t kLawFirearms = 1746;
     auto* const self = As<ProjectileLaser>(projectile);
     self->reachedLength = self->maxLength;
     EntityAvatarProjectileLaser_BurnAlongBeam(self);
     if (EffectInstance* const beam = FiringEffect(self, "laserBeam"))
     {
-        beam->vf1(kParam4, std::bit_cast<uint32_t>(self->reachedLength));
-        beam->vf1(kParam7, std::bit_cast<uint32_t>(self->frameTime * 5.0f));
+        beam->SetParameter(kParamBeamLength, std::bit_cast<uint32_t>(self->reachedLength));
+        beam->SetParameter(kParamDuration, std::bit_cast<uint32_t>(self->frameTime * 5.0f));
     }
-    entityAvatarProjectile_SetState(self, kProjectileState3);
+    entityAvatarProjectile_SetState(self, kProjectileStateExploding);
     if (!self->firingBlock)
         return;
     Entity* const rider = Vehicle_GetDriverSeatRider(self->firingBlock->vehicle);
     if (rider && World_GetLocalPlayerActor(rider->world) == rider)
-        Entity_ReportCrime(kLaw1746, rider, 0, 0, rider->targetBox);
+        Entity_ReportCrime(kLawFirearms, rider, 0, 0, rider->targetBox);
 }
 
 // 0x82415B58
@@ -1438,7 +1438,7 @@ void EntityAvatarProjectileLiquidSquirter_CheckHit(ProjectileEgg* self)
     RigidBody_PushAtPoint(hit.body, &hit.position, &velocity, self->damageScale, self->frameTime);
     entityAvatarProjectile_AddHitContact(self, HitEntity(query.entry->results[0]), &velocity, self->damage, &hit, self->contactFlags, nullptr);
     TellBlockItExploded(self);
-    entityAvatarProjectile_SetState(self, kProjectileState5);
+    entityAvatarProjectile_SetState(self, kProjectileStateOver);
 }
 
 // 0x82416180
@@ -1485,11 +1485,11 @@ int32_t EntityAvatarProjectileMumboBombo_Init(Object* object, const ObjCreatePar
 // 0x824164B0
 void EntityAvatarProjectileMumboBombo_EnterState(AvatarProjectile* self, int32_t state, int32_t old)
 {
-    if (state == kProjectileState2)
+    if (state == kProjectileStateFlight)
     {
         StartFlight(self);
     }
-    else if (state == kProjectileState3)
+    else if (state == kProjectileStateExploding)
     {
         EndFlight(self);
         Entity_RunHitCallouts(self, &self->hitPosition, &kZero);
@@ -1502,7 +1502,7 @@ void EntityAvatarProjectileMumboBombo_CheckContacts(ProjectileMumboBombo* self)
 {
     const CollisionContact* found = nullptr;
     ForContacts(self, [self, &found](const CollisionContact& contact, uint32_t flags) {
-        if ((flags & kRecordFlag800000) && !(flags & kRecordOngoing) && TakesContact(self, contact))
+        if ((flags & kRecordFromPhysics) && !(flags & kRecordUnmovable) && TakesContact(self, contact))
             found = &contact;
         return false;
     });
@@ -1663,9 +1663,9 @@ int32_t entityAvatarProjectileRustbin_Init(Object* object, const ObjCreateParams
     auto* const self = As<ProjectileRustbin>(object);
     const auto* const own = static_cast<const ProjectileRustbinParams*>(params);
     const auto* const world = reinterpret_cast<const GameWorld*>(Caff_Pointer(own->worldAddress));
-    self->unkDB8 = own->unk26C;
+    self->thresholdTime = own->thresholdTime;
     self->breakThreshold = own->breakThreshold;
-    self->unkDB4 = own->unk268;
+    self->endBreakThreshold = own->endBreakThreshold;
     self->rustDamageInterval = own->rustDamageInterval;
     self->rustDamageRow = CollisionDamageTable_FindRow(&world->collisionEffects, own->rustDamageRowName);
     self->beam = nullptr;
@@ -1688,7 +1688,7 @@ void entityAvatarProjectileRustbin_Explode(ProjectileRustbin* self)
     const bool remote = IsRemote(self);
     Entity_RunCallouts(self, kCalloutHit, nullptr);
     if (!remote)
-        entityAvatarProjectile_SetState(self, kProjectileState3);
+        entityAvatarProjectile_SetState(self, kProjectileStateExploding);
 }
 
 // 0x824184B8
@@ -1758,7 +1758,7 @@ void entityAvatarProjectileRustbin_StepAfterPhysics(Entity* entity, GameWorld* w
 // 0x82418878. The torpedile's too.
 void entityAvatarProjectileRustbin_EnterState(AvatarProjectile* self, int32_t state, int32_t old)
 {
-    if (state == kProjectileState2)
+    if (state == kProjectileStateFlight)
         StartFlight(self);
     entityAvatarProjectile_EnterState(self, state, old);
 }
@@ -1775,7 +1775,7 @@ void entityAvatarProjectileRustbin_StepLaunched(AvatarProjectile* projectile)
 {
     StartFlight(projectile);
     As<ProjectileRustbin>(projectile)->isStuck = 0;
-    entityAvatarProjectile_SetState(projectile, kProjectileState2);
+    entityAvatarProjectile_SetState(projectile, kProjectileStateFlight);
 }
 
 // 0x82418EF0. On the other machines it only stops where it runs into a vehicle.
@@ -1822,7 +1822,7 @@ void entityAvatarProjectileRustbin_StickToHit(ProjectileRustbin* self)
 
         self->isStuck = 1;
         GruntbotConstraint_Attach(&self->constraint, self, nullptr, self->stuckTo, &point, 1, self->breakThreshold,
-                                           self->unkDB4, self->unkDB8);
+                                           self->endBreakThreshold, self->thresholdTime);
         entityAvatarProjectile_SendMoodReaction(self, self->stuckTo);
         TellAttached(self);
         self->holdsFlightTime = 1;
@@ -1846,7 +1846,7 @@ void entityAvatarProjectileRustbin_StickToHit(ProjectileRustbin* self)
         {
             self->stuckTo = nullptr;
             Entity_RunHitCallouts(self, &point, &kUp);
-            entityAvatarProjectile_SetState(self, kProjectileState3);
+            entityAvatarProjectile_SetState(self, kProjectileStateExploding);
         }
     }
     else if (skipped)
@@ -1873,9 +1873,9 @@ void entityAvatarProjectileRustbin_StepFlight(AvatarProjectile* projectile)
             return;
         SetGravity(self, false);
         HavokEntity_SetFilterInfo(self->rigidBody, kStuckFilterInfo);
-        const bool done = GruntbotConstraint_IsHolding(&self->constraint) || self->constraint.needsRemake;
-        if (!self->stuckTo || !done)
-            entityAvatarProjectile_SetState(self, kProjectileState3);
+        const bool holds = GruntbotConstraint_IsHolding(&self->constraint) || self->constraint.needsRemake;
+        if (!self->stuckTo || !holds)
+            entityAvatarProjectile_SetState(self, kProjectileStateExploding);
         return;
     }
 
@@ -1912,7 +1912,7 @@ void entityAvatarProjectileRustbin_StepExploding(AvatarProjectile* projectile)
     EndFlight(self);
     StopBeam(self);
     LetGo(self);
-    entityAvatarProjectile_SetState(self, kProjectileState5);
+    entityAvatarProjectile_SetState(self, kProjectileStateOver);
 }
 
 // 0x82418970
@@ -1959,7 +1959,7 @@ int32_t entityAvatarProjectileTorpedile_Init(Object* object, const ObjCreatePara
     auto* const self = As<ProjectileTorpedile>(object);
     const auto* const own = static_cast<const ProjectileTorpedileParams*>(params);
     self->turnRate = own->turnRate * kDegree;
-    self->seekAngle = own->seekAngle;
+    self->seekRange = own->seekRange;
     self->seekDelay = 0.0099999998f;
     return 1;
 }
@@ -1977,7 +1977,7 @@ void entityAvatarProjectileTorpedile_HandleMessage(Object* object, void* message
              static_cast<const WorldMessageTargetRemoved*>(message)->target == self->target)
     {
         self->target = nullptr;
-        entityAvatarProjectile_SetState(self, kProjectileState4);
+        entityAvatarProjectile_SetState(self, kProjectileStateTimedOut);
     }
     entityAvatarProjectile_HandleMessage(object, message);
 }
@@ -1989,7 +1989,7 @@ void entityAvatarProjectileTorpedile_SeekTarget(ProjectileTorpedile* self)
     const Vec4 position = self->position;
     const Vec4 forward = Forward(self);
     float found = 0.0f;
-    self->target = TargetSearch_FindNearestToDirection(self, &position, &forward, self->seekAngle * 0.5f, kAngle, &found,
+    self->target = TargetSearch_FindNearestToDirection(self, &position, &forward, self->seekRange * 0.5f, kAngle, &found,
                                                         self->targetKinds, self->targetSearchFlags, self->shooterKind);
 }
 
@@ -2035,7 +2035,7 @@ void entityAvatarProjectileTorpedile_StepBeforePhysics(AvatarProjectile* project
     if (!remote)
         entityAvatarProjectileTorpedile_SteerAndMove(self);
     if (self->ownerTimedOut)
-        entityAvatarProjectile_SetState(self, kProjectileState4);
+        entityAvatarProjectile_SetState(self, kProjectileStateTimedOut);
     CalloutEffects_MoveToEntity(self, &self->flightEffects);
 }
 
@@ -2043,7 +2043,7 @@ void entityAvatarProjectileTorpedile_StepBeforePhysics(AvatarProjectile* project
 void entityAvatarProjectileTorpedile_StepLaunched(AvatarProjectile* self)
 {
     StartFlight(self);
-    entityAvatarProjectile_SetState(self, kProjectileState2);
+    entityAvatarProjectile_SetState(self, kProjectileStateFlight);
 }
 
 // 0x82419990
@@ -2143,7 +2143,7 @@ void entityAvatarProjectileWeldarsBreath_StepLaunched(AvatarProjectile* projecti
     self->currentRadius = self->startRadius;
     Entity* const shooter = self->firedFrom;
     VehicleBlock* const block = self->firingBlock;
-    entityAvatarProjectile_SetState(self, kProjectileState2);
+    entityAvatarProjectile_SetState(self, kProjectileStateFlight);
     if (!block)
         return;
     if (!block->flames)
@@ -2204,7 +2204,7 @@ void entityAvatarProjectileWeldarsBreath_BurnHits(ProjectileWeldarsBreath* self)
     if (self->firedFrom)
         IgnoredEntities_Add(&self->explosion.reachedEntities, self->world, self->firedFrom, 1);
     self->hitPosition = self->position;
-    entityAvatarProjectile_SetState(self, kProjectileState3);
+    entityAvatarProjectile_SetState(self, kProjectileStateExploding);
 }
 
 // 0x8241A248

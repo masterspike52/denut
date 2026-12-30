@@ -29,18 +29,18 @@ constexpr int32_t kMsgGetContainerVehicle = 199;       // objMsgId_Banjo_Avatar_
 constexpr int32_t kMsgJiggyDisintegrate = 268;         // objMsgId_Banjo_Jiggy_Disintegrate
 constexpr int32_t kMsgShowdownTownGetJinjoStatus = 282; // objMsgId_Banjo_ShowdownTown_GetJinjoStatus
 constexpr int32_t kMsgShowdownTownGetSpeedLimit = 284; // objMsgId_Banjo_ShowdownTown_GetSpeedLimit
-constexpr uint32_t kChaseProperty = 0x2017;            // on the buggy's body while it's after its target
-constexpr uint32_t kProperty2018 = 0x2018;             // on a buggy's body
-constexpr uint32_t kProperty2024 = 0x2024;
+constexpr uint32_t kPropertyDrivenFast = 0x2017;            // on the buggy's body while it's after its target
+constexpr uint32_t kPropertyBuggy = 0x2018;             // on a buggy's body
+constexpr uint32_t kPropertyInContainer = 0x2024;
 constexpr int32_t kPhysicsEntity = 54; // object type of a buggy
 constexpr int32_t kFirstJinjoTag = 137;
 constexpr int32_t kLastJinjoTag = 141;
-constexpr int32_t kTag327 = 327;
+constexpr int32_t kJiggyTag = 327;
 constexpr int32_t kFirstCrime = 1741; // the flag ids crimes are known by
-constexpr int32_t kCrimeTag327 = 1747;
+constexpr int32_t kCrimeCarryingJiggy = 1747;
 constexpr int32_t kLastCrime = 1748;
-constexpr uint32_t kEntityFlag400000 = 0x400000;
-constexpr uint32_t kEntityFlag20 = 0x20;
+constexpr uint32_t kDrawnWhenTiny = 0x400000;
+constexpr uint32_t kSeeThrough = 0x20;
 
 struct PoliceStrategy : BanjoActorStrategy // 496 bytes on the Xbox
 {
@@ -52,7 +52,7 @@ struct PoliceStrategy : BanjoActorStrategy // 496 bytes on the Xbox
     float watchBoxSize;            // 0x18C, the size of watchBox
     float speedLimit;              // 0x190, the town's speed limit
     float ramStrength;             // 0x194, its buggy's ramStrength while it chases
-    int32_t chasePropertySteps;    // 0x198, the steps kChaseProperty has been on
+    int32_t chasePropertySteps;    // 0x198, the steps kPropertyDrivenFast has been on
     int32_t buggyEffectOver;       // 0x19C, set once its buggy's effect is over
     float fadeInTimeLeft;          // 0x1A0, how long it still fades in
     float fadeInTime;              // 0x1A4, of this
@@ -144,7 +144,7 @@ static int32_t entityStrategyPolice_Init(Object* object, const ObjCreateParams* 
     self->unk1D4 = params->unk2AC;
     self->buggyBadge = params->buggyBadge;
     self->showsBuggyBadge = 0;
-    entity->drawFlags |= kEntityFlag400000;
+    entity->drawFlags |= kDrawnWhenTiny;
     actorBody_AddInvulnerability(entity->body, 63);
     return 1;
 }
@@ -243,7 +243,7 @@ static void entityStrategyPolice_Step(Object* object, ActorMind* mind, ActorBody
             break;
         }
         SetAlpha(entity, Math_Remap(self->fadeInTimeLeft, self->fadeInTime, 0.0f, 0.0f, 1.0f));
-        entity->drawFlags |= kEntityFlag20;
+        entity->drawFlags |= kSeeThrough;
         break;
     case kActorStrategyApproach:
         if (!close)
@@ -290,12 +290,12 @@ static void entityStrategyPolice_WatchForCrimes(PoliceStrategy* self, Entity* en
             if (status.hasAnswered && status.status == 3)
                 Entity_ReportCrime(kFirstCrime, player, nullptr, entity, box);
         }
-        else if (other->tag == kTag327)
+        else if (other->tag == kJiggyTag)
         {
-            if ((other->isHeld || (rigidBody && HavokEntity_HasProperty(rigidBody, kProperty2024))) && player->targetBox)
-                Entity_ReportCrime(kCrimeTag327, player, nullptr, entity, player->targetBox);
+            if ((other->isHeld || (rigidBody && HavokEntity_HasProperty(rigidBody, kPropertyInContainer))) && player->targetBox)
+                Entity_ReportCrime(kCrimeCarryingJiggy, player, nullptr, entity, player->targetBox);
         }
-        else if (other != player && rigidBody && HavokEntity_HasProperty(rigidBody, kProperty2018))
+        else if (other != player && rigidBody && HavokEntity_HasProperty(rigidBody, kPropertyBuggy))
         {
             // The officer it helps has lost the target, so it lets go of it too.
             const Entity* const driver = other->driver;
@@ -372,8 +372,8 @@ static void entityStrategyPolice_LateStep(Object* object, ActorMind*, ActorBody*
     entityStrategyPolice_WatchForCrimes(self, entity);
     if (self->currentStrategy == kActorStrategyApproach)
     {
-        if (!HavokEntity_PropertyValue(rigidBody, kChaseProperty))
-            hkpWorldObject_AddProperty(rigidBody, kChaseProperty, 1);
+        if (!HavokEntity_PropertyValue(rigidBody, kPropertyDrivenFast))
+            hkpWorldObject_AddProperty(rigidBody, kPropertyDrivenFast, 1);
         entityStrategyPolice_CheckChaseContacts(self);
     }
     else if (self->currentStrategy == kActorStrategyFar)
@@ -381,10 +381,10 @@ static void entityStrategyPolice_LateStep(Object* object, ActorMind*, ActorBody*
         entityStrategyPolice_CheckPatrolContacts(self);
     }
     // The property stays on for three steps.
-    if (HavokEntity_PropertyValue(rigidBody, kChaseProperty) && ++self->chasePropertySteps > 2)
+    if (HavokEntity_PropertyValue(rigidBody, kPropertyDrivenFast) && ++self->chasePropertySteps > 2)
     {
         uint64_t removed = 0;
-        hkpWorldObject_RemoveProperty(&removed, rigidBody, kChaseProperty);
+        hkpWorldObject_RemoveProperty(&removed, rigidBody, kPropertyDrivenFast);
         self->chasePropertySteps = 0;
     }
 }

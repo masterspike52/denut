@@ -18,8 +18,8 @@ bool Replay_LoadChunk(FixedPool* pool, ReplayRecordList** lists, const uint8_t* 
 
 // Each record type's data size once loaded; kReplayRecordDataSizes has their sizes in the file.
 extern const uint32_t kReplayParsedRecordSizes[122];
-extern uint32_t g_mostReplayBlocks; // the deepest block rebuild nesting the parsed records reached
-extern uint32_t g_replayBlockCount;        // the nesting so far: type 30 records go in, type 33 come out
+extern uint32_t g_mostReplayBlocks; // the most blocks alive at once in the parsed records
+extern uint32_t g_replayBlockCount;        // the blocks alive so far: type 30 records make one, type 33 destroy one
 
 // Parses an unpacked chunk's records; the first time seen becomes the time base the rest are made relative to.
 // Without checkOnly each record is added to list 1 for the playback types, else list 0.

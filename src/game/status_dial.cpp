@@ -125,7 +125,7 @@ StatusDial::~StatusDial()
         D3DResource_Release(compositeSurface);
 }
 
-// The vtable holds UIScene's ObjectProc, which hands the message to slot 1.
+// The vtable holds UIScene's ObjectProc, which hands the message to HandleMessage.
 int32_t StatusDial::ObjectProc(XuiMessage* message)
 {
     return HandleMessage(message);
@@ -191,10 +191,10 @@ int32_t StatusDial_SetDialType(uint32_t, void* object, const XUIElementPropVal* 
         XuiTextureInfo info{};
         info.width = width;
         info.height = height;
-        info.unk08 = 24;
-        info.unk0C = 1;
+        info.depth = 24;
+        info.levelCount = 1;
         info.format = kDialFormat;
-        info.unk18 = 3;
+        info.resourceType = 3;
         XuiTextureCache_Add(dial->compositeTextureName, dial->compositeTexture, &info, NextHandle(dial));
         const D3DSurfaceParameters parameters{};
         dial->compositeSurface = D3DDevice_CreateSurface(width, height, kDialFormat, 0, &parameters);
@@ -222,9 +222,9 @@ void StatusDial_RegisterNeedleTexture(StatusDial* dial, const TextureAsset* text
     XuiTextureInfo info{};
     info.width = TextureRecord_GetWidth(record);
     info.height = TextureRecord_GetHeight(record);
-    info.unk08 = 24;
-    info.unk0C = 1;
-    info.unk18 = 3;
+    info.depth = 24;
+    info.levelCount = 1;
+    info.resourceType = 3;
     uint32_t format = 0;
     TextureRecord_GetFormat(record, &format);
     info.format = format;

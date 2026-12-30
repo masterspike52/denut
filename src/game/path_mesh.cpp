@@ -98,7 +98,7 @@ NavigationSetup* NewSetup()
 } // namespace
 
 // 0x8236E9B8. Assertions and fatal errors are answered with 2; the rest with 0.
-int32_t PathErrorHandler::vf1(const char* type, const char*, const char* const*)
+int32_t PathErrorHandler::HandleError(const char* type, const char*, const char* const*)
 {
     static const char* const kNames[] = {"Assertion", "Fatal"}; // off_82D99424
     return WorldChallenges_FindSortedName(2, kNames, type) != -1 ? 2 : 0;

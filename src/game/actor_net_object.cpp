@@ -52,13 +52,13 @@ BanjoactorNetFields* BanjoFields(const MultiplayerObject* net)
 // The counted object its state field holds, or null.
 ActorNetObjVDTStateDefault* StateValue(const MultiplayerObject* net)
 {
-    const auto address = static_cast<uint32_t>(ActorFields(net)->state.vf14());
+    const auto address = static_cast<uint32_t>(ActorFields(net)->state.GetLocalValue());
     return reinterpret_cast<ActorNetObjVDTStateDefault*>(Caff_Pointer(address));
 }
 
 bool IsSet(NetField& field)
 {
-    return static_cast<uint8_t>(field.vf14()) != 0;
+    return static_cast<uint8_t>(field.GetLocalValue()) != 0;
 }
 
 bool IsDriving(int32_t state)
@@ -74,7 +74,7 @@ void Send(Object* object, void* message)
 // The world in the slot its "SceneID" field names.
 GameWorld* FieldWorld(const MultiplayerObject* net)
 {
-    const auto value = static_cast<uint8_t>(ActorFields(net)->sceneId.vf14());
+    const auto value = static_cast<uint8_t>(ActorFields(net)->sceneId.GetLocalValue());
     for (const WorldSlot& slot : g_worldSlots)
     {
         if (slot.sceneId == value)
@@ -85,7 +85,7 @@ GameWorld* FieldWorld(const MultiplayerObject* net)
 
 AssetId FieldAsset(const MultiplayerObject* net)
 {
-    return g_networkEnumAssets.at(static_cast<uint32_t>(ActorFields(net)->assetHash.vf14()));
+    return g_networkEnumAssets.at(static_cast<uint32_t>(ActorFields(net)->assetHash.GetLocalValue()));
 }
 
 uint8_t AskUsesBuggy(ActorStrategy* strategy)
@@ -113,7 +113,7 @@ ActorNetObj::~ActorNetObj() = default;
 
 // 0x8227EA90
 // 0x8227F410, from the 0x68 sub-object
-void ActorNetObj::vf0(int32_t flags)
+void ActorNetObj::Destroy(int32_t flags)
 {
     this->~ActorNetObj();
     if (flags & 1)
@@ -121,25 +121,25 @@ void ActorNetObj::vf0(int32_t flags)
 }
 
 // 0x826B9BC8
-bool ActorNetObj::vf5()
+bool ActorNetObj::CanPassToHost()
 {
     return false;
 }
 
 // 0x823F31A0, shared
-NetObjOwnershipPermission ActorNetObj::vf8()
+NetObjOwnershipPermission ActorNetObj::GetOwnershipPermission()
 {
-    return AvatarNetObj::vf8();
+    return AvatarNetObj::GetOwnershipPermission();
 }
 
 // 0x826B6860
-uint16_t ActorNetObj::vf14()
+uint16_t ActorNetObj::GetClassId()
 {
     return kActorObjectClass;
 }
 
 // 0x8227EAF8
-bool ActorNetObj::vf17()
+bool ActorNetObj::CreateLinkedObject()
 {
     if (!g_canMakeNetEntities)
         return false;
@@ -150,11 +150,11 @@ bool ActorNetObj::vf17()
     return true;
 }
 
-// 0x8227EBC8. The result is whatever its last call left.
-bool ActorNetObj::vf19()
+// 0x8227EBC8
+void ActorNetObj::OnObjectLinked()
 {
     constexpr int32_t kTruePlayer = 1;
-    AvatarNetObj::vf19();
+    AvatarNetObj::OnObjectLinked();
     ActorNetFields* const fields = ActorFields(this);
     MultiplayerObject* const watcher = this;
     fields->state.watcher = watcher;
@@ -166,42 +166,41 @@ bool ActorNetObj::vf19()
             ActorNetObj_SetState(this, entity->body->state);
         NetField_SetBool(&fields->isTruePlayer, Entity_IsLocalHumanPlayer(entity) == kTruePlayer);
         NetField_SetBool(&fields->isEnabled, false);
-        return true;
+        return;
     }
-    if (fields->state.vf14())
+    if (fields->state.GetLocalValue())
         ActorNetObj_OnStateFieldChanged(this, &fields->state, false);
     if (!IsSet(fields->isEnabled))
         entity->isEnabled = 0;
-    return true;
 }
 
 // 0x8227F158
-bool ActorNetObj::vf26()
+void ActorNetObj::OnWarped()
 {
-    Entity* const entity = GetEntity();
-    return entity && ActorNetObj_ApplyState(this, entity);
+    if (Entity* const entity = GetEntity())
+        ActorNetObj_ApplyState(this, entity);
 }
 
 // 0x8227F400
-void ActorNetObj::vf33(const Vec4& position)
+void ActorNetObj::MoveEntityTo(const Vec4& position)
 {
     GetEntity()->wantedPosition = position;
 }
 
 // 0x826B9BC8
-int32_t ActorNetObj::vf34()
+int32_t ActorNetObj::GetPlayerValue()
 {
     return 0;
 }
 
 // 0x8227F080
-bool ActorNetObj::vf35()
+bool ActorNetObj::IsTruePlayer()
 {
     return IsSet(ActorFields(this)->isTruePlayer);
 }
 
 // 0x8227F0C0
-ActorNetObjVDTStateDefault* ActorNetObj::vf36(int32_t)
+ActorNetObjVDTStateDefault* ActorNetObj::CreateStateSyncData(int32_t)
 {
     WorldMessageStateNetSync message{};
     WorldMessage_Init(&message, kObjMsgActorStateCreateNetSyncData);
@@ -213,13 +212,13 @@ ActorNetObjVDTStateDefault* ActorNetObj::vf36(int32_t)
 }
 
 // 0x826B9BD0
-bool ActorNetObj::vf37(int32_t)
+bool ActorNetObj::CanApplyState(int32_t)
 {
     return true;
 }
 
 // 0x826B9BD0
-bool ActorNetObj::vf38()
+bool ActorNetObj::CanTakeRemoteStates()
 {
     return true;
 }
@@ -241,7 +240,7 @@ void ActorNetObj_Step(MultiplayerObject* object)
     if (NetObj_IsLocal(net))
     {
         auto* const waiting = static_cast<ActorNetObjVDTStateDefault*>(net->pendingState);
-        if (waiting && waiting->vf5(entity))
+        if (waiting && waiting->TakeStateFrom(entity))
         {
             NetField_SetRefPtr(&fields->state, waiting);
             net->pendingState = nullptr;
@@ -259,7 +258,7 @@ void ActorNetObj_Step(MultiplayerObject* object)
         return;
     const bool due = net->hasNewState ? SystemClock_GetInstance()->GetMilliseconds() >= net->stateDueTime
                                  : value->stateId != entity->body->state;
-    if (net->vf38() && due && entity->world && !entity->removalLink.prev)
+    if (net->CanTakeRemoteStates() && due && entity->world && !entity->removalLink.prev)
     {
         ActorNetObj_ApplyState(net, entity);
         net->hasNewState = 0;
@@ -269,12 +268,12 @@ void ActorNetObj_Step(MultiplayerObject* object)
 // 0x8227F170
 bool ActorNetObj_ApplyState(ActorNetObj* net, Entity* entity)
 {
-    if (!net->vf37(net->appliedState))
+    if (!net->CanApplyState(net->appliedState))
         return false;
     ActorNetObjVDTStateDefault* const value = StateValue(net);
     const int32_t state = value->stateId;
     g_canPumpNetwork = 0;
-    const bool taken = value->vf6(entity);
+    const bool taken = value->ApplyStateTo(entity);
     if (taken)
         net->appliedState = state;
     g_canPumpNetwork = 1;
@@ -322,7 +321,7 @@ BanjoactorNetObj::~BanjoactorNetObj()
 
 // 0x823D1878
 // 0x823D3038, from the 0x68 sub-object
-void BanjoactorNetObj::vf0(int32_t flags)
+void BanjoactorNetObj::Destroy(int32_t flags)
 {
     this->~BanjoactorNetObj();
     if (flags & 1)
@@ -330,15 +329,15 @@ void BanjoactorNetObj::vf0(int32_t flags)
 }
 
 // 0x826B9BC8
-bool BanjoactorNetObj::vf7()
+bool BanjoactorNetObj::CanRequestOwnership()
 {
     return false;
 }
 
 // 0x823D1E20
-NetObjOwnershipPermission BanjoactorNetObj::vf8()
+NetObjOwnershipPermission BanjoactorNetObj::GetOwnershipPermission()
 {
-    const NetObjOwnershipPermission base = ActorNetObj::vf8();
+    const NetObjOwnershipPermission base = ActorNetObj::GetOwnershipPermission();
     if (!base.isAllowed)
         return base;
     if (IsSet(BanjoFields(this)->isLiveChallengeParticipant))
@@ -349,9 +348,9 @@ NetObjOwnershipPermission BanjoactorNetObj::vf8()
 }
 
 // 0x823D1EE0. A gruntbot's actor thinks only on the machine that owns it.
-void BanjoactorNetObj::vf9(NetMachine* oldOwner)
+void BanjoactorNetObj::OnOwnerChanged(NetMachine* oldOwner)
 {
-    ActorNetObj::vf9(oldOwner);
+    ActorNetObj::OnOwnerChanged(oldOwner);
     if (IsSet(BanjoFields(this)->isLiveChallengeParticipant))
         return;
     Entity* const entity = GetEntity();
@@ -361,11 +360,11 @@ void BanjoactorNetObj::vf9(NetMachine* oldOwner)
     GameWorld* const world = entity->world;
     if (!world)
         return;
-    if (NetObj_IsLocal(this) && !oldOwner->vf4())
+    if (NetObj_IsLocal(this) && !oldOwner->IsLocalMachine())
     {
         takenFromRemote = 1;
     }
-    else if (!NetObj_IsLocal(this) && oldOwner->vf4())
+    else if (!NetObj_IsLocal(this) && oldOwner->IsLocalMachine())
     {
         if (entity->strategy)
             actorStrategy_SetState(entity->strategy, kActorStrategyNull);
@@ -375,19 +374,19 @@ void BanjoactorNetObj::vf9(NetMachine* oldOwner)
 }
 
 // 0x82A6AA10
-uint16_t BanjoactorNetObj::vf14()
+uint16_t BanjoactorNetObj::GetClassId()
 {
     return kBanjoActorObjectClass;
 }
 
 // 0x823D1FE8
-bool BanjoactorNetObj::vf16()
+bool BanjoactorNetObj::CanBeSent()
 {
     return GetEntity()->world && (!IsSet(BanjoFields(this)->isLiveChallengeParticipant) || player);
 }
 
 // 0x823D1AD8. A Live player's actor gets no mind or strategy; a gruntbot's are kept for whoever owns it next.
-bool BanjoactorNetObj::vf17()
+bool BanjoactorNetObj::CreateLinkedObject()
 {
     if (!g_canMakeNetEntities)
         return false;
@@ -412,8 +411,8 @@ bool BanjoactorNetObj::vf17()
     params->position[1] = position.y;
     params->position[2] = position.z;
     AvatarParams_SetAnglesFromQuat(params, &rotation);
-    params->gameRef = static_cast<uint32_t>(fields->gameRef.vf14());
-    params->staysAfterGame = static_cast<uint8_t>(fields->isGlobal.vf14());
+    params->gameRef = static_cast<uint32_t>(fields->gameRef.GetLocalValue());
+    params->staysAfterGame = static_cast<uint8_t>(fields->isGlobal.GetLocalValue());
     const bool live = IsSet(fields->isLiveChallengeParticipant);
     if (live)
     {
@@ -435,10 +434,10 @@ bool BanjoactorNetObj::vf17()
     return true;
 }
 
-// 0x823D1D60. The result is whatever its last call left.
-bool BanjoactorNetObj::vf19()
+// 0x823D1D60
+void BanjoactorNetObj::OnObjectLinked()
 {
-    ActorNetObj::vf19();
+    ActorNetObj::OnObjectLinked();
     if (NetObj_IsLocal(this))
     {
         const Entity* const entity = GetEntity();
@@ -454,23 +453,22 @@ bool BanjoactorNetObj::vf19()
         }
     }
     player = nullptr;
-    return true;
 }
 
 // 0x823D2C78
-uint32_t BanjoactorNetObj::vf25()
+bool BanjoactorNetObj::WarpsOnFarMoves()
 {
     return GetEntity()->ride == nullptr;
 }
 
 // 0x826B9BC8
-bool BanjoactorNetObj::vf27()
+bool BanjoactorNetObj::SendsTransform()
 {
     return false;
 }
 
 // 0x823D2C90
-bool BanjoactorNetObj::vf28()
+bool BanjoactorNetObj::TakesTransform()
 {
     if (IsSet(BanjoFields(this)->isInGarage))
         return false;
@@ -482,25 +480,25 @@ bool BanjoactorNetObj::vf28()
 }
 
 // 0x823D2D68
-bool BanjoactorNetObj::vf29()
+bool BanjoactorNetObj::MovesThroughActuator()
 {
     return !IsSet(BanjoFields(this)->isLiveChallengeParticipant);
 }
 
 // 0x823D2D68
-bool BanjoactorNetObj::vf31()
+bool BanjoactorNetObj::ClaimsWhenTouched()
 {
     return !IsSet(BanjoFields(this)->isLiveChallengeParticipant);
 }
 
 // 0x823D2C58
-int32_t BanjoactorNetObj::vf34()
+int32_t BanjoactorNetObj::GetPlayerValue()
 {
     return player ? player->playerValue : 0;
 }
 
 // 0x823D2B30. An actor still in its vehicle has its state leave it first.
-bool BanjoactorNetObj::vf37(int32_t state)
+bool BanjoactorNetObj::CanApplyState(int32_t state)
 {
     if (!IsDriving(state))
         return true;
@@ -517,7 +515,7 @@ bool BanjoactorNetObj::vf37(int32_t state)
 }
 
 // 0x823D2C08
-bool BanjoactorNetObj::vf38()
+bool BanjoactorNetObj::CanTakeRemoteStates()
 {
     return !IsSet(BanjoFields(this)->isInGarage);
 }

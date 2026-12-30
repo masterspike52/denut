@@ -278,7 +278,7 @@ int32_t XAudioEffect_GetFrameBuffer(void* context, XAudioEffectBuffer* buffer); 
 // XAudio's locked voice calls (XAudioLock around the voice's vtable slot).
 int32_t GlobalLock_Control(uint32_t operation); // 0x82201CE0, XAudio's lock: 0x10001 takes it, 0x10003 drops it
 int32_t AudioDSP_GetEffectState(IXAudioSubmixVoice* voice, uint32_t effect, uint8_t* enabled); // 0x82234910
-int32_t AudioDSP_SetLocked(IXAudioSubmixVoice* voice, uint32_t effect, bool enable);      // 0x821C2C80
+int32_t AudioDSP_SetEffectState(IXAudioSubmixVoice* voice, uint32_t effect, bool enable);      // 0x821C2C80
 int32_t AudioDSP_GetEffectParam(IXAudioSubmixVoice* voice, uint32_t effect, uint32_t param, uint32_t type,
                            XAudioEffectParam* value); // 0x821F3CD0
 int32_t AudioDSP_SetEffectParam(IXAudioSubmixVoice* voice, uint32_t effect, uint32_t param, uint32_t type,

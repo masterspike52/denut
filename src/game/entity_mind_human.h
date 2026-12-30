@@ -99,7 +99,7 @@ const LevelTownsfolkSpot* TownsfolkSpots_PickRandomInRange(const TownsfolkSpots*
                                                                             const Vec4& origin); // 0x82514F98
 int32_t TownsfolkSpots_CollectInRange(void* entry, void* context);               // 0x82515348
 int32_t entityMindHuman_StepGetClosestAvailableVehicle(ActorMind* mind, ActorGoal* goal); // 0x8243AFE0, 42 a vehicle
-// A free vehicle of the level's within the radius, the nearest or the first.
+// A vehicle of the level's within the radius with a place of the kinds, taken or not: the nearest or the first.
 Entity* WorldLevel_FindUsableVehicle(const WorldLevel* level, const Vec4* origin, float radius,
                                               int32_t kind, int32_t placeKind, int32_t nearest, int32_t needsAmmo,
                                               int32_t needsFuel); // 0x824FC028

@@ -47,17 +47,17 @@ void VehicleBlockEngine_GetSize(ObjectSizes* sizes);                            
 int32_t VehicleBlockEngine_Init(Object* object, const ObjCreateParams* params);  // 0x8260D110
 void VehicleBlockEngine_HandleMessage(Object* object, void* message);            // 0x8260D1D0
 int32_t VehicleBlockEngine_AttachToVehicle(VehicleBlock* block, Entity* vehicle, uint32_t position,
-                                           int32_t rotation, uint32_t* shift, uint32_t flags); // 0x8260D278, slot 5
+                                           int32_t rotation, uint32_t* shift, uint32_t flags); // 0x8260D278
 void VehicleBlockEngine_DetachFromVehicle(VehicleBlock* block, Entity* vehicle,
-                                          GameWorld* world); // 0x8260D390, slot 6
+                                          GameWorld* world); // 0x8260D390
 void VehicleBlockEngine_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x822356A8, the engine's
-void VehicleBlockEngine_OnDriverEntered(VehicleBlock* block, Entity* vehicle); // 0x8260D968, slot 13
-void VehicleBlockEngine_OnDriverLeft(VehicleBlock* block, Entity* vehicle); // 0x8260DAD8, slot 14
+void VehicleBlockEngine_OnDriverEntered(VehicleBlock* block, Entity* vehicle); // 0x8260D968
+void VehicleBlockEngine_OnDriverLeft(VehicleBlock* block, Entity* vehicle); // 0x8260DAD8
 void VehicleBlockEngine_AddToPhysicsLists(VehicleBlock* block, VehiclePhysicsLists* lists); // 0x8223A118
 
 void VehicleBlockEngine_SetThrottleSliders(BlockSoundHandle* handle, int32_t index, VehicleBlock* block,
                                            Vec4* position); // 0x8260D448
-void Vehicle_RestartEngineSounds(void* context);            // 0x825F98F8, tells the vehicle its engine sounds stopped
+void Vehicle_RestartEngineSounds(void* context);            // 0x825F98F8, has the vehicle start its engine sounds again
 void VehicleBlockEngine_Start(GameWorld* world, VehicleBlockEngine* block); // 0x8260D708, starts it
 void VehicleBlockEngine_Stop(GameWorld* world, VehicleBlockEngine* block);  // 0x8260D7B0, stops it
 void VehicleBlockEngine_SetRunningAnimSpeed(VehicleBlock* block, float rate); // 0x8260D8D0, speeds its animation up

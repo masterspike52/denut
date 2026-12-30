@@ -65,25 +65,25 @@ class MultiPlayerMenuList : public XuiClassList
 {
 public:
     int32_t HandleMessage(XuiMessage* message) override; // XuiClassList_HandleMessageAndCount
-    void vf2() override;                                 // 0x82570EC0, finds the menu above its groups
-    int32_t vf12() override;                             // 0x82CC58B0, shared: itemCount
-    // Refills it and reports whether it changed; the menus push themselves on the menu's stack too.
-    virtual bool vf23(); // 0x82576ED0
+    void OnInit() override;                                 // 0x82570EC0, finds the menu above its groups
+    int32_t GetItemCount() override;                             // 0x82CC58B0, shared: itemCount
+    // Gives Refill's answer; the menus refill, push themselves on the menu's stack and always return true.
+    virtual bool Open(); // 0x82576ED0
     // The menus pop themselves off the stack and play the cue.
-    virtual void vf24(int32_t cue);                    // 0x824E3AD0
-    virtual int32_t vf25(int32_t index, uint32_t key); // 0x826B9BC8, whether it took the item's key
-    virtual void vf26(int32_t index) = 0;              // the item was chosen
-    virtual int32_t vf27();                            // 0x826B9BC8
-    virtual bool vf28() = 0;                           // fills the list again
-    virtual const char* vf29() = 0;                    // the current item's tip key
-    virtual const char* vf30();                        // 0x82570F30, the title key: ""
-    virtual const char16_t* vf31();                    // 0x82576F18, the choice's name: u""
-    virtual const AssetId* vf32();                     // 0x826B9BC8, the choice's image
-    virtual bool vf33();                               // 0x826B9BC8, whether the current item has options to view
-    virtual int32_t vf34();                            // 0x826B9BC8
+    virtual void Close(int32_t cue);                    // 0x824E3AD0
+    virtual int32_t HandleKey(int32_t index, uint32_t key); // 0x826B9BC8, whether it took the item's key
+    virtual void ChooseItem(int32_t index) = 0;              // the item was chosen
+    virtual int32_t ClearMatchSearches();                            // 0x826B9BC8
+    virtual bool Refill() = 0;                           // fills the list again
+    virtual const char* GetTipKey() = 0;                    // the current item's tip key
+    virtual const char* GetTitleKey();                        // 0x82570F30, the title key: ""
+    virtual const char16_t* GetChoiceText();                    // 0x82576F18, the choice's name: u""
+    virtual const AssetId* GetChoiceImage();                     // 0x826B9BC8, the choice's image
+    virtual bool CanViewOptions();                               // 0x826B9BC8, whether the current item has options to view
+    virtual int32_t IsCurrentItemDlc();                            // 0x826B9BC8
     virtual int32_t vf35();                            // 0x826B9BC8
     // The button bar's labels: start at mode 3, else select or view options, and back.
-    virtual void vf36(ButtonBarLabels* labels, int32_t mode); // 0x8256FB58
+    virtual void FillButtonBarLabels(ButtonBarLabels* labels, int32_t mode); // 0x8256FB58
 
     MultiPlayerMenu_c* menu = nullptr; // 0x1C, the multiplayer menu
     int32_t itemCount = 0;        // 0x20, the items
@@ -96,11 +96,11 @@ class MultiPlayerMenu_NetworkMenu_c : public MultiPlayerMenuList
 public:
     MultiPlayerMenu_NetworkMenu_c();           // inlined into its CreateInstance
     ~MultiPlayerMenu_NetworkMenu_c() override; // 0x82578570, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825785C8
-    void vf26(int32_t index) override;                        // 0x825786D8
-    bool vf28() override;                                     // 0x82578620
-    const char* vf29() override;                              // 0x825786A0
-    const char16_t* vf31() override;                          // 0x82578758
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825785C8
+    void ChooseItem(int32_t index) override;                        // 0x825786D8
+    bool Refill() override;                                     // 0x82578620
+    const char* GetTipKey() override;                              // 0x825786A0
+    const char16_t* GetChoiceText() override;                          // 0x82578758
 
     int32_t choice; // 0x24, the parties' mode: 0 for Live (2), 1 for mode 3
 };
@@ -116,13 +116,13 @@ class MultiPlayerMenu_ComponentOptionsMenu_c : public MultiPlayerMenuList
 public:
     MultiPlayerMenu_ComponentOptionsMenu_c();           // inlined into its CreateInstance
     ~MultiPlayerMenu_ComponentOptionsMenu_c() override; // 0x82571640, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override;  // 0x825716A8
-    int32_t vf25(int32_t index, uint32_t key) override;        // 0x82571858
-    void vf26(int32_t index) override;                         // 0x82571890
-    bool vf28() override;                                      // 0x825717B8
-    const char* vf29() override;                               // 0x82571A10
-    const char* vf30() override;                               // 0x82571A58, "TitleMatchRules"
-    void vf36(ButtonBarLabels* labels, int32_t mode) override; // 0x82571B68
+    int32_t FillItem(int32_t index, GameListItem* item) override;  // 0x825716A8
+    int32_t HandleKey(int32_t index, uint32_t key) override;        // 0x82571858
+    void ChooseItem(int32_t index) override;                         // 0x82571890
+    bool Refill() override;                                      // 0x825717B8
+    const char* GetTipKey() override;                               // 0x82571A10
+    const char* GetTitleKey() override;                               // 0x82571A58, "TitleMatchRules"
+    void FillButtonBarLabels(ButtonBarLabels* labels, int32_t mode) override; // 0x82571B68
 
     uint32_t lastOptions[5]; // 0x24, per component kind: the option the party's field last had
     int32_t drawToggles[5];  // 0x38, per item: 1 or 2, flipped each time it's drawn again
@@ -138,11 +138,11 @@ class MultiPlayerMenu_AdvancedOptionsMenu_c : public MultiPlayerMenuList
 {
 public:
     ~MultiPlayerMenu_AdvancedOptionsMenu_c() override; // 0x82570F40, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82570F98
-    void vf26(int32_t index) override;                        // 0x82571140
-    bool vf28() override;                                     // 0x82571050
-    const char* vf29() override;                              // 0x825711C8
-    bool vf33() override;                                     // 0x826B9BD0, true
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82570F98
+    void ChooseItem(int32_t index) override;                        // 0x82571140
+    bool Refill() override;                                     // 0x82571050
+    const char* GetTipKey() override;                              // 0x825711C8
+    bool CanViewOptions() override;                                     // 0x826B9BD0, true
 
     const int32_t* listedMenus = nullptr; // 0x24, the menus listed, ended by 4
     int32_t chosenItem = 0;               // 0x28, the item last chosen
@@ -157,11 +157,11 @@ class MultiPlayerMenu_ChallengeTypeMenu_c : public MultiPlayerMenuList
 public:
     MultiPlayerMenu_ChallengeTypeMenu_c();           // inlined into its CreateInstance
     ~MultiPlayerMenu_ChallengeTypeMenu_c() override; // 0x82571428, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82571490
-    void vf26(int32_t index) override;                        // 0x825715C0
-    bool vf28() override;                                     // 0x82571520
-    const char* vf29() override;                              // 0x825715D8
-    const char16_t* vf31() override;                          // 0x82571620
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82571490
+    void ChooseItem(int32_t index) override;                        // 0x825715C0
+    bool Refill() override;                                     // 0x82571520
+    const char* GetTipKey() override;                              // 0x825715D8
+    const char16_t* GetChoiceText() override;                          // 0x82571620
 
     int32_t choice = 0; // 0x24, the choice
 };
@@ -175,17 +175,17 @@ class MultiPlayerMenu_MatchTypeMenu_c : public MultiPlayerMenuList
 public:
     MultiPlayerMenu_MatchTypeMenu_c();           // 0x82577D18
     ~MultiPlayerMenu_MatchTypeMenu_c() override; // 0x82577E70, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82577EC8
-    bool vf23() override;                                     // 0x825780F0
-    void vf24(int32_t cue) override;                          // 0x82578140
-    int32_t vf25(int32_t index, uint32_t key) override;       // 0x82578188
-    void vf26(int32_t index) override;                        // 0x825781F8
-    bool vf28() override;                                     // 0x82577FB8
-    const char* vf29() override;                              // 0x82578308
-    const char* vf30() override;                              // 0x825782F8
-    const char16_t* vf31() override;                          // 0x82578358
-    const AssetId* vf32() override;                           // 0x825783B0
-    bool vf33() override;                                     // 0x825783F8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82577EC8
+    bool Open() override;                                     // 0x825780F0
+    void Close(int32_t cue) override;                          // 0x82578140
+    int32_t HandleKey(int32_t index, uint32_t key) override;       // 0x82578188
+    void ChooseItem(int32_t index) override;                        // 0x825781F8
+    bool Refill() override;                                     // 0x82577FB8
+    const char* GetTipKey() override;                              // 0x82578308
+    const char* GetTitleKey() override;                              // 0x825782F8
+    const char16_t* GetChoiceText() override;                          // 0x82578358
+    const AssetId* GetChoiceImage() override;                           // 0x825783B0
+    bool CanViewOptions() override;                                     // 0x825783F8
 
     int32_t filledForNetwork = 0;         // 0x24, the network menu's choice the list was filled for
     int32_t matchType = 0;                // 0x28, the type; at 2 or 3 UI_QueueMessage turns message 39 into 40
@@ -204,16 +204,16 @@ class MultiPlayerMenu_MatchMakingOptionsMenu_c : public MultiPlayerMenuList
 public:
     MultiPlayerMenu_MatchMakingOptionsMenu_c();           // 0x825777A0
     ~MultiPlayerMenu_MatchMakingOptionsMenu_c() override; // 0x825778A8, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82577910
-    bool vf23() override;                                     // 0x82577AF0
-    void vf24(int32_t cue) override;                          // 0x82577B40
-    void vf26(int32_t index) override;                        // 0x82577B88
-    bool vf28() override;                                     // 0x82577A30
-    const char* vf29() override;                              // 0x82577BD0
-    const char* vf30() override;                              // 0x82577C08
-    const char16_t* vf31() override;                          // 0x82577C18
-    const AssetId* vf32() override;                           // 0x82577C38
-    bool vf33() override;                                     // 0x82577C50, the DLC playlist
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82577910
+    bool Open() override;                                     // 0x82577AF0
+    void Close(int32_t cue) override;                          // 0x82577B40
+    void ChooseItem(int32_t index) override;                        // 0x82577B88
+    bool Refill() override;                                     // 0x82577A30
+    const char* GetTipKey() override;                              // 0x82577BD0
+    const char* GetTitleKey() override;                              // 0x82577C08
+    const char16_t* GetChoiceText() override;                          // 0x82577C18
+    const AssetId* GetChoiceImage() override;                           // 0x82577C38
+    bool CanViewOptions() override;                                     // 0x82577C50, the DLC playlist
 
     int32_t choice = 0;        // 0x24, the choice; over 3 goes back to 0 when Session_HasContentRestrictedPlayer holds
     AssetId playlistImages[9]; // 0x28, the playlists' images
@@ -231,14 +231,14 @@ class MultiPlayerMenu_VehicleTypeMenu_c : public MultiPlayerMenuList
 public:
     MultiPlayerMenu_VehicleTypeMenu_c();           // 0x82584BC0
     ~MultiPlayerMenu_VehicleTypeMenu_c() override; // 0x82584C70, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82584CD8
-    bool vf28() override;                                     // 0x82584DA8
-    void vf26(int32_t index) override;                        // 0x82584ED8
-    const char* vf29() override;                              // 0x82584F60
-    const char* vf30() override;                              // 0x82571A58, "TitleMatchRules"
-    const char16_t* vf31() override;                          // 0x82584FA8
-    const AssetId* vf32() override;                           // 0x82584FC8
-    virtual const char16_t* vf37();                           // 0x82584FE0, the caption
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82584CD8
+    bool Refill() override;                                     // 0x82584DA8
+    void ChooseItem(int32_t index) override;                        // 0x82584ED8
+    const char* GetTipKey() override;                              // 0x82584F60
+    const char* GetTitleKey() override;                              // 0x82571A58, "TitleMatchRules"
+    const char16_t* GetChoiceText() override;                          // 0x82584FA8
+    const AssetId* GetChoiceImage() override;                           // 0x82584FC8
+    virtual const char16_t* GetSettingName();                           // 0x82584FE0, the caption
 
     int32_t choice = 0;          // 0x24, the choice; held at 2 while Session_HasContentRestrictedPlayer holds
     uint8_t allowsFirstItem = 1; // 0x28, cleared to disable the first item
@@ -252,14 +252,14 @@ class MultiPlayerMenu_TeamPlayMenu_c : public MultiPlayerMenuList
 public:
     MultiPlayerMenu_TeamPlayMenu_c();           // 0x82584640
     ~MultiPlayerMenu_TeamPlayMenu_c() override; // 0x825846F0, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82584758
-    bool vf28() override;                                     // 0x82584828
-    void vf26(int32_t index) override;                        // 0x825848E8
-    const char* vf29() override;                              // 0x82584970
-    const char* vf30() override;                              // 0x82571A58, "TitleMatchRules"
-    const char16_t* vf31() override;                          // 0x825849B8
-    const AssetId* vf32() override;                           // 0x82584FC8
-    virtual const char16_t* vf37();                           // 0x825849D8, the caption
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82584758
+    bool Refill() override;                                     // 0x82584828
+    void ChooseItem(int32_t index) override;                        // 0x825848E8
+    const char* GetTipKey() override;                              // 0x82584970
+    const char* GetTitleKey() override;                              // 0x82571A58, "TitleMatchRules"
+    const char16_t* GetChoiceText() override;                          // 0x825849B8
+    const AssetId* GetChoiceImage() override;                           // 0x82584FC8
+    virtual const char16_t* GetSettingName();                           // 0x825849D8, the caption
 
     int32_t choice = 0;          // 0x24, the choice
     uint8_t allowsFirstItem = 1; // 0x28, cleared to disable the first item
@@ -306,13 +306,13 @@ public:
     MultiPlayerMenu_FriendsList_c();           // 0x82571D80
     ~MultiPlayerMenu_FriendsList_c() override; // 0x82571EB8, the deleting form
     int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_HandleMessageAndCount
-    void vf2() override;                                      // 0x82570EC0, finds the menu
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82571F38
-    int32_t vf12() override;                                  // 0x82571FD0, the rows
-    void vf16() override;                                     // 0x82572218, once scrolled
-    virtual bool vf23(); // 0x82571FE8, fills the list again and reports whether it changed
-    virtual int32_t vf24(uint32_t index, uint32_t key, int32_t user); // 0x82572320, X invites, Y the gamer card
-    virtual void vf25(ButtonBarLabels* labels);                       // 0x825726D8, the button bar's
+    void OnInit() override;                                      // 0x82570EC0, finds the menu
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82571F38
+    int32_t GetItemCount() override;                                  // 0x82571FD0, the rows
+    void OnRender() override;                                     // 0x82572218, once scrolled
+    virtual bool RefreshRows(); // 0x82571FE8, fills the list again and reports whether it changed
+    virtual int32_t HandleKey(uint32_t index, uint32_t key, int32_t user); // 0x82572320, X invites, Y the gamer card
+    virtual void FillButtonBarLabels(ButtonBarLabels* labels);                       // 0x825726D8, the button bar's
 
     MultiPlayerMenu_c* menu = nullptr; // 0x1C, the multiplayer menu
     AssetId sentInviteIcon = 0;       // 0x20, "multiplayer_sentinviteicon"
@@ -348,16 +348,16 @@ class MultiPlayerMenu_PrivateSeriesTypeMenu_c : public MultiPlayerMenuList
 public:
     MultiPlayerMenu_PrivateSeriesTypeMenu_c();           // 0x8257F2F0
     ~MultiPlayerMenu_PrivateSeriesTypeMenu_c() override; // 0x8257F3A8, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x8257F410
-    bool vf23() override;                                     // 0x8257F620
-    void vf24(int32_t cue) override;                          // 0x8257F6E0
-    int32_t vf25(int32_t index, uint32_t key) override;       // 0x8257F7A0
-    void vf26(int32_t index) override;                        // 0x8257F7F0
-    bool vf28() override;                                     // 0x8257F510
-    const char* vf29() override;                              // 0x8257F8A0
-    const char* vf30() override;                              // 0x825782F8, "TitleMatchType"
-    const char16_t* vf31() override;                          // 0x8257F8F0
-    const AssetId* vf32() override;                           // 0x8257F910
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x8257F410
+    bool Open() override;                                     // 0x8257F620
+    void Close(int32_t cue) override;                          // 0x8257F6E0
+    int32_t HandleKey(int32_t index, uint32_t key) override;       // 0x8257F7A0
+    void ChooseItem(int32_t index) override;                        // 0x8257F7F0
+    bool Refill() override;                                     // 0x8257F510
+    const char* GetTipKey() override;                              // 0x8257F8A0
+    const char* GetTitleKey() override;                              // 0x825782F8, "TitleMatchType"
+    const char16_t* GetChoiceText() override;                          // 0x8257F8F0
+    const AssetId* GetChoiceImage() override;                           // 0x8257F910
 
     int32_t filledForNetwork = 0;         // 0x24, the network menu's choice the list was filled for
     int32_t seriesType = 0;               // 0x28, the type; Multiplayer_GetInfo's seriesType follows it
@@ -380,11 +380,11 @@ class MultiPlayerMenu_MatchList_c : public MultiPlayerMenuList
 {
 public:
     ~MultiPlayerMenu_MatchList_c() override; // 0x825768E8, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82576950
-    void vf26(int32_t) override {}                            // 0x824E3AD0
-    int32_t vf27() override;                                  // 0x82576EE0, drops the party's sessions
-    bool vf28() override;                                     // 0x825769B0
-    const char* vf29() override { return ""; }                // 0x82570F30
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82576950
+    void ChooseItem(int32_t) override {}                            // 0x824E3AD0
+    int32_t ClearMatchSearches() override;                                  // 0x82576EE0, the slave party's searches
+    bool Refill() override;                                     // 0x825769B0
+    const char* GetTipKey() override { return ""; }                // 0x82570F30
 
     std::vector<MatchListRow> rows; // 0x24, the rows
 };
@@ -398,13 +398,13 @@ class MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c : public MultiPlayerMenuL
 public:
     MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c();           // inlined into its CreateInstance
     ~MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c() override; // 0x8257B9E8, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override;  // 0x8257BA40
-    void vf26(int32_t index) override;                         // 0x8257BD68
-    bool vf28() override;                                      // 0x8257BBD8
-    const char* vf29() override;                               // 0x8257BEE0
-    void vf36(ButtonBarLabels* labels, int32_t mode) override; // 0x8257BF28
+    int32_t FillItem(int32_t index, GameListItem* item) override;  // 0x8257BA40
+    void ChooseItem(int32_t index) override;                         // 0x8257BD68
+    bool Refill() override;                                      // 0x8257BBD8
+    const char* GetTipKey() override;                               // 0x8257BEE0
+    void FillButtonBarLabels(ButtonBarLabels* labels, int32_t mode) override; // 0x8257BF28
     // Enables save and clear while the series has games and the first player may save.
-    virtual void vf37(); // 0x8257BCB0
+    virtual void UpdateSaveAndClearItems(); // 0x8257BCB0
 
     AssetId itemIcons[5];     // 0x24, the items' icons
     uint8_t wasGameAdded = 0; // 0x38, set when a game was added; the series list refills once its challenge was chosen
@@ -427,14 +427,14 @@ class MultiPlayerMenu_MainMenu_c : public MultiPlayerMenuList
 public:
     MultiPlayerMenu_MainMenu_c();           // 0x82575468
     ~MultiPlayerMenu_MainMenu_c() override; // 0x82575510, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825755A0
-    bool vf23() override;                                     // 0x82576018
-    void vf24(int32_t cue) override;                          // 0x82576068
-    void vf26(int32_t index) override;                        // 0x825760B0
-    bool vf28() override;                                     // 0x82575D90
-    const char* vf29() override;                              // 0x82575C78
-    const char16_t* vf31() override;                          // 0x82575D30
-    bool vf33() override;                                     // 0x825763C0
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825755A0
+    bool Open() override;                                     // 0x82576018
+    void Close(int32_t cue) override;                          // 0x82576068
+    void ChooseItem(int32_t index) override;                        // 0x825760B0
+    bool Refill() override;                                     // 0x82575D90
+    const char* GetTipKey() override;                              // 0x82575C78
+    const char16_t* GetChoiceText() override;                          // 0x82575D30
+    bool CanViewOptions() override;                                     // 0x825763C0
 
     MainMenuItemSize itemSizes[8]; // 0x24, by kind
     float firstItemX = 0.0f;        // 0x84, the first item's x
@@ -474,7 +474,7 @@ class GameEntryInfoPanel
 public:
     GameEntryInfoPanel(void* const* element, MultiPlayerMenu_c* menu); // 0x82572EF0
     virtual ~GameEntryInfoPanel();                                // 0x82573158, the deleting form
-    virtual int32_t vf1(int32_t unk, uint32_t key);             // 0x82573528, B takes it away while it's up
+    virtual int32_t HandleKey(int32_t unk, uint32_t key);             // 0x82573528, B takes it away while it's up
 
     int32_t state = 3;                  // 0x04, its state: 0 coming in, 1 shown, 2 going out, 3 hidden
     uint8_t hasFrames = 0;              // 0x08, set once its named frames were found
@@ -534,13 +534,13 @@ public:
     MultiPlayerMenu_PartyList_c();           // 0x825787D8, inlined into its CreateInstance
     ~MultiPlayerMenu_PartyList_c() override; // 0x825788E8, the deleting form
     int32_t HandleMessage(XuiMessage* message) override;      // XuiClassList_HandleMessageAndCount
-    void vf2() override;                                      // 0x82570EC0, finds the menu
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82578950
-    int32_t vf12() override;                                  // 0x82578AF8, the rows
-    virtual bool vf23(); // 0x82578B10, fills the list again and reports whether it changed
+    void OnInit() override;                                      // 0x82570EC0, finds the menu
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82578950
+    int32_t GetItemCount() override;                                  // 0x82578AF8, the rows
+    virtual bool RefreshRows(); // 0x82578B10, fills the list again and reports whether it changed
     // X boots or locks the party, Y shows the gamer card, the action key mutes or locks the blueprint.
-    virtual int32_t vf24(uint32_t index, uint32_t key, int32_t user); // 0x825792C8
-    virtual void vf25(ButtonBarLabels* labels); // 0x82579558, the button bar's
+    virtual int32_t HandleKey(uint32_t index, uint32_t key, int32_t user); // 0x825792C8
+    virtual void FillButtonBarLabels(ButtonBarLabels* labels); // 0x82579558, the button bar's
 
     MultiPlayerMenu_c* menu = nullptr; // 0x1C, the multiplayer menu
     AssetId blueprintIcon = 0;       // 0x20, "multiplayer_blueprinticon"

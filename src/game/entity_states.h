@@ -24,7 +24,7 @@ struct EntityAnimEntry
     float playFadeTime;  // 0x50, the mix's playFade
     float layerFadeTime; // 0x54, the fade time
     int8_t playMode;     // 0x58, the mix's wrapMode
-    int8_t unk59;        // 0x59, its endMode
+    int8_t endMode;        // 0x59, its endMode
     int8_t blendMode;    // 0x5A, the blend
     int8_t slot;         // 0x5B, the slot
 };
@@ -52,7 +52,7 @@ const EntityAnimEntry* Entity_PlayAnimByName(Entity* entity, const char* name,
                                                              const char* suffix); // 0x82265BD0, picks and plays
 // Hands the player's net object a value for the state, sending it once the value takes the linked object.
 void ActorNetObj_SetState(MultiplayerObject* object, int32_t state); // 0x8227EFD8
-// Puts each rider whose body has a state into the state its vf10 gives; 1 when any had one.
+// Puts each rider whose body has a state into the state its getStandState gives; 1 when any had one.
 int32_t Vehicle_StandUpRiders(Entity* vehicle); // 0x825F6630
 // Runs Vehicle_StandUpRiders and Entity_RemoveWithChildren on the level's local entities but except, and with a player
 // only on that player's; then resets each block count of the local players to its first value.

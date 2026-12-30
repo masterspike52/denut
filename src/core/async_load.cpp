@@ -83,22 +83,22 @@ void Zlib_ZFree(void*, void* address)
     g_zlibFree(address);
 }
 
-// 0x8252A4A8. Compresses the load's data into a block led by {compressed size, size}; always true.
-bool ReplayChunk_Compress(ReplayChunk* load)
+// 0x8252A4A8. Compresses the chunk's data into a block led by {compressed size, size}; always true.
+bool ReplayChunk_Compress(ReplayChunk* chunk)
 {
     std::atomic_thread_fence(std::memory_order_acquire);
-    const uint32_t size = load->dataSize;
-    const uint8_t* data = load->rawData;
-    load->state = kAsyncLoadCompressing;
+    const uint32_t size = chunk->dataSize;
+    const uint8_t* data = chunk->rawData;
+    chunk->state = kReplayChunkCompressing;
     if (!size)
     {
-        load->compressedData = nullptr;
-        load->compressedSize = 0;
+        chunk->compressedData = nullptr;
+        chunk->compressedSize = 0;
         return true;
     }
 
     auto* scratch = static_cast<uint8_t*>(CompressionArena_Alloc(size + kHeaderSize + kWorstCaseSlack));
-    load->compressedData = scratch;
+    chunk->compressedData = scratch;
     g_zlibFree = CompressionArena_Free;
     g_zlibAlloc = CompressionArena_Alloc;
     ZStream stream = {};
@@ -114,42 +114,42 @@ bool ReplayChunk_Compress(ReplayChunk* load)
     Zlib_DeflateEnd(&stream);
 
     const uint32_t compressedSize = stream.totalOut;
-    if (load->rawData)
+    if (chunk->rawData)
     {
-        Mem_Free(load->rawData);
-        *load->byteCount -= load->dataCapacity;
-        load->rawData = nullptr;
-        load->dataCapacity = 0;
+        Mem_Free(chunk->rawData);
+        *chunk->byteCount -= chunk->dataCapacity;
+        chunk->rawData = nullptr;
+        chunk->dataCapacity = 0;
     }
-    load->compressedSize = compressedSize + kHeaderSize;
-    auto* block = static_cast<uint8_t*>(Mem_Alloc(load->compressedSize));
-    *load->byteCount += load->compressedSize;
-    std::memcpy(block, load->compressedData, load->compressedSize);
-    CompressionArena_Free(load->compressedData);
+    chunk->compressedSize = compressedSize + kHeaderSize;
+    auto* block = static_cast<uint8_t*>(Mem_Alloc(chunk->compressedSize));
+    *chunk->byteCount += chunk->compressedSize;
+    std::memcpy(block, chunk->compressedData, chunk->compressedSize);
+    CompressionArena_Free(chunk->compressedData);
     const uint32_t header[2] = {compressedSize, size};
-    load->compressedData = block;
+    chunk->compressedData = block;
     std::memcpy(block, header, sizeof(header));
-    load->state = kAsyncLoadCompressed;
+    chunk->state = kReplayChunkCompressed;
     std::atomic_thread_fence(std::memory_order_release);
     return true;
 }
 
-// 0x82528DA8. Type 18 runs the load on the I/O thread and answers with type 19 on the main queue.
+// 0x82528DA8. Type 18 compresses the chunk on the I/O thread and answers with type 19 on the main queue.
 void ReplayChunk_HandleJob(JobMessage* message)
 {
     std::atomic_thread_fence(std::memory_order_acquire);
-    auto* load = reinterpret_cast<ReplayChunk*>(message->args[0]);
-    if (message->type == kJobAsyncLoad)
+    auto* chunk = reinterpret_cast<ReplayChunk*>(message->args[0]);
+    if (message->type == kJobCompressReplayChunk)
     {
-        if (load->state == kAsyncLoadQueued)
+        if (chunk->state == kReplayChunkQueued)
         {
-            ReplayChunk_Compress(load);
-            Job_Post(kJobAsyncLoadDone, 0, message->args[0]);
+            ReplayChunk_Compress(chunk);
+            Job_Post(kJobReplayChunkCompressed, 0, message->args[0]);
         }
     }
-    else if (message->type == kJobAsyncLoadDone)
+    else if (message->type == kJobReplayChunkCompressed)
     {
-        load->state = kAsyncLoadDone;
+        chunk->state = kReplayChunkDone;
     }
     std::atomic_thread_fence(std::memory_order_release);
 }

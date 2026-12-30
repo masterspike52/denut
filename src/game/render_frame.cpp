@@ -399,11 +399,11 @@ RenderFrameMessage ViewportMessage(const GameWorld* world, int32_t viewport)
     return message;
 }
 
-// Hands each object on the world's 0x50C list the message through vf9.
+// Hands each object on the world's sceneObjects list the message through RenderScenePass.
 void PassToObjects(GameWorld* world, const ScenePassMessage& message)
 {
     for (WorldLink* link = world->sceneObjects.next; link; link = link->next)
-        SceneListObject::FromLink(link)->vf9(&message);
+        SceneListObject::FromLink(link)->RenderScenePass(&message);
 }
 
 // Runs each viewport's five passes, which the worker tasks recorded last frame.
@@ -457,7 +457,7 @@ void RenderWorldObjects(GameWorld* world)
     {
         SceneListObject* object = SceneListObject::FromLink(link);
         link = link->next;
-        object->vf8(&message);
+        object->RenderOncePerFrame(&message);
     }
 }
 
@@ -758,7 +758,7 @@ void World_FillDrawList(GameWorld* world)
     }
     for (WorldObjectEntry* entry = InlineArray_Begin<WorldObjectEntry>(world->objects);
          entry < InlineArray_End<WorldObjectEntry>(world->objects); ++entry)
-        entry->object->vf12(perSlot, list);
+        entry->object->AddToDrawList(perSlot, list);
 }
 
 // 0x821CE958. Swaps the buffers and sets up the new one's items for each active viewport.
@@ -812,7 +812,7 @@ void WorldRenderer_BeginFrame(WorldRenderer* renderer)
         WorldRenderer_PostTasks(renderer);
 }
 
-// 0x821D4878. Runs the viewport's first worldPasses task from the current buffer.
+// 0x821D4878. Runs the viewport's pass over the world's objects from the current buffer.
 void WorldRenderer_DrawWorldObjects(WorldRenderer* renderer, int32_t viewport)
 {
     D3DDevice_SetShaderGPRAllocation(g_device, 0, 40, 88);
@@ -1329,7 +1329,7 @@ void UIScene_RenderToTexture(UIScene* scene)
 
 int32_t g_drawsVolumeClouds = 1; // 0x82D9A3D8
 
-// 0x821EEE28. The viewport's three shadow tasks, last first, each under its predication, then pass 0's opaque task.
+// 0x821EEE28. The viewport's three slices of view items, last first, each under its predication, then the sky models.
 void WorldRenderer_DrawViewItemsAndSky(WorldRenderer* renderer, int32_t viewport)
 {
     constexpr uint32_t kPredication[3] = {3, 12, 0};
@@ -1347,7 +1347,7 @@ void WorldRenderer_DrawViewItemsAndSky(WorldRenderer* renderer, int32_t viewport
 }
 
 // 0x823946F8. Pass 0's scene: the recorded tasks, the first three particle tables, the effects over the scene copy
-// and the water; then the scene copies, the render hook and the 0x50C list's vf9.
+// and the water; then the scene copies, the render hook and the sceneObjects' RenderScenePass.
 void World_DrawEarlyScene(GameWorld* world, int32_t viewport)
 {
     const RenderFrameMessage frame = ViewportMessage(world, viewport);
@@ -1390,8 +1390,8 @@ void World_DrawEarlyScene(GameWorld* world, int32_t viewport)
         Frontend_Draw(1, false);
 }
 
-// 0x82394AD8. The later scene pass: pass 1's opaque task, the 0x50C list's vf9, the last three particle tables and
-// the second render hook, then pass 3's task, whose commands run only with a single camera.
+// 0x82394AD8. The later scene pass: the see-through items, the sceneObjects' RenderScenePass, the last three particle
+// tables and the second render hook, then the shadow balls, only with a single camera.
 void World_DrawLateScene(GameWorld* world, int32_t viewport)
 {
     const RenderFrameMessage frame = ViewportMessage(world, viewport);

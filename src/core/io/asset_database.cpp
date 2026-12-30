@@ -275,7 +275,7 @@ void IndexedAssetDatabase::AddAsset(const AssetKey* key, IoFile* file, uintptr_t
     RecursiveLock_Leave(&lock);
 }
 
-void IndexedAssetDatabase::vf15(const AssetKey*)
+void IndexedAssetDatabase::RemoveAsset(const AssetKey*)
 {
 }
 
@@ -289,19 +289,19 @@ void IndexedAssetDatabase::AddIfMissing(const AssetKey* key, IoFile* file)
 }
 
 // 0x826B9BD0
-bool IndexedAssetDatabase::vf17()
+bool IndexedAssetDatabase::SupportsReaders()
 {
     return true;
 }
 
 // 0x82292380. A priority of -1 uses the database's own.
-AssetFileReader* IndexedAssetDatabase::vf18(IoFile* file, void*, int32_t priority_)
+AssetFileReader* IndexedAssetDatabase::CreateReader(IoFile* file, void*, int32_t priority_)
 {
     return new AssetFileReader(this, file, priority_ == -1 ? priority : priority_);
 }
 
 // 0x82292428
-void IndexedAssetDatabase::vf19(AssetFileReader* object)
+void IndexedAssetDatabase::DestroyReader(AssetFileReader* object)
 {
     if (object->file)
         AsyncCore_CloseFile(core, object->file);
@@ -309,22 +309,22 @@ void IndexedAssetDatabase::vf19(AssetFileReader* object)
 }
 
 // 0x826B9BC8
-AssetDatabaseTask* IndexedAssetDatabase::vf20(const AssetKey*, uintptr_t, uint32_t, IoFile**)
+AssetDatabaseTask* IndexedAssetDatabase::CreateAddTask(const AssetKey*, uintptr_t, uint32_t, IoFile**)
 {
     return nullptr;
 }
 
-void IndexedAssetDatabase::vf21(AssetDatabaseTask*)
+void IndexedAssetDatabase::DestroyAddTask(AssetDatabaseTask*)
 {
 }
 
 // 0x826B9BC8
-AssetDatabaseTask* IndexedAssetDatabase::vf22(const AssetKey*, IoFile**)
+AssetDatabaseTask* IndexedAssetDatabase::CreateRemoveTask(const AssetKey*, IoFile**)
 {
     return nullptr;
 }
 
-void IndexedAssetDatabase::vf23(AssetDatabaseTask*)
+void IndexedAssetDatabase::DestroyRemoveTask(AssetDatabaseTask*)
 {
 }
 

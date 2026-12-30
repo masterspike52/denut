@@ -15,12 +15,12 @@ struct CollisionContact;
 struct TargetBox;
 
 // The states a projectile goes through, each run by its class's own slot.
-constexpr int32_t kProjectileState0 = 0; // out of the way: off the entity tree, and gone once orphaned
-constexpr int32_t kProjectileState1 = 1; // launched this step
-constexpr int32_t kProjectileState2 = 2; // in flight
-constexpr int32_t kProjectileState3 = 3; // it hit, and its explosion runs
-constexpr int32_t kProjectileState4 = 4; // it ran out of time
-constexpr int32_t kProjectileState5 = 5; // over, waiting for its sounds
+constexpr int32_t kProjectileStateIdle = 0; // out of the way: off the entity tree, and gone once orphaned
+constexpr int32_t kProjectileStateLaunched = 1; // launched this step
+constexpr int32_t kProjectileStateFlight = 2; // in flight
+constexpr int32_t kProjectileStateExploding = 3; // it hit, and its explosion runs
+constexpr int32_t kProjectileStateTimedOut = 4; // it ran out of time
+constexpr int32_t kProjectileStateOver = 5; // over, waiting for its sounds
 constexpr int32_t kProjectileState6 = 6;
 constexpr int32_t kProjectileState7 = 7; // nothing runs
 
@@ -85,7 +85,7 @@ struct AvatarProjectile : Entity
     int32_t ownerHit;              // 0xCF8, set: there it hit, at ownerHitPosition
     Entity* hitVehicle;            // 0xCFC, the vehicle it hit
     uint32_t takesBodyFromAsset;   // 0xD00, its params'
-    int32_t unkD04;                // 0xD04, their unk24C
+    int32_t skipsNetTransform;                // 0xD04, likewise
     int32_t aimsAtLaunch;          // 0xD08, set, it's aimed at a target as it's launched
     float aimRange;                // 0xD0C, how far that looks
     float fullAimAngleScale;       // 0xD10, scales aimAngle to the angle it's turned all the way at
@@ -114,7 +114,7 @@ struct AvatarProjectileParams : AvatarParams
     uint32_t firedFrom;      // 0x240, as a 32-bit address
     uint32_t firingBlock;    // 0x244, as a 32-bit address
     int32_t usesNetObject;   // 0x248, set, a weapon's shots get net objects online
-    int32_t unk24C;          // 0x24C, unkD04
+    int32_t skipsNetTransform;          // 0x24C
     int32_t aimsAtLaunch;    // 0x250
     float aimRange;          // 0x254
     float fullAimAngleScale; // 0x258

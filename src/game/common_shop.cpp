@@ -35,7 +35,7 @@ namespace
 constexpr int32_t kEOutOfMemory = static_cast<int32_t>(0x8007000Eu);
 constexpr int32_t kCommonShopScene = 75;
 constexpr uint32_t kMessageNotify = 14;
-constexpr int32_t kNotifyFocus = 4;
+constexpr int32_t kNotifyFocusMoved = 4;
 constexpr int32_t kTextSize = 256;
 constexpr int32_t kTimeSize = 2048;
 constexpr int32_t kNotesCounter = 90;    // counters index 90, offset 0x168
@@ -256,7 +256,7 @@ int32_t CommonShop::ProcessMessage(XuiMessage* message)
     if (message->id == kMessageNotify)
     {
         const auto* const notify = static_cast<const XuiNotifyData*>(message->payload);
-        if (notify->kind == kNotifyFocus)
+        if (notify->kind == kNotifyFocusMoved)
             return CommonShop_OnItemFocused(this, static_cast<const int32_t*>(notify->payload));
     }
     return UIScene::ProcessMessage(message);
@@ -287,7 +287,7 @@ CommonShop::CommonShop() : UIScene(kCommonShopScene)
 
 // 0x825CD318. Lets go of the loctext, the camera, the buttons, the notes and the asset; then loads the level or
 // runs the script an item picked.
-void CommonShop::vf5()
+void CommonShop::OnDestroy()
 {
     GameWorld* const world = g_uiWorld;
     if (locText.data)
@@ -376,7 +376,7 @@ int32_t CommonShop::OnInit(const void* data)
 }
 
 // 0x825CD770. Waits on the state's dialog, then moves on; closing lets go of everything and stops the dialogs.
-void CommonShop::vf6(float)
+void CommonShop::Update(float)
 {
     RingQueueHolder* const queue = FrontendQueue();
     switch (state)
@@ -391,7 +391,7 @@ void CommonShop::vf6(float)
         break;
     case kDialog:
         if (DialogDone(queue, itemDialog))
-            CommonShop_SetState(this, menuList->vf12() > 0 && !closesAfterPurchase ? kMenu : kClosing);
+            CommonShop_SetState(this, menuList->GetItemCount() > 0 && !closesAfterPurchase ? kMenu : kClosing);
         break;
     case kTimeDialog:
         if (!DialogDone(queue, itemDialog))
@@ -427,7 +427,7 @@ void CommonShop::vf6(float)
 }
 
 // 0x825CDA48. The greeting's X button pays the bribe or opens the menu; back goes up a menu, A buys.
-int32_t CommonShop::vf13(void* source, int32_t, uint8_t)
+int32_t CommonShop::OnPressing(void* source, int32_t, uint8_t)
 {
     if (state == kGreeting)
     {
@@ -625,7 +625,7 @@ void CommonShop_BuySelectedItem(CommonShop* scene)
             CommonShop_SetState(scene, kDialog);
             Player_SetFlag(g_session.players[0], 0, first, true);
         }
-        else if (list->vf12() == 0)
+        else if (list->GetItemCount() == 0)
         {
             CommonShop_SetState(scene, kClosing);
         }
@@ -655,7 +655,7 @@ void CommonShop_BuySelectedItem(CommonShop* scene)
     case kCommonShopItemTime:
     {
         const auto* const time = As<CommonShopValueItem>(item);
-        if (time->unk34)
+        if (time->actionArgument)
         {
             ++scene->timePurchaseCount;
             scene->secondsBought += time->addedSeconds;
@@ -675,11 +675,11 @@ void CommonShop_BuySelectedItem(CommonShop* scene)
     }
     case kCommonShopItemLevel:
         CommonShop_SetState(scene, kClosing);
-        scene->levelToLoad = As<CommonShopValueItem>(item)->unk34;
+        scene->levelToLoad = As<CommonShopValueItem>(item)->actionArgument;
         CommonShop_SetState(scene, kClosing);
         break;
     case kCommonShopItemScript:
-        scene->scriptToRun = As<CommonShopValueItem>(item)->unk34;
+        scene->scriptToRun = As<CommonShopValueItem>(item)->actionArgument;
         CommonShop_SetState(scene, kClosing);
         break;
     default:
@@ -712,7 +712,7 @@ void CommonShop_CloseWithTimeDialog(CommonShop* scene)
 const char* CommonShop_GetItemButtonLabel(CommonShop* scene, int32_t index)
 {
     CommonShop_MenuList* const list = scene->menuList;
-    if (index >= list->vf12())
+    if (index >= list->GetItemCount())
         return "";
     const CommonShopRecord* const item = list->items[index];
     switch (item->type)
@@ -940,7 +940,7 @@ void CommonShop_MenuList_ShowMenu(CommonShop_MenuList* list, const CommonShopMen
 }
 
 // 0x825CF340. The item's name in column 0 and its value or price in column 1.
-int32_t CommonShop_MenuList::vf10(int32_t index, GameListItem* item)
+int32_t CommonShop_MenuList::FillItem(int32_t index, GameListItem* item)
 {
     char16_t name[kTextSize];
     char16_t value[kTextSize] = {};
@@ -1009,7 +1009,7 @@ void CommonShop_MenuList_RemoveItem(CommonShop_MenuList* list, int32_t index)
 }
 
 // 0x825CF688
-int32_t CommonShop_MenuList::vf12()
+int32_t CommonShop_MenuList::GetItemCount()
 {
     return depth == -1 ? 0 : menuStates[depth].itemCount;
 }

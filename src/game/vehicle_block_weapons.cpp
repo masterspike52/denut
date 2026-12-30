@@ -46,7 +46,7 @@ constexpr uint32_t kNoBone = 0xFF;
 constexpr float kDegrees = 0.017453292f;
 constexpr float kTurnsAMinute = 0.10471976f;
 constexpr int32_t kKind7 = 7;
-constexpr int32_t kKind10 = 10;
+constexpr int32_t kKindGrenade = 10;
 constexpr int32_t kFirstPoint = 19;
 constexpr int32_t kLastPoint = 22;
 constexpr int32_t kProjectiles = 30;
@@ -55,25 +55,25 @@ constexpr float kReturnSpeed = 0.78539819f; // flt_82DA32F4
 constexpr size_t kOnlineProjectiles = 0x80;
 
 // Block flags.
-constexpr uint32_t kFlag1 = 0x1;
+constexpr uint32_t kFlagWeapon = 0x1;
 constexpr uint32_t kFlagByItself = 0x2;
 constexpr uint32_t kFlagAimed = 0x80;
-constexpr uint32_t kFlag200 = 0x200;
-constexpr uint32_t kFlag400 = 0x400;
-constexpr uint32_t kFlag800 = 0x800;
+constexpr uint32_t kFlagFiresWhileFrozen = 0x200;
+constexpr uint32_t kFlagFiresUnderWater = 0x400;
+constexpr uint32_t kFlagGrenadeGunner = 0x800;
 // A vehicle's vehicleFlags.
 constexpr uint32_t kVehicleEMP = 0x1;
-constexpr uint32_t kVehicleFlag2 = 0x2;
+constexpr uint32_t kVehicleFrozen = 0x2;
 
 // The places of its bones in the model's bone roles.
 constexpr int32_t kRoleSpin = 77;
-constexpr int32_t kRoleSpin2 = 78;
+constexpr int32_t kRoleSecondSpin = 78;
 
 class WeaponBoneHook final : public AnimBoneHook
 {
 public:
     // 0x82628188
-    void vf0(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
+    void PlaceBone(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
              Matrix44* out) const override
     {
         const auto* const turn = static_cast<const VehicleBlockWeaponBone*>(context);
@@ -107,7 +107,7 @@ bool CantFire(const Entity* vehicle)
 }
 
 // The vehicle's flag for the block's id.
-bool SlotHeld(const Entity* vehicle, const VehicleBlock* block)
+bool IsWeaponInWater(const Entity* vehicle, const VehicleBlock* block)
 {
     return (vehicle->probeIdFlags[static_cast<uint8_t>(block->id)] & 1) != 0;
 }
@@ -166,7 +166,7 @@ const WorldPad* AimingPad(VehicleBlockWeapon* self, Entity* vehicle)
             vehicleBlockWeapon_AimByCrosshair(vehicle, self);
         return self->firstRider ? Entity_GetUsablePad(self->firstRider) : nullptr;
     }
-    if (!(vehicle->vehicleFlags & kVehicleFlag2) || !(self->flags & kFlag200))
+    if (!(vehicle->vehicleFlags & kVehicleFrozen) || !(self->flags & kFlagFiresWhileFrozen))
     {
         if (vehicle->disabledCount > 0)
             return nullptr;
@@ -263,13 +263,13 @@ void StepAim(VehicleBlockWeapon* self, Entity* vehicle, const WorldPad* pad, boo
 // The driver a weapon with flag 2 fires for: the vehicle's, or who is at its first part of kind 4.
 Entity* DriverFiredFor(const Entity* vehicle)
 {
-    constexpr int32_t kPart4 = 4;
+    constexpr int32_t kGunnerPart = 4;
     Entity* driver = Vehicle_GetDriverSeatRider(vehicle);
     if (!driver)
     {
         for (const VehiclePart* part = vehicle->parts; part < vehicle->partsEnd; ++part)
         {
-            if (part->kind == kPart4)
+            if (part->kind == kGunnerPart)
             {
                 driver = part->block->firstRider;
                 break;
@@ -391,8 +391,8 @@ void vehicleBlockWeapon_InitClass(VehicleBlockTable* table)
     table->detachFromVehicle = vehicleBlockWeapon_DetachFromVehicle;
     table->update = vehicleBlockWeapon_Update;
     table->secondUpdate = vehicleBlockWeapon_SecondUpdate;
-    table->onMerged = vehicleBlockWeapon_OnDriverEntered;
-    table->onSplit = vehicleBlockWeapon_OnDriverLeft;
+    table->onDriverEntered = vehicleBlockWeapon_OnDriverEntered;
+    table->onDriverLeft = vehicleBlockWeapon_OnDriverLeft;
     table->fire = vehicleBlockWeapon_Fire;
     table->stopFire = vehicleBlockWeapon_StopFire;
     table->canFire = vehicleBlockWeapon_CanFire;
@@ -408,7 +408,7 @@ int32_t vehicleBlockWeapon_Init(Object* object, const ObjCreateParams* createPar
     self->minShotDelay = params->minShotDelay;
     self->maxShotDelay = std::max(params->maxShotDelay, params->minShotDelay);
     self->ammoPerShot = params->ammoPerShot;
-    self->unk494 = params->unk3D4;
+    self->skipsPartList = params->skipsPartList;
     self->disabledByEmp = params->disabledByEmp;
     self->triggerIsHeld = 0;
     self->shotLeftToOther = 0;
@@ -416,7 +416,7 @@ int32_t vehicleBlockWeapon_Init(Object* object, const ObjCreateParams* createPar
     self->heldShotTimeLeft = 0.0f;
     self->heldShotTarget = nullptr;
     self->givesRecoil = 0;
-    self->flags |= kFlag1;
+    self->flags |= kFlagWeapon;
     if (params->findsTargets)
         self->flags |= kFlagByItself;
     else
@@ -446,20 +446,20 @@ int32_t vehicleBlockWeapon_Init(Object* object, const ObjCreateParams* createPar
     self->smoothedPitchSpeed = 0.0f;
     self->explosionSoundTimeLeft = 0.0f;
     self->weaponKind = params->weaponKind;
-    if (self->weaponKind == kKind10)
-        self->flags |= kFlag800;
+    if (self->weaponKind == kKindGrenade)
+        self->flags |= kFlagGrenadeGunner;
 
     const uint8_t* const roles = Block_BoneRoles(self);
     const auto role = [&](int32_t index) -> uint32_t { return roles ? roles[index] : kNoBone; };
     self->spinBone = params->spinsWhileFiring ? role(kRoleSpin) : kNoBone;
-    self->secondSpinBone = params->spinsWhileFiring ? role(kRoleSpin2) : kNoBone;
+    self->secondSpinBone = params->spinsWhileFiring ? role(kRoleSecondSpin) : kNoBone;
     self->spinSpeed = 0.0f;
     self->spinAngle = 0.0f;
     self->spinAcceleration = params->spinAcceleration * kTurnsAMinute;
     self->topSpinSpeed = params->topSpinSpeed * kTurnsAMinute;
     self->spinDeceleration = params->spinDeceleration * kTurnsAMinute;
     self->drivenSpinBone = params->spinsWithDriver ? role(kRoleSpin) : kNoBone;
-    self->secondDrivenSpinBone = params->spinsWithDriver ? role(kRoleSpin2) : kNoBone;
+    self->secondDrivenSpinBone = params->spinsWithDriver ? role(kRoleSecondSpin) : kNoBone;
     self->drivenSpinSpeed = 0.0f;
     self->drivenSpinAngle = 0.0f;
     self->drivenSpinAcceleration = params->drivenSpinAcceleration * kTurnsAMinute;
@@ -490,10 +490,10 @@ int32_t vehicleBlockWeapon_Init(Object* object, const ObjCreateParams* createPar
     self->aiAngle = params->aiAngle * kDegrees;
     self->aiRange = params->aiRange;
     self->firesAlongY = params->firesAlongY;
-    if (params->unk584)
-        self->flags |= kFlag200;
-    if (params->unk588)
-        self->flags |= kFlag400;
+    if (params->firesWhileFrozen)
+        self->flags |= kFlagFiresWhileFrozen;
+    if (params->firesUnderWater)
+        self->flags |= kFlagFiresUnderWater;
     self->fitsFireAnimation = params->fitsFireAnimation;
     self->aimsByCrosshair = params->aimsByCrosshair;
     if (params->aimsByCrosshair)
@@ -591,7 +591,7 @@ void vehicleBlockWeapon_HandleMessage(Object* object, void* message)
     {
         auto* const fire = static_cast<BlockMessageWeaponFire*>(message);
         Entity* const vehicle = self->vehicle;
-        const bool manned = self->firstPoint && (self->flags & kFlag1);
+        const bool manned = self->firstPoint && (self->flags & kFlagWeapon);
         if (manned && !(fire->shooter && self->firstRider == fire->shooter))
             break;
         if ((fire->ignoresOwnVehicle || !vehicleBlockWeapon_IsOwnVehicleInLine(self)) &&
@@ -645,8 +645,8 @@ void vehicleBlockWeapon_HandleMessage(Object* object, void* message)
     case kObjMsgBanjoVehicleBlockGetFreezeProperties:
     {
         auto* const freeze = static_cast<WorldMessageFreezeProperties*>(message);
-        freeze->hidesCrystal = (self->flags & kFlag200) != 0;
-        freeze->unk04 = freeze->hidesCrystal;
+        freeze->hidesCrystal = (self->flags & kFlagFiresWhileFrozen) != 0;
+        freeze->hidesOverlay = freeze->hidesCrystal;
         return;
     }
     default:
@@ -667,7 +667,7 @@ int32_t vehicleBlockWeapon_AttachToVehicle(VehicleBlock* block, Entity* vehicle,
 {
     constexpr uint32_t kSlot5Flags = 0x2060443;
     auto* const self = Weapon(block);
-    const int32_t old = self->unk494;
+    const int32_t old = self->skipsPartList;
     if (!vehicleBlock_AttachToVehicle(self, vehicle, position, rotation, shift, flags | kSlot5Flags))
         return 0;
     ++vehicle->armedWeaponCount;
@@ -717,7 +717,7 @@ int32_t vehicleBlockWeapon_AttachToVehicle(VehicleBlock* block, Entity* vehicle,
 void vehicleBlockWeapon_DetachFromVehicle(VehicleBlock* block, Entity* vehicle, GameWorld* world)
 {
     auto* const self = Weapon(block);
-    if (!self->unk494)
+    if (!self->skipsPartList)
     {
         for (VehiclePart* part = vehicle->parts; part < vehicle->partsEnd; ++part)
         {
@@ -810,11 +810,11 @@ int32_t vehicleBlockWeapon_CanFire(VehicleBlock* block, Entity* vehicle)
     const auto* const self = Weapon(block);
     if (vehicle->health == 0.0f || vehicle->resourcesLeft[1] < self->ammoPerShot)
         return 0;
-    if ((vehicle->vehicleFlags & kVehicleFlag2) && !(self->flags & kFlag200))
+    if ((vehicle->vehicleFlags & kVehicleFrozen) && !(self->flags & kFlagFiresWhileFrozen))
         return 1;
     if (self->disabledByEmp && (vehicle->vehicleFlags & kVehicleEMP))
         return 2;
-    return !(self->flags & kFlag400) && SlotHeld(vehicle, self) ? 0 : 3;
+    return !(self->flags & kFlagFiresUnderWater) && IsWeaponInWater(vehicle, self) ? 0 : 3;
 }
 
 // 0x82625FD0
@@ -824,11 +824,11 @@ bool vehicleBlockWeapon_CanFireNow(const VehicleBlockWeapon* block)
     if (vehicle->health == 0.0f || block->shotDelay != 0.0f || block->heldShotTimeLeft != 0.0f ||
         vehicle->resourcesLeft[1] < block->ammoPerShot)
         return false;
-    if ((vehicle->vehicleFlags & kVehicleFlag2) && !(block->flags & kFlag200))
+    if ((vehicle->vehicleFlags & kVehicleFrozen) && !(block->flags & kFlagFiresWhileFrozen))
         return false;
     if (block->disabledByEmp && (vehicle->vehicleFlags & kVehicleEMP))
         return false;
-    return (block->flags & kFlag400) || !SlotHeld(vehicle, block);
+    return (block->flags & kFlagFiresUnderWater) || !IsWeaponInWater(vehicle, block);
 }
 
 // 0x826261A0
@@ -895,7 +895,7 @@ AvatarProjectile* vehicleBlockWeapon_LaunchProjectile(VehicleBlockWeapon* block,
         projectile->netObject = net;
         projectile->isNetworked = 1;
         NetObj_SetLinkedObject(net, reinterpret_cast<Object*>(static_cast<Entity*>(projectile)));
-        net->vf19();
+        static_cast<ObjNetObj*>(net)->OnObjectLinked();
     }
     projectile->muzzleInBody = TransformPoint(position, vehicle->inverseTransform);
     projectile->directionInBody = InverseRotate(vehicle->rotation, direction);
@@ -937,7 +937,7 @@ bool vehicleBlockWeapon_FireOrHoldShot(Entity* vehicle, VehicleBlockWeapon* bloc
 // 0x826171E8
 void NetField_IncrementWrapping(NetField* field)
 {
-    uint32_t value = static_cast<uint32_t>(field->vf14()) + 1;
+    uint32_t value = static_cast<uint32_t>(field->GetLocalValue()) + 1;
     const uint32_t limit = field->desc->maxWord + 1;
     if (value >= limit)
         value -= limit;
@@ -1057,13 +1057,13 @@ void vehicleBlockWeapon_StartFireParticles(Entity* vehicle, VehicleBlock* block)
     const auto velocityValue = reinterpret_cast<uintptr_t>(&velocity);
     EachEffect(effects, "fireParticles", [&](EffectInstance* effect) {
         if (Weapon(block)->weaponKind != kKind7)
-            effect->vf1(kVelocity, velocityValue);
-        effect->vf1(kStart, 0);
-        effect->vf1(kTime, std::bit_cast<uint32_t>(time));
+            effect->SetParameter(kVelocity, velocityValue);
+        effect->SetParameter(kStart, 0);
+        effect->SetParameter(kTime, std::bit_cast<uint32_t>(time));
     });
     EachEffect(effects, "firingParticles", [&](EffectInstance* effect) {
-        effect->vf1(kVelocity, velocityValue);
-        effect->vf1(kStop, 0);
+        effect->SetParameter(kVelocity, velocityValue);
+        effect->SetParameter(kStop, 0);
     });
 }
 

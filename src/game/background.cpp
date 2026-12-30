@@ -170,8 +170,8 @@ int32_t Background_Init(Object* object, const ObjCreateParams* createParams)
 {
     constexpr uint32_t kFlags = 0x4000 | 0x80 | 0x10 | 8; // drawFlags
     constexpr int32_t kAssetMeshChunk = 5;                // HavokAsset::loaderKind
-    constexpr uint32_t kGraphFlag80000000 = 0x80000000;
-    constexpr uint32_t kGraphFlag8000000 = 0x8000000;
+    constexpr uint32_t kGraphWorldAmbient = 0x80000000;
+    constexpr uint32_t kGraphSlotColours = 0x8000000;
     constexpr AssetId kNone = 0; // dword_82108278
     auto* const entity = reinterpret_cast<Entity*>(object);
     const auto* const params = static_cast<const BackgroundParams*>(createParams);
@@ -212,12 +212,12 @@ int32_t Background_Init(Object* object, const ObjCreateParams* createParams)
     if (g_isOnline)
         ++entity->noCarryCount;
     world->drawsShadowTiles = 1;
-    model->renderGraph->flags |= kGraphFlag80000000;
-    model->renderGraph->flags &= ~kGraphFlag8000000;
+    model->renderGraph->flags |= kGraphWorldAmbient;
+    model->renderGraph->flags &= ~kGraphSlotColours;
     for (int32_t i = 0; i < model->attachmentCount; ++i)
     {
         if (const ModelInstance* const attached = model->attachments[i].instance)
-            attached->renderGraph->flags &= ~kGraphFlag8000000;
+            attached->renderGraph->flags &= ~kGraphSlotColours;
     }
     own.fixesBodies = 0;
     return 1;
@@ -239,14 +239,14 @@ void Background_HandleMessage(Object* object, void* message)
 {
     constexpr int32_t kReplayKind = 5;
     constexpr uint32_t kListensToBodies = 1; // collisionFlags
-    constexpr uint32_t kFlag4 = 4;
+    constexpr uint32_t kListenerOff = 4;
     auto* const entity = reinterpret_cast<Entity*>(object);
     switch (static_cast<const WorldMessage*>(message)->type)
     {
     case kObjMsgAvatarEscapedBackground:
         return;
     case kObjMsgAvatarSceneInsert:
-        entity->collisionFlags |= kListensToBodies | kFlag4;
+        entity->collisionFlags |= kListensToBodies | kListenerOff;
         avatar_HandleMessage(object, message);
         Background_AddModelPartsToWorld(entity, static_cast<const WorldMessageWorld*>(message)->world);
         return;
@@ -303,7 +303,7 @@ void Background_StepAfterPhysics(Entity* entity, GameWorld* world)
         for (const size_t index : kSystems)
         {
             if (EffectSystem* const system = manager->systems[index])
-                system->vf4(time, step, world);
+                system->StepAfterPhysics(time, step, world);
         }
     }
     EntityAvatarBackgroundState& own = entity->background;
@@ -459,10 +459,10 @@ int32_t Banjobg_AddPolesToLevel(Entity* entity)
         polyline->points = static_cast<LevelPolePoint*>(
             Mem_AllocZeroed(static_cast<uint32_t>(sizeof(LevelPolePoint) * room)));
         polyline->kind = points->poleKind;
-        polyline->unk34 = std::fabs(points->unk28);
+        polyline->maxRoundAngle = std::fabs(points->maxRoundAngle);
         polyline->radius = points->radius;
         polyline->pointCapacity = room;
-        polyline->unk3C = 1;
+        polyline->hasTopState = 1;
 
         float angles[3] = {};
         Vec4 end{};
@@ -680,9 +680,9 @@ int32_t World_AddScatterPatchPart(GameWorld* world, const BackgroundPatch* patch
         return 0;
     }
 
-    entry.unkA8 = 1.0f / patch->unk30;
-    entry.unkA0 = patch->unk28 * 0.2f;
-    entry.unkA4 = patch->animationSpeed * 0.15000001f;
+    entry.waveFrequency = 1.0f / patch->waveLength;
+    entry.waveAmplitude = patch->swayAmount * 0.2f;
+    entry.animationSpeed = patch->animationSpeed * 0.15000001f;
     entry.model = ModelInstance_Create(&patch->itemModel, 0, nullptr, nullptr);
     entry.entity = entity;
     entry.isFirstOfPatch = static_cast<uint32_t>(first);

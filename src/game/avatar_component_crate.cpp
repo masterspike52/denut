@@ -70,9 +70,9 @@ bool IsTakenBy(Entity* entity, const Entity* player)
 
 void SceneBegun(Entity* entity)
 {
-    constexpr uint32_t kProperty201B = 0x201B;
-    constexpr uint32_t kProperty201D = 0x201D;
-    constexpr uint32_t kProperty2023 = 0x2023;
+    constexpr uint32_t kPropertyId = 0x201B;
+    constexpr uint32_t kWarpsProperty = 0x201D;
+    constexpr uint32_t kPropertyCounted = 0x2023;
     EntityAvatarComponentCrateState& own = Fields(entity);
     GameWorld* const world = entity->world;
     if (own.hologramTexture)
@@ -93,9 +93,9 @@ void SceneBegun(Entity* entity)
     }
     if (void* const body = entity->rigidBody)
     {
-        hkpWorldObject_AddProperty(body, kProperty201D, 1);
-        hkpWorldObject_AddProperty(body, kProperty2023, 1);
-        hkpWorldObject_AddProperty(body, kProperty201B, 0x400);
+        hkpWorldObject_AddProperty(body, kWarpsProperty, 1);
+        hkpWorldObject_AddProperty(body, kPropertyCounted, 1);
+        hkpWorldObject_AddProperty(body, kPropertyId, 0x400);
     }
 }
 } // namespace
@@ -128,16 +128,16 @@ int32_t EntityAvatarComponentCrate_Init(Object* object, const ObjCreateParams* p
 {
     Entity* const entity = AsEntity(object);
     EntityAvatarComponentCrateState& own = Fields(entity);
-    const auto& own1C0 = *static_cast<const EntityAvatarComponentCrateParams*>(params);
-    own.unk00 = own1C0.unk1C0;
-    own.hologramTexture = own1C0.hologramTexture;
-    own.unlockFlag = GameFlagByName(own1C0.unlockFlagName);
+    const auto& ownParams = *static_cast<const EntityAvatarComponentCrateParams*>(params);
+    own.unk00 = ownParams.unk1C0;
+    own.hologramTexture = ownParams.hologramTexture;
+    own.unlockFlag = GameFlagByName(ownParams.unlockFlagName);
     own.hologram = nullptr;
     if (const ModelInstance* const model = Model(entity))
     {
-        if (own1C0.tintIndex == 0)
+        if (ownParams.tintIndex == 0)
             RenderGraphInstance_SetTint(model->renderGraph, 0, 0.7058824f, 0.45882353f, 0.53333336f);
-        else if (own1C0.tintIndex == 3)
+        else if (ownParams.tintIndex == 3)
             RenderGraphInstance_SetTint(model->renderGraph, 0, 0.015686275f, 0.10980392f, 0.34509805f);
     }
     return !(own.unlockFlag && PlayerHasFlag(own.unlockFlag));

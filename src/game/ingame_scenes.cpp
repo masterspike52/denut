@@ -150,7 +150,7 @@ int32_t FaceButtonMenu::OnInit(const void*)
 }
 
 // The vtable holds UIScene_SaveSceneIndex itself.
-void* FaceButtonMenu::vf21()
+void* FaceButtonMenu::SaveState()
 {
     return UIScene_SaveSceneIndex(this);
 }
@@ -212,7 +212,7 @@ int32_t PortalInfo::OnInit(const void* data)
     XuiElementGetChildById(object, u"notesCollectedText", &notesCollectedText);
     XuiElementGetChildById(object, u"timeInLevelText", &timeInLevelText);
     usesSceneStacks = 0;
-    unkF0 = params->unk04;
+    playerAddress = params->playerAddress;
     unkF4 = params->unk08;
     XuiSend_XM_GET_BOUNDS(infoBox, &boxHalfWidth, &boxHalfHeight);
     boxHalfWidth *= 0.5f;
@@ -297,7 +297,7 @@ int32_t MPTimer::OnInit(const void* data)
 }
 
 // 0x825C9908. Ticks through the last five seconds; once the time is out it calls back and closes.
-void MPTimer::vf6(float frameTime)
+void MPTimer::Update(float frameTime)
 {
     constexpr int32_t kCueTick = 19;
     constexpr int32_t kCueTimeUp = 20;
@@ -327,7 +327,7 @@ void MPTimer::vf6(float frameTime)
 }
 
 // The vtable holds UIScene_SaveSceneIndex itself.
-void* MPTimer::vf21()
+void* MPTimer::SaveState()
 {
     return UIScene_SaveSceneIndex(this);
 }
@@ -387,7 +387,7 @@ void SelectCamera(Camera* camera)
 } // namespace
 
 // 0x825CA958. Closes after two seconds; until then follows its point on screen, half size from 100 units away.
-void MultiPlayerCollectPoints::vf6(float)
+void MultiPlayerCollectPoints::Update(float)
 {
     constexpr uint64_t kLifetimeMs = 2000;
     constexpr float kFarDistance = 100.0f;
@@ -459,7 +459,7 @@ int32_t RewindDial::OnInit(const void*)
 }
 
 // The vtable holds UIScene_SaveSceneIndex itself.
-void* RewindDial::vf21()
+void* RewindDial::SaveState()
 {
     return UIScene_SaveSceneIndex(this);
 }
@@ -482,7 +482,7 @@ int32_t TextDisplay::OnInit(const void*)
 }
 
 // 0x825D7388. Saves the text; one over 15 characters saves as empty.
-void* TextDisplay::vf21()
+void* TextDisplay::SaveState()
 {
     auto* const state = static_cast<TextDisplayState*>(Mem_Alloc(sizeof(TextDisplayState)));
     state->sceneIndex = sceneIndex;
@@ -494,7 +494,7 @@ void* TextDisplay::vf21()
 }
 
 // 0x825D73F8
-void TextDisplay::vf22(const void* data)
+void TextDisplay::RestoreState(const void* data)
 {
     XuiTextElement_SetText(text, static_cast<const TextDisplayState*>(data)->text);
 }

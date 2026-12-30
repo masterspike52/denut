@@ -115,10 +115,10 @@ float ModelRadius(const ModelInstance* model)
     return radius;
 }
 
-void RaiseGroups(Entity* entity)
+void HoldGroups(Entity* entity)
 {
     EntityGroupPauses_HoldOrRelease(&entity->world->holds, kAllGroups, 0);
-    ++Bank(entity).groupRaiseCount;
+    ++Bank(entity).groupHoldCount;
 }
 
 // Gives a pulled jiggy's body its collision layer back and forgets the jiggy.
@@ -179,7 +179,7 @@ void BoltHeadActivated(Entity* entity, WorldMessageBoltHeadActivated* message)
         if (own.boltHeadCutscene)
         {
             own.playingCutscene = CutscenePlayer_Play(world->cutscenePlayer, &own.boltHeadCutscene, 0, 1, 1);
-            RaiseGroups(entity);
+            HoldGroups(entity);
         }
         else
         {
@@ -416,7 +416,7 @@ void EntityAvatarShowDownTownJiggyBank_Step(Entity* entity, GameWorld* world)
         if (own.endingCutscene)
             CutscenePlayer_Play(world->cutscenePlayer, &own.endingCutscene, 0, 0, 0);
         EntityGroupPauses_HoldOrRelease(&world->holds, kAllGroups, 0);
-        ++own.groupRaiseCount;
+        ++own.groupHoldCount;
     }
     EntityAvatarShowDownTownJiggyBank_PlaceDigits(entity);
     own.timeSinceCallout += deltaTime;
@@ -514,7 +514,7 @@ void EntityAvatarShowDownTownJiggyBank_HandleMessage(Object* object, void* messa
         if (static_cast<const WorldMessageObject*>(message)->object == own.playingCutscene)
         {
             own.playingCutscene = nullptr;
-            --own.groupRaiseCount;
+            --own.groupHoldCount;
             EntityGroupPauses_HoldOrRelease(&entity->world->holds, kAllGroups, 1);
         }
         break;

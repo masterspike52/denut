@@ -27,20 +27,20 @@ struct ActorState : Object
     ActorBody* body;         // 0x30, the body
     int32_t nextState;       // 0x34, the state to change to, 0 for none
     float runTime;           // 0x38, how long it has run
-    int32_t unk3C;           // 0x3C, the body's medium, put back as it ends
+    int32_t savedMedium;           // 0x3C, the body's medium, put back as it ends
     float savedGravityScale; // 0x40, and its gravityScale
     int32_t cameraMode;      // 0x44, its params'
     int32_t savedCameraMode; // 0x48, the body's, put back as it ends when cameraMode is set
     uint8_t unk4C[8];
     uint32_t noGravity; // 0x54, its params'
-    uint32_t unk58;     // 0x58, and their unkA0
+    uint32_t setsWaterMedium;     // 0x58, likewise
     uint8_t unk5C[4];
 };
 struct ActorStateParams : ObjCreateParams
 {
     uint32_t body;      // 0x98, the body, as a 32-bit address
     uint32_t noGravity; // 0x9C, set, it runs without gravity
-    uint32_t unkA0;     // 0xA0, with noGravity, set the body's medium
+    uint32_t setsWaterMedium;     // 0xA0, with noGravity, set the body's medium
     uint8_t cameraMode; // 0xA4, the body's while it lasts, 0 to leave that alone
     uint8_t bodyMode;   // 0xA5, the body's mode
     uint8_t isTilted;   // 0xA6, the body's

@@ -81,7 +81,7 @@ int32_t FinishPositions::OnInit(const void* data)
 
 // 0x825B4878. Once, widens the box by how far the longest name overruns the name box, moving the scores right and
 // the scene left by as much.
-void FinishPositions::vf6(float)
+void FinishPositions::Update(float)
 {
     if (isWidened)
         return;
@@ -119,7 +119,7 @@ void FinishPositions::vf6(float)
 }
 
 // The vtable holds UIScene_SaveSceneIndex itself.
-void* FinishPositions::vf21()
+void* FinishPositions::SaveState()
 {
     return UIScene_SaveSceneIndex(this);
 }

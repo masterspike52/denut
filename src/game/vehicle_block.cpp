@@ -30,6 +30,7 @@
 #include "game/replay_events.h"
 #include "game/replay_recorder.h"
 #include "game/vehicle_block_grid.h"
+#include "game/vehicle_block_net_object.h"
 #include "game/vehicle_spawn.h"
 #include "game/worlds.h"
 #include "libraries/havok.h"
@@ -46,7 +47,7 @@ void RecordBlockEvent(VehicleBlock* block, int32_t type, Event event)
     if (const ScriptHandle* const entry = ScriptHandles_Find(&script->handles, block, 0))
     {
         event.id = entry->id;
-        script->recorder->vf4(script, type, &event);
+        script->recorder->RecordEvent(script, type, &event);
     }
 }
 
@@ -189,9 +190,9 @@ void vehicleBlock_FireEntry(VehicleBlock* block, Entity* vehicle, int32_t index)
     uint32_t& fired = block->buttonEntries[index].isFired;
     if (fired)
         return;
-    reinterpret_cast<VehicleBlockClass*>(block)->vf18(vehicle, index);
+    reinterpret_cast<VehicleBlockClass*>(block)->Fire(vehicle, index);
     if (MultiplayerObject* const net = reinterpret_cast<Object*>(block)->netObject)
-        net->vf24();
+        static_cast<VehicleBlockNetObject*>(net)->SignalFire();
     fired = 1;
 }
 
@@ -201,9 +202,9 @@ void vehicleBlock_StopFireEntry(VehicleBlock* block, Entity* vehicle, int32_t in
     uint32_t& fired = block->buttonEntries[index].isFired;
     if (!fired)
         return;
-    reinterpret_cast<VehicleBlockClass*>(block)->vf19(vehicle, index);
+    reinterpret_cast<VehicleBlockClass*>(block)->StopFire(vehicle, index);
     if (MultiplayerObject* const net = reinterpret_cast<Object*>(block)->netObject)
-        net->vf25();
+        static_cast<VehicleBlockNetObject*>(net)->SignalStopFire();
     fired = 0;
 }
 
@@ -380,7 +381,7 @@ int32_t Vehicle_AddBlock(Entity* vehicle, VehicleBlock* block, uint32_t position
             break;
         }
     }
-    const int32_t added = reinterpret_cast<VehicleBlockClass*>(block)->vf5(vehicle, position, rotation, shift, 1);
+    const int32_t added = reinterpret_cast<VehicleBlockClass*>(block)->AttachToVehicle(vehicle, position, rotation, shift, 1);
     if (!added)
         return added;
     Vehicle_GiveBlockButtons(vehicle, block);
@@ -442,7 +443,7 @@ struct BlockLeftEvent
 
 void SendMessage(void* object, void* message)
 {
-    reinterpret_cast<WorldActorObject*>(object)->vf3(message);
+    reinterpret_cast<WorldActorObject*>(object)->HandleMessage(message);
 }
 
 // Each block of an Array of block pointers, stepping by its element size.
@@ -668,7 +669,7 @@ void Vehicle_RemoveBlock(Entity* vehicle, VehicleBlock* block, GameWorld* world)
             break;
         }
     }
-    reinterpret_cast<VehicleBlockClass*>(block)->vf6(vehicle, world);
+    reinterpret_cast<VehicleBlockClass*>(block)->DetachFromVehicle(vehicle, world);
     Vehicle_TakeBlockButtons(vehicle, block);
     block->healthChanged = 1;
     block->healDelay = 0.0f;
@@ -682,7 +683,7 @@ void Vehicle_RemoveBlock(Entity* vehicle, VehicleBlock* block, GameWorld* world)
     if (!vehicleHandle || !blockHandle)
         return;
     BlockLeftEvent event{vehicleHandle->id, blockHandle->id};
-    script->recorder->vf4(script, kEvent, &event);
+    script->recorder->RecordEvent(script, kEvent, &event);
 }
 
 // 0x8254D9E8. The blocks' centre weighted by their mass, less the centroid, in the vehicle's space (outLocal) and
@@ -832,7 +833,7 @@ Entity* Vehicle_SplitOffBlocks(Entity* vehicle, Array* blocks, uint32_t* origin,
     ForEachBlock(blocks, [&](VehicleBlock* block) {
         if (quiet)
         {
-            reinterpret_cast<VehicleBlockClass*>(block)->vf14(vehicle);
+            reinterpret_cast<VehicleBlockClass*>(block)->OnDriverLeft(vehicle);
             const int32_t entries = static_cast<int32_t>(block->buttonEntryCount);
             for (int32_t i = 0; i < entries; ++i)
                 vehicleBlock_StopFireEntry(block, vehicle, i);
@@ -877,7 +878,7 @@ Entity* Vehicle_SplitOffBlocks(Entity* vehicle, Array* blocks, uint32_t* origin,
         }
         split->velocity = splitVelocity;
         split->hasNoDrivenWheels = vehicle->hasNoDrivenWheels;
-        Entity_SetProbeVolumeShare(split, vehicle->unk620);
+        Entity_SetProbeVolumeShare(split, vehicle->probeVolumeShare);
 
         // The trail lasts as long as the split's speed, or 10 to 13 seconds past 10.
         float duration = std::sqrt(splitVelocity.x * splitVelocity.x + splitVelocity.y * splitVelocity.y +
@@ -1049,7 +1050,7 @@ void vehicleBlock_RecordDamageStage(VehicleBlock* block)
     if (stage != handle->sentDamageStage)
     {
         BlockValueEvent event{handle->id, static_cast<int32_t>(block->damageStage)};
-        script->recorder->vf4(script, kEvent, &event);
+        script->recorder->RecordEvent(script, kEvent, &event);
     }
     handle->sentDamageStage = stage;
 }
@@ -1155,8 +1156,8 @@ void Vehicle_RefreshGridBox(Entity* vehicle)
     vehicle->isGridBoxStale = 0;
 }
 
-// 0x825D8D80. Pairs the block through vf21 and vf20 with another flagged block of its kind: the vehicle's first,
-// else the first on each of its attached entities.
+// 0x825D8D80. Pairs the block through FillNetPair and TakeNetPair with another flagged block of its kind: the
+// vehicle's first, else the first on each of its attached entities.
 void Vehicle_SyncBlockStateWithSameKind(Entity* vehicle, VehicleBlock* block)
 {
     constexpr uint32_t kPaired = 0x10000;
@@ -1168,8 +1169,8 @@ void Vehicle_SyncBlockStateWithSameKind(Entity* vehicle, VehicleBlock* block)
         if (!matches(entry))
             continue;
         int32_t pair[2] = {0, 0};
-        reinterpret_cast<VehicleBlockClass*>(entry->block)->vf21(vehicle, pair);
-        reinterpret_cast<VehicleBlockClass*>(block)->vf20(vehicle, pair);
+        reinterpret_cast<VehicleBlockClass*>(entry->block)->FillNetPair(vehicle, pair);
+        reinterpret_cast<VehicleBlockClass*>(block)->TakeNetPair(vehicle, pair);
         return;
     }
     for (Entity** it = vehicle->attached; it < vehicle->attachedEnd; ++it)
@@ -1180,8 +1181,8 @@ void Vehicle_SyncBlockStateWithSameKind(Entity* vehicle, VehicleBlock* block)
             if (!matches(entry))
                 continue;
             int32_t pair[2] = {0, 0};
-            reinterpret_cast<VehicleBlockClass*>(entry->block)->vf21(owner, pair);
-            reinterpret_cast<VehicleBlockClass*>(block)->vf20(vehicle, pair);
+            reinterpret_cast<VehicleBlockClass*>(entry->block)->FillNetPair(owner, pair);
+            reinterpret_cast<VehicleBlockClass*>(block)->TakeNetPair(vehicle, pair);
             break;
         }
     }
@@ -1318,7 +1319,7 @@ int32_t Vehicle_MergeFrom(Entity* vehicle, Entity* other, const uint32_t* offset
             }
         }
         if (riders)
-            reinterpret_cast<VehicleBlockClass*>(block)->vf13(vehicle);
+            reinterpret_cast<VehicleBlockClass*>(block)->OnDriverEntered(vehicle);
         if (entry->flags & kPaired)
             Vehicle_SyncBlockStateWithSameKind(vehicle, block);
         shift = PackedGridPos_Add(shift, moved);

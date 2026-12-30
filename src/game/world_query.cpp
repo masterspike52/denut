@@ -139,7 +139,7 @@ void RecordTriangle(CastHit* hit, const Vec4& a, const Vec4& b, const Vec4& c,
     hit->shapePoints[2] = c;
     hit->surface = material->surface;
     hit->surfaceFlags = material->flags;
-    hit->unk20 = 0;
+    hit->bone = 0;
 }
 
 // The shape key a triangle record keeps: the parent's under a type-10 grandparent, else the triangle's own.
@@ -155,7 +155,7 @@ int32_t TriangleKey(const HavokCdBody* body, const HavokCdBody* parent)
 class NearestRayHitCollector final : public HavokRayHitCollector
 {
 public:
-    void vf0(const HavokCdBody* body, const HavokRayHit* hit) override;
+    void AddRayHit(const HavokCdBody* body, const HavokRayHit* hit) override;
 
     WorldQueryIgnored ignored{};        // 0x08
     CastHit* record = nullptr; // 0x10, the record
@@ -170,7 +170,7 @@ public:
 class RayHitPointCollector final : public HavokRayHitCollector
 {
 public:
-    void vf0(const HavokCdBody* body, const HavokRayHit* hit) override;
+    void AddRayHit(const HavokCdBody* body, const HavokRayHit* hit) override;
 
     WorldQueryIgnored ignored{}; // 0x08
     uint32_t includedFlags = 0;  // 0x10, the material flags it takes
@@ -186,7 +186,7 @@ public:
 class NearestCastHitCollector final : public HavokCdPointCollector
 {
 public:
-    void vf1(const HavokCdPoint* point) override;
+    void AddCdPoint(const HavokCdPoint* point) override;
 
     WorldQueryIgnored ignored{};        // 0x08
     CastHit* record = nullptr; // 0x10, the record
@@ -199,7 +199,7 @@ public:
 class CastDistanceCollector final : public HavokCdPointCollector
 {
 public:
-    void vf1(const HavokCdPoint* point) override;
+    void AddCdPoint(const HavokCdPoint* point) override;
 
     WorldQueryIgnored ignored{}; // 0x08
     uint32_t includedFlags = 0;  // 0x10, the material flags it takes
@@ -213,7 +213,7 @@ public:
 class FirstOverlapCollector final : public HavokCdBodyPairCollector
 {
 public:
-    void vf1(const HavokCdBody* body, const HavokCdBody* other) override;
+    void AddCdBodyPair(const HavokCdBody* body, const HavokCdBody* other) override;
 
     WorldQueryIgnored ignored{}; // 0x08
     uint32_t includedFlags = 0;  // 0x10, the material flags it takes
@@ -225,7 +225,7 @@ public:
 class AllContactsCollector final : public HavokCdPointCollector
 {
 public:
-    void vf1(const HavokCdPoint* point) override;
+    void AddCdPoint(const HavokCdPoint* point) override;
     CastHit* NextRecord(void* entity);
 
     WorldQueryIgnored ignored{};         // 0x08
@@ -241,7 +241,7 @@ public:
 class AllRayHitsCollector final : public HavokRayHitCollector
 {
 public:
-    void vf0(const HavokCdBody* body, const HavokRayHit* hit) override;
+    void AddRayHit(const HavokCdBody* body, const HavokRayHit* hit) override;
     CastHit* NextRecord(void* entity);
 
     WorldQueryIgnored ignored{};         // 0x08
@@ -257,7 +257,7 @@ public:
 
 // 0x821E84D0. Records the nearest hit on a shape of type 2 to 7, 12 or 13, or on an extended mesh's triangle whose
 // material passes; the entity must have user data and not be skipped.
-void NearestRayHitCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
+void NearestRayHitCollector::AddRayHit(const HavokCdBody* body, const HavokRayHit* hit)
 {
     const HavokCdBody* parent = HavokCdBody_Parent(body);
     const int32_t type = BodyShapeType(body);
@@ -297,7 +297,7 @@ void NearestRayHitCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit
     record->normal = hit->normal;
     record->surface = 0;
     record->surfaceFlags = 4;
-    record->unk20 = 0;
+    record->bone = 0;
     hasHit = 1;
     earlyOutFraction = hit->hitFraction;
     FinishRecord(record, entity, userData);
@@ -306,7 +306,7 @@ void NearestRayHitCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit
 
 // 0x821C0308. Takes the nearest hit whose entity has user data and isn't skipped, on an extended mesh's triangle only
 // when its material passes; with stopsAtFirst set the cast ends there.
-void RayHitPointCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
+void RayHitPointCollector::AddRayHit(const HavokCdBody* body, const HavokRayHit* hit)
 {
     void* entity = RootEntity(body);
     if (!entity || !(hit->hitFraction < earlyOutFraction))
@@ -332,7 +332,7 @@ void RayHitPointCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
 
 // 0x823464E0. Records the nearest hit like NearestRayHitCollector, also through type-11 shapes; triangle corners are
 // recorded in world space.
-void NearestCastHitCollector::vf1(const HavokCdPoint* point)
+void NearestCastHitCollector::AddCdPoint(const HavokCdPoint* point)
 {
     if (point->normal.w >= earlyOutDistance)
         return;
@@ -389,7 +389,7 @@ void NearestCastHitCollector::vf1(const HavokCdPoint* point)
     hasHit = 1;
     record->surface = 0;
     record->surfaceFlags = 4;
-    record->unk20 = 0;
+    record->bone = 0;
     record->normal = point->normal;
     record->position = point->position;
     earlyOutDistance = point->normal.w;
@@ -398,7 +398,7 @@ void NearestCastHitCollector::vf1(const HavokCdPoint* point)
 }
 
 // 0x82346B90. Takes the nearest hit like RayHitPointCollector, also through type-11 shapes, keeping its distance.
-void CastDistanceCollector::vf1(const HavokCdPoint* point)
+void CastDistanceCollector::AddCdPoint(const HavokCdPoint* point)
 {
     if (!(point->normal.w < earlyOutDistance))
         return;
@@ -432,7 +432,7 @@ void CastDistanceCollector::vf1(const HavokCdPoint* point)
 
 // 0x823475B0. Ends the query at the first overlap whose entity has user data and isn't skipped; on a mesh triangle
 // the material must pass, though one missing under a type-11 shape lets it through.
-void FirstOverlapCollector::vf1(const HavokCdBody* body, const HavokCdBody* other)
+void FirstOverlapCollector::AddCdBodyPair(const HavokCdBody* body, const HavokCdBody* other)
 {
     (void)body;
     void* entity = RootEntity(other);
@@ -483,7 +483,7 @@ CastHit* AllContactsCollector::NextRecord(void* entity)
 
 // 0x82346D90. Records every point like NearestCastHitCollector does the nearest, while records are left; a mesh
 // triangle needs a material that passes.
-void AllContactsCollector::vf1(const HavokCdPoint* point)
+void AllContactsCollector::AddCdPoint(const HavokCdPoint* point)
 {
     const HavokCdBody* body = point->hitBody;
     void* entity = RootEntity(body);
@@ -560,7 +560,7 @@ CastHit* AllRayHitsCollector::NextRecord(void* entity)
 
 // 0x823477A0. Records every hit like NearestRayHitCollector does the nearest, while records are left; the ray always
 // goes on to its end.
-void AllRayHitsCollector::vf0(const HavokCdBody* body, const HavokRayHit* hit)
+void AllRayHitsCollector::AddRayHit(const HavokCdBody* body, const HavokRayHit* hit)
 {
     void* entity = RootEntity(body);
     if (!entity)

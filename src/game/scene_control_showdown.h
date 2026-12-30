@@ -126,10 +126,10 @@ struct EntitySceneControlBanjoXShowDownTown : SceneControlObj
     int32_t hasSoughtBridges;  // 0xCC, set once it has looked for the bridges
     HavokRigidBody* flapBridge;                     // 0xD0, "|REFERENCE_flapbridge|"'s body
     HavokReferencedObject* flapBridgeConstraint;   // 0xD4, its constraint
-    void* unkD8;                                   // 0xD8, the constraint's data
+    void* flapBridgeConstraintData;                                   // 0xD8, the constraint's data
     HavokRigidBody* flappyBridge;                   // 0xDC, "|REFERENCE_flappybridge1|"'s
     HavokReferencedObject* flappyBridgeConstraint; // 0xE0
-    void* unkE4;                                   // 0xE4
+    void* flappyBridgeConstraintData;                                   // 0xE4
 };
 struct EntitySceneControlBanjoXShowDownTownParams : SceneControlObjParams
 {

@@ -35,7 +35,7 @@ constexpr const char* kArcadeSection = "klungosarcade"; // off_82D8BFFC[0]
 constexpr const char* kDlcSection = "klungosdlc";       // off_82D8C014[0]
 constexpr uint8_t kSharedSlot = 255;
 constexpr uint32_t kMessageNotify = 14;
-constexpr int32_t kNotify2 = 2;
+constexpr int32_t kNotifyFocus = 2;
 constexpr uint32_t kButtonStart = 0x10;
 constexpr uint32_t kButtonA = 0x1000;
 constexpr uint32_t kButtonB = 0x2000;
@@ -81,7 +81,7 @@ constexpr int32_t kDlcGameOverlays = 16;
 
 // The arcade player's states KlungosArcadePlayer_SetState places it for.
 constexpr int32_t kPlayerStart = 0;
-constexpr int32_t kPlayerState2 = 2;
+constexpr int32_t kPlayerDying = 2;
 constexpr int32_t kPlayerCredits = 5;
 
 // The arcade's scenes IngameView_ShowFullViewport opens.
@@ -191,7 +191,7 @@ bool FocusedDisabled(void* button)
     return XuiElementHasFocus(button) && !XuiControlIsEnabled(button);
 }
 
-// 0x825D4C10, both main menus' vf13: each button closes the menu with where it leads.
+// 0x825D4C10, both main menus' OnPressing: each button closes the menu with where it leads.
 template <typename Menu>
 int32_t PressMainMenuButton(Menu& menu, void* source)
 {
@@ -211,7 +211,7 @@ int32_t PressMainMenuButton(Menu& menu, void* source)
 
 bool IsFocusNotify(const XuiMessage* message)
 {
-    return message->id == kMessageNotify && static_cast<const XuiNotifyData*>(message->payload)->kind == kNotify2;
+    return message->id == kMessageNotify && static_cast<const XuiNotifyData*>(message->payload)->kind == kNotifyFocus;
 }
 
 // Stops the music and names the next, when the arcade has a world.
@@ -290,7 +290,7 @@ void KlungosArcadePlayer_SetState(KlungosArcadePlayer* player, int32_t state)
         player->speedY = 0.0f;
         player->canJump = 0;
     }
-    if (state == kPlayerState2)
+    if (state == kPlayerDying)
     {
         EntitySceneControlBanjoXKlungosArcade* const arcade = player->arcadeGame;
         SwitchMusic(arcade, nullptr);
@@ -530,7 +530,7 @@ void KlungosArcadeCredits_c_SetLocalizedText(KlungosArcadeCredits* scene)
 }
 
 // 0x825D37F8. Scrolls the credits up; past their end the end window widens and its text fades out.
-void KlungosArcadeCredits::vf6(float frameTime)
+void KlungosArcadeCredits::Update(float frameTime)
 {
     if (g_gameplayState == kGameplayPaused)
         return;
@@ -611,7 +611,7 @@ int32_t KlungosArcadeGamePaused::OnInit(const void* data)
 }
 
 // 0x825D3CA0. Start unpauses, once a frame has gone by without it.
-void KlungosArcadeGamePaused::vf6(float)
+void KlungosArcadeGamePaused::Update(float)
 {
     const bool start = (PadPressed(userIndex) & kButtonStart) != 0;
     if (!start)
@@ -715,7 +715,7 @@ void KlungosArcadeLevelMenu_c_SetupLevelButtons(KlungosArcadeLevelMenu* scene)
 }
 
 // 0x825D4368. Picks the pressed level.
-int32_t KlungosArcadeLevelMenu::vf13(void* source, int32_t, uint8_t)
+int32_t KlungosArcadeLevelMenu::OnPressing(void* source, int32_t, uint8_t)
 {
     int32_t level = 0;
     while (source != levelButtons[level])
@@ -731,7 +731,7 @@ int32_t KlungosArcadeLevelMenu::vf13(void* source, int32_t, uint8_t)
 }
 
 // 0x825D4410
-void KlungosArcadeLevelMenu::vf6(float)
+void KlungosArcadeLevelMenu::Update(float)
 {
     if (PadPressed(userIndex) & kButtonB)
     {
@@ -777,7 +777,7 @@ int32_t KlungosArcadeLevelWon::OnInit(const void* data)
 }
 
 // 0x825D4718. Once the level is won it tells the arcade, then closes when the arcade lets it.
-void KlungosArcadeLevelWon::vf6(float)
+void KlungosArcadeLevelWon::Update(float)
 {
     if (arcadeGame->player->state != kArcadeGameWon)
         return;
@@ -842,13 +842,13 @@ void KlungosArcadeMainMenu_c_SetLocalizedText(KlungosArcadeMainMenu* scene)
 }
 
 // The vtable holds PressMainMenuButton's 0x825D4C10 here.
-int32_t KlungosArcadeMainMenu::vf13(void* source, int32_t, uint8_t)
+int32_t KlungosArcadeMainMenu::OnPressing(void* source, int32_t, uint8_t)
 {
     return PressMainMenuButton(*this, source);
 }
 
 // 0x825D4C78
-void KlungosArcadeMainMenu::vf6(float)
+void KlungosArcadeMainMenu::Update(float)
 {
     if (!isClosing)
         return;
@@ -900,7 +900,7 @@ void KlungosArcadeSplashScreen_c_SetLocalizedText(KlungosArcadeSplashScreen* sce
 }
 
 // 0x825D5010
-void KlungosArcadeSplashScreen::vf6(float)
+void KlungosArcadeSplashScreen::Update(float)
 {
     if (!(PadPressed(userIndex) & kButtonStart))
         return;
@@ -982,7 +982,7 @@ void KlungosDLCCredits_OnDialogDone(void*)
 }
 
 // 0x825C0298. Scrolls the credits, widens the end, shows the overlays, queues the end dialog and fades out.
-void KlungosDLCCredits::vf6(float frameTime)
+void KlungosDLCCredits::Update(float frameTime)
 {
     if (g_gameplayState == kGameplayPaused || g_storageBoxState == kStorageBoxUp)
         return;
@@ -1115,7 +1115,7 @@ int32_t KlungosDLCGamePaused::OnInit(const void* data)
 }
 
 // 0x825C0930. Start unpauses, once a frame has gone by without it.
-void KlungosDLCGamePaused::vf6(float)
+void KlungosDLCGamePaused::Update(float)
 {
     if (g_storageBoxState == kStorageBoxUp)
         return;
@@ -1210,7 +1210,7 @@ void KlungosDLCLevelMenu_c_SetupTexts(KlungosDLCLevelMenu* scene)
 }
 
 // 0x825C0F98. Starts the pressed level.
-int32_t KlungosDLCLevelMenu::vf13(void* source, int32_t, uint8_t)
+int32_t KlungosDLCLevelMenu::OnPressing(void* source, int32_t, uint8_t)
 {
     int32_t level = 0;
     while (source != levelButtons[level])
@@ -1244,7 +1244,7 @@ int32_t KlungosDLCLevelMenu_OnFocusMoved(KlungosDLCLevelMenu* scene, void* sourc
 }
 
 // 0x825C1120. A press on a locked level plays its cue; B goes back to the main menu.
-void KlungosDLCLevelMenu::vf6(float)
+void KlungosDLCLevelMenu::Update(float)
 {
     if (g_storageBoxState == kStorageBoxUp)
         return;
@@ -1300,7 +1300,7 @@ int32_t KlungosDLCLevelWon::OnInit(const void* data)
 }
 
 // 0x825C14D0. Once the level is won it awards it, then closes when the machine lets it.
-void KlungosDLCLevelWon::vf6(float)
+void KlungosDLCLevelWon::Update(float)
 {
     if (dlcGame->ship->state != kDlcGameWon)
         return;
@@ -1365,14 +1365,14 @@ void KlungosDLCMainMenu_c_LocalizeTexts(KlungosDLCMainMenu* scene)
 }
 
 // The vtable holds PressMainMenuButton's 0x825D4C10 here.
-int32_t KlungosDLCMainMenu::vf13(void* source, int32_t, uint8_t)
+int32_t KlungosDLCMainMenu::OnPressing(void* source, int32_t, uint8_t)
 {
     return PressMainMenuButton(*this, source);
 }
 
 // 0x825C19D0. The Xbox checks the three buttons eight times over,
 // so a press on a disabled one plays its cue eight times.
-void KlungosDLCMainMenu::vf6(float)
+void KlungosDLCMainMenu::Update(float)
 {
     if (g_storageBoxState == kStorageBoxUp)
         return;
@@ -1434,7 +1434,7 @@ void KlungosDLCSplashScreen_c_LocalizeTexts(KlungosDLCSplashScreen* scene)
 }
 
 // 0x825C1E90
-void KlungosDLCSplashScreen::vf6(float)
+void KlungosDLCSplashScreen::Update(float)
 {
     if (g_storageBoxState == kStorageBoxUp || !(PadPressed(userIndex) & kButtonStart))
         return;

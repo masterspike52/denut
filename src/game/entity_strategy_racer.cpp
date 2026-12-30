@@ -17,7 +17,7 @@ namespace
 constexpr float kRadiansPerDegree = 0.017453292f;
 constexpr float kMetresPerMile = 0.4470278f; // miles per hour as metres per second
 constexpr float kListTime = 3.0f;            // how often they list their targets again
-constexpr int32_t kPauseScene = 75;          // IngameView_FindFullViewportScene's scene
+constexpr int32_t kCommonShopScene = 75;          // the common shop's, for IngameView_FindFullViewportScene
 constexpr uint32_t kShapeWait = 0x20;
 constexpr uint32_t kButtonA = 0x1000;
 constexpr uint32_t kGridTypeAsks = 0x20; // of an entity a player may talk to
@@ -255,7 +255,7 @@ static void entityStrategyJogger_Step(Object* object, ActorMind* mind, ActorBody
     case kActorStrategyIdle:
         if (HasGoals(mind))
             break;
-        if (IngameView_FindFullViewportScene(kPauseScene))
+        if (IngameView_FindFullViewportScene(kCommonShopScene))
             actorMind_AppendGoalsFromAsset(mind, &self->shapeGoals);
         else
             actorStrategy_SetState(self, kActorStrategyPatrol);

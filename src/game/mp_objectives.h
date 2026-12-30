@@ -39,7 +39,7 @@ extern const ObjectiveKind kObjectiveKinds[41]; // one per objective kind
 struct ObjectivePoint // 0x823D4C58
 {
     int32_t shape;          // 0x00, its element's gateShape
-    int32_t keepsState;     // 0x04, its element's pointKind; while set ObjectivePoint_ShowState leaves it alone
+    int32_t pointKind;     // 0x04, its element's: 0 a gate to cross, 1 a region to be in; only gates show states
     float position[3];      // 0x08, the position
     float angles[3];        // 0x14, the angles
     float halfWidth;        // 0x20
@@ -68,7 +68,7 @@ uint16_t LevelElements_FindNextCheckpoint(const LevelElementLists* lists, uint16
 
 // Fills the point and shows it to each local player; selector 0 shows state 4, 1 state 1, others state 0.
 void ObjectivePoint_Fill(ObjectivePoint* point, int32_t shape, const Vec4* position, const float* angles,
-                                     float halfWidth, float halfExtent, float minSpeed, Entity* entity, int32_t keepsState,
+                                     float halfWidth, float halfExtent, float minSpeed, Entity* entity, int32_t pointKind,
                                      int32_t selector, uint16_t elementId); // 0x823D4C58
 void ObjectivePoint_ShowState(ObjectivePoint* point, int32_t state, Profile* player); // 0x823D4D20
 
@@ -76,7 +76,7 @@ void ObjectivePoint_ShowState(ObjectivePoint* point, int32_t state, Profile* pla
 // as sounds; 8 and others play nothing. The Xbox hands it the level's 0x1B98.
 bool LevelGame_PlayCue(WorldLevel* level, GameWorld* world, int32_t index); // 0x823E7E90
 
-void IngameView_HideSpeedTarget(Profile* player); // 0x8255A5E0, hides the player's speed dial
+void IngameView_HideSpeedTarget(Profile* player); // 0x8255A5E0, the target on the player's speed dial
 
 // Who sits in the ride's next part of the kind (1 for any) after after's, or in its first without after; null when
 // there's no such part or no one in it.

@@ -110,7 +110,7 @@ LiveSearchCall::~LiveSearchCall()
 {
     if (state == 1)
     {
-        LiveSearchCall::vf2();
+        LiveSearchCall::DropResults();
         if (state == 1)
         {
             if (overlapped.state == kIoPending)
@@ -142,14 +142,14 @@ void LiveSearchCall::operator delete(void* block)
 }
 
 // 0x826C6D00. A look-up's answer goes into g_sessionLookups, unless one is already there.
-void LiveSearchCall::vf1()
+void LiveSearchCall::Update()
 {
     if (state != 1 || overlapped.state == kIoPending)
         return;
     if (XGetOverlappedResult(&overlapped, nullptr, false) != 0)
     {
         XGetOverlappedExtendedError(&overlapped);
-        vf22();
+        FreeResults();
         state = 0;
         dropsResults = 0;
         return;
@@ -161,11 +161,11 @@ void LiveSearchCall::vf1()
         if (g_sessionLookups.find(key) == g_sessionLookups.end())
         {
             SessionLookup found;
-            if (vf3())
+            if (GetResultCount())
             {
                 found.wasFound = 1;
-                found.sessionKey = *vf10(0);
-                found.hostAddress = *vf11(0);
+                found.sessionKey = *GetSessionKey(0);
+                found.hostAddress = *GetHostAddress(0);
             }
             g_sessionLookups[key] = found;
         }
@@ -174,19 +174,19 @@ void LiveSearchCall::vf1()
     }
     if (dropsResults)
     {
-        vf22();
+        FreeResults();
         state = 0;
         dropsResults = 0;
     }
-    vf23();
+    OnResultsReady();
 }
 
 // 0x826C72F0
-void LiveSearchCall::vf2()
+void LiveSearchCall::DropResults()
 {
     if (state == 2)
     {
-        vf22();
+        FreeResults();
         state = 0;
         dropsResults = 0;
     }
@@ -197,13 +197,13 @@ void LiveSearchCall::vf2()
 }
 
 // 0x826C7350
-int32_t LiveSearchCall::vf3() const
+int32_t LiveSearchCall::GetResultCount() const
 {
     return state == 2 ? static_cast<int32_t>(results->resultCount) : 0;
 }
 
 // 0x826C7370
-const XUserProperty* LiveSearchCall::vf4(int32_t index, uint32_t id) const
+const XUserProperty* LiveSearchCall::FindProperty(int32_t index, uint32_t id) const
 {
     const XSessionSearchResult& result = Result(this, index);
     for (uint32_t i = 0; i < result.propertyCount; ++i)
@@ -215,9 +215,9 @@ const XUserProperty* LiveSearchCall::vf4(int32_t index, uint32_t id) const
 }
 
 // 0x826C73D0
-int32_t LiveSearchCall::vf5(int32_t index, uint32_t id, bool* found) const
+int32_t LiveSearchCall::GetInt32Property(int32_t index, uint32_t id, bool* found) const
 {
-    const XUserProperty* const property = vf4(index, id);
+    const XUserProperty* const property = FindProperty(index, id);
     const bool ok = property && property->propertyValue.type == 1;
     if (found)
         *found = ok;
@@ -225,9 +225,9 @@ int32_t LiveSearchCall::vf5(int32_t index, uint32_t id, bool* found) const
 }
 
 // 0x826C7450
-int64_t LiveSearchCall::vf6(int32_t index, uint32_t id, bool* found) const
+int64_t LiveSearchCall::GetInt64Property(int32_t index, uint32_t id, bool* found) const
 {
-    const XUserProperty* const property = vf4(index, id);
+    const XUserProperty* const property = FindProperty(index, id);
     const bool ok = property && property->propertyValue.type == 2;
     if (found)
         *found = ok;
@@ -235,9 +235,9 @@ int64_t LiveSearchCall::vf6(int32_t index, uint32_t id, bool* found) const
 }
 
 // 0x826C74D0
-const char16_t* LiveSearchCall::vf7(int32_t index, uint32_t id, bool* found) const
+const char16_t* LiveSearchCall::GetStringProperty(int32_t index, uint32_t id, bool* found) const
 {
-    const XUserProperty* const property = vf4(index, id);
+    const XUserProperty* const property = FindProperty(index, id);
     const bool ok = property && property->propertyValue.type == 4;
     if (found)
         *found = ok;
@@ -245,7 +245,7 @@ const char16_t* LiveSearchCall::vf7(int32_t index, uint32_t id, bool* found) con
 }
 
 // 0x826C7550
-uint32_t LiveSearchCall::vf8(int32_t index, uint32_t id, bool* found) const
+uint32_t LiveSearchCall::GetContextValue(int32_t index, uint32_t id, bool* found) const
 {
     const XSessionSearchResult& result = Result(this, index);
     for (uint32_t i = 0; i < result.contextCount; ++i)
@@ -263,85 +263,85 @@ uint32_t LiveSearchCall::vf8(int32_t index, uint32_t id, bool* found) const
 }
 
 // 0x826C75D0
-const XSessionSearchResult* LiveSearchCall::vf9(int32_t index) const
+const XSessionSearchResult* LiveSearchCall::GetResult(int32_t index) const
 {
     return &Result(this, index);
 }
 
 // 0x826C75E8
-const XnKey* LiveSearchCall::vf10(int32_t index) const
+const XnKey* LiveSearchCall::GetSessionKey(int32_t index) const
 {
     return &Result(this, index).sessionInfo.sessionKey;
 }
 
 // 0x826C7600
-const XnAddr* LiveSearchCall::vf11(int32_t index) const
+const XnAddr* LiveSearchCall::GetHostAddress(int32_t index) const
 {
     return &Result(this, index).sessionInfo.hostAddress;
 }
 
 // 0x826C7618
-uint32_t LiveSearchCall::vf12(int32_t index) const
+uint32_t LiveSearchCall::GetFilledPrivateSlots(int32_t index) const
 {
     return Result(this, index).filledPrivateSlots;
 }
 
 // 0x826C7630
-uint32_t LiveSearchCall::vf13(int32_t index) const
+uint32_t LiveSearchCall::GetOpenPrivateSlots(int32_t index) const
 {
     return Result(this, index).openPrivateSlots;
 }
 
 // 0x826C7648
-uint32_t LiveSearchCall::vf14(int32_t index) const
+uint32_t LiveSearchCall::GetPrivateSlots(int32_t index) const
 {
-    return vf13(index) + vf12(index);
+    return GetOpenPrivateSlots(index) + GetFilledPrivateSlots(index);
 }
 
 // 0x826C7698
-uint32_t LiveSearchCall::vf15(int32_t index) const
+uint32_t LiveSearchCall::GetFilledPublicSlots(int32_t index) const
 {
     return Result(this, index).filledPublicSlots;
 }
 
 // 0x826C76B0
-uint32_t LiveSearchCall::vf16(int32_t index) const
+uint32_t LiveSearchCall::GetOpenPublicSlots(int32_t index) const
 {
     return Result(this, index).openPublicSlots;
 }
 
 // 0x826C76C8
-uint32_t LiveSearchCall::vf17(int32_t index) const
+uint32_t LiveSearchCall::GetPublicSlots(int32_t index) const
 {
-    return vf16(index) + vf15(index);
+    return GetOpenPublicSlots(index) + GetFilledPublicSlots(index);
 }
 
 // 0x826C7718
-uint32_t LiveSearchCall::vf18(int32_t index) const
+uint32_t LiveSearchCall::GetFilledSlots(int32_t index) const
 {
-    return vf15(index) + vf12(index);
+    return GetFilledPublicSlots(index) + GetFilledPrivateSlots(index);
 }
 
 // 0x826C7768
-uint32_t LiveSearchCall::vf19(int32_t index) const
+uint32_t LiveSearchCall::GetOpenSlots(int32_t index) const
 {
-    return vf16(index) + vf13(index);
+    return GetOpenPublicSlots(index) + GetOpenPrivateSlots(index);
 }
 
 // 0x826C77B8
-uint32_t LiveSearchCall::vf20(int32_t index) const
+uint32_t LiveSearchCall::GetTotalSlots(int32_t index) const
 {
-    return vf19(index) + vf18(index);
+    return GetOpenSlots(index) + GetFilledSlots(index);
 }
 
 // 0x826C7808
-void LiveSearchCall::vf21(uint32_t size)
+void LiveSearchCall::AllocateResults(uint32_t size)
 {
     results = static_cast<XSessionSearchResultHeader*>(Mem_Alloc(size));
 }
 
 // 0x826C7840
-void LiveSearchCall::vf22()
+void LiveSearchCall::FreeResults()
 {
     if (results)
     {
@@ -361,13 +361,13 @@ void LiveSearchCall_StartLookup(LiveSearchCall* results, int32_t user, const XnK
     {
         uint32_t size = 0;
         XSessionSearchByID(*id, user, &size, nullptr, nullptr);
-        results->vf21(size);
+        results->AllocateResults(size);
         if (!results->results)
             return;
         results->overlapped = XOverlapped{};
         if (XSessionSearchByID(*id, user, &size, results->results, &results->overlapped) != kIoPending)
         {
-            results->vf22();
+            results->FreeResults();
             return;
         }
         results->lookupUncached = 1;
@@ -378,7 +378,7 @@ void LiveSearchCall_StartLookup(LiveSearchCall* results, int32_t user, const XnK
     }
     if (cached->second.wasFound)
     {
-        results->vf21(sizeof(XSessionSearchResultHeader) + sizeof(XSessionSearchResult));
+        results->AllocateResults(sizeof(XSessionSearchResultHeader) + sizeof(XSessionSearchResult));
         XSessionSearchResultHeader* const header = results->results;
         header->resultCount = 1;
         header->results = reinterpret_cast<XSessionSearchResult*>(header + 1);
@@ -397,12 +397,12 @@ void LiveSearchCall_StartLookup(LiveSearchCall* results, int32_t user, const XnK
     }
     else
     {
-        results->vf21(sizeof(XSessionSearchResultHeader));
+        results->AllocateResults(sizeof(XSessionSearchResultHeader));
         results->results->resultCount = 0;
         results->results->results = nullptr;
     }
     results->state = 2;
-    results->vf23();
+    results->OnResultsReady();
 }
 
 // 0x826C7158
@@ -419,7 +419,7 @@ void LiveSearchCall_StartQuery(LiveSearchCall* results, uint32_t procedure, int3
     else
         XSessionSearch(procedure, user, maxResults, 0, 0, nullptr, nullptr, &size, nullptr,
                                           nullptr);
-    results->vf21(size);
+    results->AllocateResults(size);
     if (!results->results)
         return;
     results->overlapped = XOverlapped{};
@@ -433,7 +433,7 @@ void LiveSearchCall_StartQuery(LiveSearchCall* results, uint32_t procedure, int3
                                                   results->contexts, &size, results->results, &results->overlapped);
     if (started != kIoPending)
     {
-        results->vf22();
+        results->FreeResults();
         return;
     }
     results->lookupUncached = 0;
@@ -458,14 +458,14 @@ LiveSearch::~LiveSearch()
 {
     if (search)
     {
-        search->vf2();
+        search->DropResults();
         delete search;
         search = nullptr;
     }
 }
 
 // 0x826A7C20
-bool LiveSearch::vf3(const std::string& context, const std::string& value)
+bool LiveSearch::AddContextCriterion(const std::string& context, const std::string& value)
 {
     if (kind != 1 || searchState != 0)
         return false;
@@ -480,7 +480,7 @@ bool LiveSearch::vf3(const std::string& context, const std::string& value)
 }
 
 // 0x826A7A28
-bool LiveSearch::vf4(uint32_t id, int32_t value)
+bool LiveSearch::AddInt32Property(uint32_t id, int32_t value)
 {
     if (kind != 1 || searchState != 0)
         return false;
@@ -495,7 +495,7 @@ bool LiveSearch::vf4(uint32_t id, int32_t value)
 }
 
 // 0x826A7AD0
-bool LiveSearch::vf5(uint32_t id, int64_t value)
+bool LiveSearch::AddInt64Property(uint32_t id, int64_t value)
 {
     if (kind != 1 || searchState != 0)
         return false;
@@ -510,7 +510,7 @@ bool LiveSearch::vf5(uint32_t id, int64_t value)
 }
 
 // 0x826A7B78
-bool LiveSearch::vf6(uint32_t id, double value)
+bool LiveSearch::AddDoubleProperty(uint32_t id, double value)
 {
     if (kind != 1 || searchState != 0)
         return false;
@@ -525,7 +525,7 @@ bool LiveSearch::vf6(uint32_t id, double value)
 }
 
 // 0x826A83B8
-std::string LiveSearch::vf7() const
+std::string LiveSearch::FormatHtml() const
 {
     std::ostringstream out;
     out << "<table bgcolor='CCCCCC' font='sans-serif' class='textblack' border=1 nowrap=true width = 100%><tr><td>"
@@ -537,31 +537,31 @@ std::string LiveSearch::vf7() const
 }
 
 // 0x826A74B0. Each result becomes a Live match with the party's contexts the result has.
-void LiveSearch::vf8(uint64_t now)
+void LiveSearch::Update(uint64_t now)
 {
-    search->vf1();
+    search->Update();
     if (search->state == 1)
         return;
     if (search->state != 2)
     {
-        search->vf2();
+        search->DropResults();
         delete search;
         search = nullptr;
         searchState = 3;
         return;
     }
-    for (int32_t i = 0; i < search->vf3(); ++i)
+    for (int32_t i = 0; i < search->GetResultCount(); ++i)
     {
-        const XSessionSearchResult* const result = search->vf9(i);
-        const XnKey* const key = search->vf10(i);
-        const XnAddr* const host = search->vf11(i);
+        const XSessionSearchResult* const result = search->GetResult(i);
+        const XnKey* const key = search->GetSessionKey(i);
+        const XnAddr* const host = search->GetHostAddress(i);
         MatchSlots slots;
         if (search->isQuery)
         {
-            const uint32_t openPublic = search->vf16(i);
-            const uint32_t takenPublic = search->vf15(i);
-            const uint32_t openPrivate = search->vf13(i);
-            const uint32_t takenPrivate = search->vf12(i);
+            const uint32_t openPublic = search->GetOpenPublicSlots(i);
+            const uint32_t takenPublic = search->GetFilledPublicSlots(i);
+            const uint32_t openPrivate = search->GetOpenPrivateSlots(i);
+            const uint32_t takenPrivate = search->GetFilledPrivateSlots(i);
             slots.publicSlotsTaken = takenPublic;
             slots.privateSlotsTaken = takenPrivate;
             slots.publicSlots = takenPublic + openPublic;
@@ -573,21 +573,21 @@ void LiveSearch::vf8(uint64_t now)
         for (LiveContext& context : party->liveContexts)
         {
             bool found = false;
-            const uint32_t value = search->vf8(i, context.id, &found);
+            const uint32_t value = search->GetContextValue(i, context.id, &found);
             if (found)
                 FoundMatch_AddContext(match.get(), context.id,
                                                      LiveSearch_FindValueById(&context, value)->id);
         }
         matches.push_back(match);
     }
-    search->vf2();
+    search->DropResults();
     delete search;
     search = nullptr;
     searchState = 2;
 }
 
 // 0x826A7CD0
-bool LiveSearch::vf9()
+bool LiveSearch::Start()
 {
     if (search && search->state == 0 && vf1())
     {
@@ -1097,7 +1097,7 @@ bool MatchSearch_Update(MatchSearch* session, uint64_t now)
     if (session->references.empty())
         return true;
     if (session->searchState == 1)
-        session->vf8(now);
+        session->Update(now);
     for (auto it = session->matches.begin(); it != session->matches.end();)
     {
         FoundMatch* const match = it->get();

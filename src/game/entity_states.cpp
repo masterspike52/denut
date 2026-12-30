@@ -191,21 +191,21 @@ const char* const kActorBodyStateNames[162] = { // 0x82D9DA38
 
 namespace
 {
-// ActorBody's virtual table; only the slot the decompiled code calls is known.
+// ActorBodyClass's table, seen as a virtual one.
 class ActorBodyVirtualTable
 {
 public:
-    virtual void vf0() = 0;
-    virtual void vf1() = 0;
-    virtual void vf2() = 0;
-    virtual void vf3() = 0;
-    virtual void vf4() = 0;
-    virtual void vf5() = 0;
-    virtual void vf6() = 0;
-    virtual void vf7() = 0;
-    virtual void vf8() = 0;
-    virtual void vf9() = 0;
-    virtual int32_t vf10() = 0; // the state Vehicle_StandUpRiders puts it in, 0 for none
+    virtual void GetSize() = 0;
+    virtual void Init() = 0;
+    virtual void Destroy() = 0;
+    virtual void HandleMessage() = 0;
+    virtual void CreateNetObject() = 0;
+    virtual void Step() = 0;
+    virtual void EndStep() = 0;
+    virtual void Move() = 0;
+    virtual void MoveUncollided() = 0;
+    virtual void LateStep() = 0;
+    virtual int32_t GetStandState() = 0; // the state Vehicle_StandUpRiders puts it in, 0 for none
 };
 
 // The params of an object a state makes: the header, then its ActorBody as a 32-bit address.
@@ -367,7 +367,7 @@ int32_t Entity_PlayAnimEntry(Entity* entity, const EntityAnimEntry* entry)
     params.layerFade = entry->layerFadeTime;
     params.startTime = entity->keepsAnimTime ? -1.0f : entry->startTime;
     params.wrapMode = entry->playMode;
-    params.endMode = static_cast<uint32_t>(entry->unk59);
+    params.endMode = static_cast<uint32_t>(entry->endMode);
     params.playFade = weight < 0.0f ? entry->playFadeTime : weight;
     params.eventsId = entry->events;
     params.animEntry = Caff_Address(entry);
@@ -396,10 +396,10 @@ void ActorNetObj_SetState(MultiplayerObject* object, int32_t state)
 {
     Object* const linked = object->linkedObject;
     if (object->pendingState)
-        object->pendingState->vf4(1);
-    ActorNetObjVDTStateDefault* const value = static_cast<ActorNetObj*>(object)->vf36(state);
+        object->pendingState->Destroy(1);
+    ActorNetObjVDTStateDefault* const value = static_cast<ActorNetObj*>(object)->CreateStateSyncData(state);
     object->pendingState = value;
-    if (!value->vf5(reinterpret_cast<Entity*>(linked)))
+    if (!value->TakeStateFrom(reinterpret_cast<Entity*>(linked)))
         return;
     NetField_SetRefPtr(&static_cast<ActorNetFields*>(object->fields)->state, value);
     object->pendingState = nullptr;
@@ -417,7 +417,7 @@ int32_t Vehicle_StandUpRiders(Entity* vehicle)
         ActorBody* const ac8 = rider->body;
         if (!ac8->state)
             continue;
-        if (const int32_t state = reinterpret_cast<ActorBodyVirtualTable*>(ac8)->vf10())
+        if (const int32_t state = reinterpret_cast<ActorBodyVirtualTable*>(ac8)->GetStandState())
             actorBody_ChangeState(ac8, state);
         found = 1;
     }

@@ -54,8 +54,8 @@ bool g_mayLendPhysical;                // 0x82DF072C
 namespace
 {
 constexpr uint32_t kFormatA8R8G8B8 = 0x18280186;
-constexpr uint32_t kFormat28280086 = 0x28280086;
-constexpr uint32_t kFormat1A220197 = 0x1A220197;
+constexpr uint32_t kFormatX8R8G8B8 = 0x28280086;
+constexpr uint32_t kDepthFormat = 0x1A220197;
 constexpr uint32_t kNoMipOffset = 0xFFFFFFFF;
 constexpr uint32_t kPhysicalProtect = 0x404;
 constexpr uint32_t kLargeBufferSize = 0x730000;
@@ -193,12 +193,12 @@ void PostProcess_CreateBuffers()
     const uint32_t height = g_displaySettings.height;
     SetTextureHeader(&g_screenTexture, width, height, kFormatA8R8G8B8, kNoMipOffset);
     XGOffsetResourceAddress(&g_screenTexture, g_screenBuffer);
-    SetTextureHeader(&g_photoTexture, width, height, kFormat28280086, 0);
+    SetTextureHeader(&g_photoTexture, width, height, kFormatX8R8G8B8, 0);
     XGOffsetResourceAddress(&g_photoTexture, g_photoTextureBuffer);
 
     g_depthBufferSize = kBufferSize;
     g_depthBuffer = AllocBuffer(kBufferSize, 0);
-    SetTextureHeader(&g_depthTexture, width, height, kFormat1A220197, kNoMipOffset);
+    SetTextureHeader(&g_depthTexture, width, height, kDepthFormat, kNoMipOffset);
     XGOffsetResourceAddress(&g_depthTexture, g_depthBuffer);
     SetTextureHeader(&g_depthAsColourTexture, width, height, kFormatA8R8G8B8, kNoMipOffset);
     XGOffsetResourceAddress(&g_depthAsColourTexture, g_depthBuffer);
@@ -211,7 +211,7 @@ void PostProcess_CreateBuffers()
 
     // The colour surfaces sit in EDRAM after the first one, which is as many tiles as a screen-size target.
     D3DSurfaceParameters parameters = {};
-    g_postDepthTarget = D3DDevice_CreateSurface(width, height, kFormat1A220197, 0, &parameters);
+    g_postDepthTarget = D3DDevice_CreateSurface(width, height, kDepthFormat, 0, &parameters);
     const uint32_t tiles = ((height + 15) & ~15u) * ((width + 79) / 80 * 80) * 4 / kEdramTileSize;
     parameters.base = tiles;
     g_postColourTarget = D3DDevice_CreateSurface(width, height, kFormatA8R8G8B8, 0, &parameters);
@@ -313,7 +313,7 @@ D3DTexture* PostProcess_GetViewportDepth()
     {
         g_viewportDepthSize[1] = height;
         g_viewportDepthSize[0] = width;
-        const uint32_t size = SetTextureHeader(&g_viewportDepthTexture, width, height, kFormat1A220197, kNoMipOffset);
+        const uint32_t size = SetTextureHeader(&g_viewportDepthTexture, width, height, kDepthFormat, kNoMipOffset);
         XGOffsetResourceAddress(&g_viewportDepthTexture, g_depthBuffer + (g_depthBufferSize - size));
     }
     return &g_viewportDepthTexture;
@@ -615,7 +615,7 @@ int32_t D3DTexture_CreateFromImage(const void* data, uint32_t size, uint32_t wid
     g_xmemFreeHook = ReservedRegion_Free;
     g_mayLendPhysical = false;
     g_largeBufferCursor = g_largeBuffer;
-    const int32_t result = D3DXCreateTextureFromFileInMemoryEx(device, data, size, width, height, 1, 0, kFormat28280086, 0,
+    const int32_t result = D3DXCreateTextureFromFileInMemoryEx(device, data, size, width, height, 1, 0, kFormatX8R8G8B8, 0,
                                                        kFilterLinear, kDefault, 0, nullptr, nullptr, out);
     g_xmemAllocHook = nullptr;
     g_xmemFreeHook = nullptr;

@@ -44,8 +44,8 @@ struct Replays_Album : XuiClassList
     Replays_Album();           // 0x8259CF10
     ~Replays_Album() override; // 0x8259CFF0, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x8259D560
-    int32_t vf12() override;                                         // 0x8259F048
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x8259D560
+    int32_t GetItemCount() override;                                         // 0x8259F048
 
     int32_t unk1C = 0;
     int32_t savedCount = 0;  // 0x20, the saved replays
@@ -86,8 +86,8 @@ struct Replays_Friends : XuiClassList
     Replays_Friends();           // 0x8259DD28
     ~Replays_Friends() override; // 0x8259DE20, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x8259E778
-    int32_t vf12() override;                                         // 0x8259F048
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x8259E778
+    int32_t GetItemCount() override;                                         // 0x8259F048
 
     int32_t unk1C = 0;
     int32_t totalCount = 0;     // 0x20, the total the service reports
@@ -112,7 +112,7 @@ struct Replays_Friends : XuiClassList
     int32_t deletingItem = -1;    // 0x6C, the item being deleted
     int32_t savingEntry = -1;     // 0x70, the listing entry being saved
     int32_t saveError = 0;        // 0x74, the save's error
-    int32_t itemFilled = 0;       // 0x78, set once vf10 filled an item
+    int32_t itemFilled = 0;       // 0x78, set once FillItem filled an item
     LocTextReader* locText = nullptr; // 0x7C, the scene's
     void* corruptTexture;             // 0x80, the "photosandvideostex_corrupt" texture asset
 };
@@ -123,8 +123,8 @@ struct Replays_Upload : XuiClassList
     Replays_Upload(); // inlined into Replays_Upload_CreateInstance
     ~Replays_Upload() override; // 0x8259EEB0, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x8259EFE8
-    int32_t vf12() override;                                         // 0x8259F048
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x8259EFE8
+    int32_t GetItemCount() override;                                         // 0x8259F048
 
     int32_t unk1C = 0;
     uint8_t unk20[8];
@@ -143,11 +143,11 @@ struct Replays : UIScene
     ~Replays() override; // 0x825994F8, its deleting form 0x825994A8
     int32_t ProcessMessage(XuiMessage* message) override;           // 0x82599378
     int32_t OnInit(const void* data) override;                      // 0x825997C0, data is the album scene params
-    void vf5() override;                                            // 0x82599768
-    void vf6(float frameTime) override;                             // 0x82599B68
+    void OnDestroy() override;                                            // 0x82599768
+    void Update(float frameTime) override;                             // 0x82599B68
     void OnTransitionIn() override;                                 // 0x8259A020
-    void vf9() override;                                            // 0x8259A0E8
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x8259A140
+    void OnTransitionedOut() override;                                            // 0x8259A0E8
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x8259A140
 
     uint8_t unkB1[0xF];
     void* titleText = nullptr;             // 0xC0, "title"

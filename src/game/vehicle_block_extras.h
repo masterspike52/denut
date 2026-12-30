@@ -114,7 +114,7 @@ struct VehicleBlockWeight : VehicleBlock
     int32_t usesButton;                  // 0x488, set when a button works it
     int32_t isOn;                        // 0x48C, set while it's on
     int32_t wantsOn;                     // 0x490, what it's to be
-    int32_t needsProbeChange;            // 0x494, set until slot 8 gives the vehicle's probe its change
+    int32_t needsProbeChange;            // 0x494, set until SecondUpdate gives the vehicle's probe its change
     float switchDelay;                   // 0x498, the time until it takes wantsOn
     float pressDelay;                    // 0x49C, the time until it may change again
     int32_t heldOnByEditing;             // 0x4A0, set while editing holds it on
@@ -192,11 +192,11 @@ int32_t vehicleBlockWeight_AttachToVehicle(VehicleBlock* block, Entity* vehicle,
                                  uint32_t* shift, uint32_t flags);               // 0x82629128
 void vehicleBlockWeight_DetachFromVehicle(VehicleBlock* block, Entity* vehicle, GameWorld* world); // 0x82629228
 void vehicleBlockWeight_Update(VehicleBlock* block, Entity* vehicle, float dt);         // 0x8224AE60
-void vehicleBlockWeight_SecondUpdate(VehicleBlock* block, Entity* vehicle, float dt); // 0x821CD130, slot 8
+void vehicleBlockWeight_SecondUpdate(VehicleBlock* block, Entity* vehicle, float dt); // 0x821CD130
 void vehicleBlockWeight_AddToPhysicsLists(VehicleBlock* block, VehiclePhysicsLists* lists);     // 0x82629320
 void vehicleBlockWeight_Fire(VehicleBlock* block, Entity* vehicle, int32_t index); // 0x826292D0
 void vehicleBlockWeight_TakeNetPair(VehicleBlock* block, Entity* vehicle, int32_t* pair); // 0x82629368
 void vehicleBlockWeight_FillNetPair(VehicleBlock* block, Entity* vehicle,
-                                                    int32_t* pair); // 0x82274210, slot 21
+                                                    int32_t* pair); // 0x82274210
 void vehicleBlockWeight_PlaySwitch(VehicleBlockWeight* block, Entity* vehicle,
                                                   int32_t on); // 0x826293A0, starts its change

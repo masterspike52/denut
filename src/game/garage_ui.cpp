@@ -152,7 +152,7 @@ int32_t GarageModeDisplay::OnInit(const void*)
 }
 
 // 0x825B9A18
-void* GarageModeDisplay::vf21()
+void* GarageModeDisplay::SaveState()
 {
     auto* const state = static_cast<GarageModeDisplayState*>(Mem_Alloc(sizeof(GarageModeDisplayState)));
     state->sceneIndex = sceneIndex;
@@ -162,7 +162,7 @@ void* GarageModeDisplay::vf21()
 }
 
 // 0x825B9A68. Shows the saved mode again, lit with its icons, when there was a garage.
-void GarageModeDisplay::vf22(const void* data)
+void GarageModeDisplay::RestoreState(const void* data)
 {
     const auto* const state = static_cast<const GarageModeDisplayState*>(data);
     if (state->garage)
@@ -240,7 +240,7 @@ int32_t GaragePreviewer::OnInit(const void*)
 }
 
 // 0x825BDA10. Spins the model, two radians a second.
-void GaragePreviewer::vf6(float frameTime)
+void GaragePreviewer::Update(float frameTime)
 {
     DialogSceneView* const view = modelView;
     if (!view)
@@ -354,7 +354,7 @@ int32_t GaragePartsDisplay_GetEntryBlockAndCount(int32_t index, Profile* player,
 // 0x825BBF80. Picks the next timeline for the page and points the previewer at the current entry.
 void GaragePartsDisplay_c_ShowPage(GaragePartsDisplay* scene)
 {
-    if (scene->pageState != 1 && scene->pageState != 2)
+    if (scene->pageHideState != 1 && scene->pageHideState != 2)
         return;
     void* list = nullptr;
     switch (scene->page)
@@ -403,7 +403,7 @@ void GaragePartsDisplay_c_ShowPage(GaragePartsDisplay* scene)
         IngameView_PreviewerSetBlockSize(player, &block, 1);
         IngameView_PreviewerShowPartSize(scene->player, 1);
     }
-    scene->pageGoesOut = 1;
+    scene->pageComesBack = 1;
     XuiClassList_ResetItems(GaragePartsDisplay_ListClasses_c_FromHandle(scene->classList));
     if (scene->page == 2)
         XuiClassList_ResetItems(GaragePartsDisplay_ListEntries_c_FromHandle(scene->sub2List));
@@ -449,7 +449,7 @@ int32_t EditorDisplay::OnInit(const void*)
 }
 
 // The vtable holds UIScene_SaveSceneIndex itself.
-void* EditorDisplay::vf21()
+void* EditorDisplay::SaveState()
 {
     return UIScene_SaveSceneIndex(this);
 }
@@ -527,19 +527,19 @@ int32_t GarageGuidesDisplay::OnInit(const void* data)
     GarageGuidesDisplay_c_LocalizeTexts(this);
     buttonDelay = 0.5f;
     FullButtonMenu_SetALabel(player, "select");
-    vf16(guideButtons[0], nullptr);
+    OnNavigate(guideButtons[0], nullptr);
     return 1;
 }
 
 // 0x825B93E0
-void GarageGuidesDisplay::vf6(float frameTime)
+void GarageGuidesDisplay::Update(float frameTime)
 {
     if (buttonDelay > 0.0f)
         buttonDelay -= frameTime;
 }
 
 // 0x825B9400. Back, once the timer ran out, tells the editor and queues the garage's mode 7.
-int32_t GarageGuidesDisplay::vf13(void* source, int32_t, uint8_t)
+int32_t GarageGuidesDisplay::OnPressing(void* source, int32_t, uint8_t)
 {
     if (buttonDelay <= 0.0f && source == backButton)
     {
@@ -551,7 +551,7 @@ int32_t GarageGuidesDisplay::vf13(void* source, int32_t, uint8_t)
 }
 
 // 0x825B94A0. Moving onto a guide button shows its garage hint, 0x12 on.
-void* GarageGuidesDisplay::vf16(void* target, void* from)
+void* GarageGuidesDisplay::OnNavigate(void* target, void* from)
 {
     for (int32_t i = 0; i < 5; ++i)
     {
@@ -1054,7 +1054,7 @@ int32_t GarageBlueprintsDisplay_c_OnOutboxSlotListAction(GarageBlueprintsDisplay
 bool GarageBlueprintsDisplay_c_DeleteOutboxEntry(GarageBlueprintsDisplay* scene, Profile* player)
 {
     BlueprintOutbox* const outbox = BlueprintOutbox_Get();
-    const uint32_t task = static_cast<ContentListing*>(outbox)->vf3(static_cast<uint32_t>(scene->replacedOutboxEntry));
+    const uint32_t task = static_cast<ContentListing*>(outbox)->GetEntryTask(static_cast<uint32_t>(scene->replacedOutboxEntry));
     if (ContentDeleteRequest_DeleteEntry(static_cast<BlueprintDeleteRequest*>(outbox), player, task,
                       GarageBlueprintsDisplay_c_OutboxSlotClearedCallback, scene))
     {
@@ -1076,7 +1076,7 @@ bool GarageBlueprintsDisplay_c_DeleteInboxEntry(GarageBlueprintsDisplay* scene, 
     IngameView_HideButtonMenu(player, 4094, 1);
     IngameView_HideListMsgBox(g_app->layoutStack, player, 0);
     BlueprintInbox* const inbox = BlueprintInbox_Get();
-    const uint32_t task = static_cast<ContentListing*>(inbox)->vf3(static_cast<uint32_t>(scene->pickedInboxEntry));
+    const uint32_t task = static_cast<ContentListing*>(inbox)->GetEntryTask(static_cast<uint32_t>(scene->pickedInboxEntry));
     ContentDeleteRequest_DeleteEntry(static_cast<BlueprintDeleteRequest*>(inbox), player, task, GarageBlueprintsDisplay_c_OnInboxDeleteDone, scene);
     GameText_GetIngame("blueprints_deleteinboxtitle", text, kTextSize, 1);
     IngameView_ShowMsgBoxText(player, text, nullptr);
@@ -1774,12 +1774,12 @@ int32_t GarageBlueprintsDisplay::OnInit(const void* data)
         XuiSend_XM_CONTROL_SET_ENABLE(outboxButton, 0);
     }
     GarageBlueprintsDisplay_c_LocalizeTexts(this);
-    vf16(optionButtons[0], nullptr);
+    OnNavigate(optionButtons[0], nullptr);
     return 1;
 }
 
 // 0x825B5AC0. Collects the profanity check's answer and moves the send along.
-void GarageBlueprintsDisplay::vf6(float frameTime)
+void GarageBlueprintsDisplay::Update(float frameTime)
 {
     if (buttonDelay > 0.0f)
         buttonDelay -= frameTime;
@@ -1851,7 +1851,7 @@ void GarageBlueprintsDisplay::vf6(float frameTime)
 }
 
 // 0x825B5D00. Load, save, delete and templates open the load vehicle display; the guides start a tutorial.
-int32_t GarageBlueprintsDisplay::vf13(void* source, int32_t, uint8_t)
+int32_t GarageBlueprintsDisplay::OnPressing(void* source, int32_t, uint8_t)
 {
     if (buttonDelay > 0.0f || isSearchingInbox)
         return 0;
@@ -1979,7 +1979,7 @@ int32_t GarageBlueprintsDisplay::vf13(void* source, int32_t, uint8_t)
 }
 
 // 0x825B7688. Clears the dialog queue's delays and shows the garage hint for the button moved onto.
-void* GarageBlueprintsDisplay::vf16(void* target, void* from)
+void* GarageBlueprintsDisplay::OnNavigate(void* target, void* from)
 {
     if (isSearchingInbox)
         return from;

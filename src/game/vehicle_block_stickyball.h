@@ -20,7 +20,7 @@ constexpr int32_t kBlockMsgStickyBallRopeGrown = 216;      // objMsgId_Banjo_Ava
 struct VehicleBlockStickyBallParams : VehicleBlockParams
 {
     float ropeLength;               // 0x3C0, the rope's length
-    float unk3C4;                   // 0x3C4, the slide's maxFrictionForce
+    float maxFrictionForce;                   // 0x3C4, the slide's maxFrictionForce
     float motorForce;               // 0x3C8, and its motor's force
     float unk3CC;                   // 0x3CC
     AssetId ropeAsset;              // 0x3D0, the rope
@@ -51,7 +51,7 @@ enum class StickyBallWinch : int32_t
 // The block's winch, sliding a rope's first body out of the vehicle or in, a segment at a time.
 struct VehicleBlockStickyBallWinch
 {
-    float unk00;           // the slide's maxFrictionForce
+    float maxFrictionForce;           // the slide's maxFrictionForce
     float motorForce;      // 0x04, its motor's force
     float unk08;           // 0x08
     Entity* vehicle;       // 0x0C, the vehicle

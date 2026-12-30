@@ -28,7 +28,8 @@ bool MultiplayerPrompts_IsMatchmaking(const MatchmakingState* ui); // 0x824D1D18
 // The "Party" party's 4-bit match state; 0 while it isn't connected.
 uint32_t MultiplayerPrompts_GetMMState(const MatchmakingState* ui); // 0x824D1C08
 bool MultiplayerPrompts_IsHostingMM(const MatchmakingState* ui);     // 0x824D1CA8, hosting with a match state
-// Ranked, with the party's 0x130 byte at 2, or at 3 outside matchmaking or in its first round.
+// A team game with the party's match type at 2 (private match), or at 3 (private series) before the series runs or
+// in its first round.
 bool NeedsToPickTeams(const MatchmakingState* ui); // 0x824D29E0
 // Connected, needing to pick teams, with the match state at 11.
 bool MultiplayerPrompts_IsPickingTeams(MatchmakingState* ui); // 0x824D2AC0
@@ -52,7 +53,7 @@ void MultiplayerPrompts_MMBeginSearch(MatchmakingState* ui);     // 0x824D3728
 bool MultiplayerPrompts_HasNoSearchPhase(const MatchmakingState* ui); // 0x824D1D80
 // Drops the "Slave" party's sessions and the search, leaving that party first when asked to.
 void MultiplayerPrompts_ResetMM(MatchmakingState* ui, bool leave); // 0x824D1940
-// With the "Party" party full, starts the search unless a class 1 object is ready in a ranked search.
+// With the "Party" party full, starts the search; a guest in the party stops a ranked one with message 31.
 bool MultiplayerPrompts_StartMM(MatchmakingState* ui, Profile* player); // 0x824D1EB8
 // Match state 10: the host waits for the "Slave" party to fill, taking fewer players once the wait runs out, and gives
 // up 15 seconds later; the others report their searches.
@@ -165,7 +166,7 @@ bool MatchField_ReadSession(NetField* field, XSessionInfo* info, MatchSlots* slo
 class NetMachine;                                                                     // 0x82163F38
 // The machine and, while its 0x168 flag 2 is set, the "Slave" party's machines with that flag and the same field 3.
 std::set<NetMachine*> UIManager_FindSamePartyMachines(const UIManager* manager, NetMachine* machine); // 0x824CC6D8
-// Whether one of UIManager_FindSamePartyMachines's machines is in a "Slave" match.
+// Whether one of UIManager_FindSamePartyMachines's machines sent its party's session for the others to join.
 bool UIManager_HasPartyAskedToPartyUp(const UIManager* manager, NetMachine* machine); // 0x824CC8A8
 // Writes the match; without has, the slots go as 0.
 void MatchField_WriteSession(NetField* field, const XSessionInfo* info, const MatchSlots* slots,

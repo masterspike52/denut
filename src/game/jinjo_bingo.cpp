@@ -424,7 +424,7 @@ int32_t JinjoBingo::OnInit(const void*)
 }
 
 // 0x825D1AD0. Only the jinjos' token assets are released; the seventh entry's background is released on its own.
-void JinjoBingo::vf5()
+void JinjoBingo::OnDestroy()
 {
     for (int32_t colour = 0; colour < kJinjos; ++colour)
     {
@@ -455,7 +455,7 @@ void JinjoBingo::vf5()
 
 // 0x825D1C38. Back drops the held token, or else hides the scene and plays the leaving dialog; a pile with
 // tokens left hands one over.
-int32_t JinjoBingo::vf13(void* source, int32_t, uint8_t)
+int32_t JinjoBingo::OnPressing(void* source, int32_t, uint8_t)
 {
     if (source == backButton)
     {
@@ -603,7 +603,7 @@ int32_t JinjoBingo_OnFocusMoved(JinjoBingo* scene, void* control)
 }
 
 // 0x825D21F8. The first frame sets the squares up and marks the lines already finished, without their prizes.
-void JinjoBingo::vf6(float frameTime)
+void JinjoBingo::Update(float frameTime)
 {
     char16_t path[256] = {};
     DialogSceneView* const view = prizeView;
@@ -699,7 +699,7 @@ void JinjoBingo_PickUpToken(JinjoBingo* scene)
     JinjoBingo_c_UpdateButtonPrompts(scene, nullptr);
 }
 
-// 0x825D26E8. A finished column pays its notes, a finished row unlocks its block set; both only once vf6 set
+// 0x825D26E8. A finished column pays its notes, a finished row unlocks its block set; both only once Update set
 // the squares up.
 void JinjoBingo_c_CheckCompletedLines(JinjoBingo* scene, uint8_t row, uint8_t column)
 {
@@ -869,7 +869,7 @@ void BingoSquare::operator delete(void* block)
     Mem_Free(block);
 }
 
-// The vtable holds UIScene's ObjectProc, which hands the message to slot 1.
+// The vtable holds UIScene's ObjectProc, which hands the message to HandleMessage.
 int32_t BingoSquare::ObjectProc(XuiMessage* message)
 {
     return HandleMessage(message);

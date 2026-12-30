@@ -51,7 +51,7 @@ constexpr uint8_t kMotionTypeKeyframed = 6;
 constexpr uint32_t kPropertyActorBody = 8209;       // 0x2011, of the bodies that take a velocity message
 constexpr uint32_t kSearchVehicleTargets = 0x10000; // in ActorStrategy::searchFlags, only actors in vehicles
 constexpr uint32_t kSearchOutsideShapes = 0x8000;
-constexpr uint32_t kDrawFlag400000 = 0x400000;
+constexpr uint32_t kDrawnWhenTiny = 0x400000;
 constexpr uint32_t kContactFromBoot = 0x100000; // in CollisionContactRecord::flags
 constexpr uint32_t kContactsSkipped = 0x12;
 constexpr uint8_t kAttackKindOwn = 5; // AttackReactionSource::attackKind
@@ -66,8 +66,8 @@ constexpr int32_t kCalloutGone = 77;
 constexpr int32_t kCalloutCarried = 159;
 constexpr int32_t kCalloutHeld = 230;
 constexpr int32_t kCalloutDying = 235;
-constexpr int32_t kCalloutHovers = 245;
-constexpr int32_t kCalloutSwims = 246;
+constexpr int32_t kCalloutTrailFly = 245;
+constexpr int32_t kCalloutTrailSwim = 246;
 
 // The stages of GruntbotStrategy::endStage.
 enum DeathStage : int32_t
@@ -416,7 +416,7 @@ int32_t entityStrategyGruntbot_Init(Object* object, const ObjCreateParams* param
     self->healthBadge = own->healthBadge;
     InlineArray_Init(&self->contacts, sizeof(GruntbotContact), kContactCapacity, 0);
     self->targetDelayLeft = 0.0f;
-    entity->drawFlags |= kDrawFlag400000;
+    entity->drawFlags |= kDrawnWhenTiny;
     if (entity->radiusScale == 1.0f)
         entity->radiusScale *= 2.0f;
     return 1;
@@ -463,7 +463,7 @@ void entityStrategyGruntbot_Step(Object* object, ActorMind* mind, ActorBody* bod
             entity->hasNewTarget = 1;
             entity->targetLinearDamping = 1.0f;
             entity->movesToTarget = 1;
-            entity->unk5E4 = 0.7f;
+            entity->targetLinearSmoothing = 0.7f;
             entity->turnsToTarget = 0;
             entity->targetLinearPeriod = 0.0f;
             entity->targetPosition = entity->position;
@@ -1212,7 +1212,7 @@ void entityStrategyGruntbot_SetPhaseEffects(GruntbotStrategy* self, int32_t on)
     if (CalloutEffects_HasRunning(entity, &self->phaseEffects))
         return;
     if (entity->world)
-        AvatarCallout_RunWithId(entity->callouts, self->phase == kGruntbotPhaseAir ? kCalloutHovers : kCalloutSwims,
+        AvatarCallout_RunWithId(entity->callouts, self->phase == kGruntbotPhaseAir ? kCalloutTrailFly : kCalloutTrailSwim,
                              AvatarCallout_RunKeepingEffects, nullptr, entity, &self->phaseEffects);
     Entity_RunCallouts(entity, kCalloutEffectsStart, nullptr);
 }
@@ -1273,7 +1273,7 @@ bool entityStrategyGruntbot_IsTargetInAttackRange(const Entity* entity, const Gr
 bool entityStrategyGruntbot_HasToFly(GruntbotStrategy* self)
 {
     constexpr uint32_t kRideFloorBits = 0x78; // in a vehicle's vehicleState
-    constexpr uint32_t kRideFrozen = 0x400;
+    constexpr uint32_t kRideInFlight = 0x400;
     const Entity* const entity = self->entity;
     const ActorBody* const body = entity->body;
     const ActorMind* const mind = entity->mind;
@@ -1289,7 +1289,7 @@ bool entityStrategyGruntbot_HasToFly(GruntbotStrategy* self)
         const bool stays = grounded || (ride && (ride->vehicleState & kRideFloorBits));
         if (!stays)
         {
-            if (ride && (ride->vehicleState & kRideFrozen) && Vehicle_GetTravelKind(ride) == 1 && self->fliesAfterFliers)
+            if (ride && (ride->vehicleState & kRideInFlight) && Vehicle_GetTravelKind(ride) == 1 && self->fliesAfterFliers)
                 return true;
             if (Distance(entity->position, target->shape.base) < self->flyRange &&
                 target->shape.base.y - entity->position.y > self->flyHeight)

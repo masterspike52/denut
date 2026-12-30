@@ -118,7 +118,7 @@ int32_t EntityAvatarJiggyFrame_Init(Object* object, const ObjCreateParams* param
     constexpr uint16_t kFirstPlaceNode = 37;
     Entity* const entity = AsEntity(object);
     EntityAvatarJiggyFrameState& own = Fields(entity);
-    const auto& own1C0 = *static_cast<const EntityAvatarJiggyFrameParams*>(params);
+    const auto& ownParams = *static_cast<const EntityAvatarJiggyFrameParams*>(params);
     for (int32_t i = 0; i < kPlaces; ++i)
     {
         EntityAvatarJiggyFrameState::Place& place = own.places[i];
@@ -128,11 +128,11 @@ int32_t EntityAvatarJiggyFrame_Init(Object* object, const ObjCreateParams* param
         for (int32_t part = 0; part < 2; ++part)
         {
             place.parts[part].entity = nullptr;
-            place.parts[part].modelAsset = own1C0.partModels[part][i];
-            place.parts[part].gameFlag = GameFlagByName(own1C0.partFlagNames[part][i]);
+            place.parts[part].modelAsset = ownParams.partModels[part][i];
+            place.parts[part].gameFlag = GameFlagByName(ownParams.partFlagNames[part][i]);
             place.parts[part].hasGrownBounds = 0;
         }
-        if (own1C0.usesModelNodes)
+        if (ownParams.usesModelNodes)
         {
             const ModelNode* const node =
                 avatar_FindModelNodeById(entity, static_cast<uint16_t>(kFirstPlaceNode + i));
@@ -140,21 +140,21 @@ int32_t EntityAvatarJiggyFrame_Init(Object* object, const ObjCreateParams* param
         }
         else
         {
-            place.offset = Vec4_FromFloats(own1C0.placePositions[i]);
+            place.offset = Vec4_FromFloats(ownParams.placePositions[i]);
         }
     }
-    own.unk1E0 = own1C0.unk54C;
-    own.unk1F0 = Vec4_FromFloats(own1C0.unk540);
-    own.squareSpread = own1C0.squareSpread;
-    own.squareTime = own1C0.squareTime;
-    own.unk208 = own1C0.unk550;
-    own.unk20C = own1C0.unk55C;
-    own.firstPlacedCue = own1C0.firstPlacedCue;
-    own.secondPlacedCue = own1C0.secondPlacedCue;
-    own.firstAppearCue = own1C0.firstAppearCue;
-    own.secondAppearCue = own1C0.secondAppearCue;
-    own.animation = own1C0.animation;
-    own.animationEvents = own1C0.animationEvents;
+    own.unk1E0 = ownParams.unk54C;
+    own.unk1F0 = Vec4_FromFloats(ownParams.unk540);
+    own.squareSpread = ownParams.squareSpread;
+    own.squareTime = ownParams.squareTime;
+    own.unk208 = ownParams.unk550;
+    own.unk20C = ownParams.unk55C;
+    own.firstPlacedCue = ownParams.firstPlacedCue;
+    own.secondPlacedCue = ownParams.secondPlacedCue;
+    own.firstAppearCue = ownParams.firstAppearCue;
+    own.secondAppearCue = ownParams.secondAppearCue;
+    own.animation = ownParams.animation;
+    own.animationEvents = ownParams.animationEvents;
     return 1;
 }
 

@@ -36,7 +36,7 @@ struct BackgroundLinePoint
     float length;      // 0x1C
     uint8_t unk20[4];
     uint32_t poleKind; // 0x24, the first point's go to the polyline's kind
-    float unk28;       // 0x28, unk34
+    float maxRoundAngle;       // 0x28, its polyline's
     float radius;      // 0x2C, and radius
 };
 static_assert(sizeof(BackgroundLinePoint) == 0x30);
@@ -60,9 +60,9 @@ struct BackgroundPatch
     float high[3];     // 0x14, the high corner
     float itemSpacing; // 0x20, how far apart the items are
     uint8_t unk24[4];
-    float unk28;          // 0x28
+    float swayAmount;          // 0x28
     float animationSpeed; // 0x2C
-    float unk30;          // 0x30
+    float waveLength;          // 0x30
     float jitter;         // 0x34, how far an item can be off its place, in itemSpacings
     AssetId heightTexture;           // 0x38, the L8 texture that gives the items' boxes their heights, or 0
     float minHeightScale;            // 0x3C, an item's least height scale
@@ -94,7 +94,7 @@ int32_t Banjobg_AddPolesToLevel(
 void Background_AddModelPartsToWorld(Entity* entity, GameWorld* world); // 0x822BB328
 // Adds the zones of the models attached to the model, and of theirs in turn.
 void WorldReverb_AddAttachedModelZones(WorldReverb* block, ModelInstance* model); // 0x82399778
-// The chunk's patches, moved by offset, split so that none is over 16 items across. The game passes &world->unk107C.
+// The chunk's patches, moved by offset, split so none is over 16 items across. The game passes &world->scatterWorld.
 void World_AddScatterPatches(GameWorld* world, const void* patches, Entity* entity,
                                                const Vec4& offset); // 0x8238BC00
 // Makes a world's scatterPatches entry of the part of the patch from low to high; 0 when no item stands in it.

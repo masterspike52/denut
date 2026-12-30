@@ -37,7 +37,7 @@ constexpr int32_t kCalloutExplode = 77; // avatarCalloutId_Explode
 constexpr uint32_t kSpawnPosition = 1;
 constexpr uint32_t kSpawnDirection = 0x20;
 constexpr int kRecordLimit = 8;
-constexpr uint32_t kEmitterFlag8 = 8;
+constexpr uint32_t kEmitterFlagEndWhenDone = 8;
 
 // The callout ids of what an attack hits, by its sound material.
 constexpr int32_t kHitCallouts[25] = {11, 15, 23, 29, 10, 24, 16, 33, 12, 34, 31, 32, 18, // 0x82D99040
@@ -144,7 +144,7 @@ struct EntityStateAttackParams : ActorStateParams
     char callout[0x40];    // 0x4DC, the callout that lasts as long as it does
     int32_t usesHitPoints; // 0x51C
     uint16_t hitPointKind; // 0x520
-    uint16_t unk522;
+    uint16_t hitPointFlags;
     float hitPointScale;   // 0x524
     char attackName[0x60]; // 0x528
     float lowMass;         // 0x588
@@ -368,7 +368,7 @@ void CalloutEffects_Stop(Entity* entity, CalloutEffects* effects)
             ParticleEmitter* const emitter =
                 world->particles.tables[(fx->emitterHandle >> 8) & 0xFF]->entries[fx->emitterHandle & 0xFF];
             emitter->spawnInterval = -1.0f;
-            emitter->flags |= kEmitterFlag8;
+            emitter->flags |= kEmitterFlagEndWhenDone;
         }
         InlineArray_Remove(&entity->attachedEffects, fx);
     }
@@ -384,7 +384,7 @@ void actorState_ChangeToDieWalkOrStand(ActorState* state, ActorBody* body, int32
         state->nextState = kStateDie;
         return;
     }
-    body->unk454 = 1;
+    body->hasRecoveredFromHit = 1;
     body->holdsRegeneration = 0;
     state->nextState = walking ? actorState_GetWalkState(body) : actorState_GetStandState(body);
 }
@@ -400,7 +400,7 @@ void entityStateAttack_SetSwordTrailActive(Entity* entity, int32_t active)
     if (!effect)
         effect = LocatorList_FindInstanceByName(&model->effects, "swordTrailElectric");
     if (effect)
-        effect->vf1(active ? 7 : 13, 0);
+        effect->SetParameter(active ? 7 : 13, 0);
     if (active)
         ModelEffects_StartByName(world, model, "wrenchmagic1", 0.0f);
     else
@@ -492,7 +492,7 @@ int32_t entityStateAttack_Init(Object* object, const ObjCreateParams* params)
         Actor_SetVelocity(body, &velocity, false);
     }
     SetFlag(body, kActorBodyFlagIsAttacking);
-    body->unk738 = 1;
+    body->isInAttackState = 1;
     PutStepAssist(body);
     if (body->capsule && body->isTilted)
         body->capsule->targetTurn = Vec4{0.70710701f, 0.0f, 0.0f, 0.70710701f};
@@ -502,7 +502,7 @@ int32_t entityStateAttack_Init(Object* object, const ObjCreateParams* params)
     entityStateAttack_SetSwordTrailActive(entity, 1);
     if (own->usesHitPoints && body->attackPoints)
     {
-        actorBody_StartAttackPoints(body->attackPoints, body->entity, static_cast<int16_t>(own->hitPointKind), own->unk522,
+        actorBody_StartAttackPoints(body->attackPoints, body->entity, static_cast<int16_t>(own->hitPointKind), own->hitPointFlags,
                                 own->hitPointScale);
         body->attackPointHits = 0;
     }
@@ -547,7 +547,7 @@ void entityStateAttack_Destroy(Object* object)
     ClearFlag(body, kActorBodyFlagIsAttacking);
     CalloutEffects_Stop(entity, &self->calloutEffects);
     entityStateAttack_SetSwordTrailActive(entity, 0);
-    body->unk738 = 0;
+    body->isInAttackState = 0;
 }
 
 // 0x82453D18
@@ -1014,9 +1014,9 @@ bool Entity_ReturnToPhysicalList(Entity* entity, int32_t unk)
     ++entity->collidesCount;
     entity->queryMask = 2;
     TargetBox* const box = entity->targetBox;
-    if (box && entity->unk8A0)
+    if (box && entity->physicalBoxRemovedCount)
     {
-        if (--entity->unk8A8)
+        if (--entity->visibleBoxRemovedCount)
             TargetBox_RaiseRemovedCount(box);
         else
             --box->removedCount;

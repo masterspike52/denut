@@ -68,7 +68,7 @@ void SpawnWanted(Entity* entity, GameWorld* world)
     EntityAvatarCPUGamePlayCreatorLocatorState& own = Fields(entity);
     own.shapeCentre = ShapeCentre(entity, world);
     BlueprintAssetSpawner spawn(world, &own.blueprint, &own.shapeCentre, &kIdentityRotation);
-    Entity* const vehicle = spawn.vf1();
+    Entity* const vehicle = spawn.SpawnIntoWorld();
     own.wantedVehicle = vehicle;
     if (!vehicle)
         return;
@@ -173,7 +173,7 @@ int32_t EntityAvatarCPUGamePlayCreatorLocator_Init(Object* object, const ObjCrea
     const auto& locator = *static_cast<const EntityAvatarCPUGamePlayCreatorLocatorParams*>(params);
     own.isHologramShown = 0;
     own.challengeBits = locator.challengeBits;
-    own.unk08 = locator.unk1C4;
+    own.unk08 = locator.iconTexture;
     own.blueprint = locator.blueprint;
     own.holdTimeLeft = locator.holdTime;
     own.holdTime = locator.holdTime;
@@ -397,13 +397,13 @@ void EntityAvatarCPUGamePlayCreatorLocator_SetActive(Entity* entity, int32_t act
         else
             Entity_RemoveFromVisibleList(own.wantedVehicle);
     }
-    if (own.unk60)
+    if (own.hologram)
     {
         own.isHologramShown = active;
-        if (own.unk60->wantsShown != active)
+        if (own.hologram->wantsShown != active)
         {
-            own.unk60->wantsShown = active;
-            LevelScript_RecordHologramShown(own.unk60);
+            own.hologram->wantsShown = active;
+            LevelScript_RecordHologramShown(own.hologram);
         }
     }
 }

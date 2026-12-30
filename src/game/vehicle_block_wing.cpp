@@ -242,8 +242,8 @@ void vehicleBlockWing_InitClass(VehicleBlockTable* table)
     table->enterWorld = vehicleBlockWing_EnterWorld;
     table->leaveWorld = vehicleBlockWing_LeaveWorld;
     table->addShapes = vehicleBlockWing_AddShapes;
-    table->onMerged = vehicleBlock_OnDriverEntered;
-    table->onSplit = vehicleBlock_OnDriverLeft;
+    table->onDriverEntered = vehicleBlock_OnDriverEntered;
+    table->onDriverLeft = vehicleBlock_OnDriverLeft;
     table->addToPhysicsLists = vehicleBlockWing_AddToPhysicsLists;
     table->readPhysicsLists = vehicleBlockWing_ReadPhysicsLists;
     table->fire = vehicleBlockWing_Fire;
@@ -324,7 +324,7 @@ void vehicleBlockWing_HandleMessage(Object* object, void* message)
         self->wobbleTime = kWobbleTime;
         break;
     case kObjMsgBanjoVehicleBlockBeingEditedChange:
-        self->unfoldRequests += static_cast<const VehicleMessageInt*>(message)->unk04 ? 1 : -1;
+        self->unfoldRequests += static_cast<const VehicleMessageInt*>(message)->value ? 1 : -1;
         break;
     case kObjMsgBanjoVehicleBlockGetFreezeProperties:
         static_cast<WorldMessageFreezeProperties*>(message)->hidesCrystal = self->isUnfolded == 0;
@@ -470,7 +470,7 @@ void vehicleBlockWing_AddShapes(VehicleBlock* block, Entity* vehicle)
     surface.along[0] = along.x;
     surface.along[1] = along.y;
     surface.along[2] = along.z;
-    surface.unk18 = 0.0f;
+    surface.liftArea = 0.0f;
     for (auto* record = InlineArray_Begin<VehicleBlockShape>(self->shapes);
          record < InlineArray_End<VehicleBlockShape>(self->shapes); ++record)
     {
@@ -485,7 +485,7 @@ void vehicleBlockWing_AddShapes(VehicleBlock* block, Entity* vehicle)
             face.waterLift = Scale(record->secondFaceDirections[i], side);
             face.waterLift.w = kept;
             if (divisor > kLeast)
-                surface.unk18 += shape->faces[i].area / divisor;
+                surface.liftArea += shape->faces[i].area / divisor;
         }
     }
     surface.block = self;

@@ -97,19 +97,19 @@ void vehicleBlockBlower_DetachFromVehicle(VehicleBlock* block, Entity* vehicle,
                                           GameWorld* world);                    // 0x82602CC0
 void vehicleBlockBlower_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x82602DD8
 void vehicleBlockBlower_SecondUpdate(VehicleBlock* block, Entity* vehicle,
-                                                    float dt); // 0x826032E0, slot 8
+                                                    float dt); // 0x826032E0
 void vehicleBlockBlower_EnterWorld(VehicleBlock* block, Entity* vehicle,
-                                                    GameWorld* world); // 0x82603628, slot 9
+                                                    GameWorld* world); // 0x82603628
 void vehicleBlockBlower_LeaveWorld(VehicleBlock* block, Entity* vehicle,
-                                                    GameWorld* world); // 0x82603760, slot 10
+                                                    GameWorld* world); // 0x82603760
 void vehicleBlockBlower_Fire(VehicleBlock* block, Entity* vehicle,
-                                                    int32_t index); // 0x826037E8, slot 18
+                                                    int32_t index); // 0x826037E8
 void vehicleBlockBlower_StopFire(VehicleBlock* block, Entity* vehicle,
-                                                    int32_t index); // 0x826038A0, slot 19
+                                                    int32_t index); // 0x826038A0
 void vehicleBlockBlower_FillNetPair(VehicleBlock* block, Entity* vehicle,
-                                                    int32_t* pair); // 0x826038A8, slot 21
+                                                    int32_t* pair); // 0x826038A8
 void vehicleBlockBlower_TakeNetPair(VehicleBlock* block, Entity* vehicle,
-                                                    int32_t* pair); // 0x826038D0, slot 20
+                                                    int32_t* pair); // 0x826038D0
 // Shows its funnels, or its bubbles under water.
 void vehicleBlockBlower_StartAirEffect(VehicleBlock* block, GameWorld* world); // 0x826038D8
 // Ends either; fades has the funnels fade out first.

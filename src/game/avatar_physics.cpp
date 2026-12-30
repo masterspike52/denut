@@ -34,7 +34,7 @@
 
 namespace
 {
-constexpr uint8_t kMotionType9 = 9; // an hkpMotion's type
+constexpr uint8_t kMotionCharacter = 9; // an hkpMotion's type
 constexpr Vec4 kIdentityRotation{0.0f, 0.0f, 0.0f, 1.0f};
 constexpr Vec4 kOnes{1.0f, 1.0f, 1.0f, 1.0f};
 constexpr size_t kPhysicsSoundEntrySize = 72;
@@ -98,7 +98,7 @@ void avatar_InitPhysics(Entity* entity, const AvatarParams* params)
 
     entity->rigidBody = nullptr;
     entity->bodyFlags = params->takesBodyFromAsset ? 9 : 1;
-    if (params->unk10C)
+    if (params->bodyStartsActive)
         entity->bodyFlags |= 0x200;
     entity->havokAssetKind = 0;
     entity->collidesCount = 1;
@@ -114,13 +114,13 @@ void avatar_InitPhysics(Entity* entity, const AvatarParams* params)
     InlineArray_Init(&entity->bodyListeners, sizeof(EntityBodyListener), 0, 0);
     InlineArray_Init(&entity->unk4C0, 64, 0, 0);
     entity->collisionFlags |= 1;
-    CollisionInfo_Init(&entity->collisionInfo, params->hasCollisionSound ? params->collisionSoundName : nullptr, params->collisionEffectName, params->unk1B0,
+    CollisionInfo_Init(&entity->collisionInfo, params->hasCollisionSound ? params->collisionSoundName : nullptr, params->collisionEffectName, params->collisionDamageScale,
                        reinterpret_cast<GameWorld*>(Caff_Pointer(params->worldAddress)));
     avatar_InitNetMotion(entity);
 
     entity->makesProbe = static_cast<int32_t>(params->makesProbe);
-    entity->unk608 = params->unk164 == 0;
-    entity->probeDragLevel = params->unk168;
+    entity->sinks = params->isBuoyant == 0;
+    entity->probeDragLevel = params->probeDragLevel;
     if (!entity->makesProbe)
     {
         entity->probe = nullptr;
@@ -257,14 +257,14 @@ void avatar_CreateProbeFromAsset(Entity* entity, const AssetId* id, float mass)
 
             Matrix44 rotation{};
             hkRotation_setFromQuaternion(&rotation, &kBlockTurns[turn]);
-            const auto unk24 = Read<float>(record + kProbeRecordFloats);
+            const auto underwaterWeight = Read<float>(record + kProbeRecordFloats);
             const auto unk28 = Read<float>(record + kProbeRecordFloats + sizeof(float));
             if (spheres || boxes)
-                probe->vf4(static_cast<int16_t>(i), 0, &rotation, density, unk24, unk28, 2, faces, extent, position);
+                probe->AddSizedShape(static_cast<int16_t>(i), 0, &rotation, density, underwaterWeight, unk28, 2, faces, extent, position);
             else
-                probe->vf3(0, static_cast<int16_t>(i), kind, 0, &position, &rotation, density, unk24, unk28, faces, 0);
+                probe->AddShape(0, static_cast<int16_t>(i), kind, 0, &position, &rotation, density, underwaterWeight, unk28, faces, 0);
         }
-        probe->vf5();
+        probe->LinkFaces();
     }
     Asset_Release(const_cast<uint32_t*>(asset));
 }
@@ -278,7 +278,7 @@ void HavokAsset_FreeUnusedObjects(HavokAsset* asset)
     {
         auto* const object = *static_cast<HavokReferencedObject**>(Array_At(objects, i));
         if (object->referenceCount == 1)
-            object->vf4();
+            object->OnBeforeRelease();
     }
     for (uint32_t i = 0; i < Array_Count(objects);)
     {
@@ -312,7 +312,7 @@ void avatar_DestroyPhysics(Entity* entity)
          ++it)
     {
         if (it->listener)
-            it->listener->vf4(1);
+            it->listener->Destroy(1);
     }
     InlineArray_Free(&entity->bodyListeners);
 
@@ -338,7 +338,7 @@ void avatar_DestroyPhysics(Entity* entity)
     InlineArray_Free(&entity->unk780);
     InlineArray_Free(&entity->physicsSystemList);
 
-    if (entity->rigidBody && HavokEntity_MotionType(entity->rigidBody) != kMotionType9)
+    if (entity->rigidBody && HavokEntity_MotionType(entity->rigidBody) != kMotionCharacter)
         hkReferencedObject_removeReference(entity->rigidBody);
     entity->rigidBody = nullptr;
     delete entity->ragdollNode;

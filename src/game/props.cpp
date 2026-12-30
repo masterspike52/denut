@@ -44,7 +44,7 @@ constexpr int32_t kCalloutAttached = 197;
 constexpr int32_t kCalloutCollected = 237;
 
 constexpr int32_t kGridBoxKind = 4;
-constexpr uint32_t kOnFloor = 0x40; // of its collision info's flags
+constexpr uint32_t kInfoTouchesUnmovable = 0x40; // of its collision info's flags
 constexpr uint8_t kKeyframedMotion = 6;
 constexpr uint32_t kDamageColour = 0xFF0000FF; // dword_82104A98
 constexpr uint32_t kFlagToldOfBlocks = 0x5A9;
@@ -109,7 +109,7 @@ void LeaveBlocks(Entity* entity, GameWorld* world)
     {
         auto* const end = InlineArray_End<LooseBlockEntry>(*blocks);
         auto* const entry = std::find_if(InlineArray_Begin<LooseBlockEntry>(*blocks), end,
-                                         [&own](const auto& each) { return each.unk00 == own.leftObjectKinds[1]; });
+                                         [&own](const auto& each) { return each.looseId == own.leftObjectKinds[1]; });
         if (entry == end)
             break;
         VehicleBlock* const block = entry->block;
@@ -173,7 +173,7 @@ int32_t props_Init(Object* object, const ObjCreateParams* params)
     Entity* const entity = AsEntity(object);
     EntityAvatarPropsState& own = Props(entity);
     const auto& prop = *static_cast<const PropsParams*>(params);
-    own.unk74 = entity->mass;
+    own.initialMass = entity->mass;
     own.hasTargetBox = prop.hasTargetBox;
     own.targetBoxFlags = prop.targetBoxFlags;
     own.canBeSuckedUp = prop.canBeSuckedUp;
@@ -233,10 +233,10 @@ int32_t props_Init(Object* object, const ObjCreateParams* params)
     own.modelValues[4] = prop.locatorChallengeKind;
     own.locatorChallengeBits = prop.locatorChallengeBits;
     own.calloutDelay = scene_control::Random() * 10.0f + 5.0f;
-    if (prop.unk1C0)
+    if (prop.preventsCarrying)
         ++entity->noCarryCount;
-    if (prop.unk1C1)
-        entity->unk1B6[1] = 1; // 0x1B7
+    if (prop.liesDownInContainer)
+        entity->turnsWhenCarried = 1; // 0x1B7
     return 1;
 }
 
@@ -255,7 +255,7 @@ void props_Step(Entity* entity, GameWorld* world)
         Entity_RunCallouts(entity, kCalloutNow, nullptr);
         own.calloutDelay = scene_control::Random() * 5.0f + 3.0f;
     }
-    if (own.hasTargetBox && !entity->targetBox && (entity->collisionInfo.flags & kOnFloor))
+    if (own.hasTargetBox && !entity->targetBox && (entity->collisionInfo.flags & kInfoTouchesUnmovable))
         props_CreateTargetBox(entity, entity->world);
     if (entity->targetBox && own.hasTargetBox)
     {
@@ -292,7 +292,7 @@ void props_HandleMessage(Object* object, void* message)
         if (own.isBeingSuckedUp)
         {
             Entity_ReturnToVisibleList(entity);
-            Entity_ReturnToPhysicalList(entity, own.unkF0);
+            Entity_ReturnToPhysicalList(entity, own.queryMaskBefore);
             own.isBeingSuckedUp = 0;
         }
         break;
@@ -321,7 +321,7 @@ void props_HandleMessage(Object* object, void* message)
                 TargetBox_Destroy(&entity->world->targets, entity->targetBox);
                 entity->targetBox = nullptr;
             }
-            own.unkF0 = entity->queryMask;
+            own.queryMaskBefore = entity->queryMask;
             Entity_RemoveFromVisibleList(entity);
             Entity_RemoveFromPhysicalList(entity, true);
             own.isBeingSuckedUp = 1;
@@ -357,14 +357,14 @@ void props_HandleMessage(Object* object, void* message)
         return;
     }
     case kObjMsgObjectGetIsContactingFloor:
-        static_cast<WorldMessageContactingFloor*>(message)->isOnFloor = entity->collisionInfo.flags & kOnFloor;
+        static_cast<WorldMessageContactingFloor*>(message)->isOnFloor = entity->collisionInfo.flags & kInfoTouchesUnmovable;
         break;
     case kObjMsgObjectGetHealth:
         static_cast<WorldMessageHealth*>(message)->health = own.health;
         return;
     case kVehicleMsgAttachToAttachPoint:
         props_AttachToPoint(
-            entity, static_cast<uint32_t>(static_cast<const VehicleMessageInt*>(message)->unk04));
+            entity, static_cast<uint32_t>(static_cast<const VehicleMessageInt*>(message)->value));
         break;
     case kMsgGetAttachPointTags:
         if (!own.isAttached)

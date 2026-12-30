@@ -46,7 +46,7 @@ HavokCharacterRigidBody::HavokCharacterRigidBody(const HavokCharacterRigidBodyCi
     body.materialAndLimits[6] = 0.1f;
     body.motionType = 9;
     body.quality = 8;
-    body.unkB5 = 1;
+    body.contactShapeKeyCount = 1;
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kBodySize, kBodyMemoryClass);
     static_cast<HavokReferencedObject*>(memory)->memSizeAndFlags = kBodySize;
     rigidBody = hkpRigidBody_ctorWithCinfo(memory, &body);
@@ -100,7 +100,7 @@ void HavokCharacterRigidBodyListener::operator delete(void* p, size_t size)
 }
 
 // 0x82343D28
-void HavokCharacterRigidBodyListener::vf0(HavokContactPointAddedEvent* event)
+void HavokCharacterRigidBodyListener::contactPointAddedCallback(HavokContactPointAddedEvent* event)
 {
     if (event->isRejected || !gripsLeaningContacts)
         return;
@@ -111,7 +111,7 @@ void HavokCharacterRigidBodyListener::vf0(HavokContactPointAddedEvent* event)
 
 // 0x82343DB8. What its weight and acceleration press on another body harder than maxForce makes that body as much
 // heavier.
-void HavokCharacterRigidBodyListener::vf3(void* message)
+void HavokCharacterRigidBodyListener::contactProcessCallback(void* message)
 {
     const auto* const event = static_cast<const HavokContactProcessEvent*>(message);
     const bool isA = HavokWorldObject_Collidable(event->callbackBody) == event->collidableA;

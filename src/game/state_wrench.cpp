@@ -25,8 +25,8 @@ namespace
 constexpr int32_t kStateDrop = 43;
 constexpr int32_t kWrenchMissed = 1;
 constexpr int32_t kWrenchTurns = 2;
-constexpr int32_t kCallout68 = 68; // as it takes hold
-constexpr int32_t kCallout69 = 69; // as it lets go
+constexpr int32_t kCalloutCarryEffectLoop = 68; // as it takes hold
+constexpr int32_t kCalloutCarryEffectStop = 69; // as it lets go
 constexpr float kDegree = 0.017453292f;
 constexpr float kTurn = 6.2831855f;
 constexpr float kOverTurn = 0.15915494f;
@@ -140,7 +140,7 @@ int32_t entityStateWrenchIt_Init(Object* object, const ObjCreateParams* params)
     body->rightStickByCamera = 0;
     PutStepAssist(body, true);
 
-    self->boltHead = static_cast<Entity*>(entity->talkTarget);
+    self->boltHead = static_cast<Entity*>(entity->nearBoltHead);
     WorldMessageBoltHeadLockOn message;
     WorldMessage_Init(&message, kObjMsgBanjoBoltHeadLockOn);
     message.turner = self;
@@ -160,7 +160,7 @@ int32_t entityStateWrenchIt_Init(Object* object, const ObjCreateParams* params)
             self->standRotation = message.standRotation;
         }
         self->lightning = new GravityGunBeam(entity->world, entity, self->boltHead, 0, 1, 0, true, nullptr, false);
-        Entity_RunCallouts(entity, kCallout68, nullptr);
+        Entity_RunCallouts(entity, kCalloutCarryEffectLoop, nullptr);
         if (BuddyCarryAnimSet* const carried = body->buddy)
         {
             if (!carried->holdCount)
@@ -202,7 +202,7 @@ void entityStateWrenchIt_Destroy(Object* object)
     {
         GravityGunBeam_Stop(self->lightning);
         self->lightning = nullptr;
-        Entity_RunCallouts(entity, kCallout69, nullptr);
+        Entity_RunCallouts(entity, kCalloutCarryEffectStop, nullptr);
     }
     if (self->holdsCarried)
     {
@@ -226,7 +226,7 @@ void entityStateWrenchIt_LetGo(EntityStateWrenchIt* self, ActorBody* body)
     {
         GravityGunBeam_Stop(self->lightning);
         self->lightning = nullptr;
-        Entity_RunCallouts(entity, kCallout69, nullptr);
+        Entity_RunCallouts(entity, kCalloutCarryEffectStop, nullptr);
     }
     if (self->holdsCarried)
     {

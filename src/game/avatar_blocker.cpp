@@ -41,7 +41,7 @@ void EntityAvatarBlockerListener::operator delete(void* p)
 }
 
 // 0x823F8918. Drops the contact with an object of the type, or with one that doesn't move by itself.
-void EntityAvatarBlockerListener::vf0(HavokContactPointAddedEvent* event)
+void EntityAvatarBlockerListener::contactPointAddedCallback(HavokContactPointAddedEvent* event)
 {
     const HavokCdBody* const touching =
         event->callbackBody == HavokCollidable_Entity(Root(event->bodyA)) ? event->bodyB : event->bodyA;
@@ -78,8 +78,8 @@ void EntityAvatarBlocker_GetSize(ObjectSizes* sizes)
 // 0x823F8A18
 int32_t EntityAvatarBlocker_Init(Object* object, const ObjCreateParams* params)
 {
-    const auto& own1C0 = *static_cast<const EntityAvatarBlockerParams*>(params);
-    Fields(AsEntity(object)).passingType = ObjType_FindByName(own1C0.objectTypeName);
+    const auto& ownParams = *static_cast<const EntityAvatarBlockerParams*>(params);
+    Fields(AsEntity(object)).passingType = ObjType_FindByName(ownParams.objectTypeName);
     return 1;
 }
 

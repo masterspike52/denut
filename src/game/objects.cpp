@@ -12,6 +12,7 @@
 #include "game/game_globals.h"
 #include "game/level_elements.h"
 #include "game/multiplayer.h"
+#include "game/net_linked_object.h"
 #include "game/network_enum.h"
 
 ObjectTypeIndexEntry* g_objectTypeIndex;     // 0x82D99448
@@ -615,10 +616,10 @@ void AvatarParams_InitDefaults(AvatarParams* params)
         value = 0.0f;
     params->hasCollisionSound = 0;
     params->makesProbe = 0;
-    params->unk164 = 0;
+    params->isBuoyant = 0;
     CopyName(params->collisionSoundName, "");
     params->probeId = 0;
-    params->unk1B0 = 1.0f;
+    params->collisionDamageScale = 1.0f;
     CopyName(params->collisionEffectName, "");
     params->ragdollId = 0;
     params->navigationKind = 0;
@@ -726,7 +727,7 @@ void Object_DestroyAndFree(void* block)
         if (object->netObject)
         {
             if (NetObj_IsLocal(object->netObject) && object->netObject)
-                object->netObject->vf0(1);
+                object->netObject->Destroy(1);
             // The Xbox reads netObject again after deleting it.
             if (object->netObject)
             {
@@ -815,7 +816,7 @@ Object* Object_Create(int32_t type, const ObjCreateParams* params, MultiplayerOb
         NetObj_SetLinkedObject(net, object);
         object->netObject = net;
         object->isNetworked = 1;
-        net->vf19();
+        static_cast<ObjNetObj*>(net)->OnObjectLinked();
     }
     if (object->isNetworked)
         g_networkedObjects.insert(object);

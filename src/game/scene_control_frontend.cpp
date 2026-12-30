@@ -406,7 +406,7 @@ int32_t EntitySceneControlEditVehicle_Init(Object* object, const ObjCreateParams
     const auto* const own = static_cast<const EntitySceneControlEditVehicleParams*>(params);
     self->editor = VehicleEditor_Create(nullptr, nullptr, &own->editorParams, -1.0f);
     self->unk94 = own->unkA4;
-    self->unk8C = AssetIdList_Create(32);
+    self->assetIds = AssetIdList_Create(32);
     self->unkB0 = 0;
     self->unk98 = 0;
     self->unkAC = 0;
@@ -430,11 +430,11 @@ void EntitySceneControlEditVehicle_Destroy(Object* object)
         Entity_RemoveWithChildren(self->ownedEntity, 0);
         self->ownedEntity = nullptr;
     }
-    if (self->unk8C)
+    if (self->assetIds)
     {
-        Mem_Free(self->unk8C->array);
-        Mem_Free(self->unk8C);
-        self->unk8C = nullptr;
+        Mem_Free(self->assetIds->array);
+        Mem_Free(self->assetIds);
+        self->assetIds = nullptr;
     }
 }
 

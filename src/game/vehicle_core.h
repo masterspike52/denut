@@ -39,8 +39,8 @@ static_assert(sizeof(VehicleParams) == 0x1DC);
 class VehicleImpulseListener final : public RigidBodyProbeListener
 {
 public:
-    void vf0(void* body, const Matrix44* transform, RigidBodyProbe* probe, float deltaTime) override;
-    void vf1(void*, RigidBodyProbe*, float) override {} // 0x824E3AD0, does nothing
+    void AdjustForces(void* body, const Matrix44* transform, RigidBodyProbe* probe, float deltaTime) override;
+    void OnForcesApplied(void*, RigidBodyProbe*, float) override {} // 0x824E3AD0, does nothing
 
     int32_t isEnabled = 0;   // 0x04
     int32_t isOffGround = 0; // 0x08
@@ -49,15 +49,15 @@ public:
     float unk18 = 0.0f; // 0x18
     uint8_t unk1C[4]{};
     Vec4 linearPush{};  // 0x20, scaled by the body's mass
-    Vec4 angularPush{}; // 0x30, turned by the motion's vf5 3x3
+    Vec4 angularPush{}; // 0x30, scaled by the body's local inertia
 };
 
 // A vehicle's buoyancyListener (vtable 0x82160BE0, 12 bytes on the Xbox), which changes the probe's first impulses.
 class VehicleBuoyancyListener final : public RigidBodyProbeListener
 {
 public:
-    void vf0(void* body, const Matrix44* transform, RigidBodyProbe* probe, float deltaTime) override; // 0x825E9E50
-    void vf1(void*, RigidBodyProbe*, float) override {} // 0x824E3AD0, does nothing
+    void AdjustForces(void* body, const Matrix44* transform, RigidBodyProbe* probe, float deltaTime) override; // 0x825E9E50
+    void OnForcesApplied(void*, RigidBodyProbe*, float) override {} // 0x824E3AD0, does nothing
 
     int32_t buoyancyMode = 0;   // 0x04, 1 cuts them to the body's weight, 2 drops them, 3 scales them by buoyancyScale
     float buoyancyScale = 1.0f; // 0x08
@@ -72,7 +72,7 @@ constexpr float kPi = 3.14159274f; // flt_82109804
 template <typename T>
 inline void Send(T* object, void* message)
 {
-    reinterpret_cast<WorldActorObject*>(object)->vf3(message);
+    reinterpret_cast<WorldActorObject*>(object)->HandleMessage(message);
 }
 
 inline bool IsLocal(const Entity* entity)

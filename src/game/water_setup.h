@@ -16,10 +16,10 @@ struct LevelWaterSheetChunk
     int32_t waterEntry; // 0x40, the water entry
 };
 
-// Counts skipsBodies down; at zero builds the current water's bodies from the avatar's model, then clears it.
+// Counts skipsBodies down; at zero builds the current water's bodies from the world's background model, then clears it.
 void LevelWater_BuildWhenDelayEnds(LevelWater* water); // 0x82385350
 // Builds a body for each water entry the model's sheet (chunk 24) and grids (chunk 38) name, then the sim.
-void LevelWater_BuildFromBackground(LevelWater* water, Entity* avatar); // 0x82385678
+void LevelWater_BuildFromBackground(LevelWater* water, Entity* background); // 0x82385678
 // Builds entry index's buffers and textures once, then adds a body for it with a sheet and/or a grid.
 void LevelWater_BuildBody(LevelWater* water, int32_t index, const LevelWaterSheetChunk* sheet,
                                      const LevelWaterGridChunk* grids); // 0x82386720

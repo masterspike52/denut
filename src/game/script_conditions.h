@@ -43,7 +43,7 @@ constexpr uint32_t kScriptConditionTypeCount = 22;
 
 extern ScriptConditionType g_scriptConditionTypes[kScriptConditionTypeCount]; // 17, 19 and 21 are set by Frontend_Init
 
-// What Common_util_8239D980 hands its grid callback; 44 bytes on the Xbox.
+// What World_FindNearestInGrid hands its grid callback; 44 bytes on the Xbox.
 struct WorldEntityQuery
 {
     Vec4 point;
@@ -109,8 +109,8 @@ int32_t Entity_CanReachEntity(Entity* seeker, const Entity* entity); // 0x8239DD
 int32_t Entity_PassesQueryFlags(Entity* seeker, Entity* entity, uint32_t flags); // 0x8239DBB8
 int32_t Entity_GetParentKind(Entity* entity);  // 0x82217A50, 1 or 2 by where its parent is, 0 for none
 Entity* Entity_GetParent(Entity* entity);  // 0x822179F0, its parent entity, or null
-int32_t ActorBody_CanAttack(const ActorBody* mind); // 0x82279688
-void ActorBody_SetCameraPlacement(ActorBody* mind, const Vec4* position, const Vec4* rotation); // 0x82279770
+int32_t ActorBody_CanAttack(const ActorBody* body); // 0x82279688
+void ActorBody_SetCameraPlacement(ActorBody* body, const Vec4* position, const Vec4* rotation); // 0x82279770
 
 struct LevelShape;
 // Nothing sets it. The flags are 2, 4 or both, and the shape one to keep out of.

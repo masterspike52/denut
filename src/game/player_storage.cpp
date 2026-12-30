@@ -63,8 +63,8 @@ constexpr float kSaveVersion = 1.0f;
 constexpr float kSaveInterval = 60.0f;      // seconds after the last save
 constexpr float kProgressSaveDelay = 10.0f; // seconds after the last progress
 constexpr uint32_t kDefaultsFlag = 0x3D;    // set 1: the counters below have been given their defaults
-constexpr uint32_t kGammaCounter0 = 242;    // Settings_ApplyBrightnessAndVolumes' g_displayBrightness
-constexpr uint32_t kGammaCounter1 = 243;    // and its g_displayContrast
+constexpr uint32_t kCounterBrightness = 242;    // Settings_ApplyBrightnessAndVolumes' g_displayBrightness
+constexpr uint32_t kCounterContrast = 243;    // and its g_displayContrast
 constexpr uint32_t kSpeechVolumeCounter = 244;
 constexpr uint32_t kSfxVolumeCounter = 245;
 constexpr uint32_t kMusicVolumeCounter = 246;
@@ -276,8 +276,8 @@ void Storage_OnDevicesChanged(const uint32_t* param)
 
 namespace
 {
-constexpr int kSceneBucketStorage = 30;  // the app's scene table buckets Storage_HandleRemovedDevices empties first
-constexpr int kSceneBucketStorage2 = 31;
+constexpr int kPhotoAlbumScene = 30;  // the app's scene table buckets Storage_HandleRemovedDevices empties first
+constexpr int kReplayAlbumScene = 31;
 
 // Closes the first scene of the app's scene table bucket, if it has one.
 void CloseFirstScene(int bucket)
@@ -326,8 +326,8 @@ void Storage_HandleRemovedDevices(const uint32_t*)
             continue;
 
         Profile_UnmountStorage(profile, saveRemoved);
-        CloseFirstScene(kSceneBucketStorage);
-        CloseFirstScene(kSceneBucketStorage2);
+        CloseFirstScene(kPhotoAlbumScene);
+        CloseFirstScene(kReplayAlbumScene);
         constexpr uint32_t kLongTextLength = 2048;
         char16_t text[kLongTextLength] = {};
         GameText_GetFrontEnd(saveRemoved ? "storage_removed" : "storage_removedcontent", text, kLongTextLength, 1);
@@ -763,8 +763,8 @@ void Storage_Update()
         }
         FrontEnd_Get();
         FrontEnd_RebuildMenus();
-        CloseFirstScene(kSceneBucketStorage);
-        CloseFirstScene(kSceneBucketStorage2);
+        CloseFirstScene(kPhotoAlbumScene);
+        CloseFirstScene(kReplayAlbumScene);
         FrontEnd_OnMenusRebuilt();
         g_isStoragePromptDone = 0;
     }
@@ -842,8 +842,8 @@ bool Player_LoadSaveSync(Profile* profile)
         loaded = Player_LoadSaveSlotSync(profile, 1);
     if (!(profile->globalFlags->data[kDefaultsFlag >> 3] & (1 << (kDefaultsFlag & 7))))
     {
-        SetCounter(profile, kGammaCounter0, 50);
-        SetCounter(profile, kGammaCounter1, 50);
+        SetCounter(profile, kCounterBrightness, 50);
+        SetCounter(profile, kCounterContrast, 50);
         SetCounter(profile, kSfxVolumeCounter, 100);
         SetCounter(profile, kMusicVolumeCounter, 100);
         SetCounter(profile, kSpeechVolumeCounter, 100);
@@ -943,8 +943,8 @@ void Player_ProcessFinishedSaveLoads()
         {
             if (!(profile->globalFlags->data[kDefaultsFlag >> 3] & (1 << (kDefaultsFlag & 7))))
             {
-                SetCounter(profile, kGammaCounter0, 50);
-                SetCounter(profile, kGammaCounter1, 50);
+                SetCounter(profile, kCounterBrightness, 50);
+                SetCounter(profile, kCounterContrast, 50);
                 SetCounter(profile, kSfxVolumeCounter, 100);
                 SetCounter(profile, kMusicVolumeCounter, 100);
                 SetCounter(profile, kSpeechVolumeCounter, 100);
@@ -1088,7 +1088,7 @@ struct OtherTitleFlags
 constexpr OtherTitleFlags kOtherTitleFlags[] = {
     {0x10E, 0x703}, {0x110, 0x705}, {0x10D, 0x702}, {0x10C, 0x701}, {0x10B, 0x700}, {0x10F, 0x704}, {0x111, 0x706},
     {0x7D, 0x4ED},  {0x7E, 0x4EE},  {0x7F, 0x4EF},  {0x80, 0x4F0},  {0x81, 0x4F1},  {0x82, 0x4F2},  {0x83, 0x4F3}};
-constexpr uint32_t kAchievement41 = 41;
+constexpr uint32_t kAchievementWhatsThatSmell = 41;
 
 // Inlined twice: copies a bit set's bytes from the save into bits, through a set of its own.
 void ReadSaveBits(ProfileVolatileData* bits, const uint8_t* data, uint32_t count)
@@ -1144,10 +1144,10 @@ bool Player_ApplySaveData(Profile* profile, const void* data, uint32_t size)
         return false;
 
     Achievements_QueueFlagged(profile);
-    if (profile->globalFlags->data[kAchievement41 >> 3] & (1 << (kAchievement41 & 7)))
-        profile->hasAchievement41 = 1;
-    if (profile->hasAchievement41)
-        Player_AwardAchievement(profile, kAchievement41);
+    if (profile->globalFlags->data[kAchievementWhatsThatSmell >> 3] & (1 << (kAchievementWhatsThatSmell & 7)))
+        profile->hasDevAchievement = 1;
+    if (profile->hasDevAchievement)
+        Player_AwardAchievement(profile, kAchievementWhatsThatSmell);
     if (g_session.hasFirstPlayer && g_session.players[0]->profileKey == profile->profileKey)
         MultiplayerOptions_ReadCounters(MultiplayerOptions_Get());
     return true;
@@ -1338,14 +1338,14 @@ void Player_ApplyProfileSettingFlags(Profile* profile)
 // volumes once the audio managers are up.
 void Settings_ApplyBrightnessAndVolumes(Profile* profile)
 {
-    const float gamma0 = static_cast<float>(profile->counters[kGammaCounter0]) * 0.01f * 0.5f + 0.75f;
+    const float gamma0 = static_cast<float>(profile->counters[kCounterBrightness]) * 0.01f * 0.5f + 0.75f;
     if (g_displayBrightness != gamma0)
     {
         g_displayBrightness = gamma0;
         GammaRamp_Update();
     }
     const float gamma1 =
-        static_cast<float>(static_cast<uint32_t>(profile->counters[kGammaCounter1])) * 0.01f * 0.5f + 0.75f;
+        static_cast<float>(static_cast<uint32_t>(profile->counters[kCounterContrast])) * 0.01f * 0.5f + 0.75f;
     if (g_displayContrast != gamma1)
     {
         g_displayContrast = gamma1;

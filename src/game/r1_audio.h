@@ -40,11 +40,11 @@ struct AudioVariableInit
 {
     CaffPtr<const char> name;
     float value;
-    uint8_t hasDefault; // 0x08, vf2 skips entries where it's 0
+    uint8_t hasDefault; // 0x08, LoadSystemData skips entries where it's 0
 };
 static_assert(sizeof(AudioVariableInit) == 0x0C);
 
-// What AudioSystem_c::vf2 reads, the asset Audio_LoadSystemData hands it.
+// What AudioSystem_c::LoadSystemData reads, the asset Audio_LoadSystemData hands it.
 struct AudioSystemData
 {
     uint32_t settingsSize;                       // 0x00, the size of settings
@@ -109,7 +109,7 @@ struct AudioCueDesc
 };
 static_assert(sizeof(AudioCueDesc) == 0xB4);
 
-// The cue AudioSystem_c::vf6 adds, outside any soundbank; 0xAC bytes in the game.
+// The cue AudioSystem_c::AddCue adds, outside any soundbank; 0xAC bytes in the game.
 struct AudioCueDesc2
 {
     const char* name;              // 0x00, the cue's name, hashed for its id
@@ -259,25 +259,25 @@ public:
     AudioSystem_c(); // 0x82B4A760
 
     virtual void Init(const AudioManagerConfig* config);                       // 0x82B4D058
-    virtual void vf1();                                                        // 0x82B4D7A8, the shutdown
-    virtual void vf2(const AudioSystemData* data, const char* directory, AssetId id); // 0x82B4D518
-    virtual void vf3(AssetId id); // 0x82B4D630, unloads what the asset brought, or everything with XACT's asset
+    virtual void ShutDown();                                                        // 0x82B4D7A8, the shutdown
+    virtual void LoadSystemData(const AudioSystemData* data, const char* directory, AssetId id); // 0x82B4D518
+    virtual void UnloadAsset(AssetId id); // 0x82B4D630, unloads what the asset brought, or everything with XACT's asset
     virtual void Tick(float frameTime);                                        // 0x822511A0
     virtual uint32_t GetEngineStatus();                                               // 0x8230E408
-    virtual void vf6(const AudioCueDesc2* desc); // 0x82B4C540, adds a cue
-    virtual void vf7(float value);                                      // 0x82B49320
+    virtual void AddCue(const AudioCueDesc2* desc); // 0x82B4C540, adds a cue
+    virtual void SetDefaultDistanceScalar(float value);                                      // 0x82B49320
     virtual float GetDefaultDistanceScalar();                                  // 0x821EBE60
     virtual void GlobalVariableSetValue(const char* name, float value); // 0x821C1C18
     virtual void GlobalVariableResetValue(const char* name);            // 0x82B4AAE0
     virtual float GlobalVariableGetValue(const char* name);             // 0x82B4ACC0
-    virtual void vf12(uint32_t value);                                  // 0x82B49328
+    virtual void SetMeterWorkspace(uint32_t value);                                  // 0x82B49328
     virtual uint32_t GetMeterWorkspace();                                       // 0x82B49330
-    virtual void vf14(std::vector<void*>* out);                         // 0x82B4AF48, copies loudSoundRecords
+    virtual void GetLoudSoundRecords(std::vector<void*>* out);                         // 0x82B4AF48, copies loudSoundRecords
     virtual uint32_t GetSoundChannelNum(uint32_t cue);                  // 0x82B49C78
     virtual bool IsCueAttachedToSlider(uint32_t cue, uint32_t slider);  // 0x82B49BB0
-    virtual uint32_t vf17(const void* handle);                          // 0x82222E90, the handle's workspace
-    virtual int32_t vf18(const void* handle);                           // 0x82B48EB0
-    virtual bool vf19(uint32_t cue, uint32_t cue2); // 0x82B4C408, same soundbank and same name
+    virtual uint32_t GetSoundWorkspace(const void* handle);                          // 0x82222E90, the handle's workspace
+    virtual int32_t GetSoundCueId(const void* handle);                           // 0x82B48EB0
+    virtual bool IsSameCue(uint32_t cue, uint32_t cue2); // 0x82B4C408, same soundbank and same name
     virtual void vf20(uint32_t value);                                         // 0x82B492E0
     virtual void vf21(uint32_t value);                                         // 0x82B493D0
     virtual void PrintResourceStats();                                         // 0x82B4B160
@@ -287,14 +287,14 @@ public:
     virtual void PrintVolumeInfo();                                            // 0x82B4BD18
     virtual uint32_t GetFirstCueId();                                          // 0x82B4BF20
     virtual uint32_t GetNextCueId(uint32_t cue);                               // 0x82B4BFC8
-    virtual uint32_t vf29();                                    // 0x82B4C0C0, a random cue's id
+    virtual uint32_t GetRandomCueId();                                    // 0x82B4C0C0, a random cue's id
     virtual void PrintGlobalVariables();                                       // 0x82B4AD90
     virtual ~AudioSystem_c(); // 0x82B4D8E8, slot 31: the deleting destructor
     static void operator delete(void* block) { AudioSpecialEffect_dtor(block); }
-    virtual void vf32(); // 0x82B4ABC0, every global variable back to its default
+    virtual void ResetGlobalVariables(); // 0x82B4ABC0, every global variable back to its default
     virtual void CheckClipping(); // 0x82B4B810, draws the level meters
     virtual void ResetPeakLevels(); // 0x82B4B888
-    virtual void vf35(); // 0x82B48E98
+    virtual void ToggleLoudSoundChecks(); // 0x82B48E98
 
     IXACTEngine* xactEngine = nullptr;  // 0x04, made by InitXACT
     AudioOpenFile openFile = nullptr;   // 0x08
@@ -338,18 +338,18 @@ public:
     uint32_t unk140 = 16;                                      // 0x140
     uint32_t reverbVoiceStage = 0;                             // 0x144, set by InitXAudio
     uint32_t unk148 = 3;                                       // 0x148, set by vf21
-    uint32_t meterWorkspace = 0;                               // 0x14C, set by vf12
+    uint32_t meterWorkspace = 0;                               // 0x14C
     int32_t connectionModel = -1;                              // 0x150
     uint8_t usesPeakMeter = 0;                                 // 0x154
     float rearShares[4] = {};                                  // 0x158
     void* xactSettings = nullptr;                              // 0x168, InitXACT's copy of the global settings
-    AssetId xactAsset = 0xFFFFFFFF;                            // 0x16C, the asset vf3 shuts XACT down for
+    AssetId xactAsset = 0xFFFFFFFF;                            // 0x16C, the asset UnloadAsset shuts XACT down for
     uint8_t usesReverb = 1;                                    // 0x170
     uint8_t listenerReverbOnly = 1;                            // 0x171
     int32_t loudSoundThreshold = -1;                           // 0x174
     IXAudioSubmixVoice* masteringVoice = nullptr;              // 0x178, the voice with the compressor and peak meter
     float metresPerUnit = 0.0f;                                // 0x17C
-    float unk180 = 0.0f;                                       // 0x180
+    float speedOfSound = 0.0f;                                       // 0x180
     float speakerAngles[5] = {};                               // 0x184
     int32_t max3dSounds = 0;                                   // 0x198
     void (*onOutOfMemory)() = nullptr;                         // 0x19C, called first by R1_Audio_OutOfMemory
@@ -384,10 +384,10 @@ class AudioWorkspaceManager_c : public AudioWorkspaceManagerInterface
 {
 public:
     AudioWorkspaceManager_c(); // 0x82B4FCD0
-    // Null when it exists; slot 0 jumps to 0x82B4FEC0.
+    // Null when it exists; this only jumps to 0x82B4FEC0.
     virtual AudioWorkspace_c* CreateWorkspaceObject(uint32_t workspace);            // 0x82B50008
     virtual uint32_t CreateWorkspace();                                             // 0x82B4FDB0, the new id
-    virtual void DestroyWorkspace(uint32_t workspace);                              // 0x82B4FB40, at the next vf17
+    virtual void DestroyWorkspace(uint32_t workspace);                              // 0x82B4FB40, at once
     virtual void StopAllSounds(int32_t workspace, uint32_t immediate);              // 0x82B4F538, -1 is every one
     virtual void PauseAllSounds(uint32_t workspace, bool pause);                    // 0x82B4F608
     virtual bool IsPaused(uint32_t workspace);                                      // 0x82B4F668
@@ -397,15 +397,15 @@ public:
     virtual bool IsMuted(uint32_t workspace);                                       // 0x82B4F790
     virtual void SetDistanceScalar(uint32_t workspace, float scalar);               // 0x82B4F7F8
     virtual float GetDistanceScalar(uint32_t workspace);                            // 0x82B4F858
-    virtual void vf12(uint32_t workspace, int32_t printsText, int32_t drawsShapes); // 0x82B4F8C0
-    virtual void vf13(uint32_t workspace);  // 0x821BD168, Audio_BeginOcclusionQueries's
-    virtual void* vf14(uint32_t workspace); // 0x82259560, Audio_GetNextOcclusionQuery's, null once there are no more
-    virtual void vf15(uint32_t workspace);  // 0x82267710, Audio_EndOcclusionQueries's
+    virtual void DebugPrintCues(uint32_t workspace, int32_t printsText, int32_t drawsShapes); // 0x82B4F8C0
+    virtual void BeginOcclusionQueries(uint32_t workspace);  // 0x821BD168, Audio_BeginOcclusionQueries's
+    virtual void* GetNextOcclusionQuery(uint32_t workspace); // 0x82259560, Audio_GetNextOcclusionQuery's, null once there are no more
+    virtual void EndOcclusionQueries(uint32_t workspace);  // 0x82267710, Audio_EndOcclusionQueries's
     virtual ~AudioWorkspaceManager_c(); // 0x82B4FD60, slot 16: the deleting destructor
-    virtual void vf17(float frameTime);     // 0x822510C8, AudioSystem_c::Tick's
-    virtual void vf18(uint32_t workspace, bool enable); // 0x82B4F910, the workspace's low-pass filtering
-    virtual void vf19(uint32_t workspace);  // 0x82B4FA10, holds its cues and stops updating it
-    virtual void vf20(uint32_t workspace);  // 0x82B4FA40, releases them and updates it again
+    virtual void Update(float frameTime);     // 0x822510C8, AudioSystem_c::Tick's
+    virtual void EnableLowPassFiltering(uint32_t workspace, bool enable); // 0x82B4F910, the workspace's low-pass filtering
+    virtual void SuspendWorkspace(uint32_t workspace);  // 0x82B4FA10, holds its cues and stops updating it
+    virtual void ResumeWorkspace(uint32_t workspace);  // 0x82B4FA40, releases them and updates it again
     static void operator delete(void* block) { AudioSpecialEffect_dtor(block); }
 
     AudioSystem_c* system;                            // 0x04
@@ -450,7 +450,7 @@ struct XAudioEffectInfo
 };
 struct XAudioEffectCreateInfo
 {
-    uint32_t unk00;
+    uint32_t effectId;
     void* context;          // 0x04
     uint32_t channelCount;  // 0x08, the peak meter's channels
     uint32_t historyLength; // 0x0C, the peak meter's history length
@@ -463,7 +463,7 @@ public:
     virtual void vf2() = 0;
     virtual void vf3() = 0;
     virtual void vf4() = 0;
-    virtual void* vf5(uint32_t size) = 0; // allocates
+    virtual void* Allocate(uint32_t size) = 0; // allocates
 };
 
 // An effect parameter's range and default; vtable 0x820B97C0, 0x14 bytes in the game.
@@ -531,12 +531,12 @@ class AudioVariableFilter
 {
 public:
     explicit AudioVariableFilter(void* owner); // 0x821BF748
-    virtual int32_t vf0();                                                  // 0x82B6B4A8, adds a reference
-    virtual int32_t vf1();                                                  // 0x821BD578, drops one
-    virtual int32_t vf2(XAudioEffectInfo* info);                            // 0x821B4AB0
-    virtual int32_t vf3(uint8_t index, uint32_t type, XAudioEffectParam* value); // 0x821F3B18
+    virtual int32_t AddRef();                                                  // 0x82B6B4A8, adds a reference
+    virtual int32_t Release();                                                  // 0x821BD578, drops one
+    virtual int32_t GetInfo(XAudioEffectInfo* info);                            // 0x821B4AB0
+    virtual int32_t GetParam(uint8_t index, uint32_t type, XAudioEffectParam* value); // 0x821F3B18
     virtual int32_t SetFilterParameter(uint8_t index, uint32_t type, const float* value); // 0x82234B28
-    virtual int32_t vf5(void** out);                                        // 0x82B6A658
+    virtual int32_t GetContext(void** out);                                        // 0x82B6A658
     virtual int32_t Process(void* context);                                 // 0x82B6B258
 
     void* context;                   // 0x04
@@ -556,12 +556,12 @@ class AudioBitQuantiser
 {
 public:
     explicit AudioBitQuantiser(void* owner); // 0x82B6B5A0
-    virtual int32_t vf0();                                                  // 0x82B6B4A8, adds a reference
-    virtual int32_t vf1();                                                  // 0x821BD578, drops one
-    virtual int32_t vf2(XAudioEffectInfo* info);                            // 0x82B6B350
+    virtual int32_t AddRef();                                                  // 0x82B6B4A8, adds a reference
+    virtual int32_t Release();                                                  // 0x821BD578, drops one
+    virtual int32_t GetInfo(XAudioEffectInfo* info);                            // 0x82B6B350
     virtual int32_t GetParam(uint8_t index, uint32_t type, XAudioEffectParam* value); // 0x82B6B368
     virtual int32_t SetParam(uint8_t index, uint32_t type, const float* value);       // 0x82B6B3F0
-    virtual int32_t vf5(void** out);                                        // 0x82B6A658
+    virtual int32_t GetContext(void** out);                                        // 0x82B6A658
     virtual int32_t Process(void* context);                                 // 0x82B6B4D0
 
     void* context;            // 0x04
@@ -583,12 +583,12 @@ class AudioCompressor
 {
 public:
     explicit AudioCompressor(void* owner); // 0x82B6ABC0
-    virtual int32_t vf0();                                                  // 0x82B6B4A8, adds a reference
-    virtual int32_t vf1();                                                  // 0x821BD578, drops one
-    virtual int32_t vf2(XAudioEffectInfo* info);                            // 0x82B6B350
+    virtual int32_t AddRef();                                                  // 0x82B6B4A8, adds a reference
+    virtual int32_t Release();                                                  // 0x821BD578, drops one
+    virtual int32_t GetInfo(XAudioEffectInfo* info);                            // 0x82B6B350
     virtual int32_t GetParam(uint8_t index, uint32_t type, XAudioEffectParam* value); // 0x82B6A7E8
     virtual int32_t SetParam(uint8_t index, uint32_t type, const float* value);       // 0x82B6A900
-    virtual int32_t vf5(void** out);                                        // 0x82B6A658
+    virtual int32_t GetContext(void** out);                                        // 0x82B6A658
     virtual int32_t Process(void* context);                                 // 0x82B6A678
 
     void* context;                    // 0x04
@@ -622,17 +622,17 @@ class AudioPeakMeter
 {
 public:
     AudioPeakMeter() = default;
-    virtual int32_t vf0();                                                  // 0x82702EF8, adds a reference
-    virtual int32_t vf1();                                                  // 0x82B6AEC0, drops one
-    virtual int32_t vf2(XAudioEffectInfo* info);                            // 0x82B6B350
+    virtual int32_t AddRef();                                                  // 0x82702EF8, adds a reference
+    virtual int32_t Release();                                                  // 0x82B6AEC0, drops one
+    virtual int32_t GetInfo(XAudioEffectInfo* info);                            // 0x82B6B350
     virtual int32_t GetParam(uint8_t index, uint32_t type, XAudioEffectParam* value); // 0x82B6AD58
     virtual int32_t SetParam(uint8_t index, uint32_t type, const float* value);       // 0x82B6B110
-    virtual int32_t vf5(void** out);                                        // 0x82656BD8
+    virtual int32_t GetContext(void** out);                                        // 0x82656BD8
     virtual int32_t Process(void* context);                                 // 0x82B6AFB8
     virtual int32_t Init(const XAudioEffectCreateInfo* info, XAudioEffectAllocator* allocator); // 0x82B6AEE8
 
     int32_t refCount = 1;                             // 0x04, references
-    uint32_t unk08 = 0;                               // 0x08
+    uint32_t effectId = 0;                               // 0x08
     void* context = nullptr;                          // 0x0C
     uint32_t channelCount = 0;                        // 0x10, the channels
     uint32_t historyLength = 0;                       // 0x14, the frames kept
@@ -682,7 +682,7 @@ class AudioSubmixVoiceReverb_c;
 class AudioDSPManagerInterface
 {
 public:
-    virtual void vf0() = 0;
+    virtual void ResetReverbParamsTable() = 0;
     virtual void RefreshReverbVoices() = 0;
     virtual int32_t CreateDSPChain(const std::vector<uint32_t>* effects) = 0;
     virtual void SetReverbParamsTable(const AudioReverbSettings* table) = 0;
@@ -696,7 +696,7 @@ class AudioDSPManager_c : public AudioDSPManagerInterface
 {
 public:
     explicit AudioDSPManager_c(AudioWorkspace_c* workspace); // 0x82B60468
-    void vf0() override;                 // 0x82B5EFD0, back to kReverbPresets
+    void ResetReverbParamsTable() override;                 // 0x82B5EFD0, back to kReverbPresets
     void RefreshReverbVoices() override; // 0x82B5FDB8
     int32_t CreateDSPChain(const std::vector<uint32_t>* effects) override; // 0x82B607E0
     void SetReverbParamsTable(const AudioReverbSettings* table) override; // 0x82B5EF28
@@ -775,7 +775,7 @@ public:
     uint8_t isWalking = 0;                    // 0x04, a walk is running
     int32_t stepsPerWalk = 3;                 // 0x08, the steps a walk gets
     int32_t stepsLeft = 3;                    // 0x0C, the steps left
-    int32_t unk10 = 0;                        // 0x10, zeroed with the queue
+    int32_t activeQueryCount = 0;                        // 0x10, zeroed with the queue
     float farDistanceSq = 2500.0f;            // 0x14, the squared distance that counts as moved
     std::deque<AudioOcclusionQuery*> queries; // 0x18
 };
@@ -915,9 +915,9 @@ class AudioSpecialEffect
 public:
     explicit AudioSpecialEffect(const AudioSpecialEffectDesc* desc); // 0x82B6CE28
     virtual ~AudioSpecialEffect() = default; // 0x82B6CEF8, slot 0: the deleting destructor (body 0x82B6CEE8)
-    virtual void vf1() {}                                          // pure on the Xbox
+    virtual void Start() {}                                          // pure on the Xbox
     virtual void CalculateSpeakerVolumes(XAudioChannelMapEntry*) {} // pure on the Xbox
-    virtual void vf3(XAudioChannelMapEntry*) {}                     // pure on the Xbox
+    virtual void FillChannelMap(XAudioChannelMapEntry*) {}                     // pure on the Xbox
     static void operator delete(void* block) { AudioSpecialEffect_dtor(block); }
 
     AudioSystem_c* system;           // 0x04
@@ -935,9 +935,9 @@ class AudioSpecialEffectLinePass_c : public AudioSpecialEffect
 public:
     explicit AudioSpecialEffectLinePass_c(const AudioSpecialEffectDesc* desc); // 0x82B6CFD8
     ~AudioSpecialEffectLinePass_c() override = default; // 0x82B6D4B8, slot 0: the deleting destructor
-    void vf1() override;                                                  // 0x82B6D038
+    void Start() override;                                                  // 0x82B6D038
     void CalculateSpeakerVolumes(XAudioChannelMapEntry* entries) override; // 0x82B6D258
-    void vf3(XAudioChannelMapEntry* entries) override;                     // 0x82B6D1B0
+    void FillChannelMap(XAudioChannelMapEntry* entries) override;                     // 0x82B6D1B0
 };
 
 // A sound from one speaker; vtable 0x820B9AF4, 0x80 bytes in the game.
@@ -946,7 +946,7 @@ class AudioSpecialEffectUseSpeaker_c : public AudioSpecialEffect
 public:
     explicit AudioSpecialEffectUseSpeaker_c(const AudioSpecialEffectDesc* desc); // 0x82B6D510
     ~AudioSpecialEffectUseSpeaker_c() override = default; // 0x82B6D720, slot 0: the deleting destructor
-    void vf3(XAudioChannelMapEntry* entries) override;     // 0x82B6D5D8
+    void FillChannelMap(XAudioChannelMapEntry* entries) override;     // 0x82B6D5D8
 
     int32_t speaker; // 0x7C, the speaker; -1 none, -2 a random pair, -3 the front pair
 };
@@ -967,36 +967,36 @@ class AudioSubmixVoice_c
 public:
     explicit AudioSubmixVoice_c(AudioWorkspace_c* workspace); // 0x821D63B0
     virtual ~AudioSubmixVoice_c(); // 0x82B6BC60, slot 0: the deleting destructor (body 0x821CCFE0)
-    virtual void vf1(const float*, const float*, const float*, const float*, const X3DAudioCone*, float) {}
-    virtual void vf2(float) {}                   // AudioSubmixVoiceManager_c::Update's
-    virtual float vf3() { return 1.0f; }         // 0x82B6A130
-    virtual float vf4() { return 0.0f; }         // 0x82B6A140
-    virtual float vf5() { return 0.0f; }         // 0x82B6A140 as well
-    virtual int32_t vf6() { return listenerId; } // 0x82B6D7B0
-    virtual void vf7() {}
-    virtual void vf8() {}
-    virtual int32_t vf9() { return 0; }
-    virtual bool vf10() { return false; }          // true for a reverb voice
+    virtual void UpdateSpatialVolumes(const float*, const float*, const float*, const float*, const X3DAudioCone*, float) {}
+    virtual void Update(float) {}                   // AudioSubmixVoiceManager_c::Update's
+    virtual float GetVolume() { return 1.0f; }         // 0x82B6A130
+    virtual float GetMaxDistance() { return 0.0f; }         // 0x82B6A140
+    virtual float GetEmitterRadius() { return 0.0f; }         // 0x82B6A140 as well
+    virtual int32_t GetListener() { return listenerId; } // 0x82B6D7B0
+    virtual void UpdateVolumeMaps() {}
+    virtual void RefreshVolume() {}
+    virtual int32_t GetReverb() { return 0; }
+    virtual bool IsReverbVoice() { return false; }          // true for a reverb voice
     virtual bool Create(const std::vector<AudioSubmixVoice_c*>*, uint8_t) { return false; } // slot 11
     virtual bool Create(const std::vector<AudioSubmixVoice_c*>*, int32_t, uint8_t, int32_t, const int32_t*,
                         const int32_t*, const AudioSpecialEffectDesc*) { return false; }           // slot 12
-    virtual void vf13(int32_t) {}
+    virtual void SetReverb(int32_t) {}
     virtual void vf14() {}
-    virtual void vf15(float) {}
-    virtual void vf16(float) {}
-    virtual void vf17(int32_t listener) { listenerId = listener; } // 0x82B6D7B8
-    virtual void vf18(float) {}
-    virtual void vf19(float) {}
-    virtual void vf20(float) {}
+    virtual void ExtendMaxDistance(float) {}
+    virtual void SetEmitterRadius(float) {}
+    virtual void SetListener(int32_t listener) { listenerId = listener; } // 0x82B6D7B8
+    virtual void SetVolume(float) {}
+    virtual void SetReverbVolume(float) {}
+    virtual void SetMasterVolume(float) {}
     virtual void SetVariableFilter(float value, uint32_t unk, bool fade); // 0x82B6BC28
-    virtual void vf22(void*) {}                    // 0x824E3AD0, does nothing
-    virtual void vf23() {}
-    virtual void vf24(const X3DAudioDspSettings*) {}
+    virtual void GetFilterState(void*) {}                    // 0x824E3AD0, does nothing
+    virtual void BuildChannelMaps() {}
+    virtual void SetVolumesFromDspSettings(const X3DAudioDspSettings*) {}
     static void operator delete(void* block) { AudioSpecialEffect_dtor(block); }
 
     AudioSystem_c* system;                           // 0x04
     AudioWorkspace_c* workspace;                     // 0x08
-    AudioDSPManager_c* dspManager;                   // 0x0C, read by Get32_78
+    AudioDSPManager_c* dspManager;                   // 0x0C, read by 0x82A6B488
     AudioListenerManager_c* listenerManager;         // 0x10, read by AudioWorkspace_GetListenerManager
     IXAudioSubmixVoice* xaudioVoice = nullptr;       // 0x14, the XAudio voice
     std::vector<AudioSubmixVoice_c*> outputVoices;   // 0x18, the voices it outputs to; null is the master voice
@@ -1041,17 +1041,17 @@ class AudioSubmixVoiceVolume_c : public AudioSubmixVoice_c
 public:
     explicit AudioSubmixVoiceVolume_c(AudioWorkspace_c* workspace); // 0x821BF7F8
     ~AudioSubmixVoiceVolume_c() override = default; // 0x821B8168, slot 0: the deleting destructor
-    void vf2(float frameTime) override;        // 0x82207A60
-    void vf7() override;                       // 0x821EFF20
-    void vf8() override { vf18(voiceVolume); } // 0x82B6A150
+    void Update(float frameTime) override;        // 0x82207A60
+    void UpdateVolumeMaps() override;                       // 0x821EFF20
+    void RefreshVolume() override { SetVolume(voiceVolume); } // 0x82B6A150
     using AudioSubmixVoice_c::Create;
     bool Create(const std::vector<AudioSubmixVoice_c*>* outputs, int32_t channels, uint8_t stage, int32_t chain,
                 const int32_t* sends, const int32_t* levels, const AudioSpecialEffectDesc* effect) override; // 0x821CCA28
-    void vf18(float volume) override;                // 0x8223CA80
-    void vf19(float reverb) override;                // 0x821B5B28
+    void SetVolume(float volume) override;                // 0x8223CA80
+    void SetReverbVolume(float reverb) override;                // 0x821B5B28
     void SetVariableFilter(float value, uint32_t unk, bool fade) override; // 0x822351B0
-    void vf22(void* out) override; // 0x82272C20, copies isFilterFading to filterFadeStart
-    void vf23() override;          // 0x821C0EF0
+    void GetFilterState(void* out) override; // 0x82272C20, copies isFilterFading to filterFadeStart
+    void BuildChannelMaps() override;          // 0x821C0EF0
 
     float voiceVolume = 1.0f;       // 0x684, the volume
     float lastVolume = -1.0f;       // 0x688, the volume Update last gave XAudio
@@ -1070,16 +1070,16 @@ class AudioSubmixVoiceMulti_c : public AudioSubmixVoice_c
 public:
     explicit AudioSubmixVoiceMulti_c(AudioWorkspace_c* workspace); // 0x82B6A1B8
     ~AudioSubmixVoiceMulti_c() override = default; // 0x82B6A418, slot 0: the deleting destructor
-    void vf2(float frameTime) override;              // 0x82250DC0
-    float vf3() override { return 1.0f; }            // 0x82B6A3C0
-    float vf4() override { return 0.0f; }            // 0x82B6A3D0
-    float vf5() override { return 0.0f; }            // 0x82B6A3D0 as well
-    void vf7() override;                             // 0x82B6A330
+    void Update(float frameTime) override;              // 0x82250DC0
+    float GetVolume() override { return 1.0f; }            // 0x82B6A3C0
+    float GetMaxDistance() override { return 0.0f; }            // 0x82B6A3D0
+    float GetEmitterRadius() override { return 0.0f; }            // 0x82B6A3D0 as well
+    void UpdateVolumeMaps() override;                             // 0x82B6A330
     using AudioSubmixVoice_c::Create;
     bool Create(const std::vector<AudioSubmixVoice_c*>* outputs, int32_t channels, uint8_t stage, int32_t chain,
                 const int32_t* sends, const int32_t* levels, const AudioSpecialEffectDesc* effect) override; // 0x82B6A470
-    void vf20(float volume) override;                // 0x82B6A3E0
-    void vf23() override;                            // 0x82B6A208
+    void SetMasterVolume(float volume) override;                // 0x82B6A3E0
+    void BuildChannelMaps() override;                            // 0x82B6A208
 
     float voiceVolume = 1.0f; // 0x684, the volume
     float lastVolume = 1.0f;  // 0x688, the volume before
@@ -1091,22 +1091,22 @@ class AudioSubmixVoice3d_c : public AudioSubmixVoice_c
 public:
     explicit AudioSubmixVoice3d_c(AudioWorkspace_c* workspace); // 0x82266B78
     ~AudioSubmixVoice3d_c() override = default; // 0x82B6D7F0, slot 0: the deleting destructor (body 0x822765D0)
-    void vf1(const float* position, const float* velocity, const float* front, const float* top,
+    void UpdateSpatialVolumes(const float* position, const float* velocity, const float* front, const float* top,
              const X3DAudioCone* cone, float scale) override; // 0x82224090
-    float vf4() override { return maxDistance; }   // 0x82B6D7A0
-    float vf5() override { return emitterRadius; } // 0x82B6D7A8
-    int32_t vf9() override { return reverb; }      // 0x82B6D7C0
+    float GetMaxDistance() override { return maxDistance; }   // 0x82B6D7A0
+    float GetEmitterRadius() override { return emitterRadius; } // 0x82B6D7A8
+    int32_t GetReverb() override { return reverb; }      // 0x82B6D7C0
     using AudioSubmixVoice_c::Create;
     bool Create(const std::vector<AudioSubmixVoice_c*>* outputs, int32_t channels, uint8_t stage, int32_t chain,
                 const int32_t* sends, const int32_t* levels, const AudioSpecialEffectDesc* effect) override; // 0x8225A368
-    void vf13(int32_t value) override { reverb = value; }        // 0x82271798
-    void vf15(float distance) override;                          // 0x8223B800
-    void vf16(float radius) override { emitterRadius = radius; } // 0x821C9CF8
-    void vf19(float value) override;                             // 0x82B6D778
-    void vf20(float volume) override;                            // 0x82B6D7C8
-    void vf23() override;                                        // 0x82265938
-    void vf24(const X3DAudioDspSettings* settings) override;     // 0x82244E30
-    virtual void vf25(const X3DAudioDspSettings* settings, const float* position,
+    void SetReverb(int32_t value) override { reverb = value; }        // 0x82271798
+    void ExtendMaxDistance(float distance) override;                          // 0x8223B800
+    void SetEmitterRadius(float radius) override { emitterRadius = radius; } // 0x821C9CF8
+    void SetReverbVolume(float value) override;                             // 0x82B6D778
+    void SetMasterVolume(float volume) override;                            // 0x82B6D7C8
+    void BuildChannelMaps() override;                                        // 0x82265938
+    void SetVolumesFromDspSettings(const X3DAudioDspSettings* settings) override;     // 0x82244E30
+    virtual void SetFadedVolumesFromDspSettings(const X3DAudioDspSettings* settings, const float* position,
                       const float* listener);                  // 0x821EFFC0
 
     float maxDistance = 0.0f;   // 0x684, the maximum distance
@@ -1128,8 +1128,8 @@ class AudioCluster_c : public AudioSubmixVoice3d_c
 public:
     explicit AudioCluster_c(AudioWorkspace_c* workspace); // 0x821CCD98
     ~AudioCluster_c() override; // 0x821B3540, slot 0: the deleting destructor (body 0x821B34E8)
-    void vf2(float frameTime) override; // 0x82207C68
-    void vf22(void* out) override;      // 0x821EBE70, copies isFilterFading to filterFadeStart
+    void Update(float frameTime) override; // 0x82207C68
+    void GetFilterState(void* out) override;      // 0x821EBE70, copies isFilterFading to filterFadeStart
 
     float position[3];                   // 0x6A4, the position
     float positionSum[3];                // 0x6B0, the sum of its sounds' positions; ResetAllClusters zeroes it
@@ -1160,20 +1160,20 @@ class AudioSubmixVoiceReverb_c : public AudioSubmixVoice_c
 public:
     explicit AudioSubmixVoiceReverb_c(AudioWorkspace_c* workspace); // 0x82B6BCB0
     ~AudioSubmixVoiceReverb_c() override; // 0x82B6BF20, slot 0: the deleting destructor (body 0x82B6BE98)
-    void vf2(float frameTime) override;       // 0x821CAAB8
-    float vf3() override { return 1.0f; }     // 0x82B6BE08
-    float vf4() override { return 0.0f; }     // 0x82B6BE20
-    float vf5() override { return 0.0f; }     // 0x82B6BE20 as well
-    int32_t vf6() override { return -1; }     // 0x82B6BE30
-    void vf7() override;                      // 0x82B6BE38
-    int32_t vf9() override { return preset; } // 0x82B6BE18
-    bool vf10() override { return true; }     // 0x826B9BD0
+    void Update(float frameTime) override;       // 0x821CAAB8
+    float GetVolume() override { return 1.0f; }     // 0x82B6BE08
+    float GetMaxDistance() override { return 0.0f; }     // 0x82B6BE20
+    float GetEmitterRadius() override { return 0.0f; }     // 0x82B6BE20 as well
+    int32_t GetListener() override { return -1; }     // 0x82B6BE30
+    void UpdateVolumeMaps() override;                      // 0x82B6BE38
+    int32_t GetReverb() override { return preset; } // 0x82B6BE18
+    bool IsReverbVoice() override { return true; }     // 0x826B9BD0
     bool Create(const std::vector<AudioSubmixVoice_c*>* outputs, uint8_t stage) override; // 0x82B6BF70
     using AudioSubmixVoice_c::Create;
-    void vf13(int32_t reverb) override;              // 0x821BEA10
-    void vf17(int32_t) override {}
-    void vf18(float level) override;                 // 0x821BEB10
-    void vf23() override;                            // 0x82B6BD30
+    void SetReverb(int32_t reverb) override;              // 0x821BEA10
+    void SetListener(int32_t) override {}
+    void SetVolume(float level) override;                 // 0x821BEB10
+    void BuildChannelMaps() override;                            // 0x82B6BD30
 
     XAudioChannelMapEntry firstMapEntries[36] = {};  // 0x684
     XAudioChannelMap firstMap;                       // 0x7A4, firstMapEntries's: Create's map to firstReverb
@@ -1234,14 +1234,14 @@ struct AudioWorkspace_c
     float distanceScalar;                     // 0x60, the distance scalar
     uint8_t usesLowPass;                      // 0x64, low-pass filtering on
     AudioListenerManager_c* listenerManager;  // 0x68, read by AudioWorkspace_GetListenerManager
-    AudioSoundSourceManager_c* sourceManager; // 0x6C, read by Get32_6C
-    AudioSubmixVoiceManager_c* voiceManager;  // 0x70, read by Get32_70
+    AudioSoundSourceManager_c* sourceManager; // 0x6C, read by 0x828032E0
+    AudioSubmixVoiceManager_c* voiceManager;  // 0x70, read by 0x828032F0
     void* pathManager;                        // 0x74, the AudioPathManager_c
-    AudioDSPManager_c* dspManager;            // 0x78, read by Get32_78
+    AudioDSPManager_c* dspManager;            // 0x78, read by 0x82A6B488
     int32_t effectChain;                      // 0x7C
     int32_t secondEffectChain;                // 0x80
-    uint8_t isDestroyed;                      // 0x84, destroyed: vf17 deletes it
-    uint8_t updatesManagers;                  // 0x85, vf17 updates its managers while set
+    uint8_t isDestroyed;                      // 0x84, set, the workspace manager's Update deletes it
+    uint8_t updatesManagers;                  // 0x85, that updates its managers while set
 };
 
 // A listener; vtable 0x820B7C44, 0xA4 bytes in the game.
@@ -1265,7 +1265,7 @@ public:
     int32_t reverbOwner;           // 0x94, the reverb voice's owner; -1 when the DSP manager gave none
     int32_t reverb;                // 0x98, the reverb UpdateReverbVoice gets
     float reverbLevel;             // 0x9C, its level
-    uint8_t isEnabled;             // 0xA0, AudioListenerManager_c::vf11 updates it while set
+    uint8_t isEnabled;             // 0xA0, AudioListenerManager_c::UpdateListeners updates it while set
     uint8_t listenerReverbOnly;    // 0xA1, AudioSystem_c::listenerReverbOnly when it was built
     uint8_t hasMoved;              // 0xA2, moved or turned at the last update
 };
@@ -1275,26 +1275,26 @@ class AudioListenerManager_c : public AudioPathListenerInterface
 {
 public:
     explicit AudioListenerManager_c(AudioWorkspace_c* workspace); // 0x82B50558
-    virtual int32_t vf0(int32_t owner, int32_t reverb, float reverbLevel); // 0x82B50010, vf10 with the next id
-    virtual void vf1(int32_t listener);                                    // 0x821BA298, removes it
-    virtual void vf2(int32_t listener, const float* front, const float* top, const float* position,
+    virtual int32_t AddListener(int32_t owner, int32_t reverb, float reverbLevel); // 0x82B50010, with the next id
+    virtual void RemoveListener(int32_t listener);                                    // 0x821BA298, removes it
+    virtual void SetListenerFrameAndReverb(int32_t listener, const float* front, const float* top, const float* position,
                      const float* velocity, int32_t reverb, float reverbLevel); // 0x82B50318
-    virtual void vf3(int32_t listener, int32_t reverb);                    // 0x82B501D8
-    virtual void vf4(int32_t listener, float reverbLevel);                 // 0x82B50218
-    virtual const float* vf5(int32_t listener); // 0x82202F48, the listener's position; null when unknown
+    virtual void SetListenerReverb(int32_t listener, int32_t reverb);                    // 0x82B501D8
+    virtual void SetListenerReverbLevel(int32_t listener, float reverbLevel);                 // 0x82B50218
+    virtual const float* GetListenerPosition(int32_t listener); // 0x82202F48, the listener's position; null when unknown
     virtual int32_t GetClosestListener(const float* position, float* closest); // 0x82223AF8, -1 when none
-    virtual void vf7(int32_t listener, bool enable);                       // 0x82B50258
-    virtual bool vf8(int32_t listener);                                    // 0x82B50298
+    virtual void EnableListener(int32_t listener, bool enable);                       // 0x82B50258
+    virtual bool IsListenerEnabled(int32_t listener);                                    // 0x82B50298
     virtual ~AudioListenerManager_c(); // 0x82B505D8, slot 9: the deleting destructor (body 0x82B50430)
-    virtual int32_t vf10(int32_t listener, int32_t owner, int32_t reverb,
+    virtual int32_t AddListenerWithId(int32_t listener, int32_t owner, int32_t reverb,
                          float reverbLevel); // 0x821B9E18, -1 when the id is taken
-    virtual void vf11();                     // 0x822585D0, updates every listener
+    virtual void UpdateListeners();                     // 0x822585D0, updates every listener
     static void operator delete(void* block) { AudioSpecialEffect_dtor(block); }
 
     AudioSystem_c* system;                       // 0x04
     AudioWorkspace_c* workspace;                 // 0x08
     std::map<int32_t, AudioListener*> listeners; // 0x0C
-    int32_t nextListenerId = 0;                  // 0x9C, the next id vf0 gives; vf10 adds 2 each time
+    int32_t nextListenerId = 0;                  // 0x9C, the next id AddListener gives; AddListenerWithId adds 2
 };
 
 // One point AudioPath_c::Init takes: a position and its value.
@@ -1304,7 +1304,7 @@ struct AudioPathNodeDesc
     float variableValue; // 0x0C
 };
 
-// What AudioPathManager_c's vf3 to vf5 gather for CreateAvailablePaths: 0x14, 8 and 0x20 bytes in the game.
+// What AudioPathManager_c's Add functions gather for CreateAvailablePaths: 0x14, 8 and 0x20 bytes in the game.
 struct AudioPathNodeInfo
 {
     float position[3];   // 0x00
@@ -1321,7 +1321,7 @@ struct AudioPathGroupInfo
     float firstEnd[3];     // 0x00, the first end
     int32_t firstEndKind;  // 0x0C, its kind: 1 and 3 give the end values -2 and 1, others 0
     float secondEnd[3];    // 0x10, the second end
-    int32_t secondEndKind; // 0x1C, its kind; -1 until vf5 sets the second end
+    int32_t secondEndKind; // 0x1C, its kind; -1 until AddAudioPathEnd sets the second end
 };
 
 // A path of positions that sets a value; vtable 0x820B7D64, 0x100 bytes in the game.
@@ -1368,10 +1368,10 @@ public:
                                  int32_t count, const AudioPathGroupInfo* ends); // 0x82B64FC8
     virtual void DestroyAudioPath(int32_t path);                                 // 0x82B645F8
     virtual void AddAudioNodeSimple(int32_t path, const float* position, float value); // 0x82B639C8
-    virtual void vf3(const float* position, int32_t behaviour, float variableValue, int32_t unk3, int32_t node,
+    virtual void AddAudioNode(const float* position, int32_t behaviour, float variableValue, int32_t unk3, int32_t node,
                      int32_t group); // 0x82B650E8, unk3 goes unused
-    virtual void vf4(int32_t group, int32_t firstNode, int32_t secondNode);                  // 0x82B65260
-    virtual void vf5(const float* position, int32_t kind, int32_t unk, int32_t group); // 0x82B653B0, unk goes unused
+    virtual void AddAudioLink(int32_t group, int32_t firstNode, int32_t secondNode);                  // 0x82B65260
+    virtual void AddAudioPathEnd(const float* position, int32_t kind, int32_t unk, int32_t group); // 0x82B653B0, unk goes unused
     virtual void CreateAvailablePaths();                                         // 0x82B65BD0
     virtual void DestroyAllAudioPaths();                                         // 0x82B646E8
     virtual float GetVariableValue(int32_t path, const float* position);         // 0x821C1978
@@ -1394,7 +1394,7 @@ void R1_Audio_AudioPathManager_c_ProcessPath(AudioPathManager_c* manager, int32_
 // One duck on a category: its volume goes from startVolume to targetVolume over duration seconds. 24 bytes in the game.
 struct AudioCategoryDuck
 {
-    uint32_t id;            // 0x00, the id AudioCategoryManager_c's vf1 and vf2 return
+    uint32_t id;            // 0x00, the id AudioCategoryManager_c's DuckCategory and DuckAndPauseCategory return
     float targetVolume;     // 0x04, the target volume
     float startVolume;      // 0x08, the start volume
     float duration;         // 0x0C, the duration
@@ -1425,12 +1425,12 @@ class AudioCategoryManager_c
 {
 public:
     AudioCategoryManager_c() = default; // 0x82B4EB38
-    virtual void vf0(const char* category, float target, float duration);       // 0x82B4F010, fades it
-    virtual uint32_t vf1(const char* category, float target, float duration);   // 0x82B4F128, adds a duck
-    virtual uint32_t vf2(const char* category, float duration);                 // 0x82B4F258
-    virtual void vf3(uint32_t duck, float duration);                            // 0x82B4DF10, releases a duck
+    virtual void FadeCategory(const char* category, float target, float duration);       // 0x82B4F010, fades it
+    virtual uint32_t DuckCategory(const char* category, float target, float duration);   // 0x82B4F128, adds a duck
+    virtual uint32_t DuckAndPauseCategory(const char* category, float duration);                 // 0x82B4F258
+    virtual void ReleaseDuck(uint32_t duck, float duration);                            // 0x82B4DF10, releases a duck
     virtual void Stop(const char* category, bool immediate);                    // 0x82B4D988
-    virtual void vf5();                                                         // 0x82B4DD00, prints each category
+    virtual void PrintVolumes();                                                         // 0x82B4DD00, prints each category
     virtual ~AudioCategoryManager_c() = default; // 0x82B4EBB8, slot 6: the deleting destructor (body 0x82B4EA10)
     static void operator delete(void* block) { AudioSpecialEffect_dtor(block); }
 
@@ -1442,7 +1442,7 @@ public:
 struct AudioWavebankDesc
 {
     CaffPtr<const char> name;     // 0x00, its name
-    CaffPtr<const char> fileName; // 0x04, its file, under the directory vf2 is given
+    CaffPtr<const char> fileName; // 0x04, its file, under the directory LoadSystemData is given
     uint32_t id;                  // 0x08, its id
     uint8_t isStreamed;           // 0x0C, streamed rather than read whole
     uint8_t needsSectorAlignment; // 0x0D, its data wants 2048-byte alignment
@@ -1483,9 +1483,9 @@ class AudioWavebankManager_c : public AudioWavebankManagerInterface
 {
 public:
     AudioWavebankManager_c() = default; // 0x82B59EC0
-    virtual void vf0(uint32_t wavebank, bool load, bool keep); // 0x82B59A08, wavebank 0xFFFFFFFF is every one
-    virtual bool vf1(uint32_t wavebank);                       // 0x82B59AB8, ready
-    virtual bool vf2();                                        // 0x82B59E70
+    virtual void RequestWavebank(uint32_t wavebank, bool load, bool keep); // 0x82B59A08, wavebank 0xFFFFFFFF is every one
+    virtual bool IsWavebankReady(uint32_t wavebank);                       // 0x82B59AB8, ready
+    virtual bool UnloadIdleWavebanks();                                        // 0x82B59E70
     virtual void PrintWavebanks(bool all);                     // 0x82B58CC0
     virtual ~AudioWavebankManager_c() = default; // 0x82B59950, slot 4: the deleting destructor (body 0x82B596D0)
     static void operator delete(void* block) { AudioSpecialEffect_dtor(block); }
@@ -1499,7 +1499,7 @@ extern AudioCategoryManager_c* g_categoryManagerInstance;   // AudioCategoryMana
 extern AudioWavebankManager_c* g_wavebankManagerInstance;   // AudioWavebankManager_GetInstance's
 extern std::vector<AudioSoundbank_c*>* g_soundbanks; // R1_Audio_GetSoundbankVector's
 extern uint8_t g_audioDisabled;    // set: Tick does nothing
-extern uint8_t g_checksLoudSounds; // flipped by AudioSystem_c::vf35
+extern uint8_t g_checksLoudSounds; // flipped by AudioSystem_c::ToggleLoudSoundChecks
 
 void* R1_Audio_Alloc(uint32_t size);                                         // 0x821BF920
 void R1_Audio_OutOfMemory(AudioSystem_c* system, const char* message);       // 0x82B49100

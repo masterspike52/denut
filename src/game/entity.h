@@ -190,8 +190,8 @@ struct HeatState
     int32_t isHot;             // 0x04, set while it's hot
     float changeProgress;      // 0x08, how far it is toward changing over, 0 to 1
     int32_t isChanging;        // 0x0C, set by a step that heat or water worked on
-    int32_t isInFlames;        // 0x10, set when the probe went through a material 12
-    int32_t touchesLiquid;     // 0x14, likewise 11
+    int32_t isInFlames;        // 0x10, set when the probe went through surface 12, lava
+    int32_t touchesSwamp;     // 0x14, likewise 11, swamp
     float breathHitTimeLeft;   // 0x18, the time left of a "weldarsbreath" hit
     float freezeTimeLeft;      // 0x1C, the time left at freezeChangeTime's rate
     float liquidHitTimeLeft;   // 0x20, the time left of a liquid's hit
@@ -286,7 +286,7 @@ struct ActorBody : Object
     uint8_t hasAnimationSuffix; // 0x35, set while animationSuffix names a suffix for its state animations
     char animationSuffix[0x1A]; // 0x36
     Vec4 facedPosition;               // 0x50
-    AssetId eventParticles;           // 0x60, those Common_util_82279000 plays while the world's flags have bit 0
+    AssetId eventParticles;           // 0x60, those actorBody_SpawnEventParticles plays while the world's flags have bit 0
     AssetId underwaterEventParticles; // 0x64, and those it plays with flag 91 set and 17 clear
     uint8_t unk68[4];
     uint8_t knockedDownCount; // 0x6C
@@ -335,7 +335,7 @@ struct ActorBody : Object
     uint8_t unk13C[4];
     CastHit contacts[4]; // 0x140, what it touches; with 0 the ground and 2 the water's surface
     Vec4 knockDownVelocity;    // 0x340, the velocity it was last knocked down with
-    int32_t medium;            // 0x350, set by a state whose params' noGravity and unkA0 are
+    int32_t medium;            // 0x350, set by a state whose params' noGravity and setsWaterMedium are
     uint16_t knockDownCount;   // 0x354, counts knock-downs, as does knockDownsInARow
     uint16_t knockDownsInARow; // 0x356
     int32_t recentHitCount;    // 0x358, cleared once recentHitTime runs out
@@ -358,7 +358,7 @@ struct ActorBody : Object
     uint8_t unk3D1;
     uint8_t unk3D2; // 0x3D2
     uint8_t unk3D3[0xD];
-    uint8_t checksDeepWater; // 0x3E0, with waterWatchCount set Common_util_82227B68 keeps isUnderwater
+    uint8_t checksDeepWater; // 0x3E0, with waterWatchCount set actorBody_UpdateIsUnderwater keeps isUnderwater
     uint8_t waterWatchCount; // 0x3E1
     uint8_t isUnderwater;    // 0x3E2, set while it's far enough under the water of contacts[2]
     uint8_t unk3E3;
@@ -384,7 +384,7 @@ struct ActorBody : Object
     struct Entity* attackingActor; // 0x448
     struct Entity* blamedEntity;   // 0x44C
     struct Entity* flipper;        // 0x450
-    uint8_t unk454;    // 0x454
+    uint8_t hasRecoveredFromHit;    // 0x454
     uint8_t dyingSent; // 0x455, set once objMsgId_Actor_Dying has gone out for it
     uint8_t unk456[2];
     int32_t hitKind;     // 0x458, the kind of that hit
@@ -468,7 +468,7 @@ struct ActorBody : Object
     uint8_t unk724[0xC];
     int32_t noSlideCount;   // 0x730
     int32_t slideRestarted; // 0x734, set as slideAmount starts over
-    int32_t unk738;         // 0x738
+    int32_t isInAttackState;         // 0x738
     float slideAmount;      // 0x73C, from 0 to 0.5 actorBody_ApplySlideAmount scales its speedLimitScale by it
     void* climbPole;        // 0x740, the climb pole actorState_ChangeOnReachingClimbPole found
     float climbPoleHeight;  // 0x744, found with it
@@ -523,10 +523,10 @@ struct HavokCharacterRigidBody final : HavokObject // game/character_body.cpp
 struct HavokCharacterRigidBodyListener final : HavokObject, HavokCollisionListener
 {
     static void operator delete(void* p, size_t size);
-    void vf0(HavokContactPointAddedEvent* event) override; // 0x82343D28
-    void vf1(void*) override {}                            // DoNothing on the Xbox
-    void vf2(void*) override {}                            // DoNothing on the Xbox
-    void vf3(void* event) override;                        // 0x82343DB8
+    void contactPointAddedCallback(HavokContactPointAddedEvent* event) override; // 0x82343D28
+    void contactPointConfirmedCallback(void*) override {}                            // DoNothing on the Xbox
+    void contactPointRemovedCallback(void*) override {}                            // DoNothing on the Xbox
+    void contactProcessCallback(void* event) override;                        // 0x82343DB8
 
     Vec4 up;                      // 0x10, up
     Vec4 acceleration;            // 0x20, set by hkpCharacterRigidBody_setLinearVelocity
@@ -592,7 +592,7 @@ struct ActorWrenchCarry
     float turnDelay;       // 0x34, the time left before it may turn again
     struct Entity* heldEntity; // 0x38, the entity held
     uint8_t letsGo;      // 0x3C, set to let go
-    uint8_t unk3D;       // 0x3D
+    uint8_t flipsUpright;       // 0x3D
     uint8_t holdsBehind; // 0x3E, set to hold it behind
     uint8_t unk3F;
     float fullStrengthMass;  // 0x40, Boggy's strength upgrades set it from stat 18 on
@@ -620,7 +620,7 @@ struct VehicleBlockPoint
     int32_t meetsOther; // 0x40, set while it meets another vehicle's point
     int32_t modelValue; // 0x44, the model value vehicleBlock_SetModelValue sets from joinCount, -1 for none
     int32_t joinCount;  // 0x48, how many joins it has
-    void* unk4C;           // 0x4C, a heap block, freed with the block
+    void* queuedEffect;           // 0x4C, a heap block, freed with the block
     struct Effect* effect; // 0x50, Effect_Deactivate runs on it as the point joins, 821DDB40 as it unjoins
     struct VehicleBlock* joinedBlock; // 0x54, the block it's joined to, or null
     int32_t isMatched; // 0x58, set once matchedBlock is found
@@ -635,7 +635,7 @@ struct VehicleBlockShape
 {
     uint32_t kind; // 0x00, the shape's kind
     float density; // 0x04, its materials' densities times 0.125, averaged
-    float drag;    // 0x08
+    float underwaterWeight;    // 0x08
     float unk0C;   // 0x0C
     uint32_t cell; // 0x10, its packed cell, before the block's turn
     uint8_t unk14[0xC];
@@ -685,8 +685,8 @@ struct VehicleBlock : Object
     HavokReferencedObject* shape;       // 0x120, its collision shape
     HavokReferencedObject* unk124;      // 0x124, a reference it drops as it's destroyed
     int32_t shapeKind;                  // 0x128, the loader that made shape
-    void* shapeCopies;                  // 0x12C, a kind 3 shape's copies, heap blocks
-    void* unk130;                       // 0x130
+    void* meshVertices;                  // 0x12C, heap room for a kind 3 shape's vertices
+    void* meshIndices;                       // 0x130
     HavokMassProperties massProperties; // 0x140, before turn turns it; the mass weighs it in the grid's centre
     Matrix44 shapeTransform;            // 0x190, localTransform as its shape was added
     HavokAsset* shapeAsset;             // 0x1D0, what shape came from
@@ -810,13 +810,13 @@ struct EntityAvatarVehicleState
     float gripScale;              // 0x104, 1 but while an EMP or a freeze lowers it
     float suspensionShare;        // 0x108, 1 at first
     float airTimeLeft;            // 0x10C
-    float unk110;                 // 0x110, 0 at first
+    float flyingGripLoss;                 // 0x110, 0 at first
     float speedMph;               // 0x114, its speed in mph, as of its last step
     int32_t touchCounts[5];       // 0x118, -1 each at first; 0 counts the wheels touching, 1 is that a step ago
     VehicleSpringArray* springs; // 0x12C, its springs, null for none
 };
 
-// What a warp pad's unk48 points to; only the byte SetWarpTargetMode sets.
+// What a warp pad's blur points to; only the byte SetWarpTargetMode sets.
 struct EntityAvatarWarpPadBlur
 {
     uint8_t unk00[0x64];
@@ -839,12 +839,12 @@ struct EntityAvatarWarpPadState
     void* phantom;              // 0x3C, 0xAFC, its hkpAabbPhantom
     float phantomHeight;        // 0x40, 0xB00, from its params' 0x1C8
     float phantomHalfWidth;     // 0x44, 0xB04, from its params' 0x1CC
-    EntityAvatarWarpPadBlur* unk48; // 0xB08
+    EntityAvatarWarpPadBlur* blur; // 0xB08
     uint32_t dialogs[3];         // 0x4C, 0xB0C, dialogs from its params' 0x1D0 to 0x1D8
     float dialogWait;            // 0x58, 0xB18
     int32_t unlockDialogId;      // 0x5C, 0xB1C, the dialog Unlock queued, or -1
     int32_t hasLeavePlace;       // 0x60, 0xB20, set once leavePosition and leaveRotation say where the player leaves
-    int32_t mindHoldsLeavePlace; // 0x64, 0xB24, set while the player's mind holds them
+    int32_t bodyHoldsLeavePlace; // 0x64, 0xB24, set while the player's body holds them
     uint8_t unk68[8];
     Vec4 leavePosition;  // 0x70, 0xB30, a position
     Vec4 leaveRotation;  // 0x80, 0xB40, a rotation quaternion
@@ -1022,7 +1022,7 @@ struct EntityAvatarJiggyBankState
     AssetId boltHeadLockedScript; // 0x468, 0xF28, a bolt head's script without boltHeadFlag
     uint32_t boltHeadFlag;        // 0x46C, 0xF2C, the flag the bolt heads need
     AssetId boltHeadScript;       // 0x470, 0xF30, their script with it
-    int32_t groupRaiseCount;      // 0x474, 0xF34, how often it has the world's groups raised
+    int32_t groupHoldCount;      // 0x474, 0xF34, how often it has the world's groups held
     int32_t stepCount;            // 0x478, 0xF38, the frames it has stepped
     uint8_t unk47C[4];
     Vec4 indicatorPosition;    // 0x480, 0xF40, its indicator's place
@@ -1114,7 +1114,7 @@ struct EntityAvatarActorGeneratorState
 {
     uint32_t maxActors;           // 0x00, 0xAC0, how many actors it makes, 0 for no end, 32 at the most
     int32_t replacesGone;         // 0x04, 0xAC4, set to make another for one gone
-    uint32_t unk08;               // 0xAC8, the last argument it spawns them with
+    uint32_t actorTypeBits;               // 0xAC8, the last argument it spawns them with
     float timeToNext;             // 0x0C, 0xACC, the time to the next
     float spawnInterval;          // 0x10, 0xAD0, that after one is made
     float spawnIntervalVariation; // 0x14, 0xAD4, and the most a random part adds to it
@@ -1160,7 +1160,7 @@ struct EntityAvatarActorGeneratorState
 // A Showdown Town police spawner's, to 0xCA0.
 struct EntityAvatarPoliceSpawnerState : EntityAvatarActorGeneratorState
 {
-    int32_t unk1D0;      // 0xC90, whether its officer's body has flag 0x10 of flags64 set
+    int32_t isOfficerSergeant;      // 0xC90, whether its officer's body has flag 0x10 of flags64 set
     int32_t isWorking;   // 0x1D4, 0xC94, set while it works
     uint16_t timesOfDay; // 0x1D8, 0xC98, a bit for each time of day it works in
     struct WorldPath* officerPath; // 0x1DC, 0xC9C, the path its officer goes on
@@ -1193,7 +1193,7 @@ struct EntityAvatarLOGsPalaceState
     uint8_t hasLeftPlace;   // 0x20, 0xAE0, set until those are used
     uint8_t wasObjectWoken; // 0x21, 0xAE1, set once the object's body is woken
     uint8_t stage;          // 0x22, 0xAE2, its place in stages, 5 once all are done
-    uint8_t unk23;          // 0xAE3, set by objMsgId_Banjo_ShowdownTown_CraneGlobeIsOnMagnet
+    uint8_t isGlobeOnMagnet;          // 0xAE3, set by objMsgId_Banjo_ShowdownTown_CraneGlobeIsOnMagnet
     struct
     {
         uint32_t gameFlag;           // 0x00, the flag set once it's done
@@ -1243,7 +1243,7 @@ struct EntityAvatarPropsState
     float health;                  // 0x68, 0xB28, 1 at first
     uint32_t attachedPlaceId;      // 0x6C, 0xB2C, the same as usedPlaceId once it's attached
     uint32_t usedPlaceId;          // 0x70, 0xB30, what a level's places entry's placeId matches
-    float unk74;                   // 0xB34, mass at first
+    float initialMass;                   // 0xB34, mass at first
     int32_t unk78;                 // 0xB38, from 0x1D3
     float destroyedStayTime;       // 0x7C, 0xB3C, from 0x270
     uint8_t dropsBody[4];          // 0x80, 0xB40, the first is clear at first
@@ -1264,7 +1264,7 @@ struct EntityAvatarPropsState
     uint8_t modelValues[8];        // 0xE0, 0xBA0, the first six from 0x2A1 on
     uint32_t locatorChallengeBits; // 0xE8, 0xBA8, from 0x2A8
     int32_t isBeingSuckedUp;       // 0xEC, 0xBAC
-    int32_t unkF0;                 // 0xBB0
+    int32_t queryMaskBefore;                 // 0xBB0
     uint8_t unkF4[4];
     float lifetime;     // 0xF8, 0xBB8, from 0x298
     float calloutDelay; // 0xFC, 0xBBC, 5 to 15 at random
@@ -1381,7 +1381,7 @@ struct EntityAvatarWorldOfSportHoopState
     Vec4 unk90;             // 0xB50
     int32_t wantsNextState; // 0xA0, 0xB60, asks states 5 and 6 for the next one
     EntityPhantom scorePhantom; // 0xB0, 0xB70, the cylinder that scores
-    int32_t unk180;    // 0xC40
+    int32_t needsNewTarget;    // 0xC40
     float scoreRadius; // 0x184, 0xC44, the cylinder's radius
     float scoreLength; // 0x188, 0xC48, and length
     InlineArray scoredBalls; // 0x18C, 0xC4C, WorldOfSportHoopEntries
@@ -1710,7 +1710,7 @@ struct EntityAvatarWaterDetectorState
 };
 struct EntityAvatarCPUBrightnessControlUnitState
 {
-    int32_t isTurnedUp;      // 0x00, 0xAC0, set once its bolt head has turned the light up
+    int32_t isTurnedDown;      // 0x00, 0xAC0, set while its bolt head has the light turned down
     float brightnessChange;  // 0x04, 0xAC4, by how much
     uint32_t initialColour;  // 0x08, 0xAC8, its colour until then
     struct Entity* boltHead; // 0x0C, 0xACC, the bolt head that turns it
@@ -1818,7 +1818,7 @@ struct EntityAvatarCPUGamePlayCreatorLocatorState
     int32_t levelShape;                  // 0x54, 0xB14, its level shape
     float pulseSpeed;                    // 0x58, 0xB18, how fast the see-through one pulses, in radians
     float pulseAngle;                    // 0x5C, 0xB1C, how far along it is
-    class HologramEffect* unk60;         // 0xB20, a hologram nothing sets
+    class HologramEffect* hologram;         // 0xB20, a hologram nothing sets
     HavokReferencedObject* shapePhantom; // 0x64, 0xB24, the hkpAabbPhantom over its shape
     uint8_t unk68[8];
     class HavokActionFloaty* rockAction; // 0x70, 0xB30, what rocks the vehicle it holds
@@ -2018,7 +2018,7 @@ struct EntityAvatarWeightSwitchState
     float springDamping;      // 0x7C, 0xB3C, and its damping
     float changeDelay;        // 0x80, 0xB40, the time before it can change
     int32_t lastContactCount; // 0x84, 0xB44, its contacts last step
-    int32_t unk88;            // 0xB48, set once their number changes
+    int32_t haveContactsChanged;            // 0xB48, set once their number changes
     AssetId placedAsset;      // 0x8C, 0xB4C, what it makes where it is
     struct Entity* placedEntity; // 0x90, 0xB50, that object
     AssetId badge;              // 0x94, 0xB54, the badge it has while there's some weight on it
@@ -2269,7 +2269,7 @@ struct EntityAvatarSphereDockState
     float carrierMoveTimeLeft;  // 0x16C, 0xC2C, how long it still moves
     float carrierStayTimeLeft;  // 0x170, 0xC30, and stays in the world
     Vec4 carrierStart;          // 0x180, 0xC40, where it starts
-    Vec4 unk190;                // 0xC50, where it is
+    Vec4 carrierPosition;                // 0xC50, where it is
     Vec4 carrierTarget;         // 0x1A0, 0xC60, and goes
     int32_t isCarrierMoving;    // 0x1B0, 0xC70, set while it does
     struct Cutscene* playingCutscene; // 0x1C0, 0xC80, its cutscene while that plays
@@ -2443,19 +2443,19 @@ class VehicleController
 {
 public:
     virtual ~VehicleController() = default;
-    virtual void vf1() {}      // Vehicle_StartControllers runs it
-    virtual void vf2(bool) {}  // Vehicle_SetControllersOff runs it
-    virtual void vf3() {}      // Vehicle_ReleasePhysicsParts runs it
-    virtual void vf4() {}      // Vehicle_LeaveWorld runs it
-    virtual void vf5(float) {} // Vehicle_Step runs it
-    virtual void vf6(float) {} // likewise, while activity is non-zero
-    virtual void vf7(float) {} // Vehicle_StepControllersAfterPhysics runs it while activity is non-zero
-    virtual void vf8(float) {}
+    virtual void Start() {}      // Vehicle_StartControllers runs it
+    virtual void SetEnabled(bool) {}  // Vehicle_SetControllersOff runs it
+    virtual void Stop() {}      // Vehicle_ReleasePhysicsParts runs it
+    virtual void OnLeaveWorld() {}      // Vehicle_LeaveWorld runs it
+    virtual void Step(float) {} // Vehicle_Step runs it
+    virtual void UpdateControls(float) {} // likewise, while activity is non-zero
+    virtual void StepAfterPhysicsWhileActive(float) {} // Vehicle_StepControllersAfterPhysics runs it while activity is non-zero
+    virtual void StepAfterPhysics(float) {}
     // The four outs are Vec4s; this base clears the last three.
-    virtual float vf9(int32_t id, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e, int32_t f,
+    virtual float GetBlockForce(int32_t id, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e, int32_t f,
                       int32_t g, float h, Vec4* out, Vec4* out2, Vec4* out3, Vec4* out4); // 0x825DC558
-    virtual void vf10(int32_t) {}
-    virtual float vf11(uint32_t) { return 0.0f; } // 0x8267AB60
+    virtual void ClearBlockForce(int32_t) {}
+    virtual float GetSpeedForTurn(uint32_t) { return 0.0f; } // 0x8267AB60
 
     struct Entity* vehicle = nullptr; // 0x04, the vehicle
     float activity = 0.0f;            // 0x08
@@ -2601,8 +2601,8 @@ struct MovingPart
     MovingPartProbe probe;    // 0x180, then as an entity's 0x614 to 0x744
     float totalVolume;         // 0x194, its size
     float submergedVolume;     // 0x198, how much of it is under water
-    float unk19C;              // 0x19C
-    float unk1A0;              // 0x1A0
+    float probeShareVolume;              // 0x19C
+    float probeVolumeShare;              // 0x1A0
     int32_t isInWater;         // 0x1A4, set while it's in water
     int32_t isPartlySubmerged; // 0x1A8
     float unk1AC;              // 0x1AC
@@ -2610,7 +2610,7 @@ struct MovingPart
     uint8_t unk1C4[0x10C];
     CollisionInfo collisionInfo; // 0x2D0, body's collision sounds and effects
     uint8_t unk3DC[4];
-    int32_t unk3E0;          // 0x3E0, how its probe is made, as an entity's unk608
+    int32_t sinks;          // 0x3E0, how its probe is made, as an entity's sinks
     uint32_t probeDragLevel; // 0x3E4, likewise
     int32_t keepsBoxOnce;    // 0x3E8, set to leave the attachment's box alone once
     uint32_t isReplayed;     // 0x3EC, set by replay event 2 for an entry recorded with its flag
@@ -2815,16 +2815,7 @@ struct Entity
     Vec4 wantedRotation; // 0xB0, Entity_SetPositionAndRotation sets it with rotation
     Vec4 rotation;       // 0xC0, its rotation quaternion
     Vec4 velocity;       // 0xD0, the velocity ReplayObject_PlaceVehicle gives replayed bodies
-    union
-    {
-        Vec4 angularVelocity; // 0xE0, the turn rate ReplayObject_PlaceVehicle gives replayed bodies
-        struct
-        {
-            uint8_t unkE0Pad[0x4];
-            struct Entity_E4* unkE4; // 0xE4
-            uint8_t unkE8[0x8];
-        };
-    };
+    Vec4 angularVelocity; // 0xE0, the turn rate ReplayObject_PlaceVehicle gives replayed bodies
     union
     {
         Matrix44 transform; // 0xF0, its transform
@@ -2846,7 +2837,7 @@ struct Entity
     uint8_t usesSecondMixFlag; // 0x192, and flag 2
     uint8_t hasAnimWeight;     // 0x193, the next one takes animWeight as its playFade
     float animWeight;          // 0x194
-    int32_t unk198;            // 0x198, Entity_SetUsesRootMotion sets it, recording event 16
+    int32_t usesRootMotion;            // 0x198, while set its animation's root motion moves it
     const struct EntityAnimEntry* lastAnimVariant; // 0x19C, the last variant Entity_PickAnim picked
     struct EntityAttachment* attachment; // 0x1A0, freed by Entity_GetParentKind once it holds no parent
     struct AvatarCallout* callouts; // 0x1A4, the first block of its callouts
@@ -2855,7 +2846,9 @@ struct Entity
     int32_t isHeld;       // 0x1B0, keeps a vehicle's breakable constraint out of the world while set
     uint8_t noCarryCount; // 0x1B4, a count; clear while flag 54 is set, its capsule falls by force instead
     uint8_t isActorBody;  // 0x1B5, set for an actor whose own rigidBody is its body
-    uint8_t unk1B6[0xA];
+    uint8_t hasGrabJoints;    // 0x1B6, who picks it up asks it for the joint to hold it by; ropes set it
+    uint8_t turnsWhenCarried; // 0x1B7, it's turned a quarter to lie in what carries it
+    uint8_t unk1B8[8];
     uint32_t hiddenCount; // 0x1C0, a count cutscene events raise and lower for LevelScript_RecordVisibility
     int32_t isShownInSlot[2]; // 0x1C4, per player slot; Entity_PassesQueryFlags's flag 0x8000 needs the first
     const struct Camera* onlyCamera; // 0x1CC, drawn with flag 0x100000 in the viewport this camera is in
@@ -2890,18 +2883,19 @@ struct Entity
     };
     float capsuleRadius; // 0x270, a scale Entity_GetNextModelSphere takes with modelScale and scaleZ
     uint8_t unk274[0x8];
-    float unk27C; // 0x27C, replay event 29 sets it
-    uint8_t unk280[0x10];
+    float unk27C; // 0x27C, copied with the other shapes' values
+    uint8_t sphereShapeBase[0x10]; // 0x280, the sphere shape's base
     Vec4 sphereCentre;  // 0x290, a local point objective kind 1 takes through transform
     float sphereRadius; // 0x2A0, type 69's replay spawn scales it by modelScale and scaleZ, plus 100
-    uint8_t unk2A4[0x1C];
+    uint8_t unk2A4[0xC];
+    uint8_t boxShapeBase[0x10]; // 0x2B0, the box shape's base
     Vec4 localBoxMin; // 0x2C0, its local box min
     Vec4 localBoxMax; // 0x2D0, its local box max
     float radiusScale; // 0x2E0, Cutscene_CreateActor doubles it for one model
     uint8_t unk2E4[0xC];
     struct EnclosedAreaBox* areaBox; // 0x2F0, the box of area it's in
     struct EnclosedArea* area; // 0x2F4, the enclosed area group it's in
-    float unk2F8; // 0x2F8, the time Entity_SpawnMotionBlur builds up
+    float motionBlurTime; // 0x2F8, the time Entity_SpawnMotionBlur builds up
     AssetId bubblesEffect; // 0x2FC, "fxBlockWaterImpactBubbles" once it's in water
     union
     {
@@ -2914,7 +2908,7 @@ struct Entity
         struct
         {
             uint8_t unk310Pad[0x5C];
-            int32_t unk36C; // 0x36C, keeps a vehicle's breakable constraint out of the world while set
+            int32_t isHeldByActuator; // 0x36C, keeps a vehicle's breakable constraint out of the world while set
             uint8_t unk370[0x10];
         };
     };
@@ -2963,7 +2957,7 @@ struct Entity
     uint8_t unk5C8[8];
     Vec4 targetForceScale;       // 0x5D0
     float targetLinearDamping;   // 0x5E0
-    float unk5E4;                // 0x5E4
+    float targetLinearSmoothing;                // 0x5E4
     float targetLinearPeriod;    // 0x5E8
     float targetAngularDamping;  // 0x5EC
     float targetTorqueSmoothing; // 0x5F0
@@ -2971,13 +2965,13 @@ struct Entity
     uint8_t unk5F8[8];
     RigidBodyProbe* probe; // 0x600, a VehicleBodyProbe or Entity_MakeProbe's probe; reset when the body goes
     int32_t makesProbe;      // 0x604, set: Entity_MakeProbe makes probe
-    int32_t unk608;          // 0x608
+    int32_t sinks;          // 0x608
     uint32_t probeDragLevel; // 0x60C
     HavokReferencedObject* probeAction; // 0x610, the HavokActionRigidBodyPhysics Entity_StartProbe makes
     float totalVolume;     // 0x614, probe's totalVolume when probeAction was made
     float submergedVolume; // 0x618, the underwaterVolume of probeAction's probe
-    float unk61C;          // 0x61C, probe's unk104, by Entity_SetProbeVolumeShare
-    float unk620;          // 0x620, unk104 over totalVolume
+    float probeShareVolume;          // 0x61C, probe's unk104, by Entity_SetProbeVolumeShare
+    float probeVolumeShare;          // 0x620, unk104 over totalVolume
     int32_t isProbeInWater;    // 0x624, while it or isPartlySubmerged, objective kind 3 takes velocity's x and z only
     int32_t isPartlySubmerged; // 0x628
     float leastWaterDepth; // 0x62C, the least depth of the waterContacts records with flag 1, 0 for none
@@ -3017,7 +3011,7 @@ struct Entity
     EntityRagdoll* ragdoll;        // 0x7B0
     struct RagdollDefinition* ragdollHolder; // 0x7B4, what holds that asset
     class PhysicsPoseNode* ragdollNode; // 0x7B8, its body node over its animation slots
-    int32_t unk7BC;  // 0x7BC, Mr Patch sets it as it's made
+    int32_t hasFreeRagdollRoot;  // 0x7BC, Mr Patch sets it as it's made
     void* rigidBody; // 0x7C0, its hkpRigidBody
     void* shape;     // 0x7C4, a vehicle's collision shape, cleared with listShape
     uint8_t unk7C8[4];
@@ -3055,9 +3049,9 @@ struct Entity
     uint8_t unk888[8];
     HavokAsset* havokAsset; // 0x890, its model's Havok asset
     uint8_t unk894[0xC];
-    int32_t unk8A0;          // 0x8A0, raised by Entity_RemoveFromPhysicalList along with its grid box's count
+    int32_t physicalBoxRemovedCount;          // 0x8A0, raised by Entity_RemoveFromPhysicalList along with its grid box's count
     int32_t queriesOffCount; // 0x8A4, raised by it with its flag
-    int32_t unk8A8;          // 0x8A8, raised by Entity_RemoveFromVisibleList along with its grid box's count
+    int32_t visibleBoxRemovedCount;          // 0x8A8, raised by Entity_RemoveFromVisibleList along with its grid box's count
     int32_t queryMask;       // 0x8AC, Entity_QueueRemoval clears it
     int32_t savedQueryMask;  // 0x8B0, Entity_RemoveFromPhysicalList keeps queryMask here as it clears it
     int32_t usesLayerSix;    // 0x8B4, set: a character's capsule collides as layer 6
@@ -3164,9 +3158,9 @@ struct Entity
                 };
                 uint32_t checkpoints; // 0xBE0, a type 244 object's: the checkpoints it shows for, 0 for all
             };
-            Profile* player; // 0xBE4, the player Common_util_825537B8 shows the countdown to
-            int32_t hasTouchedTarget; // 0xBE8, a buggy's: set, its driver is done facing its target
-            uint8_t unkBEC[2];
+            Profile* player; // 0xBE4, the player IngameView_ShowFinishedGameResults shows the countdown to
+            int32_t hasTouchedTarget; // 0xBE8, a buggy's: set while it touches its driver's target or the target's parent
+            uint8_t isInWorldArrays[2];
             uint16_t actorFlags; // 0xBEE, flags: with 1 its capsule has property 0x200C rather than 0x200D
         };
         EntityAvatarVehicleState vehicleParts;    // 0xAC0, a vehicle's Havok parts
@@ -3279,7 +3273,7 @@ struct Entity
             uint8_t wasEnabled;   // 0xC01
             uint8_t isPlayerNear; // 0xC02, set while the local player is near an actor, as actorStrategy_UpdatePlayerNear finds
         };
-        Vec4 unkC00_vec; // a vehicle's: its body's +0xF0 axis, kept by Vehicle_CanAddBreakableConstraint
+        Vec4 bodyUpAxis; // a vehicle's: its body's +0xF0 axis, kept by Vehicle_CanAddBreakableConstraint
     };
     union
     {
@@ -3327,8 +3321,8 @@ struct Entity
     Vec4 boardingSeatPosition;          // 0xC70, where that seat is on the vehicle
     Vec4 boardingPosition;              // 0xC80, where it gets in from
     float boardingAngles[3];            // 0xC90, and the angles there
-    int32_t unkC9C_actor;               // 0xC9C, the Passenger strategy sets it to 8 as its scene begins
-    uint8_t unkCAA_actor;               // 0xCAA
+    int32_t wantedRiderKind;               // 0xC9C, the Passenger strategy sets it to 8 as its scene begins
+    uint8_t boardingHasSecondPlace;               // 0xCAA
     uint8_t boardsAtOnce;               // 0xCAB, set when it was told to get in at once
     float reachCentre[3];               // 0xCB0, the middle of reachPhantom's box when it last moved
     int32_t reachKind;                  // 0xCBC, and the box's kind: 2 in a ride, 1 as it holds a body, else 0
@@ -3340,8 +3334,8 @@ struct Entity
     int32_t pickStep;                   // 0xCF8, 1 or -1 to pick the next one that way
     float pickedBodyTime;               // 0xCFC, how long pickedBody stays picked
     float pickedVehicleTime;            // 0xD00, and pickedVehicle
-    void* talkTarget;                   // 0xD04
-    void* standingTalkTarget;           // 0xD0C, where it equals talkTarget that one stands
+    void* nearBoltHead;                   // 0xD04, the bolt head it's near enough to wrench, by the bolt head's message
+    void* seenBoltHead;           // 0xD0C, that bolt head once it sees it
     int32_t isWarpWaiting;              // 0xDB0, cleared as its WarpToDestination goal looks at warpStage
     int32_t warpStage;                  // 0xDB4, where its warp has got to
     uint8_t isDriveOffPath;             // 0xDBB, set once its driving has been off its path for too long
@@ -3353,8 +3347,8 @@ struct Entity
     int32_t hasLookAhead;               // 0xDF0, set once that box is there
     InlineArray obstacles;              // 0xDF8, the DriveObstacle obstacles in it
     uint8_t makesReachPhantom;          // 0xCC0, set, it has reachPhantom in a world
-    struct Entity* lastTalkTarget;      // 0xD08, what talkTarget was before the step cleared it
-    int32_t looksForTalk;               // 0xD10, set when its body has state 154: it looks for one to talk to
+    struct Entity* lastBoltHead;      // 0xD08, what talkTarget was before the step cleared it
+    int32_t notesBoltHeads;               // 0xD10, set when its body has state 154, WrenchIt: it takes note of bolt heads
     void* ledgeEdges;                   // 0xD14, Mem_Alloc'd blocks
     void* rejectedEdges;                // 0xD18
     Vec4 warpPosition;                  // 0xD20, where its warp goes
@@ -3364,9 +3358,9 @@ struct Entity
     uint8_t warpHasEffect;              // 0xDB9, set, it warps with an effect
     uint8_t warpRemakesVehicle;         // 0xDBA, set, its vehicle is made anew there
     HavokAabbPhantom* lookAheadPhantom; // 0xDF4, the phantom round lookAheadMin's box
-    HavokReferencedObject* listShape; // 0xC80, a vehicle's collision shape parts, with unkC84 and unkC88
-    HavokReferencedObject* unkC84;    // 0xC84
-    HavokReferencedObject* unkC88;    // 0xC88, released only along with unkC84
+    HavokReferencedObject* listShape; // 0xC80, a vehicle's collision shape parts, with moppTreeShape and moppCode
+    HavokReferencedObject* moppTreeShape;    // 0xC84
+    HavokReferencedObject* moppCode;    // 0xC88, released only along with moppTreeShape
     InlineArray newShapes;      // 0xC8C, while Vehicle_BuildCollisionShape runs: the shapes its blocks add
     InlineArray newShapeBlocks; // 0xCA0, a value for each
     InlineArray newShapeFlags;  // 0xCB4, and a flag for each, which picks its collision filter
@@ -3385,7 +3379,7 @@ struct Entity
     float averageBlockHealth; // 0xD08, blockHealthTotal over the block count, the editor's fifth dial
     float maxHealth;        // 0xD0C, a vehicle's health Vehicle_RestoreFullHealth puts back
     float health;           // 0xD10, a replay entry resets once it's 0
-    float blockHealthTotal; // 0xD14, cleared before the blocks' vf9, which add to it
+    float blockHealthTotal; // 0xD14, cleared before the blocks' EnterWorld, which adds to it
     float healthShare;      // 0xD18, objective kind 23 damages a vehicle by it times maxHealth
     float recoverDelay;     // 0xD1C
     uint32_t damageStage; // 0xD20, recorded with event 26
@@ -3485,7 +3479,7 @@ struct Entity
         {
             uint8_t hasLivePlayer;       // 0xE28, an actor's, from its params: a live player drives it
             uint8_t hasPlayerIndicators; // 0xE29, set once the local players' HUD indicators show it
-            uint8_t isFriendChecked;     // 0xE2A, set once its player has been looked for among the friends
+            uint8_t isSuperUserChecked;     // 0xE2A, set once its player has been looked up in the super user list
             uint8_t unkE2B;
             class HologramEffect* hologram;                 // 0xE2C, an actor's hologram over it
             uint64_t hologramTime;                          // 0xE30, the SystemClock ms hologram was last looked at
@@ -3610,18 +3604,18 @@ struct Entity
     AudioEmitterHandle reloadEmitter; // 0x1034
     InlineArray gruntbots; // 0x1040, a vehicle's: the gruntbots on it, Entity pointers
     uint8_t unk1054[0x1060 - 0x1054];
-    class VehicleController* controllers[4]; // 0x1060, Vehicle_ReleasePhysicsParts runs their vf3
+    class VehicleController* controllers[4]; // 0x1060, Vehicle_ReleasePhysicsParts runs their Stop
     int32_t disabledCount;     // 0x1070, a count Vehicle_ClearNetWreckState lowers
     int32_t isStickReversed;   // 0x1074, objective kind 31 sets it on the level's vehicles
     int32_t areControllersOff; // 0x1078, set, a vehicle's controllers aren't stepped
     int32_t hasNoDrivenWheels; // 0x107C, a multiplayer game's state 6 sets it from its start record's wheelsNotDriven
-    float fuelShare;           // 0x1080, the flight's vf9 holds throttle within plus or minus it
+    float fuelShare;           // 0x1080, the flight's GetBlockForce holds throttle within plus or minus it
     float controlsOffTime;     // 0x1084, a time that runs down each step
     float shotDropPerSpeed;    // 0x1088, lowers a vehicle's shots by its speed
     uint8_t unk108C[4];
     float flightExtraMass;        // 0x1090, the extra mass a vehicle's flight controller adds
-    int32_t isFlyingLevel;        // 0x1094, cleared by the flight's vf5
-    int32_t isFlyingLevelFlipped; // 0x1098, set by the flight's vf5 while its unbalancedTurn.z passes 1
+    int32_t isFlyingLevel;        // 0x1094, cleared by the flight's Step
+    int32_t isFlyingLevelFlipped; // 0x1098, set by the flight's Step while its unbalancedTurn.z passes 1
     float steeringAngles[5]; // 0x109C, a vehicle's steering wheels' samples' second values averaged
     float steeringSpeeds[5]; // 0x10B0, a vehicle's; Vehicle_GetSteeringAngleForSpeed steps its angles at them
     uint8_t unk10C4[0x10E0 - 0x10C4];
@@ -3734,7 +3728,7 @@ struct Entity
     uint32_t lockedButtons; // 0x1478, every takenButtons flag Vehicle_AssignButtons has set
     float lockedButtonTime; // 0x147C, the time until lockedButtons clears
     std::unordered_map<uint32_t, int32_t>* blockReadiness; // 0x1480, what 825D8AC0 looks a key up in
-    int32_t unk1484; // 0x1484, set on a vehicle VehicleSpawner_CreateVehicle spawns
+    int32_t canShowIndicators; // 0x1484, set on a vehicle VehicleSpawner_CreateVehicle spawns
     int32_t showsIndicator[2]; // 0x1488, per local player, set while its HUD indicator 57 shows
     int32_t countScalePower; // 0x1490, CountScale_Get's power
     int32_t usesCountScale;  // 0x1494, CountScale_Get scales only while set
@@ -3772,7 +3766,7 @@ struct Entity
     int32_t areSpecospyParamsNew;  // 0x1550, likewise
     int32_t wantsSpecospyAction;   // 0x1554, set by its driver's strategy
     int32_t wantsBuoyancyListener; // 0x1558, set for it to have buoyancyListener
-    float unk155C;                 // 0x155C, what Entity_SetProbeVolumeShare gives its probe, -1 for none
+    float probeVolumeShareOverride;                 // 0x155C, what Entity_SetProbeVolumeShare gives its probe, -1 for none
     int32_t wasBodyKeyframed;      // 0x1560, isBodyKeyframed a step ago
     int32_t isBodyKeyframed;       // 0x1564, set for its body to be keyframed
     void* specospyParams;  // 0x1568, its own copy of a 176-byte asset, from the heap
@@ -3780,7 +3774,7 @@ struct Entity
     int32_t buoyancyMode; // 0x1570, buoyancyListener's
     float buoyancyScale;  // 0x1574, likewise
     void* buoyancyListener; // 0x1578, a vehicle's VehicleBuoyancyListener listener; freed by Vehicle_ReleasePhysicsParts
-    int32_t unk157C; // 0x157C, its probe's ignoresWaterPush
+    int32_t ignoresWaterPush; // 0x157C, its probe's ignoresWaterPush
     union
     {
         InlineArray attachedList; // 0x1580
@@ -3819,7 +3813,7 @@ struct Entity
     struct VehicleRiderPad* riderPads; // 0x18E8, a list Vehicle_GetDriverPad walks
     uint8_t unk18EC[4];
     // 0x18F0, from its physics lists. wheelsAligned set, its breakable constraint turns its motor on and holds its body
-    // at wheelCenter; the editor's first dial takes the larger of topSpeed and wingTopSpeed.
+    // at wheelCenter; the editor's first dial takes the larger of topSpeed and thrusterTopSpeed.
     VehicleDriveSummary driveSummary; // 0x18F0
 };
 
@@ -3827,15 +3821,15 @@ struct Entity
 class WorldEntityObject : public Entity
 {
 public:
-    void vf3(void* message) { Slot<void (*)(Entity*, void*)>(3)(this, message); } // handles a message
-    void vf5(struct GameWorld* world) { Slot<void (*)(Entity*, GameWorld*)>(5)(this, world); }
+    void HandleMessage(void* message) { Slot<void (*)(Entity*, void*)>(3)(this, message); } // handles a message
+    void Step(struct GameWorld* world) { Slot<void (*)(Entity*, GameWorld*)>(5)(this, world); }
     // Fills the draw list for the two local players' entries.
-    void vf12(void* const* playerAvatars, WorldDrawList* list)
+    void AddToDrawList(void* const* playerAvatars, WorldDrawList* list)
     {
         Slot<void (*)(Entity*, void* const*, WorldDrawList*)>(12)(this, playerAvatars, list);
     }
     // An actor's: the box of whoever it takes as its first target, or null.
-    struct TargetBox* vf14() { return Slot<struct TargetBox* (*)(Entity*)>(14)(this); }
+    struct TargetBox* GetTarget() { return Slot<struct TargetBox* (*)(Entity*)>(14)(this); }
 
     static WorldEntityObject* FromLink(WorldLink* link);
     static WorldEntityObject* FromRemovalLink(WorldLink* link);
@@ -3877,13 +3871,6 @@ struct VehicleDriverPad
     VehicleDriverPadSample samples[1]; // 0x14, 40 bytes each
 };
 
-// What an entity's unkE4 points to.
-struct Entity_E4
-{
-    uint8_t unk00[0x20];
-    uint32_t flags; // 0x20, flags
-};
-
 // What an entity's seat points to, also a vehicle's block with flag 8 and its part of kind 2.
 // Seat_GetRole reads its 0x334, 0x340 and 0x474 flags.
 struct VehicleSeat : VehicleBlock
@@ -3903,7 +3890,7 @@ struct VehicleRider
     int32_t blockKind; // 0x00, the kind of block it's at
     Entity* rider;     // 0x04
     const struct VehicleSeat* seat; // 0x08, the seat it's at: another key it can be found by, null for none
-    uint8_t unk0C;  // 0x0C
+    uint8_t entersAtOnce;  // 0x0C
     uint8_t unk0D[3];
 };
 
@@ -3939,9 +3926,9 @@ struct Navigation
     NavigationHolder* holder; // 0x08, holds its agent and the path it's on
     int32_t findQueryIndex;   // 0x0C, its item in the job's findQueries, negative for none
     int32_t stepQueryIndex;   // 0x10, and in stepQueries
-    float unk14;              // 0x14, 1
+    float agentRetryDelay;              // 0x14, 1
     int32_t releasesWhenFree; // 0x18, set to let go of it all once the job is free
-    int32_t hasNoAgent;       // 0x1C, set, avatar_util_82226608 makes it no agent
+    int32_t hasNoAgent;       // 0x1C, set, Navigation_EnsureAgent makes it no agent
 };
 
 // What an entity's strategy points to: its actorStrategy, type 8. 144 bytes on the Xbox.
@@ -3985,7 +3972,7 @@ struct ActorMind : Object
     int32_t destinationId; // 0x40, the id of a level element its WarpToDestination goal goes to, 0 for none
     struct WorldPath* path;                 // 0x44, the path actorMind_SetPath put it on
     struct WorldPathFollower* pathFollower; // 0x48, its block there
-    int32_t facesJumpPoint; // 0x4C, while set its actorBody's slots 10 and 11 give states 119 and 147
+    int32_t facesJumpPoint; // 0x4C, while set its actorBody's getStandState and getWalkState give 119 and 147
     Vec4 jumpFacePoint;     // 0x50, while facesJumpPoint is set the point a jumping actor faces
     uint8_t unk60[4];
     float unk64; // 0x64, picked at random between its params' unk9C and unkA0

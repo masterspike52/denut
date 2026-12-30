@@ -14,7 +14,7 @@ struct VehicleBlockSeatParams : VehicleBlockParams
     float unk3C4;
     float ejectSoundTime;    // 0x3C8, how long that plays
     float unk3CC;            // 0x3CC, the block's unk33C
-    int32_t unk3D0;          // 0x3D0, set, it takes flag 0x20
+    int32_t keepsRiderFromDrowning;          // 0x3D0, set, it takes flag 0x20
     int32_t isPassengerSeat; // 0x3D4, set, it's one for a passenger
     int32_t modelValues[8]; // 0x3D8, its model values from 0 on
     int32_t takenModelValue;       // 0x3F8, two model values that are 1 while somebody's in it, -1 for none
@@ -85,7 +85,7 @@ int32_t vehicleBlockSeat_AttachToVehicle(VehicleBlock* block, Entity* vehicle, u
 void vehicleBlockSeat_DetachFromVehicle(VehicleBlock* block, Entity* vehicle, GameWorld* world); // 0x8261B668
 void vehicleBlockSeat_Update(VehicleBlock* block, Entity* vehicle, float dt);         // 0x82242368
 void vehicleBlockSeat_SecondUpdate(VehicleBlock* block, Entity* vehicle,
-                                                  float dt); // 0x82242670, slot 8
+                                                  float dt); // 0x82242670
 void vehicleBlockSeat_AddShapes(VehicleBlock* block, Entity* vehicle);            // 0x8261B738
 void vehicleBlockSeat_OnDriverEntered(VehicleBlock* block, Entity* vehicle);            // 0x8261B830
 void vehicleBlockSeat_OnDriverLeft(VehicleBlock* block, Entity* vehicle);            // 0x8261B8C8
@@ -104,13 +104,13 @@ void vehicleBlockEjectorSeat_DetachFromVehicle(VehicleBlock* block, Entity* vehi
                                                GameWorld* world);                    // 0x8260BA88
 void vehicleBlockEjectorSeat_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x8260BB40
 void vehicleBlockEjectorSeat_Refill(VehicleBlock* block,
-                                                         Entity* vehicle); // 0x8260BF68, slot 17
+                                                         Entity* vehicle); // 0x8260BF68
 void vehicleBlockEjectorSeat_Fire(VehicleBlock* block, Entity* vehicle,
-                                                         int32_t index); // 0x8260BF80, slot 18
+                                                         int32_t index); // 0x8260BF80
 void vehicleBlockEjectorSeat_StopFire(VehicleBlock* block, Entity* vehicle,
-                                                         int32_t index); // 0x8260C028, slot 19
+                                                         int32_t index); // 0x8260C028
 int32_t vehicleBlockEjectorSeat_CanFire(VehicleBlock* block,
-                                                            Entity* vehicle); // 0x8260C038, slot 24
+                                                            Entity* vehicle); // 0x8260C038
 void vehicleBlockEjectorSeat_SetRechargeSliders(BlockSoundHandle* handle, int32_t index, VehicleBlock* block,
                                                 Vec4* position);              // 0x8260C070
 void vehicleBlockEjectorSeat_Eject(Entity* vehicle, VehicleBlockEjectorSeat* block); // 0x8260C128, sets it off

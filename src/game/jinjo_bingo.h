@@ -60,13 +60,13 @@ struct JinjoBingo : UIScene
     ~JinjoBingo() override;                                         // 0x825D12F0, its deleting form
     int32_t ProcessMessage(XuiMessage* message) override;           // 0x825D1218
     int32_t OnInit(const void* data) override;                      // 0x825D1348
-    void vf5() override;                                            // 0x825D1AD0
-    void vf6(float frameTime) override;                             // 0x825D21F8
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825D1C38
+    void OnDestroy() override;                                            // 0x825D1AD0
+    void Update(float frameTime) override;                             // 0x825D21F8
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825D1C38
 
     uint8_t unkB1[0xC0 - 0xB1];
     void* backButton = nullptr;      // 0xC0, "backButton"
-    int32_t isLeaving = 0;           // 0xC4, set once back left; vf6 hides the full viewport once the dialogs are done
+    int32_t isLeaving = 0;           // 0xC4, set once back left; Update hides the full viewport after the dialogs
     uint8_t colouredSquareCount = 0; // 0xC8, the coloured squares, numbered by OnInit
     uint8_t unkC9[3];
     void* squares[kBingoRows][kBingoRows] = {}; // 0xCC, "box1" to "box78" in row order
@@ -80,7 +80,7 @@ struct JinjoBingo : UIScene
     uint32_t prizeCue = 0;               // 0x328, the cue a line's prize plays
     JinjoBingoToken tokens[kBingoColours]; // 0x32C, the last is unused
     JinjoBingoBackground backgrounds[kBingoColours]; // 0x3B8
-    int32_t areSquaresSetUp = 0;       // 0x428, set once vf6 has set the squares up
+    int32_t areSquaresSetUp = 0;       // 0x428, set once Update has set the squares up
     int32_t heldTokenSource = 0;       // 0x42C, the token held: 0 none, 1 from its pile, 2 from a square
     int32_t heldTokenColour = 0;       // 0x430, its colour
     void* heldTokenSquare = nullptr;   // 0x434, the square it came from

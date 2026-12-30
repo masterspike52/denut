@@ -817,8 +817,8 @@ struct EntityStateSlide : ActorState
     const EntityAnimEntry* startAnimation; // 0x88
     const EntityAnimEntry* slideAnimation; // 0x8C
     StateFlagButtons flagPressState;       // 0x90
-    StateOffFloor slowOffFloorState;       // 0x9C, once it's slow
-    StateOffFloor stickOffFloorState;      // 0xA8, with the stick pushed
+    StateOnFloor slowOnFloorState;       // 0x9C, once it's slow
+    StateOnFloor stickOnFloorState;      // 0xA8, with the stick pushed
     StateCallout waterState;               // 0xB4
     int32_t fallState;                     // 0xC0, the state over a drop
     StateButtons jumpState;                // 0xC4, a jump's
@@ -846,10 +846,10 @@ struct EntityStateSlideParams : ActorStateParams
     AssetId loopSound;                     // 0x17C
     AssetId secondSound;                   // 0x180
     StateFlagButtonsParams flagPressState; // 0x184
-    char slowOffFloorState[0x40];          // 0x208
+    char slowOnFloorState[0x40];          // 0x208
     int32_t slowIgnoresMovable;            // 0x248
     int32_t slowIgnoresTarget;             // 0x24C
-    char stickOffFloorState[0x40];         // 0x250
+    char stickOnFloorState[0x40];         // 0x250
     int32_t stickIgnoresMovable;           // 0x290
     int32_t stickIgnoresTarget;            // 0x294
     StateCalloutParams waterState;         // 0x298
@@ -886,8 +886,8 @@ int32_t entityStateSlide_Init(Object* object, const ObjCreateParams* params)
     self->steerScale = own->steerScale;
     self->pitchesWithSlope = own->pitchesWithSlope;
     StateFlagButtons_ReadParams(&self->flagPressState, &own->flagPressState);
-    self->slowOffFloorState = {StateByName(own->slowOffFloorState), own->slowIgnoresMovable, own->slowIgnoresTarget};
-    self->stickOffFloorState = {StateByName(own->stickOffFloorState), own->stickIgnoresMovable, own->stickIgnoresTarget};
+    self->slowOnFloorState = {StateByName(own->slowOnFloorState), own->slowIgnoresMovable, own->slowIgnoresTarget};
+    self->stickOnFloorState = {StateByName(own->stickOnFloorState), own->stickIgnoresMovable, own->stickIgnoresTarget};
     StateCallout_ReadParams(&self->waterState, &own->waterState);
     self->fallState = StateByName(own->fallState);
     self->jumpState = {StateByName(own->jumpState), own->jumpButtons};
@@ -1052,9 +1052,9 @@ void entityStateSlide_Step(Object* object, ActorBody* body, Entity* entity, Game
     }
     if (actorState_UpdateInteractions(entity, self, pad, &self->interactions) || sliding || body->slideAmount == 0.5f)
         return;
-    const StateOffFloor* record = StickIdle(pad, entity) ? nullptr : &self->stickOffFloorState;
+    const StateOnFloor* record = StickIdle(pad, entity) ? nullptr : &self->stickOnFloorState;
     if ((!record || !record->state) && Length3(entity->velocity) < 0.25f)
-        record = &self->slowOffFloorState;
+        record = &self->slowOnFloorState;
     if (record && record->state)
         actorState_ChangeOnDryFloor(self, record);
 }
@@ -1213,7 +1213,7 @@ int32_t entityStateStand_Init(Object* object, const ObjCreateParams* params)
         self->startDirection = Times(entity->transform.r[2], 1.0f / (entity->modelScale * entity->scaleZ));
         const Vec4 ahead = Add(entity->position, self->startDirection);
         HoldRotation(body, actorBody_GetRotationOnGround(body, &ahead));
-        ++entity->collisionInfo.sounds.unk50;
+        ++entity->collisionInfo.sounds.holdCount;
         ++entity->collisionInfo.effects.holdCount;
     }
     return 1;
@@ -1354,7 +1354,7 @@ struct EntityStateTurn : ActorState
     StateButtons boltHeadState;      // 0x9C
     int32_t fallState;               // 0xA4, the state over a drop
     StateCallout waterState;         // 0xA8
-    StateOffFloor offFloorState;     // 0xB4
+    StateOnFloor onFloorState;     // 0xB4
     StateButtons ceilingPressState;  // 0xC0
     StateInteractions interactions;  // 0xC8
 };
@@ -1375,9 +1375,9 @@ struct EntityStateTurnParams : ActorStateParams
     uint32_t boltHeadButtons;              // 0x2FC
     char fallState[0x40];                  // 0x300
     StateCalloutParams waterState;         // 0x340
-    char offFloorState[0x40];              // 0x3C4
-    int32_t offFloorIgnoresMovable;        // 0x404
-    int32_t offFloorIgnoresTarget;         // 0x408
+    char onFloorState[0x40];              // 0x3C4
+    int32_t onFloorIgnoresMovable;        // 0x404
+    int32_t onFloorIgnoresTarget;         // 0x408
     char ceilingPressState[0x40];          // 0x40C
     uint32_t ceilingPressButtons;          // 0x44C
     StateInteractionsParams interactions;  // 0x450
@@ -1410,7 +1410,7 @@ int32_t entityStateTurn_Init(Object* object, const ObjCreateParams* params)
     self->boltHeadState = {StateByName(own->boltHeadState), own->boltHeadButtons};
     self->fallState = StateByName(own->fallState);
     StateCallout_ReadParams(&self->waterState, &own->waterState);
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     self->ceilingPressState = {StateByName(own->ceilingPressState), own->ceilingPressButtons};
     StateInteractions_ReadParams(&self->interactions, &own->interactions);
     self->maxAngleOff = own->maxAngleOff;
@@ -1446,7 +1446,7 @@ void entityStateTurn_Step(Object* object, ActorBody* body, Entity* entity, GameW
         return;
     if (self->noGravity)
     {
-        if ((self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState)) ||
+        if ((self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState)) ||
             actorState_ChangeOnPressOrCeilingHit(self, pad, &self->ceilingPressState))
             return;
     }

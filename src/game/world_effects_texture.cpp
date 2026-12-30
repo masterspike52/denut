@@ -37,7 +37,7 @@ NodeTextureEffect::~NodeTextureEffect()
 }
 
 // 0x82314BB8. Runs by the world's clock, not the frame time; done once its time runs out.
-int32_t NodeTextureEffect::vf1(float, int32_t index)
+int32_t NodeTextureEffect::Update(float, int32_t index)
 {
     if (WorldClock_CountDown(&world->clock, &timeLeft))
         return 1;
@@ -46,7 +46,7 @@ int32_t NodeTextureEffect::vf1(float, int32_t index)
 }
 
 // 0x82314C10. Alpha tested over 20/255 and added through "modulatetextureconstantdiffuse".
-void NodeTextureEffect::vf3(const RenderFrameMessage* message)
+void NodeTextureEffect::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     D3DDevice* const device = message->drawContext->device;
@@ -76,7 +76,7 @@ void NodeTextureEffect::vf3(const RenderFrameMessage* message)
 }
 
 // 0x82314D40. The quad about center, twice as bright as its texture, fading over the last 0.7 of its time.
-void NodeTextureEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void NodeTextureEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kQuadList = 13;
     constexpr uint64_t kPixelConstants0To3 = 1ull << 63;

@@ -167,7 +167,7 @@ int32_t GaragePaintsDisplay::OnInit(const void* data)
 }
 
 // 0x825B9ED0. Finds the named frames once, then follows the timeline's.
-void GaragePaintsDisplay::vf6(float frameTime)
+void GaragePaintsDisplay::Update(float frameTime)
 {
     if (!foundFrames)
     {
@@ -191,7 +191,7 @@ void GaragePaintsDisplay::vf6(float frameTime)
 }
 
 // 0x825B9FB8. Back takes the display out; a paint, on a vehicle with blocks, hides it while the paint is picked.
-int32_t GaragePaintsDisplay::vf13(void* source, int32_t, uint8_t)
+int32_t GaragePaintsDisplay::OnPressing(void* source, int32_t, uint8_t)
 {
     if (displayState == kComingIn || displayState == kGoingOut)
         return 0;
@@ -348,7 +348,7 @@ int32_t GaragePaintsDisplay_ListColours::HandleMessage(XuiMessage* message)
 }
 
 // 0x825BA700. The paint's name in column 1, when it has one, and its swatch in column 0.
-int32_t GaragePaintsDisplay_ListColours::vf10(int32_t index, GameListItem* item)
+int32_t GaragePaintsDisplay_ListColours::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     const GaragePaint& paint = Paint(garage, index);
@@ -361,7 +361,7 @@ int32_t GaragePaintsDisplay_ListColours::vf10(int32_t index, GameListItem* item)
 }
 
 // Returns itemCount, as MultiPlayerMenuList's shared slot does.
-int32_t GaragePaintsDisplay_ListColours::vf12()
+int32_t GaragePaintsDisplay_ListColours::GetItemCount()
 {
     return itemCount;
 }

@@ -10,7 +10,7 @@ struct GameWorld;
 // The level multiplayer game's queries; the Xbox hands them the level's 0x1B60.
 void LevelGame_GetSideInfo(const WorldLevel* level, int32_t side, int32_t* score, int32_t* place,
                                 uint32_t* colour, char16_t* name, size_t nameSize); // 0x824FEB30
-// The entity is a player's online vf18 value or its offline entity; xuid is 0 when the player has none to show.
+// The entity is an online player's GetEntity or its offline entity; xuid is 0 when the player has none to show.
 void LevelGame_GetPlayerInfo(const WorldLevel* level, int32_t value, bool* valid, bool* local,
                                 uintptr_t* entity, int32_t* score, int32_t* medal, uint32_t* place, int32_t* side,
                                 int32_t* colour, char16_t* name, size_t nameSize, uint64_t* xuid); // 0x824FE7C8
@@ -31,7 +31,7 @@ void LevelGame_AddStillCameras(WorldLevel* level);                      // 0x825
 void LevelGame_StepWaitForPlayersReady(WorldLevel* level);                             // 0x824FFEB8, state 1
 void LevelGame_SetUpObjectiveGroup(WorldLevel* level, uint32_t index, int32_t id); // 0x824FFB80
 void LevelGame_CreateGroupLinks(WorldLevel* level);                             // 0x824FFD58
-void LevelGame_TearDown(WorldLevel* level); // 0x824FF978, state 23: the game's teardown
+void LevelGame_TearDown(WorldLevel* level); // 0x824FF978, the game's teardown, from state 23 and others
 void LevelGame_StepResultDialog(WorldLevel* level); // 0x82503C70, state 16
 // Ends the round: isQuitting sets queuesEndDialog online-off, respawn sets respawnsVehicles; LevelGame_Clear clears the
 // game away.
@@ -57,7 +57,7 @@ bool LevelGame_IsSpawnOfOnlinePlayer(GameWorld* world, Profile* player, const Le
                                      MultiplayerObject** found); // 0x82549318
 Entity* LevelGame_SpawnVehicle(WorldLevel* level, Profile* player, const AssetId* blueprint,
                                         bool hasEntity, const Vec4* position, const Vec4* rotation, Entity* rider,
-                                        Entity* thirdRider, Entity* secondRider, int32_t elementMask, uint8_t unk6, int32_t unk7,
+                                        Entity* thirdRider, Entity* secondRider, int32_t gameRef, uint8_t unk6, int32_t unk7,
                                         uint16_t elementId); // 0x82500D98
 void LevelGame_PlacePlayer(WorldLevel* level, Entity* entity, uint32_t value, Entity* vehicle,
                                      const Vec4* position, const float* angles, uint16_t elementId); // 0x82500B28

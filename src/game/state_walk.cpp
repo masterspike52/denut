@@ -275,7 +275,7 @@ int32_t entityStateWalk_Init(Object* object, const ObjCreateParams* params)
         self->startRotation = Quat_Normalize(Quat_FromEuler(angles));
         HoldRotation(body, self->startRotation);
         self->stepsOffGround = 0;
-        ++entity->collisionInfo.sounds.unk50;
+        ++entity->collisionInfo.sounds.holdCount;
         ++entity->collisionInfo.effects.holdCount;
     }
     body->leftStickByCamera = 1;
@@ -529,7 +529,7 @@ void entityStateSpin_SetSwordTrailsActive(Entity* entity, int32_t active)
         EffectInstance* effect = LocatorList_FindInstanceByName(&model->effects, name);
         while (effect)
         {
-            effect->vf1(active ? 7 : 13, 0);
+            effect->SetParameter(active ? 7 : 13, 0);
             const Effect* const next = LocatorList_FindNextByName(&model->effects, name, effect->ownerEffect);
             effect = next ? next->instance : nullptr;
         }
@@ -571,7 +571,7 @@ void entityStateSpin_Launch(ActorState* state)
     {
         auto* const model = reinterpret_cast<ModelInstance*>(entity->model);
         if (EffectInstance* const effect = LocatorList_FindInstanceByName(&model->effects, "launchSparks"))
-            effect->vf1(7, std::bit_cast<uint32_t>(2.0f));
+            effect->SetParameter(7, std::bit_cast<uint32_t>(2.0f));
     }
 }
 

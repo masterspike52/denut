@@ -19,7 +19,7 @@ using NetDefPacked511 = NetDefPackedBitsOneToAll_c<288, 64, 128, 1, 1, 4, 1, 10,
 struct PartyAutoJoinDescs : LiveNetFieldDescs
 {
     ~PartyAutoJoinDescs() override; // 0x824B7278; 0x824B7340 deletes
-    void vf1() override;            // 0x82362970
+    void AddFields() override;            // 0x82362970
 
     NetDefPacked511 autoJoinVars; // 0x34, "Auto party join system vars"
 };
@@ -29,7 +29,7 @@ struct PartyGlobalDescs : PartyAutoJoinDescs
 {
     PartyGlobalDescs();            // 0x824BAED0
     ~PartyGlobalDescs() override; // 0x824BB040 deletes
-    void vf1() override;          // 0x824C1810
+    void AddFields() override;          // 0x824C1810
 
     NetDefPacked511 sessionVars;                        // 0x8C, "Party session vars"
     NetDefU8_c matchType;                               // 0xE4, "Match Type", 0 to 4, 1 to start
@@ -52,7 +52,7 @@ struct StatsPlayerDescs : PlayerNetFieldDescs
 {
     StatsPlayerDescs();            // 0x824B9188
     ~StatsPlayerDescs() override; // 0x824B9220; 0x824B92C0 deletes
-    void vf1() override;          // 0x82357E18
+    void AddFields() override;          // 0x82357E18
 
     NetDefPackedBitsOneToAll_c<1, 6, 16, 16> trueSkill; // 0x2FC, "TrueSkill": set, games, mu and sigma in 10000ths
 };
@@ -61,7 +61,7 @@ struct StatsPlayerDescs : PlayerNetFieldDescs
 struct PartyPlayerDescs : StatsPlayerDescs
 {
     ~PartyPlayerDescs() override; // 0x824B9420; 0x824B9578 deletes
-    void vf1() override;          // 0x82358628
+    void AddFields() override;          // 0x82358628
 
     NetDefBool_c isBlueprintLocked; // 0x354, "Blue print is locked", set to start
 };
@@ -71,8 +71,8 @@ class PartySessionVarsField : public NetWatchedField<NetBytesFieldOf<64>>
 {
 public:
     ~PartySessionVarsField() override; // 0x824BFA78 deletes; 0x824C0FC8 from the 0x38 sub-object
-    void vf1() override;               // 0x824BCA40
-    void vf3() override;               // 0x824BCA20
+    void OnRemoteChanging() override;               // 0x824BCA40
+    void OnRemoteChanged() override;               // 0x824BCA20
 };
 // Once the session vars changed, the block wants a move while their bit 3 is set and bit 4 is clear.
 void PartyMover_OnMoveFieldChange(PartyMover* block, NetField* field, bool before); // 0x8269A848
@@ -83,10 +83,10 @@ class PartyWatchedWordField : public NetWatchedField<NetWordField>
 public:
     explicit PartyWatchedWordField(uint32_t kind) : NetWatchedField<NetWordField>(kind) {}
     ~PartyWatchedWordField() override; // 0x824BFDB0 deletes; 0x824C0FC0 from the 0x38 sub-object
-    void vf1() override;               // 0x824BD1F8
-    void vf3() override;               // 0x824BD1B8
-    void vf9() override;               // 0x824BD218
-    void vf11() override;              // 0x824BD1D8
+    void OnRemoteChanging() override;               // 0x824BD1F8
+    void OnRemoteChanged() override;               // 0x824BD1B8
+    void OnLocalChanging() override;               // 0x824BD218
+    void OnLocalChanged() override;              // 0x824BD1D8
 };
 
 // vtable 0x82142B74: likewise a watched byte field.
@@ -95,10 +95,10 @@ class PartyWatchedByteField : public NetWatchedField<NetByteField>
 public:
     explicit PartyWatchedByteField(uint32_t kind) : NetWatchedField<NetByteField>(kind) {}
     ~PartyWatchedByteField() override; // 0x8235EC18 deletes; 0x8235FBF8 from the 0x38 sub-object
-    void vf1() override;               // 0x824BD1F8
-    void vf3() override;               // 0x824BD1B8
-    void vf9() override;               // 0x824BD218
-    void vf11() override;              // 0x824BD1D8
+    void OnRemoteChanging() override;               // 0x824BD1F8
+    void OnRemoteChanged() override;               // 0x824BD1B8
+    void OnLocalChanging() override;               // 0x824BD218
+    void OnLocalChanged() override;              // 0x824BD1D8
 };
 
 // vtable 0x82142A88, 248 bytes in the game: the "Party" party's "Global" fields start with the session vars.
@@ -107,7 +107,7 @@ class PartyAutoJoinFields : public NetObjectFields
 public:
     explicit PartyAutoJoinFields(MultiplayerObject* object) : NetObjectFields(object) {}
     ~PartyAutoJoinFields() override; // 0x824B72D8; 0x824B7398 deletes
-    void vf2() override;             // 0x823629C8
+    void InstallFields() override;             // 0x823629C8
 
     PartySessionVarsField autoJoinVars; // 0xB4, "Auto party join system vars"
 };
@@ -118,7 +118,7 @@ class PartyGlobalFields : public PartyAutoJoinFields
 public:
     explicit PartyGlobalFields(MultiplayerObject* object); // 0x824B73F0
     ~PartyGlobalFields() override; // 0x824B78E0; 0x824B7888 deletes
-    void vf2() override;           // 0x824C1C00
+    void InstallFields() override;           // 0x824C1C00
 
     NetBytesFieldOf<64> sessionVars;           // 0xF8, "Party session vars"
     NetByteField matchType{2};                 // 0x130, "Match Type"
@@ -149,7 +149,7 @@ class StatsPlayerFields : public PlayerNetFields
 public:
     explicit StatsPlayerFields(MultiplayerObject* object) : PlayerNetFields(object) {}
     ~StatsPlayerFields() override; // 0x824B9270; 0x824B9318 deletes
-    void vf2() override;           // 0x82357E78
+    void InstallFields() override;           // 0x82357E78
 
     NetBytesFieldOf<5> trueSkill; // 0x274, "TrueSkill"
 };
@@ -160,7 +160,7 @@ class PartyPlayerFieldBlock : public StatsPlayerFields
 public:
     explicit PartyPlayerFieldBlock(MultiplayerObject* object); // 0x824B9470
     ~PartyPlayerFieldBlock() override; // 0x824B9528; 0x824B95D0 deletes
-    void vf2() override;               // 0x82358690
+    void InstallFields() override;               // 0x82358690
 
     NetByteField isBlueprintLocked{0}; // 0x2AC, "Blue print is locked"
 };
@@ -184,8 +184,8 @@ public:
     explicit PartySessionObject(const RemoteObjectParams* params);
     ~PartySessionObject(); // 0x82362A10 without the free
 
-    void vf0(int32_t flags) override; // 0x824C2368
-    uint16_t vf14() override;         // 0x826B9BC8
+    void Destroy(int32_t flags) override; // 0x824C2368
+    uint16_t GetClassId() override;         // 0x826B9BC8
 
     PartyGlobalFields* Fields() { return static_cast<PartyGlobalFields*>(fields); }
 };
@@ -197,7 +197,7 @@ public:
     explicit PartyWatchedSessionObject(MultiplayerSession* party);        // inlined in 0x824B49B8
     explicit PartyWatchedSessionObject(const RemoteObjectParams* params); // 0x824C2290
 
-    void vf9(NetMachine* oldOwner) override; // 0x824C2038
+    void OnOwnerChanged(NetMachine* oldOwner) override; // 0x824C2038
 };
 // The "Party" party's "Global" class's 0x28.
 void PartyWatchedSessionObject_Create(RemoteObjectParams* params); // 0x824C0450
@@ -242,10 +242,10 @@ public:
     explicit PartyPlayerObject(const RemoteObjectParams* params) : PlayerNetObject(params) {} // inlined in 0x824C04F0
     ~PartyPlayerObject(); // 0x823585C0
 
-    void vf0(int32_t flags) override; // 0x82358568
-    bool vf3() override;              // 0x826B9BC8
-    bool vf15() override;             // 0x82358738
-    bool vf16() override;             // 0x82358620
+    void Destroy(int32_t flags) override; // 0x82358568
+    bool TryFinishSetup() override;              // 0x826B9BC8
+    bool CarriesVoice() override;             // 0x82358738
+    void Update() override;               // 0x82358620
 };
 // The "Party" party's "Player" class's 0x28.
 void PartyPlayerObject_Create(RemoteObjectParams* params); // 0x824C04F0
@@ -261,7 +261,7 @@ class SessionBitsDesc : public NetDefBits_c<491>
 {
 public:
     SessionBitsDesc() : NetDefBits_c<491>(1) {}
-    std::string vf3(int32_t unk, const NetFieldValue* value) override; // 0x8235A278
+    std::string FormatValue(int32_t unk, const NetFieldValue* value) override; // 0x8235A278
 };
 
 // vtable 0x82142144, 588 bytes in the game: the "Party" party's machine field descriptions.
@@ -269,7 +269,7 @@ struct PartyMachineDescs : MachineNetFieldDescs
 {
     PartyMachineDescs(); // 0x824B4AD8
     ~PartyMachineDescs() override; // 0x824B4B98 deletes
-    void vf1() override;           // 0x82362CE8
+    void AddFields() override;           // 0x82362CE8
 
     SessionBitsDesc carparkSession;                   // 0xE4, "Car park session"
     NetDefU8_c autoMatchState;                        // 0x13C, "Auto MM State", 0 to 3
@@ -282,8 +282,8 @@ struct PartyMachineFields : NetMachineFields
 {
     explicit PartyMachineFields(MultiplayerSession* party); // 0x824B3EB8
     ~PartyMachineFields() override; // 0x824B3FC0 deletes
-    void vf2() override;            // 0x82362E08
-    void vf3(NetMachine* host) override; // 0x82362F58
+    void InstallFields() override;            // 0x82362E08
+    void InitOwnerSides(NetMachine* host) override; // 0x82362F58
 
     NetBytesFieldOf<62> carparkSession; // 0x130, "Car park session"
     NetByteField autoMatchState{2};     // 0x168, "Auto MM State"
@@ -296,26 +296,26 @@ struct PartyNetParty : MultiplayerSession
 {
     PartyNetParty(int32_t id, const std::string& name); // inlined in Network_InitSessions
     ~PartyNetParty() override;                          // 0x824B4A80 deletes
-    void vf0() override;                                 // 0x824BBA68, adds its Live contexts
-    MultiplayerObject* vf2(Profile* player, bool usesPrivateSlot) override; // 0x824BC4D8
-    void vf4(bool done) override;                        // 0x824BC080
-    bool vf5() override;                                 // 0x826B9BD0
-    void vf7(int32_t from, int32_t to) override;         // 0x8235BE50
-    int32_t vf9(int32_t players, int32_t localPlayers, int32_t totalPlayers, int32_t held, uint8_t force,
+    void Initialise() override;                                 // 0x824BBA68, adds its Live contexts
+    MultiplayerObject* CreatePlayer(Profile* player, bool usesPrivateSlot) override; // 0x824BC4D8
+    void OnMigrationEnd(bool done) override;                        // 0x824BC080
+    bool AllowsHostMigration() override;                                 // 0x826B9BD0
+    void OnPhaseChange(int32_t from, int32_t to) override;         // 0x8235BE50
+    int32_t GetJoinResponse(int32_t players, int32_t localPlayers, int32_t totalPlayers, int32_t held, uint8_t force,
                 uint8_t constantFlags, uint8_t variableFlags) override; // 0x8235BA98
-    PartyMover* vf10() override;       // 0x824B4908
-    PartyMatchProbes* vf12() override; // 0x824B4910
-    int32_t vf13() override;           // 0x8235BE98
-    void vf16() override;              // 0x824B4918
-    void vf18(NetMachine* machine) override; // 0x824B4968
-    void vf19() override;                   // 0x824B49B8
-    void vf20() override;                   // 0x824BADB8
-    // Slots 23 to 27 aren't in the Xbox vtable, which ends at slot 22.
-    void vf23() override;
-    void vf24(PartyMessage* message) override;
-    void vf25(PartyMessage* message, Object* object) override;
-    bool vf26() override;
-    void vf27() override;
+    PartyMover* GetMover() override;       // 0x824B4908
+    PartyMatchProbes* GetMatchProbes() override; // 0x824B4910
+    int32_t GetFollowAnswer() override;           // 0x8235BE98
+    void MakeMachineFieldDescs() override;              // 0x824B4918
+    void MakeMachineFields(NetMachine* machine) override; // 0x824B4968
+    void MakeGlobalObject() override;                   // 0x824B49B8
+    void AddNetObjectClasses() override;                   // 0x824BADB8
+    // These aren't in the Xbox vtable, which ends at OnPacketReceived.
+    void MakeLobby() override;
+    void SendToHost(PartyMessage* message) override;
+    void SendToObjectOwner(PartyMessage* message, Object* object) override;
+    bool HasNoPlayerInGarage() override;
+    void OnPlayersForceLeave() override;
 };
 // vtable 0x8211669C: the "Party" party's 0x12F0 block, which takes the "Slave" party along on a move.
 class PartyPartyMover : public PartyMover
@@ -323,9 +323,9 @@ class PartyPartyMover : public PartyMover
 public:
     PartyPartyMover(MultiplayerSession* party, MultiplayerSession* slave); // inlined in 0x8235BD10
     ~PartyPartyMover() override = default;                                 // 0x8235A4B8 deletes
-    void vf1(bool rankedMatch, bool socialMatch, bool* flag2, bool* flag4, bool* flag8, bool* flag10, bool* flag100,
+    void PrepareToJoin(bool rankedMatch, bool socialMatch, bool* flag2, bool* flag4, bool* flag8, bool* flag10, bool* flag100,
              bool* flag200, bool* flag400) override; // 0x8235BF98
-    bool vf2(const std::vector<NetMachine*>* missing, bool expired) override; // 0x8235C000
+    bool CanLeaveBehind(const std::vector<NetMachine*>* missing, bool expired) override; // 0x8235C000
 };
 // Runs Carpark_RemovePlayersAndVehicles; a set isInLobby is cleared with the session's releasedPlayers and retiredPlayerIndices.
 // Then picks the flags.

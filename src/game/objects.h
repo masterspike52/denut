@@ -139,16 +139,16 @@ struct AvatarParams : ObjCreateParams
     float restitution;              // 0x100, 0.5 by default
     float friction;                 // 0x104, likewise
     float mass;                     // 0x108
-    uint32_t unk10C;                // 0x10C
+    uint32_t bodyStartsActive;                // 0x10C
     float centerOfMassOffset[3];    // 0x110
     uint32_t hasCollisionSound;     // 0x11C
     char collisionSoundName[0x40];  // 0x120
     uint32_t makesProbe;            // 0x160
-    uint32_t unk164;                // 0x164
-    uint32_t unk168;                // 0x168
+    uint32_t isBuoyant;                // 0x164
+    uint32_t probeDragLevel;                // 0x168
     uint32_t probeId;               // 0x16C
     char collisionEffectName[0x40]; // 0x170
-    float unk1B0;                   // 0x1B0, 1 by default
+    float collisionDamageScale;                   // 0x1B0, 1 by default
     uint32_t navigationKind;        // 0x1B4
     uint32_t usableOnline;          // 0x1B8
     uint32_t ownerOnlyOnline;       // 0x1BC

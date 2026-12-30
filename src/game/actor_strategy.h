@@ -123,7 +123,7 @@ struct ActorStrategyParams : ObjCreateParams
     char targetTypeName[0x40];           // 0x228, an object type's name
     uint32_t maxTargetPursuers;          // 0x268
     float searchRadius;                  // 0x26C
-    float unk270;                        // 0x270, its engageRange
+    float engageRange;                        // 0x270, its engageRange
 };
 static_assert(sizeof(ActorStrategyParams) == 0x274);
 
@@ -142,7 +142,7 @@ void actorStrategy_GetSize(ObjectSizes* sizes);                            // 0x
 int32_t actorStrategy_Init(Object* object, const ObjCreateParams* params); // 0x82281CF0
 void actorStrategy_HandleMessage(Object* object, void* message);           // 0x82231B30
 void Character_PlayCelebrate(Object* object, ActorMind* mind, ActorBody* body, Entity* entity,
-                             GameWorld* world);           // 0x821F4840, its slot 5
+                             GameWorld* world);           // 0x821F4840, its step
 void actorStrategy_OnEnter(Object* object, int32_t state, int32_t old); // 0x82281F48
 void actorStrategy_OnLeave(Object* object, int32_t old, int32_t state); // 0x8247DB78
 const ObjectClass* ActorStrategy_GetClass();                          // 0x82281C60

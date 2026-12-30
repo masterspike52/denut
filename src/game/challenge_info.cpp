@@ -196,7 +196,7 @@ int32_t ChallengeInfo::OnInit(const void* data)
 
 // 0x825AB958. Keeps the box over its entity, inside the 90% safe area, fading in while it's on screen and out while
 // it isn't.
-void ChallengeInfo::vf6(float frameTime)
+void ChallengeInfo::Update(float frameTime)
 {
     if (!entity)
         return;
@@ -239,7 +239,7 @@ void ChallengeInfo::vf6(float frameTime)
     XuiElementSetOpacity(object, fade);
 }
 
-void* ChallengeInfo::vf21()
+void* ChallengeInfo::SaveState()
 {
     return UIScene_SaveSceneIndex(this);
 }

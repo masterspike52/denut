@@ -30,7 +30,7 @@ void NoUpdate(void*, ScriptCondition*)
 {
 }
 
-constexpr float kTest19Threshold = 0.75f; // 0x8210045C
+constexpr float kVehicleUprightDot = 0.75f; // 0x8210045C
 
 GameWorld* World(void* world)
 {
@@ -80,7 +80,7 @@ const Entity* FindLocalHumanActor(const GameWorld* world)
     return nullptr;
 }
 
-// Tests 5 and 20: the shape's centre and the larger of its x and z half sizes.
+// For condition types 5 and 20: the shape's centre and the larger of its x and z half sizes.
 void ShapeSearchArea(const LevelShape* shape, Vec4* centre, float* radius)
 {
     if (shape->type <= kLevelShapePolygon)
@@ -240,29 +240,29 @@ Entity* Entity_GetParent(Entity* entity)
 }
 
 // 0x82279688
-int32_t ActorBody_CanAttack(const ActorBody* mind)
+int32_t ActorBody_CanAttack(const ActorBody* body)
 {
-    if (mind->stunnedCount || mind->attackingCount || mind->noAttackTime > 0.0f || mind->noInputThisStep || mind->noInputCount || mind->noInputTime > 0.0f)
+    if (body->stunnedCount || body->attackingCount || body->noAttackTime > 0.0f || body->noInputThisStep || body->noInputCount || body->noInputTime > 0.0f)
         return 0;
-    const ActorBodyFlags* const flags = mind->flags;
+    const ActorBodyFlags* const flags = body->flags;
     if ((flags->flags32 & 4) || (flags->flags72 & 2))
         return 0;
     return (flags->flags64 & 4) == 0;
 }
 
-// 0x82279770. Hands the mind a position and rotation; with either missing, a mind holding one is told to let go.
-void ActorBody_SetCameraPlacement(ActorBody* mind, const Vec4* position, const Vec4* rotation)
+// 0x82279770. Hands the body a place for the camera; without a position or rotation, a body holding one lets go.
+void ActorBody_SetCameraPlacement(ActorBody* body, const Vec4* position, const Vec4* rotation)
 {
     if (position && rotation)
     {
-        mind->placesCamera = 1;
-        mind->cameraPosition = *position;
-        mind->cameraRotation = *rotation;
+        body->placesCamera = 1;
+        body->cameraPosition = *position;
+        body->cameraRotation = *rotation;
     }
-    else if (mind->placesCamera)
+    else if (body->placesCamera)
     {
-        mind->cameraJumps = 1;
-        mind->releasesCamera = 1;
+        body->cameraJumps = 1;
+        body->releasesCamera = 1;
     }
 }
 
@@ -271,12 +271,12 @@ int32_t Entity_PassesQueryFlags(Entity* seeker, Entity* entity, uint32_t flags)
 {
     if (entity == seeker)
         return 0;
-    const ActorBody* const mind = entity->body;
-    if ((flags & 0x10000) && (mind->flags->flags96 & 4))
+    const ActorBody* const body = entity->body;
+    if ((flags & 0x10000) && (body->flags->flags96 & 4))
         return 0;
-    if ((flags & 0x40) && mind->health == 0.0f && mind->maxHealth != 0.0f)
+    if ((flags & 0x40) && body->health == 0.0f && body->maxHealth != 0.0f)
         return 0;
-    if ((flags & 2) && mind->knockedDownCount)
+    if ((flags & 2) && body->knockedDownCount)
         return 0;
     if ((flags & 8) && Entity_IsLocalHumanPlayer(entity))
         return 0;
@@ -298,7 +298,7 @@ int32_t Entity_PassesQueryFlags(Entity* seeker, Entity* entity, uint32_t flags)
         if (!target || target->entity != seeker)
             return 0;
     }
-    if ((flags & 0x800) && !ActorBody_CanAttack(mind) && !mind->attackingCount)
+    if ((flags & 0x800) && !ActorBody_CanAttack(body) && !body->attackingCount)
         return 0;
     if ((flags & 0x1000) && entity->entityKind != 2 && !Entity_IsLocalHumanPlayer(entity))
         return 0;
@@ -427,7 +427,7 @@ void ScriptCondition_UpdateTimer(void* world, ScriptCondition* condition)
     Script_CountDown(World(world), &condition->firstArg.f, condition->secondArg.i);
 }
 
-// 0x823A0CB8
+// 0x823A0CB8, type 1.
 int32_t ScriptCondition_TestLivingActorCount(void* world, ScriptCondition* condition)
 {
     if (World_CountLivingActors(World(world), 0) > condition->firstArg.i)
@@ -435,7 +435,7 @@ int32_t ScriptCondition_TestLivingActorCount(void* world, ScriptCondition* condi
     return condition->secondArg.f == 0.0f;
 }
 
-// 0x823A1400
+// 0x823A1400, type 1.
 void ScriptCondition_UpdateLivingActorCount(void* world, ScriptCondition* condition)
 {
     if (World_CountLivingActors(World(world), 0) <= condition->firstArg.i)
@@ -459,7 +459,8 @@ void ScriptCondition_Update2(void* world, ScriptCondition* condition)
         Script_CountDown(World(world), &condition->secondArg.f, 0);
 }
 
-// 0x823A0DF8. An entity of type firstArg inside the shape whose elementId is secondArg, found by the object grid.
+// 0x823A0DF8, type 5. An entity of type firstArg inside the shape whose elementId is secondArg, found by the object
+// grid.
 int32_t ScriptCondition_TestEntityInElementShape(void* world, ScriptCondition* condition)
 {
     const LevelShapes& shapes = World(world)->levelShapes;
@@ -485,7 +486,7 @@ int32_t ScriptCondition_TestEntityInElementShape(void* world, ScriptCondition* c
     return LevelShape_ContainsPoint(&position, shape) != 0;
 }
 
-// 0x823A0EF8. Test5 with the shape's id and the world's 0x7FC list.
+// 0x823A0EF8, type 20. An object of type firstArg from the world's 0x7FC list inside the shape whose id is secondArg.
 int32_t ScriptCondition_TestObjectInShape(void* world, ScriptCondition* condition)
 {
     const LevelShapes& shapes = World(world)->levelShapes;
@@ -510,7 +511,7 @@ int32_t ScriptCondition_TestObjectInShape(void* world, ScriptCondition* conditio
     return LevelShape_ContainsPoint(&position, shape) != 0;
 }
 
-// 0x823A0FF0
+// 0x823A0FF0, type 6.
 int32_t ScriptCondition_TestPlayerInShape(void* world, ScriptCondition* condition)
 {
     const Entity* entity = FindLocalHumanActor(World(world));
@@ -523,7 +524,7 @@ int32_t ScriptCondition_TestPlayerInShape(void* world, ScriptCondition* conditio
            nullptr;
 }
 
-// 0x823A1088
+// 0x823A1088, type 7.
 int32_t ScriptCondition_TestPlayerOutsideShape(void* world, ScriptCondition* condition)
 {
     const Entity* entity = FindLocalHumanActor(World(world));
@@ -533,7 +534,7 @@ int32_t ScriptCondition_TestPlayerOutsideShape(void* world, ScriptCondition* con
            nullptr;
 }
 
-// 0x823A1100
+// 0x823A1100, type 9.
 int32_t ScriptCondition_TestLivingActorCountOfType(void* world, ScriptCondition* condition)
 {
     if (World_CountLivingActors(World(world), condition->secondArg.i) > condition->firstArg.i)
@@ -541,7 +542,7 @@ int32_t ScriptCondition_TestLivingActorCountOfType(void* world, ScriptCondition*
     return condition->thirdArg.f == 0.0f;
 }
 
-// 0x823A14D0
+// 0x823A14D0, type 9.
 void ScriptCondition_UpdateLivingActorCountOfType(void* world, ScriptCondition* condition)
 {
     if (World_CountLivingActors(World(world), condition->secondArg.i) <= condition->firstArg.i)
@@ -550,7 +551,7 @@ void ScriptCondition_UpdateLivingActorCountOfType(void* world, ScriptCondition* 
 
 namespace
 {
-// Tests 10: whether a world 0x7FC entity carries the id in elementId.
+// For condition type 10: whether a world 0x7FC entity carries the id in elementId.
 bool World_HasObjectWithElementId(const GameWorld* world, uint16_t id)
 {
     for (const WorldObjectEntry* entry = InlineArray_Begin<const WorldObjectEntry>(world->objects);
@@ -563,7 +564,7 @@ bool World_HasObjectWithElementId(const GameWorld* world, uint16_t id)
 }
 } // namespace
 
-// 0x823A1150
+// 0x823A1150, type 10.
 int32_t ScriptCondition_TestObjectGone(void* world, ScriptCondition* condition)
 {
     const uint16_t id = static_cast<uint16_t>(condition->firstArg.u);
@@ -572,7 +573,7 @@ int32_t ScriptCondition_TestObjectGone(void* world, ScriptCondition* condition)
     return condition->secondArg.f == 0.0f;
 }
 
-// 0x823A1518
+// 0x823A1518, type 10.
 void ScriptCondition_UpdateObjectGone(void* world, ScriptCondition* condition)
 {
     const uint16_t id = static_cast<uint16_t>(condition->firstArg.u);
@@ -580,11 +581,11 @@ void ScriptCondition_UpdateObjectGone(void* world, ScriptCondition* condition)
         Script_CountDown(World(world), &condition->secondArg.f, 0);
 }
 
-// 0x823A1268
+// 0x823A1268, type 13.
 int32_t ScriptCondition_TestGhoulyTriggered(void* world, ScriptCondition* condition)
 {
     const int32_t target = condition->firstArg.i > 1 ? condition->firstArg.i : 0;
-    for (ScriptEventNode* node = ScriptEvents_Find(&World(world)->scriptEvents, kScriptEvent161); node;
+    for (ScriptEventNode* node = ScriptEvents_Find(&World(world)->scriptEvents, kScriptEventGhoulyTriggered); node;
          node = ScriptEvents_FindNext(node))
     {
         if (target && static_cast<int32_t>(node->event.assetOrId) != target)
@@ -611,7 +612,7 @@ int32_t ScriptCondition_TestGhoulyTriggered(void* world, ScriptCondition* condit
     return 0;
 }
 
-// 0x823A11B8
+// 0x823A11B8, type 14.
 int32_t ScriptCondition_TestDronesDone(void* world, ScriptCondition* condition)
 {
     const GameWorld* w = World(world);
@@ -634,7 +635,7 @@ int32_t ScriptCondition_TestDronesDone(void* world, ScriptCondition* condition)
     return met;
 }
 
-// 0x823A1570
+// 0x823A1570, type 14.
 void ScriptCondition_UpdateDronesDone(void* world, ScriptCondition* condition)
 {
     GameWorld* const w = World(world);
@@ -650,7 +651,7 @@ void ScriptCondition_UpdateDronesDone(void* world, ScriptCondition* condition)
     }
 }
 
-// 0x823A1368
+// 0x823A1368, type 15.
 int32_t ScriptCondition_TestActorInShape(void* world, ScriptCondition* condition)
 {
     const GameWorld* w = World(world);
@@ -667,24 +668,24 @@ int32_t ScriptCondition_TestActorInShape(void* world, ScriptCondition* condition
     return 0;
 }
 
-// 0x8225F588. Consumes the matching event once the timer has run out.
+// 0x8225F588, type 16. Consumes the matching event once the timer has run out.
 int32_t ScriptCondition_TestPlayerTalkedToNpc(void* world, ScriptCondition* condition)
 {
-    ScriptEventNode* const node = FindEvent(&World(world)->scriptEvents, kScriptEvent160, condition->firstArg.u);
+    ScriptEventNode* const node = FindEvent(&World(world)->scriptEvents, kScriptEventPlayerTalkedToNpc, condition->firstArg.u);
     if (!node || condition->thirdArg.f != 0.0f)
         return 0;
     ScriptEvents_Remove(node);
     return MetResult(condition);
 }
 
-// 0x821E1618
+// 0x821E1618, type 16.
 void ScriptCondition_UpdatePlayerTalkedToNpc(void* world, ScriptCondition* condition)
 {
-    if (FindEvent(&World(world)->scriptEvents, kScriptEvent160, condition->firstArg.u))
+    if (FindEvent(&World(world)->scriptEvents, kScriptEventPlayerTalkedToNpc, condition->firstArg.u))
         Script_CountDown(World(world), &condition->thirdArg.f, 0);
 }
 
-// 0x82537BB0. Latches secondArg once a player entity has ride set, then waits on the timer.
+// 0x82537BB0, type 17. Latches secondArg once a player entity has ride set, then waits on the timer.
 int32_t ScriptCondition_TestPlayerEnteredRide(void* world, ScriptCondition* condition)
 {
     if (condition->secondArg.i == 0)
@@ -704,14 +705,14 @@ int32_t ScriptCondition_TestPlayerEnteredRide(void* world, ScriptCondition* cond
     return condition->firstArg.f == 0.0f;
 }
 
-// 0x82537CD8
+// 0x82537CD8, type 17.
 void ScriptCondition_UpdatePlayerEnteredRide(void* world, ScriptCondition* condition)
 {
     if (condition->secondArg.i != 0)
         Script_CountDown(World(world), &condition->firstArg.f, 0);
 }
 
-// 0x82263EC0. Whether flag firstArg of the first player's set 0 equals secondArg.
+// 0x82263EC0, type 18. Whether flag firstArg of the first player's set 0 equals secondArg.
 int32_t ScriptCondition_TestFlag(void*, ScriptCondition* condition)
 {
     if (!g_session.hasFirstPlayer)
@@ -724,7 +725,7 @@ int32_t ScriptCondition_TestFlag(void*, ScriptCondition* condition)
     return MetResult(condition);
 }
 
-// 0x82537C48. Dots with v72, which nothing on this path sets; taken as zero, so it is never met.
+// 0x82537C48, type 19. Dots with v72, which nothing on this path sets; taken as zero, so it is never met.
 int32_t ScriptCondition_TestVehicleUpright(void* world, ScriptCondition* condition)
 {
     constexpr Vec4 kUnsetV72{};
@@ -738,13 +739,13 @@ int32_t ScriptCondition_TestVehicleUpright(void* world, ScriptCondition* conditi
             continue;
         Vec4 v;
         Entity_GetUpAxis(entity, &v);
-        if (Dot3(v, kUnsetV72) >= kTest19Threshold)
+        if (Dot3(v, kUnsetV72) >= kVehicleUprightDot)
             return 1;
     }
     return 0;
 }
 
-// 0x821C2168. Whether counter firstArg of the first player is at least secondArg.
+// 0x821C2168, type 21. Whether counter firstArg of the first player is at least secondArg.
 int32_t ScriptCondition_TestCounter(void*, ScriptCondition* condition)
 {
     if (!g_session.hasFirstPlayer)

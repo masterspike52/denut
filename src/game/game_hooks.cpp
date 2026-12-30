@@ -320,7 +320,8 @@ void Game_LeaveForFrontend(intptr_t)
     Game_GoToFrontend();
 }
 
-// 0x824F2DE8. Quitting to the title: asks first in a level, then leaves for the single or multiplayer frontend.
+// 0x824F2DE8. Runs offline while the party has a join pending: asks first in a level, then leaves for the multiplayer
+// frontend when the join is the first player's, else for the single player one.
 void Game_LeaveToJoinSession(intptr_t)
 {
     char16_t text[0x800] = {};

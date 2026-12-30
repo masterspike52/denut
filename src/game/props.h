@@ -26,8 +26,8 @@ struct WorldMessageAttachPointTags : WorldMessage // objMsgId_Banjo_Avatar_GetAt
 
 struct PropsParams : AvatarParams
 {
-    uint8_t unk1C0;        // 0x1C0, set, its noCarryCount is raised
-    uint8_t unk1C1;        // 0x1C1, set, its 0x1B7 is
+    uint8_t preventsCarrying;        // 0x1C0, set, its noCarryCount is raised
+    uint8_t liesDownInContainer;        // 0x1C1, set, its 0x1B7 is
     uint8_t canBeSuckedUp; // 0x1C2, set, it can be sucked up
     uint8_t unk1C3[4];
     uint8_t hasTargetBox;         // 0x1C7, set, it has a grid box

@@ -124,7 +124,7 @@ constexpr struct
     {8, "loadvehicle_multiplayervehicleadvise_carrying", "loadvehicle_multiplayervehicleadvise_carryingcomponents"},
 };
 
-// The global vf13 stamps with g_frameCount once a press was handled; another press that frame is taken unheard.
+// The global OnPressing stamps with g_frameCount once a press was handled; another press that frame is taken unheard.
 uint32_t g_loadSaveFrame; // 0x82E1A90C
 // The DLC carpark vehicles and the flags that unlock them.
 constexpr struct
@@ -560,7 +560,7 @@ int32_t IngameLoadVehicleDisplay::OnInit(const void*)
     if (Profile* const player = ScenePlayer(this))
     {
         if (MultiplayerObject* const net = NetPlayer_FindByProfile(player))
-            net->unk90 = 0;
+            net->pickedCustomVehicle = 0;
     }
     holdsWorldGroups = 0;
     pickingDevice = 0;
@@ -569,7 +569,7 @@ int32_t IngameLoadVehicleDisplay::OnInit(const void*)
 }
 
 // 0x825C35C0. The preview goes; online after the first player was made, the blueprint save lets go of the player.
-void IngameLoadVehicleDisplay::vf5()
+void IngameLoadVehicleDisplay::OnDestroy()
 {
     if (BlueprintPreview* const preview = this->preview)
     {
@@ -587,7 +587,7 @@ void IngameLoadVehicleDisplay::vf5()
 }
 
 // 0x825C36B0. Back, a category, the display toggle, the storage device, a vehicle or the component info.
-int32_t IngameLoadVehicleDisplay::vf13(void* source, int32_t, uint8_t user)
+int32_t IngameLoadVehicleDisplay::OnPressing(void* source, int32_t, uint8_t user)
 {
     if (g_loadSaveFrame == g_frameCount)
         return 1;
@@ -660,7 +660,7 @@ int32_t IngameLoadVehicleDisplay::vf13(void* source, int32_t, uint8_t user)
                 LoadVehicleDisplay_ListCategories_c_FromHandle(categoryList);
             const auto* const category = reinterpret_cast<const LoadVehicleCategory*>(
                 categories->categories.data + categories->categories.elementSize * openCategory);
-            net->unk90 = std::strcmp(category->nameKey, "bp_category_custom") == 0;
+            net->pickedCustomVehicle = std::strcmp(category->nameKey, "bp_category_custom") == 0;
         }
         bool close = true;
         if (callback)
@@ -736,7 +736,7 @@ void LoadVehicleDisplay_HandleBack(IngameLoadVehicleDisplay* display, Profile* p
 
 // 0x825C3D00. Keeps the face buttons, the frontend preview and the refill up, fills loaded vehicles' items, and
 // once the focus rests on a vehicle loads and shows it.
-void IngameLoadVehicleDisplay::vf6(float frameTime)
+void IngameLoadVehicleDisplay::Update(float frameTime)
 {
     if (shownSaveState != entityStateSaveBlueprint_GetState()->isIdle && !isLeaving)
     {
@@ -744,7 +744,7 @@ void IngameLoadVehicleDisplay::vf6(float frameTime)
         shownSaveState = entityStateSaveBlueprint_GetState()->isIdle;
     }
     if (sceneIndex == kFrontendScene && preview)
-        preview->vf1(frameTime, 0);
+        preview->Update(frameTime, 0);
     if (needsRefill)
     {
         LoadVehicleDisplay_RefillCategories(this, ScenePlayer(this));
@@ -770,7 +770,7 @@ void IngameLoadVehicleDisplay::vf6(float frameTime)
     if (!LoadFinished(request))
         return;
     const int32_t index = loadingVehicle;
-    if (index < vehicles->vf12() && LoadFinished(vehicles->vehicles[index].request))
+    if (index < vehicles->GetItemCount() && LoadFinished(vehicles->vehicles[index].request))
     {
         LoadVehicleDisplay_ShowVehicle(this, index);
         if (vehicles->category.showsHints)
@@ -979,7 +979,7 @@ int32_t LoadVehicleDisplay_OnSelectionMoved(IngameLoadVehicleDisplay* display, v
 bool LoadVehicleDisplay_RefillAfterDelete(IngameLoadVehicleDisplay* display)
 {
     IngameLoadVehicleDisplay_c_SetMenuMode(display, display->mode, nullptr, display->saveSize);
-    if (display->focusedList == kFocusVehicles && !LoadVehicleDisplay_ListVehicles_c_FromHandle(display->vehicleList)->vf12())
+    if (display->focusedList == kFocusVehicles && !LoadVehicleDisplay_ListVehicles_c_FromHandle(display->vehicleList)->GetItemCount())
     {
         if (BlueprintPreview* const old = display->preview)
         {
@@ -994,7 +994,7 @@ bool LoadVehicleDisplay_RefillAfterDelete(IngameLoadVehicleDisplay* display)
         }
         return false;
     }
-    return LoadVehicleDisplay_ListCategories_c_FromHandle(display->categoryList)->vf12() > 0;
+    return LoadVehicleDisplay_ListCategories_c_FromHandle(display->categoryList)->GetItemCount() > 0;
 }
 
 // 0x825C4740. The Xbox doesn't call UIScene's.
@@ -1017,7 +1017,7 @@ bool LoadVehicleDisplay_RefillCategories(IngameLoadVehicleDisplay* display, Prof
         IngameLoadVehicleDisplay_c_OpenCategory(display, open);
     else if (focus != kFocusCategories)
         IngameLoadVehicleDisplay_c_ReturnToCategories(display);
-    return categories->vf12() > 0;
+    return categories->GetItemCount() > 0;
 }
 
 // 0x825C48D0
@@ -1124,7 +1124,7 @@ void IngameLoadVehicleDisplay_c_OpenCategory(IngameLoadVehicleDisplay* display, 
     XuiElementSetShow(display->vehicleList, 1);
     XuiElement_FocusForUser(display->vehicleList, display->userIndex);
     display->focusedList = kFocusVehicles;
-    WString_Printf(text, kTextSize, u"%d", vehicles->itemCount); // the list's vtable slot 12
+    WString_Printf(text, kTextSize, u"%d", vehicles->itemCount); // the game asks the list's GetItemCount
     XuiTextElement_SetText(display->vehicleCountText, text);
     XuiElementSetShow(display->vehicleCountText, 1);
     XuiElementSetShow(display->selectedVehicleText, 1);
@@ -1242,8 +1242,8 @@ int32_t LoadVehicleDisplay_ListVehicles::HandleMessage(XuiMessage* message)
     return XuiClassList_HandleMessageAndCount(this, message);
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t LoadVehicleDisplay_ListVehicles::vf12()
+// 0x82CC58A8, shared
+int32_t LoadVehicleDisplay_ListVehicles::GetItemCount()
 {
     return itemCount;
 }
@@ -1262,7 +1262,7 @@ void LoadVehicleDisplay_ListVehicles_c_GetEntry(const LoadVehicleDisplay_ListVeh
 
 // 0x825C56B0. The empty slot is "create new"; a saved blueprint shows its save tag's name until it's loaded, and
 // any other starts loading.
-int32_t LoadVehicleDisplay_ListVehicles::vf10(int32_t index, GameListItem* item)
+int32_t LoadVehicleDisplay_ListVehicles::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     const auto* const id = static_cast<const AssetId*>(Array_At(category.blueprints->array, static_cast<uint32_t>(index)));
@@ -1456,14 +1456,14 @@ int32_t LoadVehicleDisplay_ListComponents::HandleMessage(XuiMessage* message)
     return XuiClassList_HandleMessageAndCount(this, message);
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t LoadVehicleDisplay_ListComponents::vf12()
+// 0x82CC58A8, shared
+int32_t LoadVehicleDisplay_ListComponents::GetItemCount()
 {
     return itemCount;
 }
 
 // 0x825C6128. The block's name, and how many the vehicle has; red with how many the player has when that's fewer.
-int32_t LoadVehicleDisplay_ListComponents::vf10(int32_t index, GameListItem* item)
+int32_t LoadVehicleDisplay_ListComponents::FillItem(int32_t index, GameListItem* item)
 {
     constexpr uint32_t kShortColour = 0xFFFF0000;
     char16_t text[kTextSize] = {};
@@ -1592,14 +1592,14 @@ int32_t LoadVehicleDisplay_ListCategories::HandleMessage(XuiMessage* message)
     return XuiClassList_HandleMessageAndCount(this, message);
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t LoadVehicleDisplay_ListCategories::vf12()
+// 0x82CC58A8, shared
+int32_t LoadVehicleDisplay_ListCategories::GetItemCount()
 {
     return itemCount;
 }
 
 // 0x825C65E8. The category's name and how many vehicles it has.
-int32_t LoadVehicleDisplay_ListCategories::vf10(int32_t index, GameListItem* item)
+int32_t LoadVehicleDisplay_ListCategories::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     const auto* const category = reinterpret_cast<const LoadVehicleCategory*>(categories.data + categories.elementSize * index);

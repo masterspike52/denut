@@ -51,7 +51,7 @@ public:
     explicit AnimNodeGraph(const AnimNode* poseSource); // inlined into EntityAnimSlots_Create
     ~AnimNodeGraph() override;                          // deleting 0x826CA818
     void Update(float dt) override;                     // 0x82216120
-    void Advance(float dt) override;                    // 0x82215830, AnimNodeGraph_vf2
+    void Advance(float dt) override;                    // 0x82215830
     void Evaluate() override;                           // 0x822109B0
     const uint8_t* Motion() override;                   // 0x82205950
     uint32_t ScratchSize() override;                    // 0x8221BD88
@@ -88,11 +88,11 @@ class AnimSlot : public AnimQueue
 {
 public:
     AnimSlot(const AnimNode* poseSource, int32_t index); // 0x822830E8, AnimSlot_Ctor
-    ~AnimSlot() override;                                // deleting 0x82283248, AnimPlayer_vf0
-    void Advance(float dt) override;                     // 0x82215748, AnimPlayer_vf2
-    virtual void vf6(AnimNode* node);                    // 0x822832E8, AnimPlayer_vf6: plays it, owned
-    virtual void vf7(AnimNode* node);                    // 0x822833F8, AnimPlayer_vf7: neither owned nor copied
-    virtual void vf8(AnimNode* node);                    // 0x82283508, AnimPlayer_vf8: plays it unowned
+    ~AnimSlot() override;                                // deleting 0x82283248
+    void Advance(float dt) override;                     // 0x82215748
+    virtual void Play(AnimNode* node);                    // 0x822832E8, plays it, owned
+    virtual void PlayBorrowed(AnimNode* node);                    // 0x822833F8, neither owned nor copied
+    virtual void PlayUnowned(AnimNode* node);                    // 0x82283508, plays it unowned
 
     Animation* eventAnimation;  // 0x100, the animation its events and speed calls go to
     Animation* animation;       // 0x104, what it plays
@@ -116,7 +116,7 @@ struct EntityAnimSlots : public AnimNodeGraph
 {
     EntityAnimSlots(AnimNodeGraph* inner, const AnimNode* player, uint32_t count); // 0x82282478, EntityAnimSlots_Ctor
     ~EntityAnimSlots() override;     // 0x82282A70, EntityAnimSlots_Dtor; deleting 0x822829E0
-    void Advance(float dt) override; // 0x822153D0, EntityAnimSlots_vf2
+    void Advance(float dt) override; // 0x822153D0
 
     uint32_t slotCount;        // 0x180, how many slots
     AnimSlot** slots;          // 0x184
@@ -133,8 +133,8 @@ class PhysicsPoseNode : public AnimNode
 public:
     PhysicsPoseNode(Entity* entity, EntityRagdoll* bodies, AnimNode* source); // 0x82372450, PhysicsPoseNode_ctor
     ~PhysicsPoseNode() override;     // deleting 0x82372738, PhysicsPoseNode_DeletingDtor
-    void Advance(float dt) override; // 0x823727E0, PhysicsPoseNode_vf2
-    void Evaluate() override;        // 0x823729B8, PhysicsPoseNode_vf3
+    void Advance(float dt) override; // 0x823727E0
+    void Evaluate() override;        // 0x823729B8
 
     Pose ownPose;              // 0x1C
     Entity* entity;            // 0xAC

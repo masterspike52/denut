@@ -49,12 +49,12 @@ void vehicleBlockEnergyShield_DetachFromVehicle(VehicleBlock* block, Entity* veh
                                                 GameWorld* world);                    // 0x8260C710
 void vehicleBlockEnergyShield_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x8260C7F0
 void vehicleBlockEnergyShield_TakeNetPair(VehicleBlock* block, Entity* vehicle,
-                                                          int32_t* pair); // 0x8260CB98, slot 20
+                                                          int32_t* pair); // 0x8260CB98
 void vehicleBlockEnergyShield_FillNetPair(VehicleBlock* block, Entity* vehicle,
-                                                          int32_t* pair); // 0x8260CBB8, slot 21
+                                                          int32_t* pair); // 0x8260CBB8
 void vehicleBlockEnergyShield_FireRemotely(VehicleBlock* block,
-                                                          Entity* vehicle);        // 0x8260CBE8, slot 23
-void vehicleBlockEnergyShield_RestoreCharge(VehicleBlock* block, Entity* vehicle); // 0x8260CC08, slot 17
+                                                          Entity* vehicle);        // 0x8260CBE8
+void vehicleBlockEnergyShield_RestoreCharge(VehicleBlock* block, Entity* vehicle); // 0x8260CC08, its Refill
 // Has the vehicle's energy shield block take the damage.
 void vehicleBlockEnergyShield_AbsorbDamage(VehicleBlock* shield, Entity* vehicle, float damage,
                                            int32_t damageFlags); // 0x8260CCA8

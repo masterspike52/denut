@@ -44,7 +44,7 @@ struct CoasterStrategy : BanjoActorStrategy // 256 bytes on the Xbox
     int32_t isLandedOn;    // 0xBC, set when a vehicle came down on it, there and that way
     Vec4 contactNormal;    // 0xC0, the contact's normal
     Vec4 contactPoint;     // 0xD0, and point
-    float unkE0;           // 0xE0, its body's +0x84 at the start
+    float initialFriction;           // 0xE0, its body's at the start
     int32_t canFly;        // 0xE4, set, it flies
     float minFlyTime;      // 0xE8, for how long at least
     float maxFlyTime;      // 0xEC, and at most
@@ -136,9 +136,9 @@ static void entityStrategyCoaster_UpdateMode(CoasterStrategy* self)
 static bool entityStrategyCoaster_IsClearOfVehicles(CoasterStrategy* self, const Entity* entity,
                                                         const ActorBody* body)
 {
-    constexpr uint32_t kContactFlag2 = 2;
-    constexpr int32_t kTag183 = 183;
-    constexpr int32_t kTag195 = 195;
+    constexpr uint32_t kContactFromForce = 2;
+    constexpr int32_t kWindUpDuckTag = 183;
+    constexpr int32_t kWindUpWhaleTag = 195;
     const bool out = self->currentStrategy == kActorStrategyKnockedDown || self->currentStrategy == kActorStrategyCarried;
     self->isLandedOn = 0;
     self->contactNormal = Vec4{};
@@ -147,7 +147,7 @@ static bool entityStrategyCoaster_IsClearOfVehicles(CoasterStrategy* self, const
     for (const auto* contact = InlineArray_Begin<CollisionContact>(entity->collisionInfo.contacts); contact < end; ++contact)
     {
         const auto* const other = static_cast<const Entity*>(contact->otherEntity);
-        if (!other || (contact->flags & kContactFlag2) || other->type != kVehicleType)
+        if (!other || (contact->flags & kContactFromForce) || other->type != kVehicleType)
             continue;
         if (contact->normal.y < 0.0f)
         {
@@ -161,7 +161,7 @@ static bool entityStrategyCoaster_IsClearOfVehicles(CoasterStrategy* self, const
     }
     if (!out || Flag(body, kActorBodyFlagIsOnTheFloor))
         return true;
-    if (entity->tag != kTag183 && entity->tag != kTag195)
+    if (entity->tag != kWindUpDuckTag && entity->tag != kWindUpWhaleTag)
         return false;
     return Flag(body, kActorBodyFlagIsAtWaterTop);
 }
@@ -183,7 +183,7 @@ static void entityStrategyCoaster_Step(Object* object, ActorMind* mind, ActorBod
                                         GameWorld* world)
 {
     constexpr int32_t kWorldKind = 7;
-    constexpr int32_t kTag179 = 179;
+    constexpr int32_t kWindUpBullTag = 179;
     constexpr uint8_t kMaterial = 12;
     constexpr uint32_t kAchievement = 0x19;
     CoasterStrategy* const self = Self(object);
@@ -271,7 +271,7 @@ static void entityStrategyCoaster_Step(Object* object, ActorMind* mind, ActorBod
         break;
     }
     const CastHit& ground = body->contacts[0];
-    if (entity->tag != kTag179 || !ground.isHit || ground.surface != kMaterial)
+    if (entity->tag != kWindUpBullTag || !ground.isHit || ground.surface != kMaterial)
         return;
     for (int32_t slot = 0; slot < g_session.playerCount; ++slot)
         Player_AwardAchievement(Session_GetLocalPlayerInSlot(slot, false), kAchievement);
@@ -320,7 +320,7 @@ static void entityStrategyCoaster_SlipFromUnderVehicle(CoasterStrategy* self, En
         return;
     if (!self->isLandedOn)
     {
-        HavokEntity_SetFrictionAndRestitution(rigid, self->unkE0, HavokEntity_Restitution(rigid));
+        HavokEntity_SetFrictionAndRestitution(rigid, self->initialFriction, HavokEntity_Restitution(rigid));
         return;
     }
     if (Flag(body, kActorBodyFlagIsInContainer))
@@ -374,7 +374,7 @@ static void entityStrategyCoaster_HandleMessage(Object* object, void* message)
         if (void* const rigid = body->entity->rigidBody)
         {
             hkpWorldObject_AddProperty(rigid, kProperty, 1);
-            self->unkE0 = HavokEntity_Friction(rigid);
+            self->initialFriction = HavokEntity_Friction(rigid);
         }
         break;
     case kMsgActorFindAttackReaction:
@@ -391,7 +391,7 @@ static void entityStrategyCoaster_HandleMessage(Object* object, void* message)
         const AttackReactionSource* const source = ask->source;
         if (source->attacker && source->attacker->body->attackingCount)
             ask->reaction = 4;
-        else if (source->unk50)
+        else if (source->knocksDown)
             ask->reaction = 2;
         else
             break;
@@ -412,7 +412,7 @@ static void entityStrategyCoaster_HandleMessage(Object* object, void* message)
         break;
     case avatars_misc::kMsgZapperState:
         actor_state::PutFlag(body, kActorBodyFlagIsBeingZapped,
-                             static_cast<const VehicleMessageInt*>(message)->unk04 != 0);
+                             static_cast<const VehicleMessageInt*>(message)->value != 0);
         break;
     case kObjMsgBanjoAvatarStickyBallAttach:
         ++self->holderCount;

@@ -254,36 +254,36 @@ int32_t FxFog_Render(GameWorld* world, int32_t viewport, D3DTexture* texture,
     D3DTexture_GetLevelDesc(texture, 0, &desc);
     g_wantsStackedSplit = 1;
     float u0;
-    float v0;
+    float topV;
     float u1;
-    float v1;
+    float bottomV;
     if (g_splitIsStacked)
     {
         const float inverse = 1.0f / static_cast<float>(desc.height);
         u0 = 0.0f;
         u1 = 1.0f;
-        v0 = static_cast<float>(port.y) * inverse;
-        v1 = static_cast<float>(port.y + port.height) * inverse;
+        topV = static_cast<float>(port.y) * inverse;
+        bottomV = static_cast<float>(port.y + port.height) * inverse;
     }
     else
     {
         const float inverse = 1.0f / static_cast<float>(desc.width);
-        v0 = 0.0f;
-        v1 = 1.0f;
+        topV = 0.0f;
+        bottomV = 1.0f;
         u1 = static_cast<float>(port.x + port.width) * inverse;
         u0 = static_cast<float>(port.x) * inverse;
     }
     g_fogTriangle[2][2] = u0;
-    g_fogTriangle[1][3] = v0;
-    g_fogTriangle[0][3] = v0;
+    g_fogTriangle[1][3] = topV;
+    g_fogTriangle[0][3] = topV;
     g_fogTriangle[1][2] = u1;
-    g_fogTriangle[2][3] = v1;
+    g_fogTriangle[2][3] = bottomV;
     g_fogTriangle[0][2] = u0;
     const float width = static_cast<float>(desc.width);
     const float height = static_cast<float>(desc.height);
     const float texelU = 1.0f / width;
     const float texelV = 1.0f / height;
-    PutConstant(device->pixelConstant199, Vec4{u0, v0, u1 - texelU * 1.5f, v1 - texelV * 1.5f});
+    PutConstant(device->pixelConstant199, Vec4{u0, topV, u1 - texelU * 1.5f, bottomV - texelV * 1.5f});
     device->dirtyPixelConstants |= 0x4000;
     PutConstant(device->pixelConstant201, Vec4{(g_fogTriangle[1][2] - g_fogTriangle[0][2]) / width,
                                       (g_fogTriangle[2][3] - g_fogTriangle[0][3]) / height, texelU * g_fogTriangle[0][2],

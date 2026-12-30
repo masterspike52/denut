@@ -188,7 +188,7 @@ void CollisionInfo_Init(CollisionInfo* info, const char* sound, const char* effe
             {
                 const PhysicsSound& entry = PhysicsSounds()[index];
                 info->surface = static_cast<uint8_t>(entry.surfaceType);
-                info->surfaceFlags = entry.unkC0;
+                info->surfaceFlags = entry.surfaceFlags;
             }
         }
         if (found)
@@ -259,7 +259,7 @@ void CollisionInfo_DetachFromBody(CollisionInfo* info, void* body, GameWorld* wo
             Clear(&listener->mainContacts);
             hkpEntity_RemoveCollisionListener(body, listener);
             if (info->listener)
-                info->listener->vf4(1);
+                info->listener->Destroy(1);
             info->listener = nullptr;
         }
         HavokEntity_CompactCollisionListeners(body);
@@ -540,9 +540,9 @@ void World_SpawnEdgeSplash(GameWorld* world, float radius, float strength,
     Effect* const second = World_SpawnEffect(world, strong ? &assets->secondStrongSplashId : &assets->secondWeakSplashId, &position, kDuration,
                                              &direction, nullptr, nullptr, nullptr);
     if (first)
-        first->instance->vf1(kForceParam, reinterpret_cast<uintptr_t>(&force));
+        first->instance->SetParameter(kForceParam, reinterpret_cast<uintptr_t>(&force));
     if (second)
-        second->instance->vf1(kForceParam, reinterpret_cast<uintptr_t>(&force));
+        second->instance->SetParameter(kForceParam, reinterpret_cast<uintptr_t>(&force));
     SetScriptFlag(0, 1);
 }
 
@@ -567,10 +567,10 @@ void CollisionSplashState_AddRipple(CollisionSplashState* target, GameWorld* wor
     placement.r[3].y = point.y;
     placement.r[3].z = (radius + radius) * RandomUnit() - radius + point.z;
     SetScriptFlag(1, 0);
-    const float unk64 = RandomUnit() + 1.5f;
+    const float lifetime = RandomUnit() + 1.5f;
     const float start = RandomUnit() * 0.2f + now;
     VolumetricDecalSet_AddDecal(target->rippleDecals, &placement.r[0].x, size, 1.0f, size, kRippleStrength, start,
-                                  unk64, 0.0f, 0.0f, 1);
+                                  lifetime, 0.0f, 0.0f, 1);
     SetScriptFlag(1, 1);
 }
 
@@ -642,7 +642,7 @@ int32_t Entity_GetDamageRow(Entity* entity, void* body, void* part, const Collis
     WorldMessage_Init(&message, kBlockMsgAvatarFindDamageType);
     message.hitPart = static_cast<Object*>(part);
     message.damageType = 0;
-    reinterpret_cast<WorldEntityObject*>(entity)->vf3(&message);
+    reinterpret_cast<WorldEntityObject*>(entity)->HandleMessage(&message);
     return message.damageType;
 }
 
@@ -694,7 +694,7 @@ CollisionContact* Entity_RecordContact(Entity* entity, void* body, uint32_t shap
         WorldMessage_Init(&message, kObjMsgAvatarContactAdded);
         message.body = body;
         message.other = other;
-        reinterpret_cast<WorldEntityObject*>(entity)->vf3(&message);
+        reinterpret_cast<WorldEntityObject*>(entity)->HandleMessage(&message);
         if (part)
             *part = body;
         return nullptr;

@@ -86,7 +86,7 @@ struct EntitySceneControlEditVehicle : SceneControlObj
     VehicleEditor* editor; // 0x80, the editor
     Entity* ownedEntity;   // 0x84, taken out of the world with it
     uint8_t unk88[4];
-    AssetIdList* unk8C; // 0x8C
+    AssetIdList* assetIds; // 0x8C
     uint8_t unk90[4];
     uint32_t unk94; // 0x94
     uint32_t unk98; // 0x98

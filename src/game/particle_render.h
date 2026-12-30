@@ -38,8 +38,8 @@ int32_t ParticleEmitter_Render(ParticleEmitter* emitter, GameWorld* world, int32
 void ParticleEmitter_SetRenderState(ParticleEmitter* emitter, int32_t viewport); // 0x82324F58
 void ParticleSprite_SetNormalMappedState(int32_t additive, int32_t viewport);               // 0x82259630
 int32_t ParticleEmitter_SortParticlesByDistance(ParticleEmitter* emitter, int32_t viewport); // 0x82329820
-void ParticleEmitter_RenderSprites(ParticleEmitter* emitter, bool dual, int32_t viewport);  // 0x82327EB0
-void ParticleEmitter_RenderDualTextureSprites(ParticleEmitter* emitter, bool dual,
+void ParticleEmitter_RenderSprites(ParticleEmitter* emitter, bool turnsAllAngles, int32_t viewport);  // 0x82327EB0
+void ParticleEmitter_RenderDualTextureSprites(ParticleEmitter* emitter, bool turnsAllAngles,
                                               int32_t viewport);                           // 0x82328438
 void ParticleEmitter_SetLightingConstants(const ParticleEmitter* emitter, D3DDevice* device, const Matrix44* view); // 0x823295C0
 void Particle_LightColour(const Vec4* normal, const Particle* particle, const Vec4* in, Vec4* out,

@@ -54,7 +54,7 @@ constexpr int32_t kLeagueTable = 3;
 constexpr int32_t kNoPrompt = 6;
 constexpr int32_t kPromptCount = 6;
 constexpr int32_t kSides = 2;
-constexpr int32_t kTeamGame = 1; // the results' gameKind in a team game
+constexpr int32_t kTeamGame = 1; // the results' sidePlaceRule in a team game
 constexpr int32_t kTimeMode = 0;
 constexpr int32_t kScoreMode = 1;
 constexpr int32_t kBothMode = 2;
@@ -337,7 +337,7 @@ MultiPlayerResults::~MultiPlayerResults()
 }
 
 // 0x82588498, MultiPlayerResults_CloseSubScenes. Forgets itself as the results scene and closes its bar and boxes.
-void MultiPlayerResults::vf5()
+void MultiPlayerResults::OnDestroy()
 {
     const uint32_t id = sceneId;
     g_multiplayerResults = nullptr;
@@ -429,7 +429,7 @@ int32_t MultiPlayerResults::OnInit(const void* data)
 
 // 0x82588AB0. While the frontend's script is paused only the gamercard label is kept. Otherwise it
 // leaves once asked, when the party's search ends or the series' countdown runs out, and labels its button bar.
-void MultiPlayerResults::vf6(float)
+void MultiPlayerResults::Update(float)
 {
     if (FrontendScriptPaused())
     {
@@ -494,9 +494,9 @@ void MultiPlayerResults::vf6(float)
     }
 
     if (seriesList)
-        seriesList->vf4();
+        seriesList->OnUpdate();
     if (teamList)
-        teamList->vf4();
+        teamList->OnUpdate();
     if (g_resultsButtonBar != kNoScene)
     {
         ButtonBarLabels labels;
@@ -721,7 +721,7 @@ void MultiPlayerResults_ShowLeagueTable(MultiPlayerResults* scene)
 
 // 0x82589928. While the frontend's script is paused only X's gamercard works; otherwise the
 // table's own presses, the game's while no box is up.
-int32_t MultiPlayerResults::vf13(void* source, int32_t, uint8_t user)
+int32_t MultiPlayerResults::OnPressing(void* source, int32_t, uint8_t user)
 {
     if (FrontendScriptPaused())
     {
@@ -986,12 +986,12 @@ void MultiPlayerResultsList_SetSource(MultiPlayerResults_List* list, const Match
 }
 
 // 0x8258A6D0. Quitters are greyed with the quit icon, and their colour at half strength.
-int32_t MultiPlayerResults_List::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerResults_List::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kFillTextSize] = {};
     char key[kFillTextSize] = {};
     MultiPlayerResultsEntry entry;
-    vf23(index, &entry);
+    FillEntry(index, &entry);
     void* const control = XuiList_GetItemControl(object, index);
     if (showsPartyUp)
         ShowPartyUpIcon(control, false);
@@ -1033,7 +1033,7 @@ int32_t MultiPlayerResults_List::vf10(int32_t index, GameListItem* item)
         }
     }
 
-    const bool teamGame = !entry.isSide && gameResults && gameResults->gameKind == kTeamGame;
+    const bool teamGame = !entry.isSide && gameResults && gameResults->sidePlaceRule == kTeamGame;
     if (showsScore)
     {
         if (teamGame)
@@ -1075,14 +1075,14 @@ int32_t MultiPlayerResults_List::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// 0x8258AC58, SharedVf4_8258AC58. Each player's trueSkill, voice icon and party up icon as they stand now.
-void MultiPlayerResults_List::vf4()
+// 0x8258AC58. Each player's trueSkill, voice icon and party up icon as they stand now.
+void MultiPlayerResults_List::OnUpdate()
 {
     const uint32_t count = XuiList_GetItemCount(object);
     for (uint32_t i = 0; i < count; ++i)
     {
         MultiPlayerResultsEntry entry;
-        vf23(static_cast<int32_t>(i), &entry);
+        FillEntry(static_cast<int32_t>(i), &entry);
         if (entry.isSide)
             continue;
         GameListItem* const item = Item(static_cast<int32_t>(i));
@@ -1127,14 +1127,14 @@ int32_t MultiPlayerResults_List::HandleMessage(XuiMessage* message)
     return XuiClassList_HandleMessageAndCount(this, message);
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t MultiPlayerResults_List::vf12()
+// 0x82CC58A8, shared
+int32_t MultiPlayerResults_List::GetItemCount()
 {
     return itemCount;
 }
 
 // 0x8258AF00. A side's place, score and finished count, by its name.
-void MultiPlayerTeamResults_List::vf23(int32_t index, MultiPlayerResultsEntry* entry)
+void MultiPlayerTeamResults_List::FillEntry(int32_t index, MultiPlayerResultsEntry* entry)
 {
     const auto& side = gameResults->sides[index];
     entry->place = static_cast<uint8_t>(side.place);
@@ -1150,12 +1150,12 @@ void MultiPlayerTeamResults_List::vf23(int32_t index, MultiPlayerResultsEntry* e
 }
 
 // 0x8258B048. A team game keeps both of the result's side scores.
-void MultiPlayerPlayerResults_List::vf23(int32_t index, MultiPlayerResultsEntry* entry)
+void MultiPlayerPlayerResults_List::FillEntry(int32_t index, MultiPlayerResultsEntry* entry)
 {
     const PlayerMatchResult& result = MatchResults_GetResult(gameResults, static_cast<uint32_t>(index));
     const Profile* const player = Profile_FindByKey(result.playerId);
     entry->place = static_cast<uint8_t>(result.place);
-    if (gameResults->gameKind == kTeamGame)
+    if (gameResults->sidePlaceRule == kTeamGame)
     {
         entry->firstSideScore = result.firstSideScore;
         entry->secondSideScore = result.secondSideScore;
@@ -1176,7 +1176,7 @@ void MultiPlayerPlayerResults_List::vf23(int32_t index, MultiPlayerResultsEntry*
 }
 
 // 0x8258B130
-void MultiPlayerSeriesPlayerResults_List::vf23(int32_t index, MultiPlayerResultsEntry* entry)
+void MultiPlayerSeriesPlayerResults_List::FillEntry(int32_t index, MultiPlayerResultsEntry* entry)
 {
     const SeriesPlayerTotal& row = SeriesResults_GetPlayerByRank(seriesResults, static_cast<uint32_t>(index));
     const Profile* const player = Profile_FindByKey(row.playerId);
@@ -1193,7 +1193,7 @@ void MultiPlayerSeriesPlayerResults_List::vf23(int32_t index, MultiPlayerResults
 }
 
 // 0x8258B1F0. The sides in order of points.
-void MultiPlayerSeriesTeamResults_List::vf23(int32_t index, MultiPlayerResultsEntry* entry)
+void MultiPlayerSeriesTeamResults_List::FillEntry(int32_t index, MultiPlayerResultsEntry* entry)
 {
     const auto& side = seriesResults->sides[seriesResults->sidesByPoints.at(static_cast<size_t>(index))];
     entry->place = static_cast<uint8_t>(side.place);

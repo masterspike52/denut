@@ -62,7 +62,7 @@ void SendToTagged(const GameWorld* world, int32_t tag, void* message)
     for (const WorldActorEntry* it = world->actors; it < end; ++it)
     {
         if (it->type == tag)
-            it->actor->vf3(message);
+            it->actor->HandleMessage(message);
     }
 }
 } // namespace scene_control
@@ -847,7 +847,7 @@ int32_t EntitySceneControlPropRespawner_Init(Object* object, const ObjCreatePara
     self->propType = ObjType_FindByName(own->propTypeName);
     self->propAsset = own->propAsset;
     self->challengeBits = own->challengeBits;
-    self->unk104 = AvatarCallout_FindId(own->calloutName);
+    self->callout = AvatarCallout_FindId(own->calloutName);
     self->respawnInterval = own->respawnInterval;
     return 1;
 }
@@ -1036,7 +1036,7 @@ void EntitySceneControlRegionalLightsAnims_Step(Object* object, GameWorld* world
         if (bones && bones->boneCount > 2)
         {
             uint64_t time;
-            j_KeQuerySystemTime(&time);
+            GetSystemTimeAsFileTime(&time);
             const uint64_t minutes = time / 600000000;
             const auto minute = static_cast<float>(minutes % 60) * 0.016666668f;
             const auto hour = static_cast<float>(minutes / 60 % 24);

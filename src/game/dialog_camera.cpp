@@ -18,6 +18,7 @@
 #include "game/entity_math.h"
 #include "game/ingame_view.h"
 #include "game/level_shapes.h"
+#include "game/model_instance.h"
 #include "game/named_assets.h"
 #include "game/objects.h"
 #include "game/script_conditions.h"
@@ -32,9 +33,9 @@ namespace
 constexpr float kDegreesToRadians = 0.017453292f; // flt_820FF5C0
 constexpr float kQuarterTurn = 1.5707964f;        // flt_82109808
 constexpr float kCastRadius = 0.2f;               // flt_82100488
-constexpr uint32_t kPropertyEntity = 0x201E;      // a body's property holding its game entity
-constexpr uint32_t kGraphFlag8000000 = 0x08000000;
-constexpr uint32_t kGraphFlag10000000 = 0x10000000;
+constexpr uint32_t kPropertyMovingPart = 0x201E;  // a body's property holding its MovingPart
+constexpr uint32_t kAttachmentHidden = 0x08000000; // an attachment's flags: it's hidden with either
+constexpr uint32_t kAttachmentLeftOut = 0x10000000;
 constexpr uint32_t kCameraFlagUnderwater = 0x20; // what 0x82546FE0 sets in place of 0x10 with the eye under water
 constexpr int32_t kCharacterBoggy = 14;
 constexpr int32_t kBoggyEntryId = 12; // the id of the world's 0x89C entry scene 33 frames
@@ -102,14 +103,15 @@ void PushEntity(InlineArray* array, Entity* entity)
     *static_cast<Entity**>(InlineArray_Push(array)) = entity;
 }
 
-void PushOnce(InlineArray* array, Entity* entity)
+template <typename T>
+void PushOnce(InlineArray* array, T* item)
 {
-    for (Entity* const* it = InlineArray_Begin<Entity*>(*array); it < InlineArray_End<Entity*>(*array); ++it)
+    for (T* const* it = InlineArray_Begin<T*>(*array); it < InlineArray_End<T*>(*array); ++it)
     {
-        if (*it == entity)
+        if (*it == item)
             return;
     }
-    PushEntity(array, entity);
+    *static_cast<T**>(InlineArray_Push(array)) = item;
 }
 
 void ReleaseQuery(WorldQuery* entry)
@@ -260,14 +262,14 @@ void DialogCamera_LookFrom(Dialog* dialog, Camera* camera, const Vec4* eye, cons
         if (world->water && LevelWater_GetHeight(world->water, &position.x, &height, nullptr, 0) &&
             !(position.y >= height))
         {
-            camera->flags = (flags & ~(kCameraFlag10 | kCameraFlagUnderwater)) | kCameraFlagUnderwater;
+            camera->flags = (flags & ~(kCameraFlagDepthOfField | kCameraFlagUnderwater)) | kCameraFlagUnderwater;
             return;
         }
-        flags = (flags & ~(kCameraFlag10 | kCameraFlagUnderwater)) | kCameraFlag10;
+        flags = (flags & ~(kCameraFlagDepthOfField | kCameraFlagUnderwater)) | kCameraFlagDepthOfField;
     }
     else
     {
-        flags |= kCameraFlag10;
+        flags |= kCameraFlagDepthOfField;
     }
     camera->depthOfField[0] = 0.01f;
     camera->depthOfField[1] = distance + 25.0f;
@@ -279,8 +281,8 @@ void DialogCamera_LookFrom(Dialog* dialog, Camera* camera, const Vec4* eye, cons
     camera->flags = flags;
 }
 
-// 0x82546BD0. Each cast takes the first record of each result: a body's entity goes on hiddenBodyEntities unless its
-// flags keep it, other entities on hiddenEntities unless they belong to the pair or are already counted.
+// 0x82546BD0. Each cast takes the first record of each result: a body's MovingPart goes on hiddenParts unless its
+// attachment is hidden already, other entities on hiddenEntities unless they belong to the pair or are already counted.
 bool DialogCamera_HideObstructions(Dialog* dialog, const LoadedDialogActor* actor, Entity* entity, Entity* other,
                                 const Vec4* eye)
 {
@@ -309,17 +311,16 @@ bool DialogCamera_HideObstructions(Dialog* dialog, const LoadedDialogActor* acto
         for (int32_t i = 0; i < count; ++i)
         {
             const auto* const record = reinterpret_cast<const CastHit*>(entry->results[i].hits->begin);
-            Entity* const owner =
-                record->body ? static_cast<Entity*>(HavokEntity_PropertyPointer(record->body, kPropertyEntity))
-                              : nullptr;
-            if (owner)
+            auto* const part = record->body ? static_cast<MovingPart*>(HavokEntity_PropertyPointer(record->body, kPropertyMovingPart))
+                                            : nullptr;
+            if (part)
             {
-                if (!owner->unkE4)
+                if (!part->attachment)
                     continue;
-                const uint32_t flags = owner->unkE4->flags;
-                if ((flags & kGraphFlag10000000) || (flags & kGraphFlag8000000))
+                const uint32_t flags = part->attachment->flags;
+                if ((flags & kAttachmentLeftOut) || (flags & kAttachmentHidden))
                     continue;
-                PushOnce(&dialog->hiddenBodyEntities, owner);
+                PushOnce(&dialog->hiddenParts, part);
                 hid = true;
                 continue;
             }

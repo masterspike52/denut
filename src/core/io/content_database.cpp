@@ -64,8 +64,8 @@ constexpr uint32_t kContentTypeMarketplace = 2;
 constexpr float kHeaderTag = 1.21f; // the first word of a save package's header
 constexpr const char* kCrossTitleRoot = "xtitle";
 constexpr uint32_t kOwnTitleId = 0x4D5307ED;    // skipped by the cross-title scan
-constexpr uint32_t kOtherTitleId = 0x58410954;  // its savegame.dat word at 2048 is read
-constexpr uint32_t kOtherTitleId2 = 0x58410955; // its savegame.dat word at 2576 is read
+constexpr uint32_t kBanjoKazooieTitleId = 0x58410954;  // its savegame.dat word at 2048 is read
+constexpr uint32_t kBanjoTooieTitleId = 0x58410955; // its savegame.dat word at 2576 is read
 
 // Set while any content package is open; the loaders and tasks take turns.
 int32_t g_contentPackageInUse = 0; // 0x82E1824C
@@ -117,7 +117,7 @@ void ReadOtherTitleSaves(ContentDatabase* database)
         return;
 
     uint32_t flags = 0;
-    uint32_t flags2 = 0;
+    uint32_t tooieFlags = 0;
     XContentCrossTitleData content;
     uint32_t items = 0;
     while (!XEnumerateCrossTitle(handle, &content, sizeof(content), &items, nullptr))
@@ -151,17 +151,17 @@ void ReadOtherTitleSaves(ContentDatabase* database)
                 if (file == kInvalidHandle)
                     continue;
                 uint32_t read = 0;
-                if (content.titleId == kOtherTitleId)
+                if (content.titleId == kBanjoKazooieTitleId)
                 {
                     SetFilePointer(file, 2048, nullptr, 0);
                     if (!ReadFile(file, &flags, 4, &read, nullptr))
                         flags = 0;
                 }
-                else if (content.titleId == kOtherTitleId2)
+                else if (content.titleId == kBanjoTooieTitleId)
                 {
                     SetFilePointer(file, 2576, nullptr, 0);
-                    if (!ReadFile(file, &flags2, 4, &read, nullptr))
-                        flags2 = 0;
+                    if (!ReadFile(file, &tooieFlags, 4, &read, nullptr))
+                        tooieFlags = 0;
                 }
                 CloseHandle(file);
             } while (FindNextFileA(search, &found));
@@ -169,7 +169,7 @@ void ReadOtherTitleSaves(ContentDatabase* database)
         }
         XamContentClose(kCrossTitleRoot, &overlapped);
     }
-    ContentDatabase_ApplyOtherTitleSaves(database, flags, flags2);
+    ContentDatabase_ApplyOtherTitleSaves(database, flags, tooieFlags);
     CloseHandle(handle);
 }
 } // namespace
@@ -618,7 +618,7 @@ void ContentDatabase::AddAsset(const AssetKey* key, IoFile* file, uintptr_t)
 }
 
 // 0x82297888. Erases whatever the lookup returns, even the end of a missing key.
-void ContentDatabase::vf15(const AssetKey* key)
+void ContentDatabase::RemoveAsset(const AssetKey* key)
 {
     RecursiveLock_Enter(&lock, 1, LockTag());
     entries.erase(entries.find(key->id));
@@ -635,23 +635,23 @@ void ContentDatabase::AddIfMissing(const AssetKey* key, IoFile* file)
 }
 
 // 0x826B9BC8
-bool ContentDatabase::vf17()
+bool ContentDatabase::SupportsReaders()
 {
     return false;
 }
 
 // 0x826B9BC8
-AssetFileReader* ContentDatabase::vf18(IoFile*, void*, int32_t)
+AssetFileReader* ContentDatabase::CreateReader(IoFile*, void*, int32_t)
 {
     return nullptr;
 }
 
-void ContentDatabase::vf19(AssetFileReader*)
+void ContentDatabase::DestroyReader(AssetFileReader*)
 {
 }
 
 // 0x82297A30. Names the caller's file after the id, then writes it with a ContentWriteTask.
-AssetDatabaseTask* ContentDatabase::vf20(const AssetKey* key, uintptr_t fetchContext, uint32_t, IoFile** outFile)
+AssetDatabaseTask* ContentDatabase::CreateAddTask(const AssetKey* key, uintptr_t fetchContext, uint32_t, IoFile** outFile)
 {
     String_Printf((*outFile)->path, sizeof((*outFile)->path), "%08x", key->id);
     auto* task = new ContentWriteTask;
@@ -663,13 +663,13 @@ AssetDatabaseTask* ContentDatabase::vf20(const AssetKey* key, uintptr_t fetchCon
 }
 
 // 0x82297AD0
-void ContentDatabase::vf21(AssetDatabaseTask* task)
+void ContentDatabase::DestroyAddTask(AssetDatabaseTask* task)
 {
     delete task;
 }
 
 // 0x82297AF8. A listed id gets a file for its package, and the task deletes the package.
-AssetDatabaseTask* ContentDatabase::vf22(const AssetKey* key, IoFile** file)
+AssetDatabaseTask* ContentDatabase::CreateRemoveTask(const AssetKey* key, IoFile** file)
 {
     if (ContentDatabaseEntry* entry = ContentDatabase_CopyEntry(this, &key->id))
     {
@@ -688,7 +688,7 @@ AssetDatabaseTask* ContentDatabase::vf22(const AssetKey* key, IoFile** file)
 }
 
 // 0x82297C20
-void ContentDatabase::vf23(AssetDatabaseTask* task)
+void ContentDatabase::DestroyRemoveTask(AssetDatabaseTask* task)
 {
     if (task)
         delete task;
@@ -711,14 +711,14 @@ ContentDatabaseEntry* ContentDatabase_CopyEntry(AssetDatabase* database, const u
 }
 
 // 0x82296630. Each set bit marks one of profile->otherTitleSaves's bytes and sets a flag in both flag sets.
-void ContentDatabase_ApplyOtherTitleSaves(ContentDatabase* database, uint32_t flags, uint32_t flags2)
+void ContentDatabase_ApplyOtherTitleSaves(ContentDatabase* database, uint32_t flags, uint32_t tooieFlags)
 {
     struct Unlock
     {
         uint32_t bit;
         bool second; // tested against flags2
         uint32_t flag;
-        uint32_t flag2;
+        uint32_t gameFlag;
     };
     static constexpr Unlock kUnlocks[] = {
         {0x80000, false, 0x10E, 0x703},     {0x800000, false, 0x110, 0x705},   {0x40000, false, 0x10D, 0x702},
@@ -732,11 +732,11 @@ void ContentDatabase_ApplyOtherTitleSaves(ContentDatabase* database, uint32_t fl
     for (size_t i = 0; i < std::size(kUnlocks); ++i)
     {
         const Unlock& unlock = kUnlocks[i];
-        if (!((unlock.second ? flags2 : flags) & unlock.bit))
+        if (!((unlock.second ? tooieFlags : flags) & unlock.bit))
             continue;
         profile->otherTitleSaves[i] = 1;
         Player_SetFlag(profile, 1, unlock.flag, true);
-        Player_SetFlag(profile, 0, unlock.flag2, true);
+        Player_SetFlag(profile, 0, unlock.gameFlag, true);
     }
 }
 

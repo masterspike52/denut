@@ -252,64 +252,64 @@ MultiPlayerMenu_c* FindMenu(void* object)
 } // namespace
 
 // 0x82570EC0
-void MultiPlayerMenuList::vf2()
+void MultiPlayerMenuList::OnInit()
 {
     menu = FindMenu(object);
 }
 
 // 0x82CC58B0
-int32_t MultiPlayerMenuList::vf12()
+int32_t MultiPlayerMenuList::GetItemCount()
 {
     return itemCount;
 }
 
 // 0x82576ED0
-bool MultiPlayerMenuList::vf23()
+bool MultiPlayerMenuList::Open()
 {
-    return vf28();
+    return Refill();
 }
 
 // 0x824E3AD0
-void MultiPlayerMenuList::vf24(int32_t) {}
+void MultiPlayerMenuList::Close(int32_t) {}
 
 // 0x826B9BC8
-int32_t MultiPlayerMenuList::vf25(int32_t, uint32_t)
+int32_t MultiPlayerMenuList::HandleKey(int32_t, uint32_t)
 {
     return 0;
 }
 
 // 0x826B9BC8
-int32_t MultiPlayerMenuList::vf27()
+int32_t MultiPlayerMenuList::ClearMatchSearches()
 {
     return 0;
 }
 
 // 0x82570F30
-const char* MultiPlayerMenuList::vf30()
+const char* MultiPlayerMenuList::GetTitleKey()
 {
     return "";
 }
 
 // 0x82576F18
-const char16_t* MultiPlayerMenuList::vf31()
+const char16_t* MultiPlayerMenuList::GetChoiceText()
 {
     return u"";
 }
 
 // 0x826B9BC8
-const AssetId* MultiPlayerMenuList::vf32()
+const AssetId* MultiPlayerMenuList::GetChoiceImage()
 {
     return nullptr;
 }
 
 // 0x826B9BC8
-bool MultiPlayerMenuList::vf33()
+bool MultiPlayerMenuList::CanViewOptions()
 {
     return false;
 }
 
 // 0x826B9BC8
-int32_t MultiPlayerMenuList::vf34()
+int32_t MultiPlayerMenuList::IsCurrentItemDlc()
 {
     return 0;
 }
@@ -320,8 +320,8 @@ int32_t MultiPlayerMenuList::vf35()
     return 0;
 }
 
-// 0x8256FB58. Under a pushed menu the Xbox asks vf33 before the host check; the answer is the same.
-void MultiPlayerMenuList::vf36(ButtonBarLabels* labels, int32_t mode)
+// 0x8256FB58. Under a pushed menu the Xbox asks CanViewOptions before the host check; the answer is the same.
+void MultiPlayerMenuList::FillButtonBarLabels(ButtonBarLabels* labels, int32_t mode)
 {
     const char* const back = MultiPlayerMenu_c_GetBackButtonKey(menu);
     const bool host = IsHost(g_partyParty);
@@ -339,7 +339,7 @@ void MultiPlayerMenuList::vf36(ButtonBarLabels* labels, int32_t mode)
         }
         if (host)
             labels->a = "mpfrontend_select";
-        else if (vf33())
+        else if (CanViewOptions())
             labels->a = "mpfrontend_viewoptions";
     }
     labels->b = back;
@@ -352,24 +352,24 @@ MultiPlayerMenu_NetworkMenu_c::MultiPlayerMenu_NetworkMenu_c() : choice(UIManage
 MultiPlayerMenu_NetworkMenu_c::~MultiPlayerMenu_NetworkMenu_c() = default;
 
 // 0x825785C8
-int32_t MultiPlayerMenu_NetworkMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_NetworkMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     ListItem_SetText(item, 0, MultiPlayerMenu_c_GetMenuText(menu, kNetworkKeys[index], 1));
     return 1;
 }
 
 // 0x825786D8. An enabled choice names the friends caption, refills the match types and pops, which does nothing here.
-void MultiPlayerMenu_NetworkMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_NetworkMenu_c::ChooseItem(int32_t index)
 {
     if (!XuiList_IsItemEnabled(object, index))
         return;
     MultiPlayerMenu_SetFriendsOrSyslinkCaption(this, index);
-    menu->matchTypeMenu->vf28();
-    vf24(0);
+    menu->matchTypeMenu->Refill();
+    Close(0);
 }
 
 // 0x82578620
-bool MultiPlayerMenu_NetworkMenu_c::vf28()
+bool MultiPlayerMenu_NetworkMenu_c::Refill()
 {
     if (itemCount)
         DeleteItems(this);
@@ -380,14 +380,14 @@ bool MultiPlayerMenu_NetworkMenu_c::vf28()
 }
 
 // 0x825786A0. Reads before the table without a current item.
-const char* MultiPlayerMenu_NetworkMenu_c::vf29()
+const char* MultiPlayerMenu_NetworkMenu_c::GetTipKey()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return kNetworkTips[current];
 }
 
 // 0x82578758
-const char16_t* MultiPlayerMenu_NetworkMenu_c::vf31()
+const char16_t* MultiPlayerMenu_NetworkMenu_c::GetChoiceText()
 {
     return MultiPlayerMenu_c_GetMenuText(menu, kNetworkKeys[choice], 1);
 }
@@ -432,7 +432,7 @@ MultiPlayerMenu_PrivateSeriesTypeMenu_c::~MultiPlayerMenu_PrivateSeriesTypeMenu_
 }
 
 // 0x8257F410. The tick shows on the row whose index is the type, while the match type is the private series.
-int32_t MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_PrivateSeriesTypeMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     const int32_t type = listedTypes[index];
     if (!IsHost(g_partyParty))
@@ -444,9 +444,9 @@ int32_t MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf10(int32_t index, GameListIte
 }
 
 // 0x8257F620. Dims the match types under it, the private series less.
-bool MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf23()
+bool MultiPlayerMenu_PrivateSeriesTypeMenu_c::Open()
 {
-    vf28();
+    Refill();
     MultiPlayerMenu_c_PushMenu(menu, this, 13, 14, 15);
     const MultiPlayerMenu_MatchTypeMenu_c* const types = menu->matchTypeMenu;
     for (int32_t i = 0; i < types->itemCount; ++i)
@@ -456,7 +456,7 @@ bool MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf23()
 }
 
 // 0x8257F6E0
-void MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf24(int32_t cue)
+void MultiPlayerMenu_PrivateSeriesTypeMenu_c::Close(int32_t cue)
 {
     PopMenu(menu, 16, 17, 18, cue);
     const MultiPlayerMenu_MatchTypeMenu_c* const types = menu->matchTypeMenu;
@@ -465,28 +465,28 @@ void MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf24(int32_t cue)
 }
 
 // 0x8257F7A0. Up goes back to the match types.
-int32_t MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf25(int32_t, uint32_t key)
+int32_t MultiPlayerMenu_PrivateSeriesTypeMenu_c::HandleKey(int32_t, uint32_t key)
 {
     if (key != kKeyThumbUp && key != kKeyUp)
         return 0;
-    vf24(1);
+    Close(1);
     return 1;
 }
 
 // 0x8257F7F0. Picking any type makes the match a private series.
-void MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_PrivateSeriesTypeMenu_c::ChooseItem(int32_t index)
 {
     if (listedTypes[index] == kCustomSeries)
         menu->mainMenu->itemsToReselect[kSeriesItem] = 1;
     menu->popsToMainMenu = 1;
     seriesType = listedTypes[index];
-    vf24(0);
+    Close(0);
     SetType(menu->matchTypeMenu, kSeriesType);
     Player_NoteProgressTime(g_session.players[0]);
 }
 
 // 0x8257F510. Keeps the current type, else falls back to the first; the Xbox scrolls to the type, not its row.
-bool MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf28()
+bool MultiPlayerMenu_PrivateSeriesTypeMenu_c::Refill()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     int32_t wanted = current < 0 ? seriesType : listedTypes[current];
@@ -511,26 +511,26 @@ bool MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf28()
 }
 
 // 0x8257F8A0. Reads listedTypes[-1] without a current item.
-const char* MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf29()
+const char* MultiPlayerMenu_PrivateSeriesTypeMenu_c::GetTipKey()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return kSeriesTips[listedTypes[current]];
 }
 
 // The vtable holds 0x825782F8 itself here.
-const char* MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf30()
+const char* MultiPlayerMenu_PrivateSeriesTypeMenu_c::GetTitleKey()
 {
     return "TitleMatchType";
 }
 
 // 0x8257F8F0
-const char16_t* MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf31()
+const char16_t* MultiPlayerMenu_PrivateSeriesTypeMenu_c::GetChoiceText()
 {
     return MultiPlayerMenu_c_GetMenuText(menu, kSeriesKeys[seriesType], 1);
 }
 
 // 0x8257F910
-const AssetId* MultiPlayerMenu_PrivateSeriesTypeMenu_c::vf32()
+const AssetId* MultiPlayerMenu_PrivateSeriesTypeMenu_c::GetChoiceImage()
 {
     return &typeImages[seriesType];
 }
@@ -586,7 +586,7 @@ MultiPlayerMenu_MatchTypeMenu_c::MultiPlayerMenu_MatchTypeMenu_c()
 MultiPlayerMenu_MatchTypeMenu_c::~MultiPlayerMenu_MatchTypeMenu_c() = default;
 
 // 0x82577EC8. Only the host may change it.
-int32_t MultiPlayerMenu_MatchTypeMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_MatchTypeMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     const int32_t type = listedTypes[index];
     if (!IsHost(g_partyParty))
@@ -598,54 +598,54 @@ int32_t MultiPlayerMenu_MatchTypeMenu_c::vf10(int32_t index, GameListItem* item)
 }
 
 // 0x825780F0
-bool MultiPlayerMenu_MatchTypeMenu_c::vf23()
+bool MultiPlayerMenu_MatchTypeMenu_c::Open()
 {
-    vf28();
+    Refill();
     MultiPlayerMenu_c_PushMenu(menu, this, 7, 8, 9);
     return true;
 }
 
 // 0x82578140
-void MultiPlayerMenu_MatchTypeMenu_c::vf24(int32_t cue)
+void MultiPlayerMenu_MatchTypeMenu_c::Close(int32_t cue)
 {
     PopMenu(menu, 10, 11, 12, cue);
 }
 
 // 0x82578188. Down on the private series opens the series types.
-int32_t MultiPlayerMenu_MatchTypeMenu_c::vf25(int32_t index, uint32_t key)
+int32_t MultiPlayerMenu_MatchTypeMenu_c::HandleKey(int32_t index, uint32_t key)
 {
     if (index < 0 || listedTypes[index] != kSeriesType || (key != kKeyThumbDown && key != kKeyDown))
         return 0;
-    menu->seriesTypeMenu->vf23();
+    menu->seriesTypeMenu->Open();
     return 1;
 }
 
 // 0x825781F8. The private series opens the series types instead of being taken.
-void MultiPlayerMenu_MatchTypeMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_MatchTypeMenu_c::ChooseItem(int32_t index)
 {
     const auto type = static_cast<uint32_t>(listedTypes[index]);
     if (type < kPrivateType)
     {
         SetType(this, static_cast<int32_t>(type));
-        vf24(0);
+        Close(0);
         menu->mainMenu->itemsToReselect[kPlaylistItem] = 1;
     }
     else if (type == kPrivateType)
     {
         SetType(this, kPrivateType);
-        vf24(0);
+        Close(0);
         menu->mainMenu->itemsToReselect[kChallengeItem] = 1;
     }
     else if (type < kCoopType)
     {
-        menu->seriesTypeMenu->vf23();
+        menu->seriesTypeMenu->Open();
     }
     Player_NoteProgressTime(g_session.players[0]);
 }
 
 // 0x82577FB8. Lists the types of the network menu's mode, keeping the current one; one that isn't listed falls back
 // to the first, unless it's co-op.
-bool MultiPlayerMenu_MatchTypeMenu_c::vf28()
+bool MultiPlayerMenu_MatchTypeMenu_c::Refill()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     const int32_t wanted = current < 0 ? matchType : listedTypes[current];
@@ -670,41 +670,41 @@ bool MultiPlayerMenu_MatchTypeMenu_c::vf28()
 }
 
 // 0x82578308. Reads listedTypes[-1] without a current item.
-const char* MultiPlayerMenu_MatchTypeMenu_c::vf29()
+const char* MultiPlayerMenu_MatchTypeMenu_c::GetTipKey()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return kTypeTips[listedTypes[current]];
 }
 
 // 0x825782F8
-const char* MultiPlayerMenu_MatchTypeMenu_c::vf30()
+const char* MultiPlayerMenu_MatchTypeMenu_c::GetTitleKey()
 {
     return "TitleMatchType";
 }
 
 // 0x82578358. A private series is named by the series type menu.
-const char16_t* MultiPlayerMenu_MatchTypeMenu_c::vf31()
+const char16_t* MultiPlayerMenu_MatchTypeMenu_c::GetChoiceText()
 {
     const auto type = static_cast<uint32_t>(matchType);
     if (type == kSeriesType)
-        return menu->seriesTypeMenu->vf31();
+        return menu->seriesTypeMenu->GetChoiceText();
     if (type >= static_cast<uint32_t>(kNoType))
         return nullptr;
     return MultiPlayerMenu_c_GetMenuText(menu, kTypeKeys[type], 1);
 }
 
 // 0x825783B0
-const AssetId* MultiPlayerMenu_MatchTypeMenu_c::vf32()
+const AssetId* MultiPlayerMenu_MatchTypeMenu_c::GetChoiceImage()
 {
     if (matchType == kCoopType)
         return nullptr;
     if (matchType == kSeriesType)
-        return menu->seriesTypeMenu->vf32();
+        return menu->seriesTypeMenu->GetChoiceImage();
     return &typeImages[matchType];
 }
 
 // 0x825783F8
-bool MultiPlayerMenu_MatchTypeMenu_c::vf33()
+bool MultiPlayerMenu_MatchTypeMenu_c::CanViewOptions()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return current >= 0 && listedTypes[current] == kSeriesType;
@@ -746,7 +746,7 @@ MultiPlayerMenu_MatchMakingOptionsMenu_c::~MultiPlayerMenu_MatchMakingOptionsMen
 }
 
 // 0x82577910. Only the host may pick, what the match type allows; the DLC playlist also needs g_loadedDlcCount above 0.
-int32_t MultiPlayerMenu_MatchMakingOptionsMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_MatchMakingOptionsMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     bool enabled = IsHost(g_partyParty) && MultiPlayerMenu_MatchMakingOptionsMenu_c_IsPlaylistAllowed(menu->matchTypeMenu->matchType, index);
     if (index == kDlcPlaylist)
@@ -759,29 +759,29 @@ int32_t MultiPlayerMenu_MatchMakingOptionsMenu_c::vf10(int32_t index, GameListIt
 }
 
 // 0x82577AF0
-bool MultiPlayerMenu_MatchMakingOptionsMenu_c::vf23()
+bool MultiPlayerMenu_MatchMakingOptionsMenu_c::Open()
 {
-    vf28();
+    Refill();
     MultiPlayerMenu_c_PushMenu(menu, this, 25, 26, 27);
     return true;
 }
 
 // 0x82577B40
-void MultiPlayerMenu_MatchMakingOptionsMenu_c::vf24(int32_t cue)
+void MultiPlayerMenu_MatchMakingOptionsMenu_c::Close(int32_t cue)
 {
     PopMenu(menu, 28, 29, 30, cue);
 }
 
 // 0x82577B88
-void MultiPlayerMenu_MatchMakingOptionsMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_MatchMakingOptionsMenu_c::ChooseItem(int32_t index)
 {
     choice = index;
-    vf24(0);
+    Close(0);
     Player_NoteProgressTime(g_session.players[0]);
 }
 
 // 0x82577A30. Only the first four playlists while Session_HasContentRestrictedPlayer holds.
-bool MultiPlayerMenu_MatchMakingOptionsMenu_c::vf28()
+bool MultiPlayerMenu_MatchMakingOptionsMenu_c::Refill()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     if (itemCount)
@@ -793,32 +793,32 @@ bool MultiPlayerMenu_MatchMakingOptionsMenu_c::vf28()
 }
 
 // 0x82577BD0. Reads before the table without a current item.
-const char* MultiPlayerMenu_MatchMakingOptionsMenu_c::vf29()
+const char* MultiPlayerMenu_MatchMakingOptionsMenu_c::GetTipKey()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return kPlaylistTips[current];
 }
 
 // 0x82577C08
-const char* MultiPlayerMenu_MatchMakingOptionsMenu_c::vf30()
+const char* MultiPlayerMenu_MatchMakingOptionsMenu_c::GetTitleKey()
 {
     return "TitlePlaylist";
 }
 
 // 0x82577C18
-const char16_t* MultiPlayerMenu_MatchMakingOptionsMenu_c::vf31()
+const char16_t* MultiPlayerMenu_MatchMakingOptionsMenu_c::GetChoiceText()
 {
     return MultiPlayerMenu_c_GetMenuText(menu, kPlaylistKeys[choice], 1);
 }
 
 // 0x82577C38
-const AssetId* MultiPlayerMenu_MatchMakingOptionsMenu_c::vf32()
+const AssetId* MultiPlayerMenu_MatchMakingOptionsMenu_c::GetChoiceImage()
 {
     return &playlistImages[choice];
 }
 
 // 0x82577C50
-bool MultiPlayerMenu_MatchMakingOptionsMenu_c::vf33()
+bool MultiPlayerMenu_MatchMakingOptionsMenu_c::CanViewOptions()
 {
     return XuiList_GetCurrentItem(object) == kDlcPlaylist;
 }
@@ -843,7 +843,7 @@ bool MultiPlayerMenu_MatchMakingOptionsMenu_c_IsPlaylistAllowed(int32_t type, in
     if (type != kRankedType)
         return false;
     const MultiPlayerMenu_c* const menu = UIManager_Get()->menu;
-    const auto parties = menu ? static_cast<uint32_t>(menu->party->vf12()) : 0u;
+    const auto parties = menu ? static_cast<uint32_t>(menu->party->GetItemCount()) : 0u;
     if (parties > 1)
         return kRankedPlaylists[playlist] != 0;
     return true;
@@ -867,7 +867,7 @@ MultiPlayerMenu_VehicleTypeMenu_c::~MultiPlayerMenu_VehicleTypeMenu_c()
 }
 
 // 0x82584CD8. Only the host may change it.
-int32_t MultiPlayerMenu_VehicleTypeMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_VehicleTypeMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     if (!IsHost(g_partyParty))
         ListItem_SetEnabled(item, 0);
@@ -878,7 +878,7 @@ int32_t MultiPlayerMenu_VehicleTypeMenu_c::vf10(int32_t index, GameListItem* ite
 }
 
 // 0x82584DA8. While Session_HasContentRestrictedPlayer holds, only presets may be chosen.
-bool MultiPlayerMenu_VehicleTypeMenu_c::vf28()
+bool MultiPlayerMenu_VehicleTypeMenu_c::Refill()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     if (itemCount)
@@ -904,7 +904,7 @@ bool MultiPlayerMenu_VehicleTypeMenu_c::vf28()
 }
 
 // 0x82584ED8
-void MultiPlayerMenu_VehicleTypeMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_VehicleTypeMenu_c::ChooseItem(int32_t index)
 {
     const int32_t old = choice;
     choice = index;
@@ -917,32 +917,32 @@ void MultiPlayerMenu_VehicleTypeMenu_c::vf26(int32_t index)
 }
 
 // 0x82584F60
-const char* MultiPlayerMenu_VehicleTypeMenu_c::vf29()
+const char* MultiPlayerMenu_VehicleTypeMenu_c::GetTipKey()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return current >= 0 ? kVehicleTips[current] : "";
 }
 
 // The vtable holds 0x82571A58 itself here.
-const char* MultiPlayerMenu_VehicleTypeMenu_c::vf30()
+const char* MultiPlayerMenu_VehicleTypeMenu_c::GetTitleKey()
 {
     return "TitleMatchRules";
 }
 
 // 0x82584FA8
-const char16_t* MultiPlayerMenu_VehicleTypeMenu_c::vf31()
+const char16_t* MultiPlayerMenu_VehicleTypeMenu_c::GetChoiceText()
 {
     return MultiPlayerMenu_c_GetMenuText(menu, kVehicleKeys[choice], 1);
 }
 
 // The vtable holds 0x82584FC8 itself here.
-const AssetId* MultiPlayerMenu_VehicleTypeMenu_c::vf32()
+const AssetId* MultiPlayerMenu_VehicleTypeMenu_c::GetChoiceImage()
 {
     return &choiceImages[choice];
 }
 
 // 0x82584FE0
-const char16_t* MultiPlayerMenu_VehicleTypeMenu_c::vf37()
+const char16_t* MultiPlayerMenu_VehicleTypeMenu_c::GetSettingName()
 {
     return MultiPlayerMenu_c_GetMenuText(menu, u"AdvancedOptionsVehicleType", 1);
 }
@@ -977,7 +977,7 @@ MultiPlayerMenu_TeamPlayMenu_c::~MultiPlayerMenu_TeamPlayMenu_c()
 }
 
 // 0x82584758. Only the host may change it.
-int32_t MultiPlayerMenu_TeamPlayMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_TeamPlayMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     if (!IsHost(g_partyParty))
         ListItem_SetEnabled(item, 0);
@@ -988,7 +988,7 @@ int32_t MultiPlayerMenu_TeamPlayMenu_c::vf10(int32_t index, GameListItem* item)
 }
 
 // 0x82584828
-bool MultiPlayerMenu_TeamPlayMenu_c::vf28()
+bool MultiPlayerMenu_TeamPlayMenu_c::Refill()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     if (itemCount)
@@ -1002,7 +1002,7 @@ bool MultiPlayerMenu_TeamPlayMenu_c::vf28()
 }
 
 // 0x825848E8
-void MultiPlayerMenu_TeamPlayMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_TeamPlayMenu_c::ChooseItem(int32_t index)
 {
     const int32_t old = choice;
     choice = index;
@@ -1015,32 +1015,32 @@ void MultiPlayerMenu_TeamPlayMenu_c::vf26(int32_t index)
 }
 
 // 0x82584970
-const char* MultiPlayerMenu_TeamPlayMenu_c::vf29()
+const char* MultiPlayerMenu_TeamPlayMenu_c::GetTipKey()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return current >= 0 ? kTeamTips[current] : "";
 }
 
 // 0x82571A58, shared with the vehicle type and component options menus.
-const char* MultiPlayerMenu_TeamPlayMenu_c::vf30()
+const char* MultiPlayerMenu_TeamPlayMenu_c::GetTitleKey()
 {
     return "TitleMatchRules";
 }
 
 // 0x825849B8
-const char16_t* MultiPlayerMenu_TeamPlayMenu_c::vf31()
+const char16_t* MultiPlayerMenu_TeamPlayMenu_c::GetChoiceText()
 {
     return MultiPlayerMenu_c_GetMenuText(menu, kTeamKeys[choice], 1);
 }
 
 // 0x82584FC8, shared with the vehicle type menu.
-const AssetId* MultiPlayerMenu_TeamPlayMenu_c::vf32()
+const AssetId* MultiPlayerMenu_TeamPlayMenu_c::GetChoiceImage()
 {
     return &choiceImages[choice];
 }
 
 // 0x825849D8
-const char16_t* MultiPlayerMenu_TeamPlayMenu_c::vf37()
+const char16_t* MultiPlayerMenu_TeamPlayMenu_c::GetSettingName()
 {
     return MultiPlayerMenu_c_GetMenuText(menu, u"AdvancedOptionsTeamPlayType", 1);
 }
@@ -1074,7 +1074,7 @@ MultiPlayerMenu_ComponentOptionsMenu_c::~MultiPlayerMenu_ComponentOptionsMenu_c(
 }
 
 // 0x825716A8. Only the host may change them.
-int32_t MultiPlayerMenu_ComponentOptionsMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_ComponentOptionsMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     if (!IsHost(g_partyParty))
         ListItem_SetEnabled(item, 0);
@@ -1086,7 +1086,7 @@ int32_t MultiPlayerMenu_ComponentOptionsMenu_c::vf10(int32_t index, GameListItem
 }
 
 // 0x82571858. Y puts the defaults back.
-int32_t MultiPlayerMenu_ComponentOptionsMenu_c::vf25(int32_t, uint32_t key)
+int32_t MultiPlayerMenu_ComponentOptionsMenu_c::HandleKey(int32_t, uint32_t key)
 {
     if (key != kKeyY)
         return 0;
@@ -1095,7 +1095,7 @@ int32_t MultiPlayerMenu_ComponentOptionsMenu_c::vf25(int32_t, uint32_t key)
 }
 
 // 0x82571890. The first two kinds go round three options, the rest are on or off; the party gets them all.
-void MultiPlayerMenu_ComponentOptionsMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_ComponentOptionsMenu_c::ChooseItem(int32_t index)
 {
     if (index == 0 || index == 1)
         lastOptions[index] = lastOptions[index] == 2 ? 0 : lastOptions[index] + 1;
@@ -1106,7 +1106,7 @@ void MultiPlayerMenu_ComponentOptionsMenu_c::vf26(int32_t index)
 }
 
 // 0x825717B8
-bool MultiPlayerMenu_ComponentOptionsMenu_c::vf28()
+bool MultiPlayerMenu_ComponentOptionsMenu_c::Refill()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     if (itemCount)
@@ -1119,22 +1119,22 @@ bool MultiPlayerMenu_ComponentOptionsMenu_c::vf28()
 }
 
 // 0x82571A10
-const char* MultiPlayerMenu_ComponentOptionsMenu_c::vf29()
+const char* MultiPlayerMenu_ComponentOptionsMenu_c::GetTipKey()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return current >= 0 ? kComponentTips[current] : "";
 }
 
 // The vtable holds 0x82571A58 itself here.
-const char* MultiPlayerMenu_ComponentOptionsMenu_c::vf30()
+const char* MultiPlayerMenu_ComponentOptionsMenu_c::GetTitleKey()
 {
     return "TitleMatchRules";
 }
 
 // 0x82571B68. The host also gets Y to reset.
-void MultiPlayerMenu_ComponentOptionsMenu_c::vf36(ButtonBarLabels* labels, int32_t mode)
+void MultiPlayerMenu_ComponentOptionsMenu_c::FillButtonBarLabels(ButtonBarLabels* labels, int32_t mode)
 {
-    MultiPlayerMenuList::vf36(labels, mode);
+    MultiPlayerMenuList::FillButtonBarLabels(labels, mode);
     const char* const back = MultiPlayerMenu_c_GetBackButtonKey(menu);
     if (IsHost(g_partyParty))
     {
@@ -1152,7 +1152,7 @@ void MultiPlayerMenu_ComponentOptionsMenu_c::vf36(ButtonBarLabels* labels, int32
 void MultiPlayerMenu_ComponentOptionsMenu_c_ResetToDefaults(MultiPlayerMenu_ComponentOptionsMenu_c* list)
 {
     std::copy(std::begin(kComponentDefaults), std::end(kComponentDefaults), list->lastOptions);
-    list->vf28();
+    list->Refill();
     SendComponentOptions(list);
 }
 
@@ -1172,36 +1172,36 @@ int32_t MultiPlayerMenu_ComponentOptionsMenu_c_CreateInstance(void* object, void
 MultiPlayerMenu_AdvancedOptionsMenu_c::~MultiPlayerMenu_AdvancedOptionsMenu_c() = default;
 
 // 0x82570F98. The second column names the menu's choice.
-int32_t MultiPlayerMenu_AdvancedOptionsMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_AdvancedOptionsMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     const int32_t menu = listedMenus[index];
     ListItem_SetText(item, 0, MultiPlayerMenu_c_GetMenuText(this->menu, kAdvancedKeys[menu], 1));
     const char16_t* choice = u"";
     if (menu == kVehicleMenu)
-        choice = this->menu->vehicleTypeMenu->vf31();
+        choice = this->menu->vehicleTypeMenu->GetChoiceText();
     else if (menu == kTeamMenu)
-        choice = this->menu->teamPlayMenu->vf31();
+        choice = this->menu->teamPlayMenu->GetChoiceText();
     else if (menu == kComponentMenu)
-        choice = this->menu->componentMenu->vf31();
+        choice = this->menu->componentMenu->GetChoiceText();
     ListItem_SetText(item, 1, choice);
     return 1;
 }
 
 // 0x82571140. The challenge type has no menu to open.
-void MultiPlayerMenu_AdvancedOptionsMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_AdvancedOptionsMenu_c::ChooseItem(int32_t index)
 {
     const int32_t menu = listedMenus[index];
     if (menu == kVehicleMenu)
-        this->menu->vehicleTypeMenu->vf23();
+        this->menu->vehicleTypeMenu->Open();
     else if (menu == kTeamMenu)
-        this->menu->teamPlayMenu->vf23();
+        this->menu->teamPlayMenu->Open();
     else if (menu == kComponentMenu)
-        this->menu->componentMenu->vf23();
+        this->menu->componentMenu->Open();
     chosenItem = index;
 }
 
 // 0x82571050
-bool MultiPlayerMenu_AdvancedOptionsMenu_c::vf28()
+bool MultiPlayerMenu_AdvancedOptionsMenu_c::Refill()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     if (itemCount)
@@ -1216,14 +1216,14 @@ bool MultiPlayerMenu_AdvancedOptionsMenu_c::vf28()
 }
 
 // 0x825711C8. Reads listedMenus[-1] without a current item.
-const char* MultiPlayerMenu_AdvancedOptionsMenu_c::vf29()
+const char* MultiPlayerMenu_AdvancedOptionsMenu_c::GetTipKey()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return kAdvancedTips[listedMenus[current]];
 }
 
 // 0x826B9BD0
-bool MultiPlayerMenu_AdvancedOptionsMenu_c::vf33()
+bool MultiPlayerMenu_AdvancedOptionsMenu_c::CanViewOptions()
 {
     return true;
 }
@@ -1255,7 +1255,7 @@ MultiPlayerMenu_ChallengeTypeMenu_c::~MultiPlayerMenu_ChallengeTypeMenu_c()
 }
 
 // 0x82571490. Only the host may change it.
-int32_t MultiPlayerMenu_ChallengeTypeMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_ChallengeTypeMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     if (!IsHost(g_partyParty))
         ListItem_SetEnabled(item, 0);
@@ -1264,14 +1264,14 @@ int32_t MultiPlayerMenu_ChallengeTypeMenu_c::vf10(int32_t index, GameListItem* i
 }
 
 // 0x825715C0
-void MultiPlayerMenu_ChallengeTypeMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_ChallengeTypeMenu_c::ChooseItem(int32_t index)
 {
     choice = index;
-    vf24(0);
+    Close(0);
 }
 
 // 0x82571520
-bool MultiPlayerMenu_ChallengeTypeMenu_c::vf28()
+bool MultiPlayerMenu_ChallengeTypeMenu_c::Refill()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     if (itemCount)
@@ -1283,14 +1283,14 @@ bool MultiPlayerMenu_ChallengeTypeMenu_c::vf28()
 }
 
 // 0x825715D8
-const char* MultiPlayerMenu_ChallengeTypeMenu_c::vf29()
+const char* MultiPlayerMenu_ChallengeTypeMenu_c::GetTipKey()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return current >= 0 ? kChallengeTypeTips[current] : "";
 }
 
 // 0x82571620
-const char16_t* MultiPlayerMenu_ChallengeTypeMenu_c::vf31()
+const char16_t* MultiPlayerMenu_ChallengeTypeMenu_c::GetChoiceText()
 {
     return MultiPlayerMenu_c_GetMenuText(menu, kChallengeTypeKeys[choice], 1);
 }
@@ -1332,7 +1332,7 @@ MultiPlayerMenu_MainMenu_c::~MultiPlayerMenu_MainMenu_c()
 }
 
 // 0x825755A0. Names the kind's choice and shows its images, then places the item: centred, below the ones before it.
-int32_t MultiPlayerMenu_MainMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_MainMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     const int32_t kind = g_mainMenuItemKinds[index];
     MultiPlayerMenu_c* const menu = this->menu;
@@ -1357,24 +1357,24 @@ int32_t MultiPlayerMenu_MainMenu_c::vf10(int32_t index, GameListItem* item)
         ListItem_SetEnabled(item, IsHost(g_partyParty));
         break;
     case kMatchTypeItem:
-        setText(menu->matchTypeMenu->vf31());
-        addImage(menu->matchTypeMenu->vf32());
+        setText(menu->matchTypeMenu->GetChoiceText());
+        addImage(menu->matchTypeMenu->GetChoiceImage());
         break;
     case kSeriesItem:
-        setText(menu->customSeriesMenu->vf31());
-        addImage(menu->customSeriesMenu->vf32());
+        setText(menu->customSeriesMenu->GetChoiceText());
+        addImage(menu->customSeriesMenu->GetChoiceImage());
         break;
     case kChallengeItem:
-        setText(menu->challengeMenu->vf31());
-        addImage(menu->challengeMenu->vf32());
+        setText(menu->challengeMenu->GetChoiceText());
+        addImage(menu->challengeMenu->GetChoiceImage());
         break;
     case kRulesItem:
-        addImage(menu->vehicleTypeMenu->vf32());
-        addImage(menu->teamPlayMenu->vf32());
+        addImage(menu->vehicleTypeMenu->GetChoiceImage());
+        addImage(menu->teamPlayMenu->GetChoiceImage());
         break;
     case kPlaylistItem:
-        setText(menu->matchmakingMenu->vf31());
-        addImage(menu->matchmakingMenu->vf32());
+        setText(menu->matchmakingMenu->GetChoiceText());
+        addImage(menu->matchmakingMenu->GetChoiceImage());
         break;
     default:
         break;
@@ -1430,21 +1430,21 @@ int32_t MultiPlayerMenu_MainMenu_c::vf10(int32_t index, GameListItem* item)
 }
 
 // 0x82576018
-bool MultiPlayerMenu_MainMenu_c::vf23()
+bool MultiPlayerMenu_MainMenu_c::Open()
 {
-    vf28();
+    Refill();
     MultiPlayerMenu_c_PushMenu(menu, this, 1, 2, 3);
     return true;
 }
 
 // 0x82576068
-void MultiPlayerMenu_MainMenu_c::vf24(int32_t cue)
+void MultiPlayerMenu_MainMenu_c::Close(int32_t cue)
 {
     PopMenu(menu, 4, 5, 6, cue);
 }
 
 // 0x825760B0. Start asks the host to confirm; the rest open their menus.
-void MultiPlayerMenu_MainMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_MainMenu_c::ChooseItem(int32_t index)
 {
     MultiPlayerMenu_c* const menu = this->menu;
     switch (g_mainMenuItemKinds[index])
@@ -1470,7 +1470,7 @@ void MultiPlayerMenu_MainMenu_c::vf26(int32_t index)
         }
         break;
     case kMatchTypeItem:
-        menu->matchTypeMenu->vf23();
+        menu->matchTypeMenu->Open();
         break;
     case kSeriesItem:
     {
@@ -1481,14 +1481,14 @@ void MultiPlayerMenu_MainMenu_c::vf26(int32_t index)
         break;
     }
     case kChallengeItem:
-        menu->challengeMenu->vf23();
+        menu->challengeMenu->Open();
         break;
     case kRulesItem:
         MultiPlayerMenu_c_PushMenu(menu, menu->vehicleTypeMenu, 31, 32, 33);
         menu->showsMatchRules = 1;
         break;
     case kPlaylistItem:
-        menu->matchmakingMenu->vf23();
+        menu->matchmakingMenu->Open();
         break;
     default:
         break;
@@ -1497,7 +1497,7 @@ void MultiPlayerMenu_MainMenu_c::vf26(int32_t index)
 
 // 0x82575D90. Start, then what the match type has; a kind's itemsToReselect flag chooses its item while nothing's
 // pushed on top.
-bool MultiPlayerMenu_MainMenu_c::vf28()
+bool MultiPlayerMenu_MainMenu_c::Refill()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     if (itemCount)
@@ -1509,7 +1509,7 @@ bool MultiPlayerMenu_MainMenu_c::vf28()
     const int32_t type = menu->matchTypeMenu->matchType;
     if (type == kCoopType)
     {
-        if (menu->party->vf12() == kCoopPair)
+        if (menu->party->GetItemCount() == kCoopPair)
             add(kChallengeItem);
         else if (!menu->networkMenu->choice && g_partyParty->mode == kLiveMode)
             add(kCoopBuddyItem);
@@ -1535,7 +1535,7 @@ bool MultiPlayerMenu_MainMenu_c::vf28()
         const int32_t kind = g_mainMenuItemKinds[i];
         if (itemsToReselect[kind])
         {
-            vf26(i);
+            ChooseItem(i);
             XuiList_SetCurrentItem(object, i);
             itemsToReselect[kind] = 0;
         }
@@ -1544,7 +1544,7 @@ bool MultiPlayerMenu_MainMenu_c::vf28()
 }
 
 // 0x82575C78. Only while connected.
-const char* MultiPlayerMenu_MainMenu_c::vf29()
+const char* MultiPlayerMenu_MainMenu_c::GetTipKey()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     if (current < 0 || g_partyParty->state != kConnected)
@@ -1554,14 +1554,14 @@ const char* MultiPlayerMenu_MainMenu_c::vf29()
 }
 
 // 0x82575D30. Reads before g_mainMenuItemKinds without a current item.
-const char16_t* MultiPlayerMenu_MainMenu_c::vf31()
+const char16_t* MultiPlayerMenu_MainMenu_c::GetChoiceText()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return MultiPlayerMenu_c_GetMenuText(menu, kMainKeys[g_mainMenuItemKinds[current]], 1);
 }
 
 // 0x825763C0. The series, challenge, rules and playlist items.
-bool MultiPlayerMenu_MainMenu_c::vf33()
+bool MultiPlayerMenu_MainMenu_c::CanViewOptions()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     if (current < 0)
@@ -1719,16 +1719,16 @@ void MultiPlayerMenu_SpecificChallengeMenu_c_BuildChallengeLists(MultiPlayerMenu
 }
 
 // 0x82580060. The Xbox climbs to the scene a second time for the category caption.
-void MultiPlayerMenu_SpecificChallengeMenu_c::vf2()
+void MultiPlayerMenu_SpecificChallengeMenu_c::OnInit()
 {
-    MultiPlayerMenuList::vf2();
+    MultiPlayerMenuList::OnInit();
     void* group = nullptr;
     XuiElementGetChildById(menu->object, u"toggleSpecificChallengeGroup", &group);
     XuiElementGetChildById(group, u"toggleCaption", &categoryCaption);
 }
 
 // 0x82580100
-void MultiPlayerMenu_SpecificChallengeMenu_c::vf4()
+void MultiPlayerMenu_SpecificChallengeMenu_c::OnUpdate()
 {
     const int32_t top = XuiList_GetTopItem(object);
     if (top == lastTopItem)
@@ -1742,7 +1742,7 @@ void MultiPlayerMenu_SpecificChallengeMenu_c::vf4()
 }
 
 // 0x82580180. A DLC challenge is enabled for the host only while g_loadedDlcCount is above 0.
-int32_t MultiPlayerMenu_SpecificChallengeMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_SpecificChallengeMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     const bool host = IsHost(g_partyParty);
     const ChallengeEntry entry = shownChallenges->at(static_cast<size_t>(index));
@@ -1787,10 +1787,10 @@ void MultiPlayerMenu_SpecificChallengeMenu_c_UpdateItemIcons(MultiPlayerMenu_Spe
 }
 
 // 0x825805C8
-bool MultiPlayerMenu_SpecificChallengeMenu_c::vf23()
+bool MultiPlayerMenu_SpecificChallengeMenu_c::Open()
 {
     MultiPlayerMenu_SpecificChallengeMenu_c_SetCategory(this, static_cast<int32_t>(chosenChallenge.category));
-    vf28();
+    Refill();
     if (isForSeries)
         MultiPlayerMenu_c_PushMenu(menu, this, 43, 44, 45);
     else
@@ -1799,7 +1799,7 @@ bool MultiPlayerMenu_SpecificChallengeMenu_c::vf23()
 }
 
 // 0x82580640
-void MultiPlayerMenu_SpecificChallengeMenu_c::vf24(int32_t cue)
+void MultiPlayerMenu_SpecificChallengeMenu_c::Close(int32_t cue)
 {
     if (isForSeries)
         PopMenu(menu, 46, 47, 48, cue);
@@ -1808,7 +1808,7 @@ void MultiPlayerMenu_SpecificChallengeMenu_c::vf24(int32_t cue)
 }
 
 // 0x825806D0. Y shows the item in the game entry info, the right shoulder the other category.
-int32_t MultiPlayerMenu_SpecificChallengeMenu_c::vf25(int32_t index, uint32_t key)
+int32_t MultiPlayerMenu_SpecificChallengeMenu_c::HandleKey(int32_t index, uint32_t key)
 {
     if (key == kKeyY)
     {
@@ -1823,14 +1823,14 @@ int32_t MultiPlayerMenu_SpecificChallengeMenu_c::vf25(int32_t index, uint32_t ke
     if (key == kKeyRightShoulder)
     {
         MultiPlayerMenu_SpecificChallengeMenu_c_SetCategory(this, showsRaces ? kSportCategory : kRaceCategory);
-        vf28();
+        Refill();
         return 1;
     }
     return 0;
 }
 
 // 0x82580770. A random pick gets a fresh challenge as it's chosen.
-void MultiPlayerMenu_SpecificChallengeMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_SpecificChallengeMenu_c::ChooseItem(int32_t index)
 {
     if (!XuiList_IsItemEnabled(object, index))
         return;
@@ -1838,13 +1838,13 @@ void MultiPlayerMenu_SpecificChallengeMenu_c::vf26(int32_t index)
     hasChosen = 1;
     SpecificChallengeMenu_FillRandomEntries(this);
     chosenChallenge = shownChallenges->at(static_cast<size_t>(index));
-    vf24(kSelectSound);
-    menu->mainMenu->vf28();
+    Close(kSelectSound);
+    menu->mainMenu->Refill();
     Player_NoteProgressTime(g_session.players[0]);
 }
 
 // 0x82580508. Without a current item it goes to the choice.
-bool MultiPlayerMenu_SpecificChallengeMenu_c::vf28()
+bool MultiPlayerMenu_SpecificChallengeMenu_c::Refill()
 {
     int32_t current = XuiList_GetCurrentItem(object);
     DeleteItems(this);
@@ -1863,19 +1863,19 @@ bool MultiPlayerMenu_SpecificChallengeMenu_c::vf28()
 }
 
 // 0x82580838
-const char* MultiPlayerMenu_SpecificChallengeMenu_c::vf29()
+const char* MultiPlayerMenu_SpecificChallengeMenu_c::GetTipKey()
 {
     return XuiList_GetCurrentItem(object) >= 0 ? "TipSpecificChallenge" : "";
 }
 
 // 0x82580878
-const char* MultiPlayerMenu_SpecificChallengeMenu_c::vf30()
+const char* MultiPlayerMenu_SpecificChallengeMenu_c::GetTitleKey()
 {
     return showsRaces ? "TitleSpecificChallengeRace" : "TitleSpecificChallengeTask";
 }
 
 // 0x825808A0
-const char16_t* MultiPlayerMenu_SpecificChallengeMenu_c::vf31()
+const char16_t* MultiPlayerMenu_SpecificChallengeMenu_c::GetChoiceText()
 {
     if (chosenChallenge.isRandom)
         return MultiPlayerMenu_c_GetMenuText(menu, RandomKey(chosenChallenge.category), 1);
@@ -1883,7 +1883,7 @@ const char16_t* MultiPlayerMenu_SpecificChallengeMenu_c::vf31()
 }
 
 // 0x82580900
-const AssetId* MultiPlayerMenu_SpecificChallengeMenu_c::vf32()
+const AssetId* MultiPlayerMenu_SpecificChallengeMenu_c::GetChoiceImage()
 {
     if (!chosenChallenge.isRandom)
         return &Challenge(chosenChallenge)->image;
@@ -1891,7 +1891,7 @@ const AssetId* MultiPlayerMenu_SpecificChallengeMenu_c::vf32()
 }
 
 // 0x82580938
-int32_t MultiPlayerMenu_SpecificChallengeMenu_c::vf34()
+int32_t MultiPlayerMenu_SpecificChallengeMenu_c::IsCurrentItemDlc()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     if (current < 0 || static_cast<size_t>(current) >= shownChallenges->size())
@@ -1901,9 +1901,9 @@ int32_t MultiPlayerMenu_SpecificChallengeMenu_c::vf34()
 }
 
 // 0x82580C30. With a current item, Y shows its info and the right shoulder the other category.
-void MultiPlayerMenu_SpecificChallengeMenu_c::vf36(ButtonBarLabels* labels, int32_t mode)
+void MultiPlayerMenu_SpecificChallengeMenu_c::FillButtonBarLabels(ButtonBarLabels* labels, int32_t mode)
 {
-    MultiPlayerMenuList::vf36(labels, mode);
+    MultiPlayerMenuList::FillButtonBarLabels(labels, mode);
     if (XuiList_GetCurrentItem(object) < 0)
         return;
     labels->y = "mpfrontend_gameinfo";
@@ -2019,7 +2019,7 @@ GameEntryInfoPanel::~GameEntryInfoPanel()
 }
 
 // 0x82573528
-int32_t GameEntryInfoPanel::vf1(int32_t, uint32_t key)
+int32_t GameEntryInfoPanel::HandleKey(int32_t, uint32_t key)
 {
     if (state == kPanelHidden || key != kKeyB)
         return 0;
@@ -2190,8 +2190,8 @@ void ShowCategoryFull(uint32_t category)
 void RemoveEntry(MultiPlayerMenu_PrivateCustomSeriesMenu_c* menu, int32_t index)
 {
     menu->challenges.erase(menu->challenges.begin() + index);
-    menu->vf28();
-    menu->menu->customSeriesOptionsMenu->vf37();
+    menu->Refill();
+    menu->menu->customSeriesOptionsMenu->UpdateSaveAndClearItems();
     if (menu->challenges.empty())
         XuiElement_FocusForUser(menu->menu->customSeriesOptionsMenu->object, menu->menu->userIndex);
 }
@@ -2222,7 +2222,7 @@ MultiPlayerMenu_PrivateCustomSeriesMenu_c::MultiPlayerMenu_PrivateCustomSeriesMe
 MultiPlayerMenu_PrivateCustomSeriesMenu_c::~MultiPlayerMenu_PrivateCustomSeriesMenu_c() = default;
 
 // 0x8257A3F0. Column 2 holds the game's number; only the host may change them.
-int32_t MultiPlayerMenu_PrivateCustomSeriesMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_PrivateCustomSeriesMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     const ChallengeEntry& entry = challenges.at(static_cast<size_t>(index));
     const LiveChallenge* const challenge = Challenge(entry);
@@ -2249,7 +2249,7 @@ int32_t MultiPlayerMenu_PrivateCustomSeriesMenu_c::vf10(int32_t index, GameListI
 
 // 0x8257A598. Once the series' challenge list chose for entry editedEntry, the choice takes its place if its category
 // has room, and the other random entries with the same challenge draw again.
-bool MultiPlayerMenu_PrivateCustomSeriesMenu_c::vf28()
+bool MultiPlayerMenu_PrivateCustomSeriesMenu_c::Refill()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     DeleteItems(this);
@@ -2298,13 +2298,13 @@ void MultiPlayerMenu_PrivateCustomSeriesMenu_c_DropUnchosenEntry(MultiPlayerMenu
     }
     else
     {
-        menu->menu->customSeriesOptionsMenu->vf37();
+        menu->menu->customSeriesOptionsMenu->UpdateSaveAndClearItems();
     }
     menu->wasEntryAdded = 0;
 }
 
 // 0x8257AB18. X removes the game, for the host; Y shows it in the game entry info.
-int32_t MultiPlayerMenu_PrivateCustomSeriesMenu_c::vf25(int32_t index, uint32_t key)
+int32_t MultiPlayerMenu_PrivateCustomSeriesMenu_c::HandleKey(int32_t index, uint32_t key)
 {
     if (key == kKeyX)
     {
@@ -2335,16 +2335,16 @@ void MultiPlayerMenu_PrivateCustomSeriesMenu_c_AddRandomGame(MultiPlayerMenu_Pri
         return;
     }
     menu->challenges.push_back(MakeEntry(MultiPlayerMenu_PrivateCustomSeriesMenu_c_PickRandomChallenge(menu, category), true));
-    menu->vf28();
+    menu->Refill();
     const auto last = static_cast<int32_t>(menu->challenges.size()) - 1;
     SelectItem(menu->object, last);
     MultiPlayerMenu_MainMenu_c* const list = menu->menu->mainMenu;
     for (int32_t i = 0; i < list->itemCount; ++i)
     {
         if (g_mainMenuItemKinds[i] == kSeriesItem)
-            ListItem_SetText(list->Item(i), 1, list->menu->customSeriesMenu->vf31());
+            ListItem_SetText(list->Item(i), 1, list->menu->customSeriesMenu->GetChoiceText());
     }
-    menu->vf26(last);
+    menu->ChooseItem(last);
     menu->wasEntryAdded = 1;
 }
 
@@ -2368,35 +2368,35 @@ bool MultiPlayerMenu_OnSeriesClearConfirmed(void* menu, Profile*)
 {
     auto* const series = static_cast<MultiPlayerMenu_PrivateCustomSeriesMenu_c*>(menu);
     series->challenges.clear();
-    series->vf28();
-    series->menu->customSeriesOptionsMenu->vf37();
+    series->Refill();
+    series->menu->customSeriesOptionsMenu->UpdateSaveAndClearItems();
     return true;
 }
 
 // 0x8257AFF8. Opens the series' challenge list on the game, to choose another in its place.
-void MultiPlayerMenu_PrivateCustomSeriesMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_PrivateCustomSeriesMenu_c::ChooseItem(int32_t index)
 {
     MultiPlayerMenu_SpecificChallengeMenu_c* const series = menu->seriesChallengeMenu;
     editedEntry = XuiList_GetCurrentItem(object);
     MultiPlayerMenu_SpecificChallengeMenu_c_SelectChallenge(series, &challenges.at(static_cast<size_t>(index)));
     series->hasChosen = 0;
-    series->vf23();
+    series->Open();
 }
 
 // 0x8257B060
-const char* MultiPlayerMenu_PrivateCustomSeriesMenu_c::vf29()
+const char* MultiPlayerMenu_PrivateCustomSeriesMenu_c::GetTipKey()
 {
     return "TipPrivateCustomSeriesGame";
 }
 
 // 0x8257B070
-const char* MultiPlayerMenu_PrivateCustomSeriesMenu_c::vf30()
+const char* MultiPlayerMenu_PrivateCustomSeriesMenu_c::GetTitleKey()
 {
     return "TitleCustomSeries";
 }
 
 // 0x8257B080
-const char16_t* MultiPlayerMenu_PrivateCustomSeriesMenu_c::vf31()
+const char16_t* MultiPlayerMenu_PrivateCustomSeriesMenu_c::GetChoiceText()
 {
     const std::string count = std::to_string(challenges.size());
     gameCountText.assign(count.begin(), count.end());
@@ -2404,9 +2404,9 @@ const char16_t* MultiPlayerMenu_PrivateCustomSeriesMenu_c::vf31()
 }
 
 // 0x8257B128. With a current game, the host gets X to remove it and everyone Y for its info.
-void MultiPlayerMenu_PrivateCustomSeriesMenu_c::vf36(ButtonBarLabels* labels, int32_t mode)
+void MultiPlayerMenu_PrivateCustomSeriesMenu_c::FillButtonBarLabels(ButtonBarLabels* labels, int32_t mode)
 {
-    MultiPlayerMenuList::vf36(labels, mode);
+    MultiPlayerMenuList::FillButtonBarLabels(labels, mode);
     if (XuiList_GetCurrentItem(object) < 0)
         return;
     if (HostConnected())
@@ -2452,7 +2452,7 @@ MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::MultiPlayerMenu_PrivateCustomS
 MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::~MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c() = default;
 
 // 0x8257BA40. Adding is for the host; saving and clearing need games, and loading and saving the first player's storage.
-int32_t MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::FillItem(int32_t index, GameListItem* item)
 {
     ListItem_SetText(item, 0, MultiPlayerMenu_c_GetMenuText(menu, kOptionKeys[index], 1));
     const bool host = IsHost(g_partyParty);
@@ -2482,7 +2482,7 @@ int32_t MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::vf10(int32_t index, Ga
 }
 
 // 0x8257BBD8. Once the series' challenge list chose for a game just added, the series list takes it in.
-bool MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::vf28()
+bool MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::Refill()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     DeleteItems(this);
@@ -2491,14 +2491,14 @@ bool MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::vf28()
     XuiList_SetCurrentItemInView(object, current < 0 ? 0 : current);
     if (wasGameAdded && menu->seriesChallengeMenu->hasChosen)
     {
-        menu->customSeriesMenu->vf28();
+        menu->customSeriesMenu->Refill();
         wasGameAdded = 0;
     }
     return true;
 }
 
-// 0x8257BCB0. Clearing follows the save item's test here, without the host check vf10 makes.
-void MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::vf37()
+// 0x8257BCB0. Clearing follows the save item's test here, without the host check FillItem makes.
+void MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::UpdateSaveAndClearItems()
 {
     for (int32_t i = 0; i < itemCount; ++i)
     {
@@ -2509,7 +2509,7 @@ void MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::vf37()
 }
 
 // 0x8257BD68. Loading and saving open the load/save list with its title, once the first player's save is in.
-void MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::vf26(int32_t index)
+void MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::ChooseItem(int32_t index)
 {
     switch (index)
     {
@@ -2517,7 +2517,7 @@ void MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::vf26(int32_t index)
     case kAddTaskItem:
         MultiPlayerMenu_PrivateCustomSeriesMenu_c_AddRandomGame(menu->customSeriesMenu,
                                                                      index == kAddRaceItem ? kRaceCategory : kSportCategory);
-        vf37();
+        UpdateSaveAndClearItems();
         wasGameAdded = 1;
         break;
     case kLoadItem:
@@ -2549,14 +2549,14 @@ void MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::vf26(int32_t index)
 }
 
 // 0x8257BEE0
-const char* MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::vf29()
+const char* MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::GetTipKey()
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     return current >= 0 ? kOptionTips[current] : "";
 }
 
 // 0x8257BF28. Its labels start empty: select on an enabled item, and back.
-void MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::vf36(ButtonBarLabels* labels, int32_t)
+void MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c::FillButtonBarLabels(ButtonBarLabels* labels, int32_t)
 {
     ButtonBarLabels_Clear(labels);
     const int32_t current = XuiList_GetCurrentItem(object);
@@ -2581,21 +2581,21 @@ int32_t MultiPlayerMenu_PrivateCustomSeriesOptionsMenu_c_CreateInstance(void* ob
 MultiPlayerMenu_MatchList_c::~MultiPlayerMenu_MatchList_c() = default;
 
 // 0x82576950
-int32_t MultiPlayerMenu_MatchList_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_MatchList_c::FillItem(int32_t index, GameListItem* item)
 {
     ListItem_SetText(item, 0, rows.at(index).text.c_str());
     return 1;
 }
 
 // 0x82576EE0
-int32_t MultiPlayerMenu_MatchList_c::vf27()
+int32_t MultiPlayerMenu_MatchList_c::ClearMatchSearches()
 {
     MatchSearchRefs_Clear(&g_slaveParty->searches);
     return 1;
 }
 
 // 0x825769B0. The Xbox widens each debug string with swprintf's "%S".
-bool MultiPlayerMenu_MatchList_c::vf28()
+bool MultiPlayerMenu_MatchList_c::Refill()
 {
     std::vector<MatchListRow> rows;
     MatchSearchRef ref;
@@ -2697,13 +2697,13 @@ int32_t MultiPlayerMenu_FriendsList_c::HandleMessage(XuiMessage* message)
 }
 
 // 0x82570EC0
-void MultiPlayerMenu_FriendsList_c::vf2()
+void MultiPlayerMenu_FriendsList_c::OnInit()
 {
     menu = FindMenu(object);
 }
 
 // 0x82571F38. Column 2 has the names; a session's first row has its status too.
-int32_t MultiPlayerMenu_FriendsList_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_FriendsList_c::FillItem(int32_t index, GameListItem* item)
 {
     const FriendsListRow& row = rows.at(static_cast<size_t>(index));
     ListItem_SetText(item, 2, WidenRow(FriendsListRow_JoinNames(&row)).c_str());
@@ -2713,13 +2713,13 @@ int32_t MultiPlayerMenu_FriendsList_c::vf10(int32_t index, GameListItem* item)
 }
 
 // 0x82571FD0
-int32_t MultiPlayerMenu_FriendsList_c::vf12()
+int32_t MultiPlayerMenu_FriendsList_c::GetItemCount()
 {
     return static_cast<int32_t>(rows.size());
 }
 
 // 0x82572218. Once the top item changed, a session's other rows show the status only at the top.
-void MultiPlayerMenu_FriendsList_c::vf16()
+void MultiPlayerMenu_FriendsList_c::OnRender()
 {
     const int32_t top = XuiList_GetTopItem(object);
     if (lastTopItem != top)
@@ -2748,7 +2748,7 @@ void MultiPlayerMenu_FriendsList_c::vf16()
 }
 
 // 0x82571FE8
-bool MultiPlayerMenu_FriendsList_c::vf23()
+bool MultiPlayerMenu_FriendsList_c::RefreshRows()
 {
     std::vector<FriendsListRow> rows = UIManager_BuildFriendsListRows(UIManager_Get());
     const bool same = rows.size() == this->rows.size() &&
@@ -2770,7 +2770,7 @@ bool MultiPlayerMenu_FriendsList_c::vf23()
 }
 
 // 0x82572320. The press joins the row's session or match, asking first while the party's in a connected one.
-int32_t MultiPlayerMenu_FriendsList_c::vf24(uint32_t index, uint32_t key, int32_t user)
+int32_t MultiPlayerMenu_FriendsList_c::HandleKey(uint32_t index, uint32_t key, int32_t user)
 {
     if (key != kKeyX && key != kKeyY && key != kActionKey)
         return 1;
@@ -2833,7 +2833,7 @@ int32_t MultiPlayerMenu_FriendsList_c::vf24(uint32_t index, uint32_t key, int32_
 }
 
 // 0x825726D8. Join for a joinable session, then back; invite and the gamer card for a friend's row.
-void MultiPlayerMenu_FriendsList_c::vf25(ButtonBarLabels* labels)
+void MultiPlayerMenu_FriendsList_c::FillButtonBarLabels(ButtonBarLabels* labels)
 {
     const char* const back = menu ? MultiPlayerMenu_c_GetBackButtonKey(menu) : "";
     const int32_t current = XuiList_GetCurrentItem(object);
@@ -2952,7 +2952,7 @@ constexpr int32_t kNotMuted = 2;
 
 bool Flag(NetByteField* field)
 {
-    return static_cast<uint8_t>(field->vf14()) != 0;
+    return static_cast<uint8_t>(field->GetLocalValue()) != 0;
 }
 
 int32_t CountWorlds()
@@ -2977,7 +2977,7 @@ int32_t VoiceIcon(MultiplayerObject* player)
     return NetPlayer_IsHeardTalking(player) ? kVoiceAllowed : kVoiceHeld;
 }
 
-// Inlined into vf23's loop.
+// Inlined into RefreshRows' loop.
 PartyListRow MakePartyRow(const MultiPlayerMenu_PartyList_c* list, MultiplayerObject* player)
 {
     PartyListRow row;
@@ -3005,7 +3005,7 @@ bool SamePartyRow(const PartyListRow& a, const PartyListRow& b)
     return a.xuid == b.xuid && a.skillGames == b.skillGames && a.isRanked == b.isRanked;
 }
 
-// Inlined into vf10 and vf23: column 2 has the in-game icon, else the blueprint's.
+// Inlined into FillItem and RefreshRows: column 2 has the in-game icon, else the blueprint's.
 void SetBlueprintIcon(MultiPlayerMenu_PartyList_c* list, int32_t index, GameListItem* item)
 {
     const PartyListRow& row = list->rows.at(static_cast<size_t>(index));
@@ -3083,13 +3083,13 @@ int32_t MultiPlayerMenu_PartyList_c::HandleMessage(XuiMessage* message)
 }
 
 // 0x82570EC0
-void MultiPlayerMenu_PartyList_c::vf2()
+void MultiPlayerMenu_PartyList_c::OnInit()
 {
     menu = FindMenu(object);
 }
 
 // 0x82578950. The name, the games in a ranked match, the host or guest icon, the voice and the blueprint.
-int32_t MultiPlayerMenu_PartyList_c::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerMenu_PartyList_c::FillItem(int32_t index, GameListItem* item)
 {
     const PartyListRow& row = rows.at(static_cast<size_t>(index));
     ListItem_SetText(item, 0, WidenRow(row.name).c_str());
@@ -3106,14 +3106,14 @@ int32_t MultiPlayerMenu_PartyList_c::vf10(int32_t index, GameListItem* item)
 }
 
 // 0x82578AF8
-int32_t MultiPlayerMenu_PartyList_c::vf12()
+int32_t MultiPlayerMenu_PartyList_c::GetItemCount()
 {
     return static_cast<int32_t>(rows.size());
 }
 
 // 0x82578B10. Lists the connected party's players while at most one world is up. When the rows match, only their
 // icons are brought up to date and the caption follows the party's lock.
-bool MultiPlayerMenu_PartyList_c::vf23()
+bool MultiPlayerMenu_PartyList_c::RefreshRows()
 {
     MultiplayerSession* const party = g_partyParty;
     std::vector<PartyListRow> rows;
@@ -3161,7 +3161,7 @@ bool MultiPlayerMenu_PartyList_c::vf23()
 }
 
 // 0x825792C8. Keys other than these three aren't taken; a press that does nothing plays the refused sound.
-int32_t MultiPlayerMenu_PartyList_c::vf24(uint32_t index, uint32_t key, int32_t user)
+int32_t MultiPlayerMenu_PartyList_c::HandleKey(uint32_t index, uint32_t key, int32_t user)
 {
     MultiplayerSession* const party = g_partyParty;
     if (key == kKeyX)
@@ -3215,7 +3215,7 @@ int32_t MultiPlayerMenu_PartyList_c::vf24(uint32_t index, uint32_t key, int32_t 
 
 // 0x82579558. A local player locks its blueprint, a remote one is muted; the host's own row locks the party and
 // the host may boot another machine's player.
-void MultiPlayerMenu_PartyList_c::vf25(ButtonBarLabels* labels)
+void MultiPlayerMenu_PartyList_c::FillButtonBarLabels(ButtonBarLabels* labels)
 {
     const int32_t current = XuiList_GetCurrentItem(object);
     if (current < 0)

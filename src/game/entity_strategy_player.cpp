@@ -170,7 +170,7 @@ static bool entityStrategyPlayer_CanTalk(const Entity* entity, const ActorBody* 
     {
         return false;
     }
-    if (entity->talkTarget && entity->talkTarget == entity->standingTalkTarget)
+    if (entity->nearBoltHead && entity->nearBoltHead == entity->seenBoltHead)
         return false;
     const ActorWrenchCarry* const holder = body->capsule ? body->capsule->carry : nullptr;
     if (holder && holder->spring && !holder->letsGo && holder->heldBody)
@@ -208,8 +208,8 @@ static bool entityStrategyPlayer_LookForTalk(PlayerStrategy* self, Entity* entit
     constexpr int32_t kTalkIndicator = 117;
     constexpr uint32_t kTalkButton = 0x4000; // X
     GameWorld* const world = entity->world;
-    PitStopGarage* const challenges = world->level->challenges;
-    if (challenges && Garage_IncludesPlayer(challenges, entity->player))
+    PitStopGarage* const garage = world->level->garage;
+    if (garage && Garage_IncludesPlayer(garage, entity->player))
         return false;
     if (!entityStrategyPlayer_CanTalk(entity, body))
         return false;
@@ -268,7 +268,7 @@ static void entityStrategyPlayer_UpdateSummonHint(PlayerStrategy* self, Entity* 
     if (g_isOnline || !Entity_HasAbility(entity, 1) || !scene_control::HasFlag(player, kFlagNeeded))
         return;
     WorldLevel* const level = world->level;
-    if (level->challenges && Garage_IncludesPlayer(level->challenges, player))
+    if (level->garage && Garage_IncludesPlayer(level->garage, player))
         return;
     if (!self->summonHintDialog || Dialog_IsLinePlaying(level->dialogQueue) || level->gameId)
         return;
@@ -293,13 +293,13 @@ static void entityStrategyPlayer_GetSize(ObjectSizes* sizes)
 // 0x8248DA90
 static int32_t entityStrategyPlayer_Init(Object* object, const ObjCreateParams* objParams)
 {
-    constexpr int32_t kState126 = 126;
+    constexpr int32_t kStateSummonVehicle = 126;
     PlayerStrategy* const self = Self(object);
     const ActorMind* const mind = Mind(self);
     self->hasEdgeIdle = actorMind_FindActionGoals(mind, "idle_edge") != nullptr;
     self->hasWetIdle = actorMind_FindActionGoals(mind, "idle_wet") != nullptr;
     const ActorBody* const body = self->entity->body;
-    if (body->states.states && actorBody_FindState(&body->states, kState126))
+    if (body->states.states && actorBody_FindState(&body->states, kStateSummonVehicle))
     {
         self->canSummonVehicle = 1;
         self->summonHintDialog = static_cast<const PlayerParams*>(objParams)->summonHintDialog;

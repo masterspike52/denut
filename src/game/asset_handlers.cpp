@@ -59,7 +59,7 @@ void LoadedNothing(IoResult*, void*, LoadAssetRequest*)
 {
 }
 
-// 0x824E3AD0 and j_nullsub_1 (0x826FABA8).
+// 0x824E3AD0 and 0x826FABA8
 void ReleasedNothing(void*, AssetKey*)
 {
 }
@@ -421,7 +421,7 @@ void HavokAsset_OnLoad(IoResult* result, void*, LoadAssetRequest*)
     HavokAsset_LoadPhysics(asset);
 }
 
-// 0x822D6780. Every object gets vf4, then each drops two references.
+// 0x822D6780. Every object gets OnBeforeRelease, then each drops two references.
 void HavokAsset_OnUnload(void* data, AssetKey*)
 {
     auto* asset = static_cast<HavokAsset*>(data);
@@ -432,7 +432,7 @@ void HavokAsset_OnUnload(void* data, AssetKey*)
     auto** begin = reinterpret_cast<HavokReferencedObject**>(objects->begin);
     auto** end = reinterpret_cast<HavokReferencedObject**>(objects->end);
     for (auto** it = begin; it < end; ++it)
-        (*it)->vf4();
+        (*it)->OnBeforeRelease();
     for (auto** it = begin; it < end; ++it)
     {
         RemoveReference(*it);
@@ -511,7 +511,7 @@ void LoadConvexShape(HavokAsset* asset, uint32_t packfile, uint32_t size, void**
         KeepPackfileData(asset, &reader);
     }
     hkMemoryStreamReader_dtor(&stream);
-    hkBinaryPackfileReader_ctor_829ECA50(&reader);
+    hkBinaryPackfileReader_dtor(&reader);
 }
 
 // Points a mesh's triangle subpart at the chunk's data; materials is its materialCount when it has some.
@@ -646,7 +646,7 @@ void HavokAsset_LoadSingleShape(HavokAsset* asset)
         asset->mainObject = Caff_Address(mesh);
     }
     hkMemoryStreamReader_dtor(&stream);
-    hkBinaryPackfileReader_ctor_829ECA50(&reader);
+    hkBinaryPackfileReader_dtor(&reader);
 }
 
 // 0x822D7070
@@ -663,13 +663,13 @@ void HavokAsset_LoadPackfileChunk(HavokAsset* asset)
     hkMemoryStreamReader_ctor(&stream, Caff_Pointer(chunk->packfile), chunk->packfileSize, 2);
     if (StreamLoads(&reader, &stream))
     {
-        HavokAsset_util_829F1E50(&reader, g_havokVersionRegistry);
+        hkVersionUtil_updateToCurrentVersion(&reader, g_havokVersionRegistry);
         asset->mainObject = Caff_Address(
             hkBinaryPackfileReader_getContents(&reader, hkBinaryPackfileReader_getContentsClassName(&reader)));
         KeepPackfileData(asset, &reader);
     }
     hkMemoryStreamReader_dtor(&stream);
-    hkBinaryPackfileReader_ctor_829ECA50(&reader);
+    hkBinaryPackfileReader_dtor(&reader);
 }
 
 // 0x822D6D20. A mesh asset whose second physics packfile has a body with property 0x2001 becomes kind 5.
@@ -685,12 +685,12 @@ void HavokAsset_LoadPhysics(HavokAsset* asset)
         hkIArchive_ctor_2(&archive, Caff_Pointer(chunk->packfile), chunk->packfileSize, 0);
         HavokPackfileReader reader;
         hkBinaryPackfileReader_ctor(&reader);
-        hkBinaryPackfileReader_loadEntireFile(&reader, Get32_8_8291F470(&archive));
-        HavokAsset_util_829F1E50(&reader, g_havokVersionRegistry);
+        hkBinaryPackfileReader_loadEntireFile(&reader, hkIArchive_getStreamReader(&archive));
+        hkVersionUtil_updateToCurrentVersion(&reader, g_havokVersionRegistry);
         asset->physicsData =
             Caff_Address(hkBinaryPackfileReader_getContents(&reader, hkClass_getName(&g_physicsDataClass)));
         KeepPackfileData(asset, &reader);
-        hkBinaryPackfileReader_ctor_829ECA50(&reader);
+        hkBinaryPackfileReader_dtor(&reader);
         hkIArchive_dtor(&archive);
     }
     if (!chunk->systemPackfileSize)
@@ -700,24 +700,24 @@ void HavokAsset_LoadPhysics(HavokAsset* asset)
     hkIArchive_ctor_2(&archive, Caff_Pointer(chunk->systemPackfile), chunk->systemPackfileSize, 0);
     HavokPackfileReader reader;
     hkBinaryPackfileReader_ctor(&reader);
-    hkBinaryPackfileReader_loadEntireFile(&reader, Get32_8_8291F470(&archive));
+    hkBinaryPackfileReader_loadEntireFile(&reader, hkIArchive_getStreamReader(&archive));
     asset->physicsSystem = Caff_Address(hkBinaryPackfileReader_getContents(&reader, hkClass_getName(&g_physicsSystemClass)));
     KeepPackfileData(asset, &reader);
     if (asset->loaderKind == 3)
     {
-        constexpr uint32_t kPropertyKind5 = 0x2001;
+        constexpr uint32_t kPropertyBreakablePart = 0x2001;
         int32_t count = 0;
         void** const bodies = HavokPhysicsSystem_Bodies(CaffAt<HavokReferencedObject>(asset->physicsSystem), &count);
         for (int32_t i = 0; i < count; ++i)
         {
-            if (HavokEntity_HasProperty(bodies[i], kPropertyKind5))
+            if (HavokEntity_HasProperty(bodies[i], kPropertyBreakablePart))
             {
                 asset->loaderKind = 5;
                 break;
             }
         }
     }
-    hkBinaryPackfileReader_ctor_829ECA50(&reader);
+    hkBinaryPackfileReader_dtor(&reader);
     hkIArchive_dtor(&archive);
 }
 
@@ -733,13 +733,13 @@ void* HavokAsset_LoadChunk5Packfile(HavokAsset* asset)
     hkIArchive_ctor_2(&archive, Caff_Pointer(chunk->packfile), chunk->packfileSize, 0);
     HavokPackfileReader reader;
     hkBinaryPackfileReader_ctor(&reader);
-    hkBinaryPackfileReader_loadEntireFile(&reader, Get32_8_8291F470(&archive));
-    HavokAsset_util_829F1E50(&reader, g_havokVersionRegistry);
+    hkBinaryPackfileReader_loadEntireFile(&reader, hkIArchive_getStreamReader(&archive));
+    hkVersionUtil_updateToCurrentVersion(&reader, g_havokVersionRegistry);
     void* const contents = hkBinaryPackfileReader_getContents(&reader, hkClass_getName(&g_rootLevelContainerClass));
     HavokReferencedObject* const data = hkBinaryPackfileReader_getPackfileData(&reader);
     AddReference(data);
     PushPackfileData(asset, data);
-    hkBinaryPackfileReader_ctor_829ECA50(&reader);
+    hkBinaryPackfileReader_dtor(&reader);
     hkIArchive_dtor(&archive);
     return contents;
 }
@@ -755,7 +755,7 @@ void* HavokAsset_LoadMeshChunkShape(HavokAsset* asset, const HavokMeshChunk* chu
     void* contents = nullptr;
     if (StreamLoads(&reader, &stream))
     {
-        HavokAsset_util_829F1E50(&reader, g_havokVersionRegistry);
+        hkVersionUtil_updateToCurrentVersion(&reader, g_havokVersionRegistry);
         contents = hkBinaryPackfileReader_getContents(&reader, hkBinaryPackfileReader_getContentsClassName(&reader));
         int32_t count = 0;
         HavokTrianglesSubpart* const subparts =
@@ -765,7 +765,7 @@ void* HavokAsset_LoadMeshChunkShape(HavokAsset* asset, const HavokMeshChunk* chu
         KeepPackfileData(asset, &reader);
     }
     hkMemoryStreamReader_dtor(&stream);
-    hkBinaryPackfileReader_ctor_829ECA50(&reader);
+    hkBinaryPackfileReader_dtor(&reader);
     return contents;
 }
 

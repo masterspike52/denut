@@ -341,7 +341,7 @@ constexpr uint32_t kSpawnScale = 0x40;
 constexpr uint32_t kSpawnPad = 0x80;
 constexpr uint32_t kFxTurned = 4;          // AvatarAttachedFx::flags
 constexpr uint32_t kFxScaled = 0x10;
-constexpr uint32_t kEmitterFlag8 = 8;      // ParticleEmitter::flags, set on the one-shot entries' emitters
+constexpr uint32_t kEmitterFlagEndWhenDone = 8;      // ParticleEmitter::flags, set on the one-shot entries' emitters
 constexpr int32_t kFxBone = 0;
 constexpr int32_t kFxModelNode = 1;
 constexpr int32_t kFxAttached = 2;
@@ -500,7 +500,7 @@ int32_t AvatarCallout_PlayCueAndParticles(const AvatarCallout* callout, Particle
         handle = ParticleManager_SpawnFromAsset(emitters, particles,
                                                 params ? params : avatar_FillFxSpawnParams(entity));
         if (handle != -1)
-            EmitterAt(emitters, handle)->flags |= kEmitterFlag8;
+            EmitterAt(emitters, handle)->flags |= kEmitterFlagEndWhenDone;
     }
     if (out)
         *out = handle;
@@ -665,9 +665,9 @@ bool avatar_SpawnAttachedFx(Entity* entity, AvatarAttachedFx* fx)
     {
         ParticleEmitter* const emitter = EmitterAt(emitters, handle);
         if (once)
-            emitter->flags |= kEmitterFlag8;
+            emitter->flags |= kEmitterFlagEndWhenDone;
         else
-            emitter->flags &= ~kEmitterFlag8;
+            emitter->flags &= ~kEmitterFlagEndWhenDone;
         spawned = true;
     }
     return once ? false : spawned;

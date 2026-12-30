@@ -28,6 +28,7 @@
 #include "game/live_session.h"
 #include "game/loading_screen.h"
 #include "game/localization.h"
+#include "game/model_instance.h"
 #include "game/mp_prompts.h"
 #include "game/multiplayer.h"
 #include "game/named_assets.h"
@@ -625,32 +626,32 @@ void MessageBox_SetOneButtonCallback(MessageBoxScene* box, MessageBoxCallback on
 }
 
 // 0x825CA518. While g_transitionModel or the frontend world's three fields are set, the box and its button bar are
-// raised by one through hideCount, and the box takes note of the focus; after, it lowers them again.
+// hidden through hideCount, and the box takes note of the focus; after, it shows them again.
 void MessageBox_HideDuringTransition(MessageBoxScene* box)
 {
     const GameWorld* frontend = g_uiWorld;
     const bool worldReady = frontend && frontend->movie.movie && frontend->movie.isShowingIntro && frontend->movie.raisesButtonBar;
-    const bool raise = g_transitionModel || worldReady;
-    if (box->isRaised)
+    const bool hides = g_transitionModel || worldReady;
+    if (box->isHiddenByTransition)
     {
-        if (raise)
+        if (hides)
             return;
         --box->hideCount;
-        if (box->raisedButtonBar == 1)
+        if (box->hidButtonBar == 1)
         {
             if (box->buttonBarScene != kNoScene)
             {
                 if (void* object = App_FindScene(g_app, box->buttonBarScene))
                     --UIScene_FromObject(object)->hideCount;
             }
-            box->raisedButtonBar = 0;
+            box->hidButtonBar = 0;
         }
-        box->isRaised = 0;
+        box->isHiddenByTransition = 0;
         if (box->hadFocus == 1)
             XuiElementGetUserFocus(box->focusUser);
         return;
     }
-    if (!raise)
+    if (!hides)
         return;
 
     ++box->hideCount;
@@ -662,11 +663,11 @@ void MessageBox_HideDuringTransition(MessageBoxScene* box)
             if (!bar->hideCount)
             {
                 bar->hideCount = 1;
-                box->raisedButtonBar = 1;
+                box->hidButtonBar = 1;
             }
         }
     }
-    box->isRaised = 1;
+    box->isHiddenByTransition = 1;
     if (XuiElementHasFocus(box->object))
     {
         box->hadFocus = 1;
@@ -756,7 +757,7 @@ int32_t MessageBoxScene::OnInit(const void*)
 }
 
 // 0x825C9ED8. Tells the notify callback and closes the button bar.
-void MessageBoxScene::vf5()
+void MessageBoxScene::OnDestroy()
 {
     if (notify)
     {
@@ -771,14 +772,14 @@ void MessageBoxScene::vf5()
 }
 
 // 0x825C9F58. Unless kept, a box closes when a world goes.
-void MessageBoxScene::vf19(uintptr_t)
+void MessageBoxScene::OnWorldLeft(uintptr_t)
 {
     if (!staysOpen)
         UIScene_Close(this);
 }
 
 // 0x825CA120. Refills the text, hides under another box on top, and closes when a button asked it to.
-void MessageBoxScene::vf6(float)
+void MessageBoxScene::Update(float)
 {
     std::u16string text;
     MessageBox_HideDuringTransition(this);
@@ -832,7 +833,7 @@ void MessageBoxScene::vf6(float)
 }
 
 // 0x825CA310. A press runs its button's callback; one that returns true closes the box.
-int32_t MessageBoxScene::vf13(void* source, int32_t, uint8_t)
+int32_t MessageBoxScene::OnPressing(void* source, int32_t, uint8_t)
 {
     Profile* const owner = g_session.hasFirstPlayer ? BoxOwner(this) : nullptr;
     MessageBoxCallback callback = nullptr;
@@ -1022,7 +1023,7 @@ int32_t FullButtonMenu::OnInit(const void* data)
 }
 
 // 0x825B5020
-void FullButtonMenu::vf6(float)
+void FullButtonMenu::Update(float)
 {
     RefreshLabels();
 }
@@ -1413,7 +1414,7 @@ bool PartyMove_CanPartyUp(const PartyMove* ui)
         return false;
     if (ui->slaveParty->state != 5)
         return false;
-    if (static_cast<uint8_t>(PartyFields(party)->matchType.vf14()) > 1)
+    if (static_cast<uint8_t>(PartyFields(party)->matchType.GetLocalValue()) > 1)
         return false;
     if (ui->party->mode != 2 || ui->slaveParty->mode != 2)
         return false;
@@ -1506,7 +1507,7 @@ void UIManager_OnMenuOpened(UIManager* manager)
     manager->isMenuOpen = 1;
     manager->wasLive = 0;
     Camera* const camera = &manager->fallbackCamera;
-    Camera_Init(camera, "CarparkFallbackCamera", kCameraFlag1);
+    Camera_Init(camera, "CarparkFallbackCamera", kCameraFlagUsesAngles);
     camera->aspectMode = kCarparkCameraMode;
 
     GameWorld* world = nullptr;
@@ -1639,7 +1640,7 @@ void Dialog_Release(RingQueueHolder* queue, Dialog* dialog)
     message.dialog = dialog;
     WorldMessages_Post(dialog->world, &message);
     if (dialog->notifiedObject)
-        dialog->notifiedObject->vf3(&message);
+        dialog->notifiedObject->HandleMessage(&message);
 
     if (dialog->pad)
     {
@@ -1710,13 +1711,14 @@ void Dialog_Release(RingQueueHolder* queue, Dialog* dialog)
         }
     }
     InlineArray_Free(&dialog->hiddenEntities);
-    for (Entity** it = InlineArray_Begin<Entity*>(dialog->hiddenBodyEntities); it < InlineArray_End<Entity*>(dialog->hiddenBodyEntities); ++it)
+    MovingPart** const lastPart = InlineArray_End<MovingPart*>(dialog->hiddenParts);
+    for (MovingPart** it = InlineArray_Begin<MovingPart*>(dialog->hiddenParts); it < lastPart; ++it)
     {
-        Entity_E4* const block = (*it)->unkE4;
-        if (block && (block->flags & 0x10000000 || block->flags & 0x08000000))
-            block->flags &= ~0x08000000u;
+        ModelInstanceAttachment* const attachment = (*it)->attachment;
+        if (attachment && (attachment->flags & 0x10000000 || attachment->flags & 0x08000000))
+            attachment->flags &= ~0x08000000u;
     }
-    InlineArray_Free(&dialog->hiddenBodyEntities);
+    InlineArray_Free(&dialog->hiddenParts);
 }
 
 // 0x823EBA60. Takes the cutscene's camera out and ends it, marks the playing line, then clears the speech box.

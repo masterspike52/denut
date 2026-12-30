@@ -37,7 +37,7 @@ struct SideScorer
 // The 0x13C-byte block MultiplayerResultsState owns; offsets in comments are the Xbox's.
 struct MatchResults
 {
-    MatchResults(uint8_t hasSides, uint32_t scoreMode, uint32_t lowerIsBetter, uint32_t unk4, uint32_t gameKind,
+    MatchResults(uint8_t hasSides, uint32_t scoreMode, uint32_t lowerIsBetter, uint32_t unk4, uint32_t sidePlaceRule,
                    uint8_t showsDnf); // 0x824DF6B0
     static void* operator new(size_t size) noexcept;
     static void operator delete(void* block);
@@ -45,11 +45,11 @@ struct MatchResults
     uint8_t hasSides;         // 0x00
     uint32_t scoreMode;       // 0x04
     uint32_t lowerIsBetter;   // 0x08
-    uint32_t unk0C;           // 0x0C
-    uint32_t gameKind;        // 0x10
+    uint32_t sideScoreRule;           // 0x0C
+    uint32_t sidePlaceRule;        // 0x10
     int32_t resultCount;      // 0x14, the results recorded
     uint8_t showsDnf;         // 0x18
-    uint8_t playedAgainstDev; // 0x19, set once a result's player had its hasAchievement41 set
+    uint8_t playedAgainstDev; // 0x19, set once a result's player had its hasDevAchievement set
     struct
     {
         int32_t side;          // 0x00, the side
@@ -143,10 +143,10 @@ struct MultiPlayerResults_List : XuiClassList
     MultiPlayerResults_List(); // 0x8258A4C8
     ~MultiPlayerResults_List() override; // 0x8258AFF0, its deleting form
     int32_t HandleMessage(XuiMessage* message) override; // 0x825CD220
-    void vf4() override;                                 // 0x8258AC58, the voice and party up icons
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x8258A6D0
-    int32_t vf12() override;                             // 0x82CC58A8
-    virtual void vf23(int32_t index, MultiPlayerResultsEntry* entry) = 0; // fills the row
+    void OnUpdate() override;                                 // 0x8258AC58, the voice and party up icons
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x8258A6D0
+    int32_t GetItemCount() override;                             // 0x82CC58A8
+    virtual void FillEntry(int32_t index, MultiPlayerResultsEntry* entry) = 0; // fills the row
 
     int32_t itemCount = 0;         // 0x1C, the item count
     AssetId voiceIcon = 0;         // 0x20, "multiplayer_voiceicon"
@@ -181,25 +181,25 @@ struct MultiPlayerResults_List : XuiClassList
 // "MultiPlayerTeamResults_List" (vtable 0x82155498): the game's two sides.
 struct MultiPlayerTeamResults_List : MultiPlayerResults_List
 {
-    void vf23(int32_t index, MultiPlayerResultsEntry* entry) override; // 0x8258AF00
+    void FillEntry(int32_t index, MultiPlayerResultsEntry* entry) override; // 0x8258AF00
 };
 
 // "MultiPlayerPlayerResults_List" (vtable 0x82155438): the game's players by place.
 struct MultiPlayerPlayerResults_List : MultiPlayerResults_List
 {
-    void vf23(int32_t index, MultiPlayerResultsEntry* entry) override; // 0x8258B048
+    void FillEntry(int32_t index, MultiPlayerResultsEntry* entry) override; // 0x8258B048
 };
 
 // "MultiPlayerSeriesPlayerResults_List" (vtable 0x82155378): the series' players by points.
 struct MultiPlayerSeriesPlayerResults_List : MultiPlayerResults_List
 {
-    void vf23(int32_t index, MultiPlayerResultsEntry* entry) override; // 0x8258B130
+    void FillEntry(int32_t index, MultiPlayerResultsEntry* entry) override; // 0x8258B130
 };
 
 // "MultiPlayerSeriesTeamResults_List" (vtable 0x821553D8): the series' two sides by points.
 struct MultiPlayerSeriesTeamResults_List : MultiPlayerResults_List
 {
-    void vf23(int32_t index, MultiPlayerResultsEntry* entry) override; // 0x8258B1F0
+    void FillEntry(int32_t index, MultiPlayerResultsEntry* entry) override; // 0x8258B1F0
 };
 
 struct Profile;
@@ -212,9 +212,9 @@ struct MultiPlayerResults : UIScene
     ~MultiPlayerResults() override; // 0x82588430, its deleting form
     int32_t ProcessMessage(XuiMessage* message) override; // 0x82587F90
     int32_t OnInit(const void* data) override; // 0x82588588, data is ResultsSceneParams
-    void vf5() override;                       // 0x82588498
-    void vf6(float frameTime) override;        // 0x82588AB0
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x82589928
+    void OnDestroy() override;                       // 0x82588498
+    void Update(float frameTime) override;        // 0x82588AB0
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x82589928
 
     uint8_t unkB1[0xF];
     MultiPlayerResultsEntry unusedRows[8]; // 0xC0, unused rows

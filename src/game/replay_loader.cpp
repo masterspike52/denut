@@ -182,9 +182,9 @@ struct KeyPayload
 struct QuadPayload
 {
     float corners[4][4];
-    float unk40;
+    float newerEndDarkness;
     uint8_t unk44[4];
-    float unk48;
+    float olderEndDarkness;
     uint8_t unk4C[4];
     uint32_t id; // 0x50
     uint8_t unk54[0x14];
@@ -195,8 +195,8 @@ struct QuadPayload
 };
 } // namespace
 
-// 0x82518928. Each record is its {type, time} header then the type's file size of data. Types 30 and 33 track the
-// block rebuild nesting, and type 59 also adds a type 60 copy of its data to list 1.
+// 0x82518928. Each record is its {type, time} header then the type's file size of data. Types 30 and 33 count
+// the blocks alive, and type 59 also adds a type 60 copy of its data to list 1.
 bool Replay_ParseRecords(FixedPool* pool, ReplayRecordList** lists, const uint8_t* data, uint32_t size,
                             float* timeBase, int32_t typeLimit, bool checkOnly)
 {
@@ -262,8 +262,8 @@ bool Replay_ParseRecords(FixedPool* pool, ReplayRecordList** lists, const uint8_
                 out->corners[i][1] = quad.corners[i][1];
                 out->corners[i][2] = quad.corners[i][2];
             }
-            out->unk30[0] = quad.unk40;
-            out->unk30[1] = quad.unk48;
+            out->endDarkness[0] = quad.newerEndDarkness;
+            out->endDarkness[1] = quad.olderEndDarkness;
             out->stripStart = quad.stripStart;
             out->id = quad.id;
             out->lifetime = quad.lifetime;

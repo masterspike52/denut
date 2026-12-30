@@ -18,7 +18,7 @@ struct VehicleBlockWeaponParams : VehicleBlockParams
     float minShotDelay;      // 0x3C8, the least time between shots
     float maxShotDelay;      // 0x3CC, and the most, never below the least
     float ammoPerShot;       // 0x3D0, the ammo a shot takes
-    int32_t unk3D4;          // 0x3D4
+    int32_t skipsPartList;          // 0x3D4
     int32_t disabledByEmp;   // 0x3D8, set, it won't fire while the vehicle has flag 1
     int32_t findsTargets;    // 0x3DC, set, it takes flag 2: it finds and fires at targets by itself
     float targetRange;       // 0x3E0, how far it looks for them
@@ -45,8 +45,8 @@ struct VehicleBlockWeaponParams : VehicleBlockParams
     float aiAngle;                // 0x578, in degrees
     float aiRange;                // 0x57C
     int32_t firesAlongY;          // 0x580, set, it fires along its point's y axis
-    int32_t unk584;               // 0x584, set, it takes flag 0x200: the vehicle's flag 2 doesn't stop it
-    int32_t unk588;               // 0x588, and 0x400: nor does its probeIdFlags entry
+    int32_t firesWhileFrozen;               // 0x584, gives it flag 0x200
+    int32_t firesUnderWater;               // 0x588, gives it flag 0x400
     int32_t fitsFireAnimation;    // 0x58C, set, its firing animation plays in the time between shots
     int32_t aimsByCrosshair;      // 0x590, set, it takes flag 0x80 and its gunner aims it by the crosshair
     int32_t keepsOwnState;        // 0x594, set, its state is only its own to change
@@ -70,7 +70,7 @@ struct VehicleBlockWeapon : VehicleBlock
     float recoil;            // 0x488, its recoil
     int32_t triggerIsHeld;   // 0x48C, set while its trigger is held
     int32_t shotLeftToOther; // 0x490, set when a shot was left to another machine
-    int32_t unk494;          // 0x494
+    int32_t skipsPartList;          // 0x494
     int32_t disabledByEmp;   // 0x498
     BlockSoundRecord sounds[5]; // 0x49C, its sounds
     BlockSoundHandle* shotSoundHandle;      // 0x5DC, a shot's
@@ -156,7 +156,7 @@ MultiplayerObject* vehicleBlockWeapon_CreateNetObject(MultiplayerSession* party)
 int32_t vehicleBlockWeapon_AttachToVehicle(VehicleBlock* block, Entity* vehicle, uint32_t position, int32_t rotation,
                                  uint32_t* shift, uint32_t flags);          // 0x82625810
 void vehicleBlockWeapon_DetachFromVehicle(VehicleBlock* block, Entity* vehicle, GameWorld* world); // 0x82625B40
-void vehicleBlockWeapon_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x821D0B30, slot 7
+void vehicleBlockWeapon_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x821D0B30
 void vehicleBlockWeapon_SecondUpdate(VehicleBlock* block, Entity* vehicle, float dt); // 0x82625E28
 void vehicleBlockWeapon_OnDriverEntered(VehicleBlock* block, Entity* vehicle); // 0x82625D50
 void vehicleBlockWeapon_OnDriverLeft(VehicleBlock* block, Entity* vehicle); // 0x82625DD0

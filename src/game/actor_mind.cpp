@@ -386,7 +386,7 @@ void InsertLinkAfter(WorldLink* where, WorldLink* link)
 
 void SendMessageTo(Entity* entity, void* message)
 {
-    static_cast<WorldEntityObject*>(entity)->vf3(message);
+    static_cast<WorldEntityObject*>(entity)->HandleMessage(message);
 }
 
 // Changes to the state named, when there is one by that name.
@@ -576,8 +576,8 @@ void actorMind_HandleMessage(Object* object, void* message)
         const auto* const target = static_cast<const TargetBox*>(removed->target);
         if (mind->target == target)
         {
-            actorMind_SetTarget(mind, nullptr, removed->unk08);
-            if (removed->unk08 && mind->focusEntity && mind->focusEntity == target->entity)
+            actorMind_SetTarget(mind, nullptr, removed->wasHidden);
+            if (removed->wasHidden && mind->focusEntity && mind->focusEntity == target->entity)
                 mind->focusEntity = nullptr;
         }
         if (mind->secondTarget == target)
@@ -986,7 +986,7 @@ void actorMind_SetTarget(ActorMind* mind, TargetBox* target, int32_t wasHidden)
         {
             WorldMessageTargetLost message;
             WorldMessage_Init(&message, kObjMsgActorMindTargetLost);
-            message.unk04 = wasHidden;
+            message.wasHidden = wasHidden;
             SendMessageTo(mind->entity, &message);
         }
     }

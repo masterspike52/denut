@@ -20,9 +20,9 @@ struct XuiFontMetrics // XUIFontMetrics
     float lineHeight; // 0x00, the line height and a tenth
     float ascent;     // 0x04, the line height
     float descent;    // 0x08, 0
-    float unk0C;      // the line height
-    float unk10;      // the line height
-    float unk14;      // unk0C
+    float maxWidth;      // the line height
+    float maxHeight;      // the line height
+    float maxAdvance;      // the line height
 };
 struct XuiCharMetrics // XUICharMetrics
 {

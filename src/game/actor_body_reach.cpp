@@ -40,12 +40,12 @@ constexpr int32_t kCalloutNextTarget = 70;
 constexpr int32_t kNetConnected = 5; // MultiplayerSession::state
 
 constexpr uint32_t kPropertyVehicle = 0x2009;
-constexpr uint32_t kProperty200B = 0x200B;
+constexpr uint32_t kPropertyCollectable = 0x200B;
 constexpr uint32_t kPropertyNoReach = 0x2019;
 constexpr uint32_t kPropertyId = 0x201B;
-constexpr uint32_t kProperty2022 = 0x2022;
-constexpr uint32_t kProperty2024 = 0x2024;
-constexpr uint32_t kProperty2025 = 0x2025;
+constexpr uint32_t kPropertyCoaster = 0x2022;
+constexpr uint32_t kPropertyInContainer = 0x2024;
+constexpr uint32_t kPropertyRopeEnd = 0x2025;
 
 // Entity::bodyFlags.
 constexpr uint32_t kEntityAttachable = 0x10;
@@ -53,7 +53,7 @@ constexpr uint32_t kEntityReachWhenFixed = 0x100;
 
 // Entity::vehicleFlags, a vehicle's.
 constexpr uint32_t kVehicleNoEdit = 0x400;
-constexpr uint32_t kVehicle2000 = 0x2000;
+constexpr uint32_t kVehicleJoinsOnlyAlike = 0x2000;
 
 Vec4 Add(const Vec4& a, const Vec4& b)
 {
@@ -159,7 +159,7 @@ float ActorReachRecord_GetScore(const ActorReachRecord* record, int32_t vehicles
     bool fits = false;
     if (!vehicles && !holding)
     {
-        if (record->flags & kActorReach2000)
+        if (record->flags & kActorReachInContainer)
             score *= 1.2f;
     }
     else if (!vehicles)
@@ -178,9 +178,9 @@ float ActorReachRecord_GetScore(const ActorReachRecord* record, int32_t vehicles
             fits = true;
         }
     }
-    if (record->flags & kActorReachLocalAvatar)
+    if (record->flags & kActorReachBackground)
         score *= 0.8f;
-    if (record->flags & kActorReach800)
+    if (record->flags & kActorReachCoaster)
         score *= 0.8f;
     if (!vehicles && ((holding && !fits) || !(record->flags & kActorReachInView)))
         return 0.0f;
@@ -326,11 +326,11 @@ void banjoactor_UpdateReach(Entity* entity, GameWorld* world)
         return;
 
     const bool online = g_isOnline != 0;
-    const ActorBody* const mind = entity->body;
+    const ActorBody* const actorBody = entity->body;
     void* const held = entity->carriedBody;
     const int32_t heldId = HavokEntity_GetBodyId(held);
-    const void* const ledge = mind->ledgeFound ? mind->ledgeBody : nullptr;
-    const void* const ground = mind->contacts[0].isHit ? mind->contacts[0].body : nullptr;
+    const void* const ledge = actorBody->ledgeFound ? actorBody->ledgeBody : nullptr;
+    const void* const ground = actorBody->contacts[0].isHit ? actorBody->contacts[0].body : nullptr;
     Entity* const ride = entity->ride;
 
     // The box it reaches from: its ride's, or what it holds as if it were where it stands.
@@ -396,10 +396,10 @@ void banjoactor_UpdateReach(Entity* entity, GameWorld* world)
             if ((other->noEditBlockCount || (other->vehicleFlags & kVehicleNoEdit)) && !online)
                 flags |= kActorReachNoEdit;
         }
-        if (HavokEntity_HasProperty(body, kProperty200B))
-            flags |= kActorReach1000;
-        if (HavokEntity_HasProperty(body, kProperty2025))
-            flags |= kActorReach4000;
+        if (HavokEntity_HasProperty(body, kPropertyCollectable))
+            flags |= kActorReachCollectable;
+        if (HavokEntity_HasProperty(body, kPropertyRopeEnd))
+            flags |= kActorReachRopeEnd;
         if (body == held)
         {
             if (!(flags & kActorReachVehicle))
@@ -422,7 +422,7 @@ void banjoactor_UpdateReach(Entity* entity, GameWorld* world)
                 continue;
             flags = (flags & ~static_cast<uint32_t>(kActorReachFree)) | kActorReachFixed;
         }
-        if (!held && body == ground && mind->bodyMode != 3 && mind->bodyMode != 4)
+        if (!held && body == ground && actorBody->bodyMode != 3 && actorBody->bodyMode != 4)
             continue;
 
         Vec4 low;
@@ -452,7 +452,7 @@ void banjoactor_UpdateReach(Entity* entity, GameWorld* world)
                 if (heldVehicle)
                 {
                     Entity* const own = entity->carriedEntity;
-                    if ((own->vehicleFlags ^ other->vehicleFlags) & kVehicle2000)
+                    if ((own->vehicleFlags ^ other->vehicleFlags) & kVehicleJoinsOnlyAlike)
                     {
                         flags |= kActorReachNoEdit;
                     }
@@ -502,9 +502,9 @@ void banjoactor_UpdateReach(Entity* entity, GameWorld* world)
         record.heightAbove = middle.y - centre.y;
         record.groundDistance = LengthXZ(Sub(centre, middle));
         if (other == world->background)
-            flags |= kActorReachLocalAvatar;
-        if (HavokEntity_HasProperty(body, kProperty2022) && HavokEntity_PropertyValue(body, kProperty2022))
-            flags |= kActorReach800;
+            flags |= kActorReachBackground;
+        if (HavokEntity_HasProperty(body, kPropertyCoaster) && HavokEntity_PropertyValue(body, kPropertyCoaster))
+            flags |= kActorReachCoaster;
         if (flags & kActorReachVehicle)
         {
             VehicleMessageInteractive message{};
@@ -519,9 +519,9 @@ void banjoactor_UpdateReach(Entity* entity, GameWorld* world)
             if (!record.blockAnswer && (heldId == -1 || record.bodyId != heldId))
                 flags |= kActorReachNoAttach;
         }
-        else if (HavokEntity_HasProperty(body, kProperty2024))
+        else if (HavokEntity_HasProperty(body, kPropertyInContainer))
         {
-            flags |= kActorReach2000;
+            flags |= kActorReachInContainer;
         }
         record.flags = flags;
         if (!(flags & kActorReachNoAttach))

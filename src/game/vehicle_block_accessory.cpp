@@ -53,7 +53,7 @@ class AngleBoneHook final : public AnimBoneHook
 {
 public:
     // 0x825FDE40
-    void vf0(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
+    void PlaceBone(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
              Matrix44* out) const override
     {
         Matrix44 turn, move, frame;
@@ -116,17 +116,17 @@ void vehicleBlockAccessory_InitClass(VehicleBlockTable* table)
     table->attachToVehicle = vehicleBlockAccessory_AttachToVehicle;
     table->detachFromVehicle = vehicleBlockAccessory_DetachFromVehicle;
     table->update = vehicleBlockAccessory_Update;
-    table->onMerged = vehicleBlockAccessory_OnDriverEntered;
-    table->onSplit = vehicleBlockAccessory_OnDriverLeft;
+    table->onDriverEntered = vehicleBlockAccessory_OnDriverEntered;
+    table->onDriverLeft = vehicleBlockAccessory_OnDriverLeft;
 }
 
 // 0x825FBC00
 int32_t vehicleBlockAccessory_Init(Object* object, const ObjCreateParams* created)
 {
     constexpr int32_t kRoleSpin = 77;
-    constexpr int32_t kRoleSpin2 = 78;
+    constexpr int32_t kRoleSecondSpin = 78;
     constexpr int32_t kRoleSwing = 79;
-    constexpr int32_t kRoleSwing2 = 80;
+    constexpr int32_t kRoleSecondSwing = 80;
     constexpr float kAnimationSpeed = 5.4000001f;
     auto* const self = static_cast<VehicleBlockAccessory*>(object);
     const auto* const params = static_cast<const VehicleBlockAccessoryParams*>(created);
@@ -151,13 +151,13 @@ int32_t vehicleBlockAccessory_Init(Object* object, const ObjCreateParams* create
     if (self->spins)
     {
         self->bones[0] = role(kRoleSpin);
-        self->bones[1] = role(kRoleSpin2);
+        self->bones[1] = role(kRoleSecondSpin);
     }
     else if (self->swings || self->bothSwing || self->animatesBySpeed)
     {
         self->bones[0] = role(kRoleSwing);
         if (!self->swings && self->bothSwing)
-            self->bones[1] = role(kRoleSwing2);
+            self->bones[1] = role(kRoleSecondSwing);
     }
     for (int32_t i = 0; i < 2; ++i)
     {
@@ -377,7 +377,7 @@ const ObjectClass* VehicleBlockAerial_GetClass()
         table->attachToVehicle = VehicleBlockAerial_AttachToVehicle;
         table->detachFromVehicle = VehicleBlockAerial_DetachFromVehicle;
         table->update = VehicleBlockAerial_Update;
-        table->onSplit = VehicleBlockAerial_OnDriverLeft;
+        table->onDriverLeft = VehicleBlockAerial_OnDriverLeft;
     }>();
 }
 

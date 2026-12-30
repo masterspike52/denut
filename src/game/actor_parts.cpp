@@ -112,15 +112,15 @@ int32_t actorState_Init(Object* object, const ObjCreateParams* params)
         body->mover->isPowered = body->bodyMode == 1 || body->bodyMode == 3 || body->bodyMode == 4;
     body->isTilted = own->isTilted;
     self->noGravity = own->noGravity;
-    self->unk58 = own->unkA0;
+    self->setsWaterMedium = own->setsWaterMedium;
     self->savedGravityScale = body->gravityScale;
-    self->unk3C = body->medium;
+    self->savedMedium = body->medium;
     if (self->noGravity || own->bodyMode == 4)
         body->flags->flags88 |= kStateNoGravity;
     if (self->noGravity)
     {
         body->gravityScale = 0.0f;
-        if (self->unk58)
+        if (self->setsWaterMedium)
             body->medium = 1;
     }
     if (own->bodyMode == 3)
@@ -141,7 +141,7 @@ void actorState_Destroy(Object* object)
     const auto* const self = static_cast<const ActorState*>(object);
     ActorBody* const body = self->body;
     body->gravityScale = self->savedGravityScale;
-    body->medium = self->unk3C;
+    body->medium = self->savedMedium;
     body->flags->flags88 &= static_cast<uint8_t>(~kStateNoGravity);
     if (self->cameraMode)
     {
@@ -485,7 +485,7 @@ void entityMoveActuatorXYZnoG_SetActuatorTarget(ActorBody* body, const EntityMov
     entity->movesToTarget = 1;
     entity->turnsToTarget = 1;
     entity->targetLinearDamping = 1.0f; // flt_82D9B314
-    entity->unk5E4 = 0.1f;              // flt_82D9B318
+    entity->targetLinearSmoothing = 0.1f;              // flt_82D9B318
     entity->targetLinearPeriod = 0.0f;  // flt_82D9B31C
     entity->targetAngularDamping = 1.0f;
     entity->targetTorqueSmoothing = 0.1f;

@@ -45,9 +45,9 @@ constexpr uint32_t kMessageUpdate = 0x08000001;
 constexpr uint32_t kMessageWorld = 0x08000004;
 
 constexpr int32_t kNotifyPress = 1;
-constexpr int32_t kNotify4 = 4;
-constexpr int32_t kNotify7 = 7;
-constexpr int32_t kNotifyUnk = 22592;
+constexpr int32_t kNotifyFocusMoved = 4;
+constexpr int32_t kNotifyPressing = 7;
+constexpr int32_t kKeyMenuA = 22592;
 
 constexpr int32_t kStateShown = 0;
 constexpr int32_t kStateGone = 5;
@@ -185,7 +185,7 @@ int32_t UIScene::ProcessMessage(XuiMessage* message)
         case 2:
         case 4:
             UIScene_SetState(this, kStateGone);
-            vf9();
+            OnTransitionedOut();
             break;
         default:
             break;
@@ -206,7 +206,7 @@ int32_t UIScene::ProcessMessage(XuiMessage* message)
         if (notify->kind == kNotifyPress)
             return UIScene_OnPressNotify(this, notify->source, static_cast<const uint8_t*>(notify->payload),
                                          &message->isHandled);
-        if (notify->kind == kNotify7)
+        if (notify->kind == kNotifyPressing)
             return UIScene_OnPressingNotify(this, notify->source, static_cast<XuiPressingData*>(notify->payload),
                                      &message->isHandled);
     }
@@ -236,16 +236,16 @@ int32_t UIScene::ProcessMessage(XuiMessage* message)
         return 0;
     }
     case kMessageSetFocus:
-        message->isHandled = vf14(*static_cast<void* const*>(message->payload));
+        message->isHandled = OnSetFocus(*static_cast<void* const*>(message->payload));
         return 0;
     case kMessageKillFocus:
-        message->isHandled = vf15(*static_cast<void* const*>(message->payload));
+        message->isHandled = OnKillFocus(*static_cast<void* const*>(message->payload));
         return 0;
     default:
         break;
     }
 
-    if (id == kMessageNotify && static_cast<const XuiNotifyData*>(message->payload)->kind == kNotify4)
+    if (id == kMessageNotify && static_cast<const XuiNotifyData*>(message->payload)->kind == kNotifyFocusMoved)
     {
         if (!hadSelectionChange)
             hadSelectionChange = 1;
@@ -261,14 +261,14 @@ int32_t UIScene::ProcessMessage(XuiMessage* message)
         else
         {
             isPaused = 0;
-            vf6(g_frameTime);
+            Update(g_frameTime);
         }
         message->isHandled = 1;
         return 0;
     }
     if (id != kMessageWorld || !isReady)
         return 0;
-    vf17(reinterpret_cast<XuiWorldMessage*>(message)->worldMessage);
+    OnWorldMessage(reinterpret_cast<XuiWorldMessage*>(message)->worldMessage);
     message->isHandled = 1;
     return 0;
 }
@@ -286,10 +286,10 @@ int32_t UIScene::OnInit(const void*)
 }
 
 // 0x824E3AD0
-void UIScene::vf5() {}
+void UIScene::OnDestroy() {}
 
 // 0x824E3AD0
-void UIScene::vf6(float) {}
+void UIScene::Update(float) {}
 
 // 0x825BA310
 void UIScene::OnTransitionIn()
@@ -306,62 +306,62 @@ void UIScene::OnTransitionOut(bool)
 }
 
 // 0x824E3AD0
-void UIScene::vf9() {}
+void UIScene::OnTransitionedOut() {}
 
 // 0x826B9BD0
-int32_t UIScene::vf10()
+int32_t UIScene::OnHoldStart()
 {
     return 1;
 }
 
 // 0x826B9BD0
-int32_t UIScene::vf11()
+int32_t UIScene::OnHoldEnd()
 {
     return 1;
 }
 
 // 0x826B9BD0
-int32_t UIScene::vf12(void*, int32_t, uint8_t)
+int32_t UIScene::OnPress(void*, int32_t, uint8_t)
 {
     return 1;
 }
 
 // 0x826B9BD0
-int32_t UIScene::vf13(void*, int32_t, uint8_t)
+int32_t UIScene::OnPressing(void*, int32_t, uint8_t)
 {
     return 1;
 }
 
 // 0x826B9BC8
-int32_t UIScene::vf14(void*)
+int32_t UIScene::OnSetFocus(void*)
 {
     return 0;
 }
 
 // 0x826B9BC8
-int32_t UIScene::vf15(void*)
+int32_t UIScene::OnKillFocus(void*)
 {
     return 0;
 }
 
 // Havok's shared hkObjectCopier slot, which returns its first argument.
-void* UIScene::vf16(void* target, void*)
+void* UIScene::OnNavigate(void* target, void*)
 {
     return target;
 }
 
 // 0x824E3AD0
-void UIScene::vf17(void*) {}
+void UIScene::OnWorldMessage(void*) {}
 
 // 0x823B33B8
-void UIScene::OnPackageGone(uintptr_t world)
+void UIScene::OnWorldReturned(uintptr_t world)
 {
     if (world == ownerWorld)
         isReady = 1;
 }
 
 // 0x823B33D0
-void UIScene::vf19(uintptr_t world)
+void UIScene::OnWorldLeft(uintptr_t world)
 {
     if (world == ownerWorld)
         isReady = 0;
@@ -374,13 +374,13 @@ int32_t UIScene::vf20()
 }
 
 // 0x826B9BC8
-void* UIScene::vf21()
+void* UIScene::SaveState()
 {
     return nullptr;
 }
 
 // 0x824E3AD0
-void UIScene::vf22(const void*) {}
+void UIScene::RestoreState(const void*) {}
 
 // 0x823B2D60. Adds the scene to the app's scene table, takes its open params and its tabs, then sets it up.
 int32_t UIScene_OnInitMessage(UIScene* scene, SceneOpenParams* const* data, int32_t* handled)
@@ -456,7 +456,7 @@ int32_t UIScene_OnDestroy(UIScene* scene)
 {
     scene->isDestroyed = 1;
     XuiFreeResources(scene->object, kReleaseResources);
-    scene->vf5();
+    scene->OnDestroy();
     scene->isInitialised = 0;
     UIScene_UnregisterFocus(scene);
     if (scene->sceneId != kNoScene)
@@ -508,17 +508,17 @@ int32_t UIScene_OnTransitionStart(UIScene* scene, const XuiTransitionData* data)
     return 0;
 }
 
-// 0x823B3240. An inactive or transitioning scene, or a press from a XuiClass_Button_c, takes it without vf12.
+// 0x823B3240. An inactive or transitioning scene, or a press from a XuiClass_Button_c, takes it without OnPress.
 int32_t UIScene_OnPressNotify(UIScene* scene, void* source, const uint8_t* user, int32_t* handled)
 {
     if (!scene->isReady || scene->transitionState || ButtonClass() == XuiGetObjectClass(source))
         *handled = 1;
     else
-        *handled = scene->vf12(source, kNotifyUnk, *user);
+        *handled = scene->OnPress(source, kKeyMenuA, *user);
     return 0;
 }
 
-// 0x823B32F8. Like UIScene_OnPressNotify, with vf13; a notify it takes without vf13 has blocksPress set.
+// 0x823B32F8. Like UIScene_OnPressNotify, with OnPressing; a notify it takes without that has blocksPress set.
 int32_t UIScene_OnPressingNotify(UIScene* scene, void* source, XuiPressingData* data, int32_t* handled)
 {
     if (!scene->isReady || scene->transitionState || ButtonClass() == XuiGetObjectClass(source))
@@ -528,7 +528,7 @@ int32_t UIScene_OnPressingNotify(UIScene* scene, void* source, XuiPressingData* 
     }
     else
     {
-        *handled = scene->vf13(source, kNotifyUnk, data->userIndex);
+        *handled = scene->OnPressing(source, kKeyMenuA, data->userIndex);
     }
     return 0;
 }
@@ -546,7 +546,7 @@ int32_t UIScene_OnNavigate(UIScene* scene, XuiNavigateData* data, int32_t* handl
         return 0;
     }
     data->target = XuiControl_FindNavigation(data->source, data->direction, scene->skipsDisabledControls, scene->skipsHiddenControls);
-    data->target = scene->vf16(data->target, data->source);
+    data->target = scene->OnNavigate(data->target, data->source);
     if (!data->target)
         return 0;
     void* parent = nullptr;
@@ -791,7 +791,7 @@ int32_t CommonSharedVideo::OnInit(const void* data)
 }
 
 // 0x823B5158
-void CommonSharedVideo::vf5()
+void CommonSharedVideo::OnDestroy()
 {
     Movie_Destroy(playingMovie);
 }

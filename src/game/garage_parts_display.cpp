@@ -165,10 +165,10 @@ int32_t EntryGroupIndex(const GaragePartsDisplay_ListEntries* list, int32_t inde
     return -1;
 }
 
-// The highlight shows on groupings with locked blocks, while no tutorial runs.
+// The highlight shows on groupings with unseen blocks, while no tutorial runs.
 int32_t ShowsHighlight(const InlineArray& groups, int32_t index, const GaragePlayerSlot& slot)
 {
-    return Group(groups, index).lockedCount > 0 && !slot.tutorialAsset;
+    return Group(groups, index).unseenCount > 0 && !slot.tutorialAsset;
 }
 
 // As _wcsupr_s in the C locale, done only for the first two languages.
@@ -265,7 +265,7 @@ int32_t GaragePartsDisplay::OnInit(const void* data)
     mainState = kHidden;
     sub1State = kHidden;
     sub2State = kHidden;
-    pageState = kHidden;
+    pageHideState = kHidden;
     mainEndFrame = kNoFrame;
     sub1StartFrame = kNoFrame;
     sub1EndFrame = kNoFrame;
@@ -303,9 +303,9 @@ int32_t GaragePartsDisplay::OnInit(const void* data)
 }
 
 // 0x825BAE80. The lists drop presses while the page part moves; the slot's partsDisplayIsBusy says whether any does.
-void GaragePartsDisplay::vf6(float frameTime)
+void GaragePartsDisplay::Update(float frameTime)
 {
-    GaragePartsDisplay_c_SetListsBlockInput(this, pageState == kComingIn || pageState == kGoingOut || pageState == kShown);
+    GaragePartsDisplay_c_SetListsBlockInput(this, pageHideState == kComingIn || pageHideState == kGoingOut || pageHideState == kShown);
     if (!foundFrames)
     {
         foundFrames = 1;
@@ -326,17 +326,17 @@ void GaragePartsDisplay::vf6(float frameTime)
         if (XuiElementGetTimeline(object, &timeline) >= 0 && timeline->reachedFrame >= 0)
             GaragePartsDisplay_c_UpdateTransitions(this, timeline->namedFrames[timeline->reachedFrame].name);
     }
-    if (pageState != kComingIn && pageState != kShown)
+    if (pageHideState != kComingIn && pageHideState != kShown)
         Garage_SetWorkshopFaceButtons(garage, player, previewerFollows);
-    PartsSlot(this).partsDisplayIsBusy = Moving(mainState) || Moving(sub1State) || Moving(sub2State) || Moving(pageState);
+    PartsSlot(this).partsDisplayIsBusy = Moving(mainState) || Moving(sub1State) || Moving(sub2State) || Moving(pageHideState);
 }
 
 // 0x825BB0A8. Back leaves the page or the display, info shows the block, left and right move between the lists and
 // an entry picks its block.
-int32_t GaragePartsDisplay::vf13(void* source, int32_t, uint8_t user)
+int32_t GaragePartsDisplay::OnPressing(void* source, int32_t, uint8_t user)
 {
     Profile* const pressed = user == kSharedSceneSlot ? g_session.players[0] : Profile_FindLocal(user);
-    if (Moving(mainState) || Moving(sub1State) || Moving(sub2State) || Moving(pageState) || pageState == kShown)
+    if (Moving(mainState) || Moving(sub1State) || Moving(sub2State) || Moving(pageHideState) || pageHideState == kShown)
         return 0;
     if (IngameView_GetComponentInfoScene(g_app->layoutStack, pressed) || page == kNoPage)
         return 0;
@@ -461,7 +461,7 @@ int32_t GaragePartsDisplay_c_OnFocusMoved(GaragePartsDisplay* scene, void* sourc
 {
     int32_t page = 2;
     const LevelDialogHint* hint = nullptr;
-    if (scene->pageState == kComingIn || scene->pageState == kGoingOut || scene->pageState == kShown)
+    if (scene->pageHideState == kComingIn || scene->pageHideState == kGoingOut || scene->pageHideState == kShown)
     {
         *handled = 1;
         return 0;
@@ -572,7 +572,7 @@ void GaragePartsDisplay_c_OpenSelectedClass(GaragePartsDisplay* scene)
 void GaragePartsDisplay_c_SelectSavedClass(GaragePartsDisplay* scene)
 {
     GaragePartsDisplay_ListClasses* const list = Classes(scene);
-    for (int32_t i = 0; i < list->vf12(); ++i)
+    for (int32_t i = 0; i < list->GetItemCount(); ++i)
     {
         const char* const saved = PartsSlot(scene).tutorialClass;
         if (!saved[0] || std::strcmp(ClassGrouping(i).name, saved) != 0)
@@ -638,7 +638,7 @@ void GaragePartsDisplay_c_BackToEntryList(GaragePartsDisplay* scene)
 // 0x825BBEA0
 void GaragePartsDisplay_c_HidePage(GaragePartsDisplay* scene, int32_t pick)
 {
-    if (scene->pageState != kGoingOut && scene->pageState != kHidden)
+    if (scene->pageHideState != kGoingOut && scene->pageHideState != kHidden)
         return;
     switch (scene->page)
     {
@@ -657,7 +657,7 @@ void GaragePartsDisplay_c_HidePage(GaragePartsDisplay* scene, int32_t pick)
     default:
         break;
     }
-    scene->pageGoesOut = 0;
+    scene->pageComesBack = 0;
     if (!pick)
         return;
     PartsSlot(scene).spawnBlock = scene->pickedBlock;
@@ -674,7 +674,7 @@ void GaragePartsDisplay_c_UpdateEnabledItems(GaragePartsDisplay* scene, int32_t 
     if ((scene->mainState == kComingIn || scene->mainState == kShown) && page >= 0)
     {
         GaragePartsDisplay_ListClasses* const list = Classes(scene);
-        for (int32_t i = 0; i < list->vf12(); ++i)
+        for (int32_t i = 0; i < list->GetItemCount(); ++i)
         {
             const GaragePlayerSlot& slot = PartsSlot(scene);
             const int32_t enabled = AllowedBy(slot.tutorialClass, ClassGrouping(i).name);
@@ -688,7 +688,7 @@ void GaragePartsDisplay_c_UpdateEnabledItems(GaragePartsDisplay* scene, int32_t 
     if ((scene->sub1State == kComingIn || scene->sub1State == kShown) && page >= 1)
     {
         GaragePartsDisplay_ListEntries* const list = Entries(scene->sub1List);
-        for (int32_t i = 0; i < list->vf12(); ++i)
+        for (int32_t i = 0; i < list->GetItemCount(); ++i)
         {
             const GaragePlayerSlot& slot = PartsSlot(scene);
             const char* const name = Grouping(g_garageSub1Groupings, EntryGroupIndex(list, i)).name;
@@ -704,7 +704,7 @@ void GaragePartsDisplay_c_UpdateEnabledItems(GaragePartsDisplay* scene, int32_t 
     if ((scene->sub2State == kComingIn || scene->sub2State == kShown) && page >= 2)
     {
         GaragePartsDisplay_ListEntries* const list = Entries(scene->sub2List);
-        for (int32_t i = 0; i < list->vf12(); ++i)
+        for (int32_t i = 0; i < list->GetItemCount(); ++i)
         {
             const GaragePlayerSlot& slot = PartsSlot(scene);
             const char* const name = Grouping(g_garageSub2Groupings, EntryGroupIndex(list, i)).name;
@@ -730,7 +730,7 @@ int32_t GaragePartsDisplay_c_SkipDisabledItems(GaragePartsDisplay* scene, void* 
         step = step > 0 ? 1 : -1;
     XuiClassList* const items = XuiClassList_c_FromHandle(*list);
     // Loops for good when the move stayed on a disabled item.
-    for (int32_t i = *index; i >= 0 && i < items->vf12(); i += step)
+    for (int32_t i = *index; i >= 0 && i < items->GetItemCount(); i += step)
     {
         if (XuiList_IsItemEnabled(*list, i))
         {
@@ -830,29 +830,29 @@ void GaragePartsDisplay_c_UpdateTransitions(GaragePartsDisplay* scene, const cha
             scene->sub2State = kHidden;
         }
     }
-    else if (scene->pageState == kComingIn)
+    else if (scene->pageHideState == kComingIn)
     {
         if (reached(kHideDone) || reached(kHide2Done) || reached(kHide3Done))
         {
-            scene->pageState = kShown;
+            scene->pageHideState = kShown;
             scene->pageStartFrame = kNoFrame;
             scene->pageEndFrame = kNoFrame;
         }
     }
-    else if (scene->pageState == kGoingOut)
+    else if (scene->pageHideState == kGoingOut)
     {
         if (reached(kShowDone) || reached(kShow2Done) || reached(kShow3Done))
         {
             scene->pageStartFrame = kNoFrame;
             scene->pageEndFrame = kNoFrame;
-            scene->pageState = kHidden;
+            scene->pageHideState = kHidden;
             scene->buttonDelay = 0.0f;
         }
     }
     PlayDue(scene, scene->mainState, scene->mainStartFrame, scene->mainEndFrame, scene->mainGoesOut);
     PlayDue(scene, scene->sub1State, scene->sub1StartFrame, scene->sub1EndFrame, scene->sub1GoesOut);
     PlayDue(scene, scene->sub2State, scene->sub2StartFrame, scene->sub2EndFrame, scene->sub2GoesOut);
-    PlayDue(scene, scene->pageState, scene->pageStartFrame, scene->pageEndFrame, scene->pageGoesOut);
+    PlayDue(scene, scene->pageHideState, scene->pageStartFrame, scene->pageEndFrame, scene->pageComesBack);
 }
 
 // 0x825BCC40. Picks the current entry's block when the player has one, else shows the garage's hint for none.
@@ -886,7 +886,7 @@ int32_t GaragePartsDisplay_ListClasses::HandleMessage(XuiMessage* message)
 }
 
 // 0x825BCD40. The class's name; it's disabled without blocks, then enabled again when the tutorial allows it.
-int32_t GaragePartsDisplay_ListClasses::vf10(int32_t index, GameListItem* item)
+int32_t GaragePartsDisplay_ListClasses::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     const int32_t group = Group(g_garageClassGroups, index).grouping;
@@ -912,7 +912,7 @@ int32_t GaragePartsDisplay_ListClasses::vf10(int32_t index, GameListItem* item)
 }
 
 // Returns itemCount, as the shared slot does.
-int32_t GaragePartsDisplay_ListClasses::vf12()
+int32_t GaragePartsDisplay_ListClasses::GetItemCount()
 {
     return itemCount;
 }
@@ -957,7 +957,7 @@ int32_t GaragePartsDisplay_ListEntries::HandleMessage(XuiMessage* message)
 }
 
 // 0x825BD160. The grouping's name; it's disabled without blocks, then enabled again when the tutorial allows it.
-int32_t GaragePartsDisplay_ListEntries::vf10(int32_t index, GameListItem* item)
+int32_t GaragePartsDisplay_ListEntries::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     int32_t group = 0;
@@ -999,7 +999,7 @@ int32_t GaragePartsDisplay_ListEntries::vf10(int32_t index, GameListItem* item)
 }
 
 // Returns itemCount, as the shared slot does.
-int32_t GaragePartsDisplay_ListEntries::vf12()
+int32_t GaragePartsDisplay_ListEntries::GetItemCount()
 {
     return itemCount;
 }

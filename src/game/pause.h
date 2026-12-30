@@ -26,11 +26,11 @@ struct Pause : UIScene
     Pause(); // 0x8258B948
     int32_t ProcessMessage(XuiMessage* message) override; // 0x8258B6C0
     int32_t OnInit(const void* data) override;            // 0x8258C010
-    void vf5() override;                                  // 0x8258BE08
-    void vf6(float frameTime) override;                   // 0x8258C7C0
+    void OnDestroy() override;                                  // 0x8258BE08
+    void Update(float frameTime) override;                   // 0x8258C7C0
     void OnTransitionIn() override;                       // 0x8258C7E8
     void OnTransitionOut(bool unk) override;              // 0x8258C8A8
-    int32_t vf13(void* source, int32_t key, uint8_t user) override; // 0x8258C948
+    int32_t OnPressing(void* source, int32_t key, uint8_t user) override; // 0x8258C948
 
     uint8_t unkB1[0xF];
     void* toolBarListControl = nullptr;     // 0xC0, "toolBarList"
@@ -114,8 +114,8 @@ struct Pause_ToolBarList : XuiClassList
 {
     ~Pause_ToolBarList() override; // 0x8258D348, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x8258D3A8
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x8258D3A8
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0; // 0x1C, the item count
 };
@@ -125,8 +125,8 @@ struct Pause_GameSettingsMenuList : XuiClassList
 {
     ~Pause_GameSettingsMenuList() override; // 0x8258E8A0, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x8258E8F8
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x8258E8F8
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0; // 0x1C, the item count
     uint8_t unk20[0x28];
@@ -137,8 +137,8 @@ struct Pause_PhotosAndVideosMenuList : XuiClassList
 {
     ~Pause_PhotosAndVideosMenuList() override; // 0x8258FAD0, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x8258FB28
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x8258FB28
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0; // 0x1C, the item count
     uint8_t unk20[0x28];
@@ -165,8 +165,8 @@ struct Pause_PlayerList : XuiClassList
     Pause_PlayerList();           // 0x8258FC10
     ~Pause_PlayerList() override; // 0x8258FCC0, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x8258FD28
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x8258FD28
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
     // A press on the row: 0x5803 shows the gamercard, 0x5840 mutes or unmutes; whether it took the key.
     virtual int32_t HandleItemAction(int32_t index, int32_t key, uint8_t user); // 0x825907F8
 

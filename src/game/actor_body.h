@@ -67,7 +67,7 @@ struct ActorBodyParams : ObjCreateParams
     AssetId eventParticles;           // 0x1E4
     AssetId underwaterEventParticles; // 0x1E8
     AssetId dizzyEffectTexture;       // 0x1EC
-    float unk1F0;                     // 0x1F0
+    float springStrength;                     // 0x1F0
     float turnStrength;               // 0x1F4
     float turnDamping;                // 0x1F8
     float avoidanceSettings[11];      // 0x1FC, copied to g_avoidanceSettings

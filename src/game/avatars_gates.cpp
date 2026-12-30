@@ -27,9 +27,9 @@ constexpr float kTwoPi = 6.2831855f;
 // The air gate's states: hidden, two orange and three green, the last with the picture.
 constexpr int32_t kGateHidden = 0;
 constexpr int32_t kGateOrange = 1;
-constexpr int32_t kGateOrange2 = 2;
+constexpr int32_t kGateOrangeLast = 2;
 constexpr int32_t kGateGreen = 3;
-constexpr int32_t kGateGreen2 = 4;
+constexpr int32_t kGateGreenFirst = 4;
 constexpr int32_t kGatePicture = 5;
 
 constexpr uint32_t kDrawHidden = 0x400; // a draw entry's per-viewport flags
@@ -228,7 +228,7 @@ WorldDrawEntry* EntityAvatarAirGate_AddToDrawList(Entity* entity, void* const* l
             float colour[4];
             Color_UnpackArgb(state.colour, colour);
             std::copy(colour, colour + 3, entry->tint);
-            entry->unk4C = colour[3];
+            entry->tintAlpha = colour[3];
             entry->flags[slot] |= kDrawTinted;
             if (state.isShown)
                 entry->flags[slot] |= kDrawLit;
@@ -252,7 +252,7 @@ void EntityAvatarAirGate_HandleMessage(Object* object, void* message)
         EntityAvatarAirGate_SetState(entity, kGateHidden, 1);
         break;
     case kVehicleMsgSceneReplayCreateFunctional:
-        static_cast<VehicleMessageInt*>(message)->unk04 = 11;
+        static_cast<VehicleMessageInt*>(message)->value = 11;
         return;
     case kObjMsgBanjoAvatarGateChangeState:
     {
@@ -333,13 +333,13 @@ void EntityAvatarAirGate_SetState(Entity* entity, int32_t state, int32_t slot)
             if (script->isRecording)
             {
                 const EventGateState event{handle->id, state};
-                script->recorder->vf4(script, kEventGateState, &event);
+                script->recorder->RecordEvent(script, kEventGateState, &event);
             }
         }
     }
 
     EntityAvatarAirGatePlayerLook& look = own.playerLooks[slot];
-    const bool wasGreen = look.state == kGateGreen || look.state == kGateGreen2;
+    const bool wasGreen = look.state == kGateGreen || look.state == kGateGreenFirst;
     look.state = state;
     look.isFadingOut = 0;
     look.opacity = 1.0f;
@@ -358,11 +358,11 @@ void EntityAvatarAirGate_SetState(Entity* entity, int32_t state, int32_t slot)
     switch (state)
     {
     case kGateOrange:
-    case kGateOrange2:
+    case kGateOrangeLast:
         look.colour = 0xFF8000FF;
         break;
     case kGateGreen:
-    case kGateGreen2:
+    case kGateGreenFirst:
     case kGatePicture:
         look.colour = 0x00FF00FF;
         break;
@@ -411,7 +411,7 @@ int32_t EntityAvatarTimedGate_Init(Object* object, const ObjCreateParams* params
     own.requests = 0;
     own.visitor = nullptr;
     own.levelShape = gate.levelShape;
-    own.unk08 = gate.unk1C4;
+    own.unk08 = gate.cutscene;
     own.openScript = gate.openScript;
     own.waterDropScript = gate.waterDropScript;
     own.waterBackScript = gate.waterBackScript;

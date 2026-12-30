@@ -20,19 +20,19 @@ float g_musicVolume = 1.0f;                       // 0x82D9F950
 // 0x8226F7A8
 void Audio_BeginOcclusionQueries(uint32_t workspace)
 {
-    g_audioWorkspaceManager->vf13(workspace);
+    g_audioWorkspaceManager->BeginOcclusionQueries(workspace);
 }
 
 // 0x82259C28
 void* Audio_GetNextOcclusionQuery(uint32_t workspace)
 {
-    return g_audioWorkspaceManager->vf14(workspace);
+    return g_audioWorkspaceManager->GetNextOcclusionQuery(workspace);
 }
 
 // 0x821B8AB0
 void Audio_EndOcclusionQueries(uint32_t workspace)
 {
-    g_audioWorkspaceManager->vf15(workspace);
+    g_audioWorkspaceManager->EndOcclusionQueries(workspace);
 }
 
 // 0x821B8A80
@@ -50,13 +50,13 @@ void Audio_TickSystem(float frameTime)
 // 0x821BA000
 void Audio_AddListener(uint32_t viewport, int32_t owner, uint32_t workspace)
 {
-    R1_Audio_AudioListenerManager_c_GetManager(workspace)->vf10(viewport, owner, 0, 0.0f);
+    R1_Audio_AudioListenerManager_c_GetManager(workspace)->AddListenerWithId(viewport, owner, 0, 0.0f);
 }
 
 // 0x821BA250
 void Audio_RemoveListener(uint32_t viewport, uint32_t workspace)
 {
-    R1_Audio_AudioListenerManager_c_GetManager(workspace)->vf1(viewport);
+    R1_Audio_AudioListenerManager_c_GetManager(workspace)->RemoveListener(viewport);
 }
 
 // 0x822740A0
@@ -83,7 +83,7 @@ void meTickPath(uint32_t* workspace, WorldAudioPath* node)
         if (listener >= viewports)
             break;
 
-        const float* position = Audio_GetListenerManager(*workspace)->vf5(listener);
+        const float* position = Audio_GetListenerManager(*workspace)->GetListenerPosition(listener);
         if (!position)
         {
             DebugConsole_PrintError("meTickPath: could not get position for listener %d\n", listener);
@@ -192,19 +192,19 @@ void Audio_CreateManagers(const AudioManagerConfig* config)
 // 0x82B486A0
 void Audio_LoadSystemData(void* data, const char* directory, AssetId id)
 {
-    g_audioSystem->vf2(static_cast<const AudioSystemData*>(data), directory, id);
+    g_audioSystem->LoadSystemData(static_cast<const AudioSystemData*>(data), directory, id);
 }
 
 // 0x82B488E8. The workspace the handle's sound is in, or 0xFFFFFFFF.
 uint32_t Audio_GetSoundWorkspace(void* handle)
 {
-    return g_audioSystem->vf17(handle);
+    return g_audioSystem->GetSoundWorkspace(handle);
 }
 
 // 0x82B48B80
 int32_t Audio_GetSoundCue(void* handle)
 {
-    return g_audioSystem->vf18(handle);
+    return g_audioSystem->GetSoundCueId(handle);
 }
 
 // 0x82299FA8
@@ -223,7 +223,7 @@ bool Audio_RestartSound(void** handle)
 // 0x82205A78. Moves the sound source of the handle's sound.
 void Audio_SetSoundPosition(void* handle, const float* position)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace != 0xFFFFFFFF && source != -1)
         R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->SetSoundSourcePosition(source, position);
@@ -232,7 +232,7 @@ void Audio_SetSoundPosition(void* handle, const float* position)
 // 0x8224ADE8. Turns the sound source of the handle's sound.
 void Audio_SetSoundDirection(void* handle, const float* direction)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace != 0xFFFFFFFF && source != -1)
         R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->SetSoundSourceDirection(source, direction);
@@ -247,32 +247,32 @@ bool Audio_CueExists(uint32_t cue)
 // 0x82B48C80
 bool Audio_IsSameCue(uint32_t cue, uint32_t cue2)
 {
-    return g_audioSystem->vf19(cue, cue2);
+    return g_audioSystem->IsSameCue(cue, cue2);
 }
 
 // 0x82B48A78
 void Audio_StopCue(void* handle, int32_t immediate)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace != 0xFFFFFFFF && source != -1)
-        R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->vf32(source, handle, immediate != 0);
+        R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->StopSound(source, handle, immediate != 0);
 }
 
 // 0x822261A0. The cue's state, 0 when the handle has no workspace or source.
 int32_t AudioEmitter_IsHandlePlaying(void* handle)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace == 0xFFFFFFFF || source == -1)
         return 0;
-    return R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->vf51(source, handle);
+    return R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->GetSoundState(source, handle);
 }
 
 // 0x82B48AF8. The handle's slider value, 0 when the handle has no workspace or source.
 float Audio_GetSoundSliderValue(void* handle, const char* name)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace == 0xFFFFFFFF || source == -1)
         return 0.0f;
@@ -282,7 +282,7 @@ float Audio_GetSoundSliderValue(void* handle, const char* name)
 // 0x82B48D48
 bool Audio_UnloadIdleWavebanks()
 {
-    return AudioWavebankManager_GetInstance()->vf2();
+    return AudioWavebankManager_GetInstance()->UnloadIdleWavebanks();
 }
 
 // 0x82B48708
@@ -312,25 +312,25 @@ void Audio_StopWorkspaceSounds(int32_t workspace, uint32_t immediate)
 // 0x82B48788
 void Audio_SuspendWorkspace(uint32_t workspace)
 {
-    g_audioWorkspaceManager->vf19(workspace);
+    g_audioWorkspaceManager->SuspendWorkspace(workspace);
 }
 
 // 0x82B487A8
 void Audio_ResumeWorkspace(uint32_t workspace)
 {
-    g_audioWorkspaceManager->vf20(workspace);
+    g_audioWorkspaceManager->ResumeWorkspace(workspace);
 }
 
 // 0x82B48D10. Every global variable back to its default.
 void Audio_ResetGlobalVariables()
 {
-    AudioSystem_GetInstance()->vf32();
+    AudioSystem_GetInstance()->ResetGlobalVariables();
 }
 
 // 0x82B48988
 void Audio_PauseSound(void* handle, bool pause)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace != 0xFFFFFFFF && source != -1)
         R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->PauseSound(source, handle, pause);
@@ -339,7 +339,7 @@ void Audio_PauseSound(void* handle, bool pause)
 // 0x82B48A08
 bool Audio_IsSoundPaused(void* handle)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace == 0xFFFFFFFF || source == -1)
         return false;
@@ -350,19 +350,19 @@ bool Audio_IsSoundPaused(void* handle)
 // 0x82B48CB0
 void Audio_FadeCategory(const char* category, float target, float duration)
 {
-    g_audioCategoryManager->vf0(category, target, duration);
+    g_audioCategoryManager->FadeCategory(category, target, duration);
 }
 
 // 0x82B48CD0. Returns the duck's id.
 uint32_t Audio_DuckCategory(const char* category, float target, float duration)
 {
-    return g_audioCategoryManager->vf1(category, target, duration);
+    return g_audioCategoryManager->DuckCategory(category, target, duration);
 }
 
 // 0x82B48CF0
 void Audio_ReleaseDuck(uint32_t duck, float duration)
 {
-    g_audioCategoryManager->vf3(duck, duration);
+    g_audioCategoryManager->ReleaseDuck(duck, duration);
 }
 
 // 0x82B48D98
@@ -405,10 +405,10 @@ float Audio_LinearToDecibelsThunk(float volume)
 // 0x82B48908
 void Audio_GetSoundEntity(void* handle, Entity** entity, int32_t* index)
 {
-    const uint32_t workspace = g_audioSystem->vf17(handle);
+    const uint32_t workspace = g_audioSystem->GetSoundWorkspace(handle);
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace != 0xFFFFFFFF && source != -1)
-        R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->vf15(source, entity, index);
+        R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->GetSoundSourceEntity(source, entity, index);
 }
 
 // 0x82B48BA0
@@ -417,7 +417,7 @@ void Audio_AttachSoundToEntity(void* handle, Entity* entity, int32_t index,
 {
     const int32_t source = AudioEmitter_GetSourceId(handle);
     if (workspace != 0xFFFFFFFF && source != -1)
-        R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->vf14(source, entity, index);
+        R1_Audio_AudioSoundSourceManager_c_GetManager(workspace)->SetSoundSourceEntity(source, entity, index);
 }
 
 // 0x82B48C48
@@ -426,9 +426,9 @@ void Audio_StopEntitySounds(const Entity* entity)
     AudioWorkspaceManager_StopEntitySounds(AudioWorkspaceManager_GetInstance(), entity);
 }
 
-// 0x82B4F950. Hands the entity to the vf16 of every workspace's sound source manager.
+// 0x82B4F950. Stops the entity's sounds in every workspace's sound source manager.
 void AudioWorkspaceManager_StopEntitySounds(AudioWorkspaceManager_c* manager, const Entity* entity)
 {
     for (const auto& [id, workspace] : manager->workspaces)
-        workspace->sourceManager->vf16(entity);
+        workspace->sourceManager->StopEntitySounds(entity);
 }

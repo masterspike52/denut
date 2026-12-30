@@ -126,10 +126,10 @@ struct InfoPointDisplay : UIScene
     ~InfoPointDisplay() override;                         // 0x825BE1D0, its deleting form 0x825BE180
     int32_t ProcessMessage(XuiMessage* message) override; // 0x825BE178, a jump to UIScene's
     int32_t OnInit(const void* data) override;            // 0x825BE240, data is the info point's id
-    void vf6(float frameTime) override;                   // 0x825BE5F8
+    void Update(float frameTime) override;                   // 0x825BE5F8
     void OnTransitionIn() override;                       // UIScene_PauseWorldOnTransitionIn
-    void vf9() override;                                  // 0x825BE5D8
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825BE638
+    void OnTransitionedOut() override;                                  // 0x825BE5D8
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825BE638
 
     uint8_t unkB1[0xF];
     void* titleText = nullptr;        // 0xC0, the "infoTitleText"

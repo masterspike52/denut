@@ -127,7 +127,7 @@ extern RenderStateDataLookup g_stateDataHook;
 void RenderResources_Init(RenderResources* resources);         // 0x82BC32D0
 void RenderResources_CreateShaders(RenderResources* resources); // 0x82BC6740
 void RenderStateProgram_Resolve(RenderStateProgram* program, RenderStateResolverLookup lookup); // 0x82BC68F8
-void RenderStateProgram_Resolve_RenderGraph_DefaultResolver(RenderStateProgram* program);      // 0x82BC4670
+void RenderStateProgram_ResolveWithDefaults(RenderStateProgram* program);      // 0x82BC4670
 void RenderGraph_DefaultResolver(const char* name, RenderStateResolver* out);                 // 0x82BC45E0
 void RenderGraph_ResolveCullMode(void* context, uint8_t* base, uint32_t offset);              // 0x82BC4580
 void RenderGraph_ResolveAlphaTestEnable(void* context, uint8_t* base, uint32_t offset);       // 0x82BC6868

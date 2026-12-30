@@ -160,25 +160,25 @@ void SendToBoth(const RopeEndAttachment* end, int32_t type)
 class AllOverlaps final : public HavokCdBodyPairCollector
 {
 public:
-    void vf1(const HavokCdBody*, const HavokCdBody* other) override { roots.push_back(Root(other)); }
+    void AddCdBodyPair(const HavokCdBody*, const HavokCdBody* other) override { roots.push_back(Root(other)); }
 
     std::vector<const HavokCdBody*> roots;
 };
 
 // 0x82A550F8 on the Xbox, shared with every other getter of the kind.
-int32_t Kind0_IsAttached(RopeEnd* end)
+int32_t RopeEndAttachment_IsHolding(RopeEnd* end)
 {
     return static_cast<const RopeEndAttachment*>(end)->isAttached;
 }
 
 // 0x82A695F8, likewise.
-int32_t Kind1_IsAttached(RopeEnd* end)
+int32_t RopeEndMagnet_IsHolding(RopeEnd* end)
 {
     return static_cast<const RopeEndMagnet*>(end)->isJoined;
 }
 
 // 0x82A695E0, likewise.
-void Kind2_SetEntity(RopeEnd* end, Entity* entity)
+void RopeEndStickyBall_SetEntity(RopeEnd* end, Entity* entity)
 {
     static_cast<RopeEndStickyBall*>(end)->owner = entity;
 }
@@ -189,7 +189,7 @@ int32_t ReturnOne(RopeEnd*)
 }
 
 // Whether the phantom is this kind 1 end's; the Xbox shares 0x82544178 with AudioWavebank_HasFile.
-int32_t Kind1_IsPhantom(RopeEnd* end, const void* phantom)
+int32_t RopeEndMagnet_OwnsPhantom(RopeEnd* end, const void* phantom)
 {
     return phantom == static_cast<const RopeEndMagnet*>(end)->phantom;
 }
@@ -316,7 +316,7 @@ RopeEnd* RopeEndAttachment_Create()
 {
     auto* const end = static_cast<RopeEndAttachment*>(Mem_AllocZeroed(sizeof(RopeEndAttachment)));
     end->destroy = RopeEndAttachment_Destroy;
-    end->isHolding = Kind0_IsAttached;
+    end->isHolding = RopeEndAttachment_IsHolding;
     end->holdsEntity = RopeEndAttachment_HoldsEntity;
     end->letGo = RopeEndAttachment_LetGo;
     end->attach = RopeEndAttachment_Attach;
@@ -409,14 +409,14 @@ RopeEnd* RopeEndMagnet_Create(float length, float radius)
 
     auto* const end = static_cast<RopeEndMagnet*>(Mem_AllocZeroed(sizeof(RopeEndMagnet)));
     end->destroy = RopeEndMagnet_Destroy;
-    end->isHolding = Kind1_IsAttached;
+    end->isHolding = RopeEndMagnet_IsHolding;
     end->holdsEntity = RopeEndMagnet_HoldsEntity;
     end->letGo = RopeEndMagnet_LetGo;
     end->addToWorld = RopeEndMagnet_AddToWorld;
     end->removeFromWorld = RopeEndMagnet_RemoveFromWorld;
     end->setEnabled = RopeEndMagnet_SetEnabled;
     end->setEntity = RopeEndMagnet_SetEntity;
-    end->ownsPhantom = Kind1_IsPhantom;
+    end->ownsPhantom = RopeEndMagnet_OwnsPhantom;
     end->step = RopeEndMagnet_Step;
     end->lateStep = RopeEndMagnet_LateStep;
 
@@ -642,7 +642,7 @@ RopeEnd* RopeEndStickyBall_Create(const AssetId* stickCue, const AssetId* letGoC
     end->addToWorld = RopeEndStickyBall_AddToWorld;
     end->removeFromWorld = RopeEndStickyBall_RemoveFromWorld;
     end->setEnabled = RopeEndStickyBall_SetEnabled;
-    end->setEntity = Kind2_SetEntity;
+    end->setEntity = RopeEndStickyBall_SetEntity;
     end->step = RopeEndStickyBall_Step;
     end->lateStep = RopeEndStickyBall_LateStep;
     end->marksBody = ReturnOne;
@@ -701,9 +701,9 @@ void RopeEndStickyBall_RemoveFromWorld(RopeEnd* end)
 void RopeEndStickyBall_Step(RopeEnd* end, float)
 {
     constexpr float kOwnPivotScale = 1.2f;     // flt_8210389C
-    constexpr uint32_t kContactFlag1 = 0x1;
-    constexpr uint32_t kContactFlag100 = 0x100;
-    constexpr uint32_t kContactFlag80000 = 0x80000;
+    constexpr uint32_t kContactUnmovable = 0x1;
+    constexpr uint32_t kContactBreakablePart = 0x100;
+    constexpr uint32_t kContactHinged = 0x80000;
 
     auto* const self = static_cast<RopeEndStickyBall*>(end);
     if (self->owner && !IsLocal(self->owner))
@@ -726,13 +726,13 @@ void RopeEndStickyBall_Step(RopeEnd* end, float)
                 message.ropeEnd = self;
                 message.body = contact->otherBody;
                 message.owner = self->owner;
-                message.mayStick = (!(contact->flags & kContactFlag1) || (contact->flags & kContactFlag100)) &&
-                                !(contact->flags & kContactFlag80000);
+                message.mayStick = (!(contact->flags & kContactUnmovable) || (contact->flags & kContactBreakablePart)) &&
+                                !(contact->flags & kContactHinged);
                 Send(other, &message);
                 if (message.mayStick)
                 {
                     RopeEndStickyBall_TakeHold(self, -1, other, contact->otherBody, contact->otherPart, contact->otherShapeKey, true,
-                                         contact->flags & kContactFlag1, contact->point, contact->otherLocalPoint,
+                                         contact->flags & kContactUnmovable, contact->point, contact->otherLocalPoint,
                                          Scale(contact->localPoint, kOwnPivotScale));
                 }
             }

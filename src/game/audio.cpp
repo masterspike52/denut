@@ -151,7 +151,7 @@ void Music_Init()
         params.localModeCount = 1;
         params.remoteModes = modes;
         params.remoteModeCount = 1;
-        Music_Init_helper_82C53458(&params, &voice->workerThread, &voice->engine);
+        XHV2CreateEngine(&params, &voice->workerThread, &voice->engine);
     }
 
     AssetId id = g_audioSettings->audioAsset;
@@ -290,12 +290,12 @@ VoiceChat::~VoiceChat()
 {
     if (!engine)
         return;
-    engine->vf1();
+    engine->Release();
     engine = nullptr;
     workerThread = nullptr;
 }
 
-const void* const kVoiceChatMode = reinterpret_cast<const void*>(Music_callback); // 0x820D6CB4
+const void* const kVoiceChatMode = reinterpret_cast<const void*>(Xhv_VoiceChatMode); // 0x820D6CB4
 
 // 0x826B6FA8
 VoiceTalker::VoiceTalker(VoiceChat* voice, MultiplayerObject* player)
@@ -315,20 +315,20 @@ LocalVoiceTalker::LocalVoiceTalker(VoiceChat* voice, MultiplayerObject* player) 
 // 0x826B7F48 is its deleting form.
 LocalVoiceTalker::~LocalVoiceTalker()
 {
-    LocalVoiceTalker::vf7();
+    LocalVoiceTalker::Unregister();
 }
 
-VoiceTalker* LocalVoiceTalker::vf1()
+VoiceTalker* LocalVoiceTalker::AsLocal()
 {
     return this;
 }
 
-VoiceTalker* LocalVoiceTalker::vf2()
+VoiceTalker* LocalVoiceTalker::AsRemote()
 {
     return nullptr;
 }
 
-bool LocalVoiceTalker::vf3()
+bool LocalVoiceTalker::IsLocal()
 {
     return true;
 }
@@ -343,7 +343,7 @@ std::string LocalVoiceTalker::ToDebugString(bool html)
 }
 
 // 0x826B7638. While the headset talks, takes the engine's 10-byte packets into the queue, else empties it.
-void LocalVoiceTalker::vf5()
+void LocalVoiceTalker::TransferPackets()
 {
     if (isRegistered)
     {
@@ -355,7 +355,7 @@ void LocalVoiceTalker::vf5()
                 uint8_t data[10];
                 uint32_t size = sizeof(data);
                 uint32_t packets = 0;
-                if (voice->engine->vf19(userIndex, data, &size, &packets) != 0)
+                if (voice->engine->GetLocalChatData(userIndex, data, &size, &packets) != 0)
                     break;
                 VoicePacket packet;
                 VoicePacket_Init(&packet, nullptr, data, true);
@@ -364,7 +364,7 @@ void LocalVoiceTalker::vf5()
         }
         else
             queuedPackets.clear();
-        const bool headset = voice->engine->vf13(userIndex) != 0;
+        const bool headset = voice->engine->IsHeadsetPresent(userIndex) != 0;
         for (MultiplayerObject* object : netObjects)
             NetField_SetBool(PlayerFields(object)->hasHeadset(), headset);
     }
@@ -372,24 +372,24 @@ void LocalVoiceTalker::vf5()
 }
 
 // 0x826B72B0
-void LocalVoiceTalker::vf6()
+void LocalVoiceTalker::Register()
 {
     if (isRegistered)
         return;
     XhvVoiceEngine* const engine = VoiceChat_GetInstance()->engine;
-    if (engine->vf8(userIndex) != 0)
+    if (engine->RegisterLocalTalker(userIndex) != 0)
         return;
     const void* const modes[] = {kVoiceChatMode};
-    engine->vf3(userIndex, modes, 1);
+    engine->StartLocalProcessingModes(userIndex, modes, 1);
     isRegistered = 1;
 }
 
 // 0x826B73E0
-void LocalVoiceTalker::vf7()
+void LocalVoiceTalker::Unregister()
 {
     if (!isRegistered)
         return;
-    VoiceChat_GetInstance()->engine->vf9(userIndex);
+    VoiceChat_GetInstance()->engine->UnregisterLocalTalker(userIndex);
     isRegistered = 0;
 }
 
@@ -401,20 +401,20 @@ RemoteVoiceTalker::RemoteVoiceTalker(VoiceChat* voice, MultiplayerObject* player
 // 0x826B8288 is its deleting form.
 RemoteVoiceTalker::~RemoteVoiceTalker()
 {
-    RemoteVoiceTalker::vf7();
+    RemoteVoiceTalker::Unregister();
 }
 
-VoiceTalker* RemoteVoiceTalker::vf1()
+VoiceTalker* RemoteVoiceTalker::AsLocal()
 {
     return nullptr;
 }
 
-VoiceTalker* RemoteVoiceTalker::vf2()
+VoiceTalker* RemoteVoiceTalker::AsRemote()
 {
     return this;
 }
 
-bool RemoteVoiceTalker::vf3()
+bool RemoteVoiceTalker::IsLocal()
 {
     return false;
 }
@@ -431,7 +431,7 @@ std::string RemoteVoiceTalker::ToDebugString(bool html)
 
 // 0x826B77F8. Hands the queued packets that came from one of its objects' parties to the engine, stopping when it
 // takes none; the others are dropped.
-void RemoteVoiceTalker::vf5()
+void RemoteVoiceTalker::TransferPackets()
 {
     if (isRegistered && !queuedPackets.empty())
     {
@@ -448,7 +448,7 @@ void RemoteVoiceTalker::vf5()
             {
                 lastTalkTime = SystemClock_GetInstance()->GetMilliseconds();
                 uint32_t size = sizeof(it->payload);
-                if (voiceChat->engine->vf21(talkerXuid, it->payload, &size) == 0 && size == 0)
+                if (voiceChat->engine->SubmitIncomingChatData(talkerXuid, it->payload, &size) == 0 && size == 0)
                     break;
             }
             it = queuedPackets.erase(it);
@@ -458,24 +458,24 @@ void RemoteVoiceTalker::vf5()
 }
 
 // 0x826B7340
-void RemoteVoiceTalker::vf6()
+void RemoteVoiceTalker::Register()
 {
     if (isRegistered)
         return;
     XhvVoiceEngine* const engine = VoiceChat_GetInstance()->engine;
-    if (engine->vf10(talkerXuid, nullptr, nullptr, nullptr) != 0)
+    if (engine->RegisterRemoteTalker(talkerXuid, nullptr, nullptr, nullptr) != 0)
         return;
     const void* const modes[] = {kVoiceChatMode};
-    engine->vf5(talkerXuid, modes, 1);
+    engine->StartRemoteProcessingModes(talkerXuid, modes, 1);
     isRegistered = 1;
 }
 
 // 0x826B7438
-void RemoteVoiceTalker::vf7()
+void RemoteVoiceTalker::Unregister()
 {
     if (!isRegistered)
         return;
-    VoiceChat_GetInstance()->engine->vf11(talkerXuid);
+    VoiceChat_GetInstance()->engine->UnregisterRemoteTalker(talkerXuid);
     isRegistered = 0;
 }
 
@@ -491,7 +491,7 @@ void VoiceTalker_DropStalePackets(VoiceTalker* talker)
 void VoiceTalker_AddNetObject(VoiceTalker* talker, MultiplayerObject* player)
 {
     talker->netObjects.push_back(player);
-    talker->vf6();
+    talker->Register();
 }
 
 // 0x826B71A8
@@ -538,11 +538,11 @@ void VoiceChat_RemovePlayer(VoiceChat* voice, MultiplayerObject* player)
         if (!talker->netObjects.empty())
             return;
         voice->talkers.erase(it);
-        if (VoiceTalker* const remote = talker->vf2())
+        if (VoiceTalker* const remote = talker->AsRemote())
         {
             for (VoiceTalker* entry : voice->talkers)
             {
-                VoiceTalker* const local = entry->vf1();
+                VoiceTalker* const local = entry->AsLocal();
                 if (!local)
                     continue;
                 if (VoiceTalker_IsMutedBy(local, remote))
@@ -567,7 +567,7 @@ void VoiceChat_Step(VoiceChat* voice)
     for (VoiceTalker* talker : voice->talkers)
     {
         if (talker->isRegistered)
-            talker->vf5();
+            talker->TransferPackets();
     }
 }
 
@@ -585,7 +585,7 @@ VoiceTalker* VoiceChat_FindTalker(VoiceChat* voice, MultiplayerObject* player)
 // 0x8268E298
 bool VoiceChat_IsLocalUserTalking(VoiceChat* voice, uint32_t user)
 {
-    return voice->engine->vf13(user) && voice->engine->vf14(user) != 0;
+    return voice->engine->IsHeadsetPresent(user) && voice->engine->IsLocalTalking(user) != 0;
 }
 
 // 0x8268E308
@@ -594,7 +594,7 @@ bool VoiceChat_IsRemoteUserTalking(VoiceChat* voice, const uint64_t* xuid)
     constexpr uint64_t kTalkingMilliseconds = 350;
     for (VoiceTalker* talker : voice->talkers)
     {
-        VoiceTalker* const remote = talker->vf2();
+        VoiceTalker* const remote = talker->AsRemote();
         if (remote && remote->talkerXuid == *xuid)
             return SystemClock_GetInstance()->GetMilliseconds() - remote->lastTalkTime < kTalkingMilliseconds;
     }
@@ -605,14 +605,14 @@ bool VoiceChat_IsRemoteUserTalking(VoiceChat* voice, const uint64_t* xuid)
 bool VoiceChat_HasPlayerMutedLocalUser(VoiceChat* voice, MultiplayerObject* player)
 {
     VoiceTalker* const talker = VoiceChat_FindTalker(voice, player);
-    if (!talker || !talker->vf2())
+    if (!talker || !talker->AsRemote())
         return false;
-    VoiceTalker* const remote = talker->vf2();
+    VoiceTalker* const remote = talker->AsRemote();
     if (!remote || !remote->isRegistered)
         return false;
     for (VoiceTalker* entry : voice->talkers)
     {
-        const VoiceTalker* const local = entry->vf1();
+        const VoiceTalker* const local = entry->AsLocal();
         if (local && local->isRegistered && VoiceTalker_IsMutedBy(local, remote))
             return true;
     }
@@ -633,12 +633,12 @@ void VoiceChat_UpdateRouting(VoiceChat* voice)
     constexpr int32_t kPriorityNever = -1; // XHV_PLAYBACK_PRIORITY_NEVER
     for (VoiceTalker* entry : voice->talkers)
     {
-        VoiceTalker* const local = entry->vf1();
+        VoiceTalker* const local = entry->AsLocal();
         if (!local || !local->isRegistered)
             continue;
         for (VoiceTalker* other : voice->talkers)
         {
-            VoiceTalker* const remote = other->vf2();
+            VoiceTalker* const remote = other->AsRemote();
             if (!remote || !remote->isRegistered)
                 continue;
             Profile* const profile = Profile_FindLocal(static_cast<int32_t>(local->userIndex));
@@ -647,7 +647,7 @@ void VoiceChat_UpdateRouting(VoiceChat* voice)
             VoiceTalker_SetMuted(local, remote, muted);
             const bool heard = !muted && !VoiceTalker_IsMutedBy(local, remote) &&
                                VoiceTalker_SharesPartyWith(local, remote) && !Profiles_IsCommunicationBlocked();
-            voice->engine->vf20(remote->talkerXuid, local->userIndex, heard ? kPriorityMax : kPriorityNever);
+            voice->engine->SetPlaybackPriority(remote->talkerXuid, local->userIndex, heard ? kPriorityMax : kPriorityNever);
         }
     }
 }
@@ -684,7 +684,7 @@ bool VoiceTalker_IsInPartyOf(const VoiceTalker* remote, MultiplayerObject* objec
 {
     for (MultiplayerObject* other : remote->netObjects)
     {
-        if (object->party->partyId == other->party->partyId && object->vf15())
+        if (object->party->partyId == other->party->partyId && object->CarriesVoice())
             return true;
     }
     return false;
@@ -730,7 +730,7 @@ void VoiceChat_SendQueuedVoice(VoiceChat* voice, NetVoiceRoute* route, Multiplay
     VoiceTalker* const talker = VoiceChat_FindTalker(voice, player);
     if (!talker)
         return;
-    VoiceTalker* const local = talker->vf1();
+    VoiceTalker* const local = talker->AsLocal();
     if (!local)
         return;
     NetMachine* const machine = route->party->localMachine;
@@ -765,7 +765,7 @@ void Audio_GetReverbAt(const float* position, uint32_t workspace, int32_t* rever
     if (state[0])
     {
         float height = 0.0f;
-        const Vec4 point = LoadVector3(Audio_GetListenerManager(workspace)->vf5(index));
+        const Vec4 point = LoadVector3(Audio_GetListenerManager(workspace)->GetListenerPosition(index));
         if (LevelWaterHeight(level, point, &height))
             state[1] = height > point.y;
         state[0] = 0;
@@ -1013,7 +1013,7 @@ void Audio_CloseFile(AssetFileReader* reader)
     reader->Close(AssetRequest_OnReaderDone, request);
     if (reader->IsOpen())
         reader->Close(nullptr, nullptr);
-    reader->database->vf19(reader);
+    reader->database->DestroyReader(reader);
     IoThread_Kick();
 }
 

@@ -374,7 +374,7 @@ void BundleDatabase::AddAsset(const AssetKey*, IoFile*, uintptr_t)
 {
 }
 
-void BundleDatabase::vf15(const AssetKey*)
+void BundleDatabase::RemoveAsset(const AssetKey*)
 {
 }
 
@@ -383,38 +383,38 @@ void BundleDatabase::AddIfMissing(const AssetKey*, IoFile*)
 }
 
 // 0x826B9BC8
-bool BundleDatabase::vf17()
+bool BundleDatabase::SupportsReaders()
 {
     return false;
 }
 
 // 0x826B9BC8
-AssetFileReader* BundleDatabase::vf18(IoFile*, void*, int32_t)
+AssetFileReader* BundleDatabase::CreateReader(IoFile*, void*, int32_t)
 {
     return nullptr;
 }
 
-void BundleDatabase::vf19(AssetFileReader*)
+void BundleDatabase::DestroyReader(AssetFileReader*)
 {
 }
 
 // 0x826B9BC8
-AssetDatabaseTask* BundleDatabase::vf20(const AssetKey*, uintptr_t, uint32_t, IoFile**)
+AssetDatabaseTask* BundleDatabase::CreateAddTask(const AssetKey*, uintptr_t, uint32_t, IoFile**)
 {
     return nullptr;
 }
 
-void BundleDatabase::vf21(AssetDatabaseTask*)
+void BundleDatabase::DestroyAddTask(AssetDatabaseTask*)
 {
 }
 
 // 0x826B9BC8
-AssetDatabaseTask* BundleDatabase::vf22(const AssetKey*, IoFile**)
+AssetDatabaseTask* BundleDatabase::CreateRemoveTask(const AssetKey*, IoFile**)
 {
     return nullptr;
 }
 
-void BundleDatabase::vf23(AssetDatabaseTask*)
+void BundleDatabase::DestroyRemoveTask(AssetDatabaseTask*)
 {
 }
 
@@ -895,7 +895,7 @@ void StreamBundleDatabase::AddAsset(const AssetKey*, IoFile*, uintptr_t)
 {
 }
 
-void StreamBundleDatabase::vf15(const AssetKey*)
+void StreamBundleDatabase::RemoveAsset(const AssetKey*)
 {
 }
 
@@ -904,41 +904,41 @@ void StreamBundleDatabase::AddIfMissing(const AssetKey*, IoFile*)
 }
 
 // 0x826B9BD0
-bool StreamBundleDatabase::vf17()
+bool StreamBundleDatabase::SupportsReaders()
 {
     return true;
 }
 
 // 0x822955C8. A priority of -1 uses the database's own.
-AssetFileReader* StreamBundleDatabase::vf18(IoFile* file_, void*, int32_t priority_)
+AssetFileReader* StreamBundleDatabase::CreateReader(IoFile* file_, void*, int32_t priority_)
 {
     return new StreamBundleReader(this, file_, priority_ == -1 ? priority : priority_, file);
 }
 
 // 0x82295678
-void StreamBundleDatabase::vf19(AssetFileReader* object)
+void StreamBundleDatabase::DestroyReader(AssetFileReader* object)
 {
     delete object->file;
     delete object;
 }
 
 // 0x826B9BC8
-AssetDatabaseTask* StreamBundleDatabase::vf20(const AssetKey*, uintptr_t, uint32_t, IoFile**)
+AssetDatabaseTask* StreamBundleDatabase::CreateAddTask(const AssetKey*, uintptr_t, uint32_t, IoFile**)
 {
     return nullptr;
 }
 
-void StreamBundleDatabase::vf21(AssetDatabaseTask*)
+void StreamBundleDatabase::DestroyAddTask(AssetDatabaseTask*)
 {
 }
 
 // 0x826B9BC8
-AssetDatabaseTask* StreamBundleDatabase::vf22(const AssetKey*, IoFile**)
+AssetDatabaseTask* StreamBundleDatabase::CreateRemoveTask(const AssetKey*, IoFile**)
 {
     return nullptr;
 }
 
-void StreamBundleDatabase::vf23(AssetDatabaseTask*)
+void StreamBundleDatabase::DestroyRemoveTask(AssetDatabaseTask*)
 {
 }
 

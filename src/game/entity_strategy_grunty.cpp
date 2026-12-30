@@ -20,8 +20,8 @@ namespace
 constexpr int32_t kProgressSet = 4; // what she has yet to comment on
 constexpr int32_t kProgressSetSaid = 5;
 constexpr uint32_t kProgressHit = 9;
-constexpr uint32_t kGridType20 = 0x20;
-constexpr uint32_t kAchievement31 = 31;
+constexpr uint32_t kGridTypeNPC = 0x20;
+constexpr uint32_t kAchievementGruntyOnFire = 31;
 
 struct GruntyComment // a record of her asset, 12 bytes
 {
@@ -90,7 +90,7 @@ static int32_t entityStrategyGrunty_Init(Object* object, const ObjCreateParams* 
     self->minCommentDelay = params->minCommentDelay;
     self->commentDelay = RandomBetween(self->minCommentDelay, self->maxCommentDelay);
     self->playerRange = params->playerRange;
-    self->entity->gridEntry.typeBits |= kGridType20;
+    self->entity->gridEntry.typeBits |= kGridTypeNPC;
     return 1;
 }
 
@@ -108,7 +108,7 @@ static void entityStrategyGrunty_Destroy(Object* object)
 static void entityStrategyGrunty_UpdateComments(GruntyStrategy* self)
 {
     constexpr uint32_t kFlagTaunts = 1699;
-    constexpr int kCounter57 = 57;
+    constexpr int kCounterJiggies = 57;
     constexpr uint32_t kFirstTaunt = 25;
     Entity* const entity = self->entity;
     GameWorld* const world = entity->world;
@@ -134,7 +134,7 @@ static void entityStrategyGrunty_UpdateComments(GruntyStrategy* self)
     CountDown(&self->commentDelay, entity->frameTime);
     if (self->commentDelay != 0.0f || !(Distance(nearest->position, entity->position) < self->playerRange))
         return;
-    const int32_t count = player->counters[kCounter57];
+    const int32_t count = player->counters[kCounterJiggies];
     const uint32_t taunt = kFirstTaunt + (count >= 25 ? 1 : 0) + (count >= 50 ? 1 : 0) + (count >= 75 ? 1 : 0);
     Player_SetProgressFlag(player, kProgressSet, taunt, false);
     g_hasNewProgress = 1;
@@ -218,7 +218,7 @@ static void entityStrategyGrunty_HandleMessage(Object* object, void* message)
             break;
         const Entity* const player = World_GetLocalPlayerActor(entity->world);
         if (player && player->player)
-            Player_AwardAchievement(player->player, kAchievement31);
+            Player_AwardAchievement(player->player, kAchievementGruntyOnFire);
         break;
     }
     default:

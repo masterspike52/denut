@@ -23,7 +23,7 @@ MultiplayerObject* Watcher(void* watcher)
 template <class Field>
 void NoteCount(Field* field)
 {
-    field->lastCount = static_cast<uint32_t>(field->vf14());
+    field->lastCount = static_cast<uint32_t>(field->GetLocalValue());
 }
 
 // 0x824BF9C0, both of the "Rewinding" field's hooks after a change.
@@ -34,7 +34,7 @@ void SetRewinding(void* watcher, const NetField* field)
     MultiplayerObject* const net = Watcher(watcher);
     VehicleRewindingField* const rewinding = &static_cast<VehicleNetFields*>(net->fields)->isRewinding;
     if (field == rewinding && net->linkedObject)
-        reinterpret_cast<Entity*>(net->linkedObject)->isRewinding = static_cast<uint8_t>(rewinding->vf14());
+        reinterpret_cast<Entity*>(net->linkedObject)->isRewinding = static_cast<uint8_t>(rewinding->GetLocalValue());
 }
 } // namespace
 
@@ -46,12 +46,12 @@ VehicleNetFieldDescs::VehicleNetFieldDescs() = default;
 VehicleNetFieldDescs::~VehicleNetFieldDescs() = default;
 
 // 0x825F2070
-void VehicleNetFieldDescs::vf1()
+void VehicleNetFieldDescs::AddFields()
 {
     constexpr uint8_t kMostDamage = 15;
     constexpr uint8_t kMostResource = 25;
     constexpr uint32_t kMostInvulnerableSignal = 8;
-    AvatarNetFieldDescs::vf1();
+    AvatarNetFieldDescs::AddFields();
     NetDef_AddToBlock(&pad, this, "Pad");
     NetDef_SetRange(&damageLevel, kMostDamage, 0, kMostDamage);
     NetDef_AddToBlock(&damageLevel, this, "Damage level");
@@ -80,27 +80,27 @@ void VehicleNetFieldDescs::vf1()
 VehicleRewindingField::~VehicleRewindingField() = default;
 
 // 0x824BE948
-void VehicleRewindingField::vf1()
+void VehicleRewindingField::OnRemoteChanging()
 {
     if (watcher)
-        Watcher(watcher)->vf2();
+        Watcher(watcher)->GetFields();
 }
 
 // 0x824BF9C0
-void VehicleRewindingField::vf3()
+void VehicleRewindingField::OnRemoteChanged()
 {
     SetRewinding(watcher, watchedField);
 }
 
 // 0x824BE948
-void VehicleRewindingField::vf9()
+void VehicleRewindingField::OnLocalChanging()
 {
     if (watcher)
-        Watcher(watcher)->vf2();
+        Watcher(watcher)->GetFields();
 }
 
 // 0x824BF9C0
-void VehicleRewindingField::vf11()
+void VehicleRewindingField::OnLocalChanged()
 {
     SetRewinding(watcher, watchedField);
 }
@@ -109,13 +109,13 @@ void VehicleRewindingField::vf11()
 VehicleInvulnerableSignalField::~VehicleInvulnerableSignalField() = default;
 
 // 0x824BFA60
-void VehicleInvulnerableSignalField::vf3()
+void VehicleInvulnerableSignalField::OnRemoteChanged()
 {
     VehicleInvulnerableSignalField_ShowEffect(this);
 }
 
 // 0x824BFA60
-void VehicleInvulnerableSignalField::vf11()
+void VehicleInvulnerableSignalField::OnLocalChanged()
 {
     VehicleInvulnerableSignalField_ShowEffect(this);
 }
@@ -138,9 +138,9 @@ VehicleNetFields::VehicleNetFields(MultiplayerObject* object) : AvatarNetFields(
 VehicleNetFields::~VehicleNetFields() = default;
 
 // 0x825F2320
-void VehicleNetFields::vf2()
+void VehicleNetFields::InstallFields()
 {
-    AvatarNetFields::vf2();
+    AvatarNetFields::InstallFields();
     auto* const descs = static_cast<VehicleNetFieldDescs*>(this->descs);
     for (int i = 0; i < 3; ++i)
     {
@@ -169,9 +169,9 @@ void VehicleNetFields::vf2()
 VehicleBlockNetFieldDescs::~VehicleBlockNetFieldDescs() = default;
 
 // 0x82616F40
-void VehicleBlockNetFieldDescs::vf1()
+void VehicleBlockNetFieldDescs::AddFields()
 {
-    ObjNetFieldDescs::vf1();
+    ObjNetFieldDescs::AddFields();
     NetDef_SetRange(&activation, 0, 0, 15);
     NetDef_AddToBlock(&activation, this, "Activation");
     NetDef_SetRange(&blockState, 0, 0, 6);
@@ -184,13 +184,13 @@ void VehicleBlockNetFieldDescs::vf1()
 BlockActivationField::~BlockActivationField() = default;
 
 // 0x824BFA68
-void BlockActivationField::vf3()
+void BlockActivationField::OnRemoteChanged()
 {
     BlockActivationField_PassOnActivations(this);
 }
 
 // 0x824BFA68
-void BlockActivationField::vf11()
+void BlockActivationField::OnLocalChanged()
 {
     BlockActivationField_PassOnActivations(this);
 }
@@ -201,7 +201,7 @@ void BlockActivationField_PassOnActivations(BlockActivationField* field)
     const uint32_t delta = NetCounter_Delta(field, &field->lastCount);
     MultiplayerObject* const net = Watcher(field->watcher);
     if (net && field == &static_cast<VehicleBlockNetFields*>(net->fields)->activation)
-        static_cast<VehicleBlockNetObject*>(net)->vf32(delta);
+        static_cast<VehicleBlockNetObject*>(net)->ApplyActivations(delta);
     NoteCount(field);
 }
 
@@ -213,9 +213,9 @@ VehicleBlockNetFields::VehicleBlockNetFields(MultiplayerObject* object) : ObjNet
 VehicleBlockNetFields::~VehicleBlockNetFields() = default;
 
 // 0x82617080
-void VehicleBlockNetFields::vf2()
+void VehicleBlockNetFields::InstallFields()
 {
-    ObjNetFields::vf2();
+    ObjNetFields::InstallFields();
     auto* const descs = static_cast<VehicleBlockNetFieldDescs*>(this->descs);
     InstallField(this, &activation, &descs->activation);
     NetFieldValue_Assign(&activation.current, &descs->activation.defaultValue);
@@ -228,18 +228,18 @@ void VehicleBlockNetFields::vf2()
 WeaponBlockNetFieldDescs::~WeaponBlockNetFieldDescs() = default;
 
 // 0x826284E8
-void WeaponBlockNetFieldDescs::vf1()
+void WeaponBlockNetFieldDescs::AddFields()
 {
-    VehicleBlockNetFieldDescs::vf1();
+    VehicleBlockNetFieldDescs::AddFields();
 }
 
 // 0x824BA828, the deleting destructor
 WeaponBlockNetFields::~WeaponBlockNetFields() = default;
 
 // 0x826284F0
-void WeaponBlockNetFields::vf2()
+void WeaponBlockNetFields::InstallFields()
 {
-    VehicleBlockNetFields::vf2();
+    VehicleBlockNetFields::InstallFields();
 }
 
 // 0x824BAA18, the deleting destructor
@@ -247,7 +247,7 @@ void WeaponBlockNetFields::vf2()
 WeaponControlsNetFieldDescs::~WeaponControlsNetFieldDescs() = default;
 
 // 0x82628CB0
-void WeaponControlsNetFieldDescs::vf1()
+void WeaponControlsNetFieldDescs::AddFields()
 {
     NetDef_SetRange(&fireSignal, 0, 0, 31);
     NetDef_AddToBlock(&fireSignal, this, "Fire sig");
@@ -258,13 +258,13 @@ void WeaponControlsNetFieldDescs::vf1()
 WeaponFireSignalField::~WeaponFireSignalField() = default;
 
 // 0x824BFA70
-void WeaponFireSignalField::vf3()
+void WeaponFireSignalField::OnRemoteChanged()
 {
     WeaponFireSignalField_PassOnShots(this);
 }
 
 // 0x824BFA70
-void WeaponFireSignalField::vf11()
+void WeaponFireSignalField::OnLocalChanged()
 {
     WeaponFireSignalField_PassOnShots(this);
 }
@@ -307,7 +307,7 @@ WeaponControlsNetFields::WeaponControlsNetFields(MultiplayerObject* object) : Ne
 WeaponControlsNetFields::~WeaponControlsNetFields() = default;
 
 // 0x82628D60
-void WeaponControlsNetFields::vf2()
+void WeaponControlsNetFields::InstallFields()
 {
     auto* const descs = static_cast<WeaponControlsNetFieldDescs*>(this->descs);
     InstallField(this, &fireSignal, &descs->fireSignal);

@@ -1,14 +1,14 @@
 #include "game/avatar_net_fields.h"
 
 // 0x822B3930
-void AvatarNetFieldDescs::vf1()
+void AvatarNetFieldDescs::AddFields()
 {
     constexpr uint8_t kMostWorldSlot = 3;
     constexpr uint8_t kNoWorldSlot = 2;
     constexpr int32_t kNoPlayer = -1;
     constexpr int32_t kLastPlayer = 7;
     constexpr uint32_t kMostWarpSignal = 8;
-    ObjNetFieldDescs::vf1();
+    ObjNetFieldDescs::AddFields();
     NetDef_SetRange(&sceneId, kNoWorldSlot, 0, kMostWorldSlot);
     NetDef_AddToBlock(&sceneId, this, "SceneID");
     NetDef_AddToBlock(&position, this, "Position");
@@ -52,9 +52,9 @@ AvatarNetFields::~AvatarNetFields() = default;
 
 // 0x822B3C98. The scalars start at their descriptions' defaults.
 // 0x823703B8, from PropNetFields's vtable
-void AvatarNetFields::vf2()
+void AvatarNetFields::InstallFields()
 {
-    ObjNetFields::vf2();
+    ObjNetFields::InstallFields();
     auto* const descs = static_cast<AvatarNetFieldDescs*>(this->descs);
     InstallField(this, &sceneId, &descs->sceneId);
     NetFieldValue_Assign(&sceneId.current, &descs->sceneId.defaultValue);
@@ -83,9 +83,9 @@ PropNetFields::~PropNetFields() = default;
 BallNetFields::~BallNetFields() = default;
 
 // 0x823F32B0
-void BallNetFields::vf2()
+void BallNetFields::InstallFields()
 {
-    AvatarNetFields::vf2();
+    AvatarNetFields::InstallFields();
     auto* const descs = static_cast<BallNetFieldDescs*>(this->descs);
     InstallField(this, &lastContactId, &descs->lastContactId);
     NetFieldValue_Assign(&lastContactId.current, &descs->lastContactId.defaultValue);

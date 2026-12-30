@@ -1008,7 +1008,7 @@ Effect** ModelInstance_CreateEffects(EffectManager* manager, const ModelEffectsC
         block.axis = Quat_Rotate(rotation, AsVec4(kVecUnitZ));
         block.xAxis = Quat_Rotate(rotation, AsVec4(kVecUnitX));
         block.yAxis = Quat_Rotate(rotation, AsVec4(kVecUnitY));
-        block.extents = Vec4{entry->unk120[0], entry->unk120[1], entry->unk120[2], 0.0f};
+        block.extents = Vec4{entry->extents[0], entry->extents[1], entry->extents[2], 0.0f};
         block.placedPosition = block.position;
         block.placedAxis = block.axis;
         block.placedXAxis = block.xAxis;
@@ -1186,11 +1186,11 @@ void ModelMembranes_CreateBuffers(ModelMembranes* membranes, const ModelInstance
         return;
     constexpr float kOne = 1.0f;         // flt_82000C1C
     constexpr float kStretch = 1.2f;     // flt_8210389C
-    constexpr float kUnk4C = 240.0f;     // flt_8210A1D0
+    constexpr float kSpringStrength = 240.0f;     // flt_8210A1D0
     constexpr float kDamping = 0.999f;   // flt_82109ACC
     constexpr float kDampingStep = 0.0005f; // flt_8210A1D4
     constexpr float kMinDamping = 0.15f; // flt_821003D8
-    constexpr float kUnk54 = 1000.0f;    // flt_8210038C
+    constexpr float kMaxPullPerColumn = 1000.0f;    // flt_8210038C
     membranes->vertexCount = chunk->vertexCount;
     membranes->membraneCount = chunk->membraneCount;
 
@@ -1243,11 +1243,11 @@ void ModelMembranes_CreateBuffers(ModelMembranes* membranes, const ModelInstance
             membrane.restDown = Length3(down);
             membrane.stretchedAcross = membrane.restAcross * kStretch;
             membrane.stretchedDown = membrane.restDown * kStretch;
-            membrane.unk4C = kUnk4C;
+            membrane.springStrength = kSpringStrength;
             membrane.damping = kDamping - static_cast<float>(desc->columns - 1) * kDampingStep;
             if (membrane.damping < kMinDamping)
                 membrane.damping = kMinDamping;
-            membrane.unk54 = static_cast<float>(desc->columns) * kUnk54;
+            membrane.maxPull = static_cast<float>(desc->columns) * kMaxPullPerColumn;
             membrane.shortestRest = membrane.restAcross >= membrane.restDown ? membrane.restDown : membrane.restAcross;
             const Vec4 normal = Cross(down, across);
             membrane.axes[0] = Normalize4(across);
@@ -1260,9 +1260,9 @@ void ModelMembranes_CreateBuffers(ModelMembranes* membranes, const ModelInstance
             membrane.restDown = 0.0f;
             membrane.stretchedAcross = 0.0f;
             membrane.stretchedDown = 0.0f;
-            membrane.unk4C = kUnk4C;
+            membrane.springStrength = kSpringStrength;
             membrane.damping = kDamping;
-            membrane.unk54 = kUnk54;
+            membrane.maxPull = kMaxPullPerColumn;
             membrane.shortestRest = 0.0f;
             membrane.axes[0] = Vec4{1.0f, 0.0f, 0.0f, 0.0f};
             membrane.axes[1] = Vec4{0.0f, 1.0f, 0.0f, 0.0f};
@@ -1455,7 +1455,7 @@ void StreamedTexture_QueueTopRelease(StreamedTexture* texture)
     LoadingScreen_KeepAlive();
 }
 
-// 0x822D9798. Requests the top levels of each of the model's textures once.
+// 0x822D9798. Releases the top levels of each of the model's textures and keeps them from loading again.
 void ModelAsset_DisableTopMips(ModelAsset* model)
 {
     ScopedRecursiveLock lock(&g_streamedTextureLock);
@@ -1868,8 +1868,8 @@ void ModelMembranes_Simulate(ModelMembranes* membranes, const Vec4* winds, uint3
         c[3] = 1.0f / (membrane.stretchedDown - membrane.restDown);
         c[4] = membrane.damping;
         c[5] = membrane.shortestRest;
-        c[6] = membrane.unk4C;
-        c[7] = membrane.unk54;
+        c[6] = membrane.springStrength;
+        c[7] = membrane.maxPull;
     }
     const uint32_t vectors = 2 * (count + 1);
     D3DDevice_SetVertexShaderConstantF(device, 205, constants, vectors, ConstantMask(205, vectors));

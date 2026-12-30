@@ -30,7 +30,7 @@ namespace
 constexpr uint32_t kSystemUINotification = 9;                // XN_SYS_UI
 constexpr uint32_t kInviteAcceptedNotification = 0x2000007; // XN_LIVE_INVITE_ACCEPTED
 constexpr uint64_t kLiveNotificationArea = 2;
-constexpr int32_t kAchievement41 = 41;
+constexpr int32_t kAchievementWhatsThatSmell = 41;
 constexpr uint32_t kNotificationPositionDefault = 2;
 constexpr uint32_t kNotificationPositionMoved = 5;
 constexpr uint8_t kSessionPlayerIndex = 0xFF;
@@ -382,8 +382,8 @@ void Session_UpdatePresence()
         if (!CurrentWorld() || Game_IsLoading())
             continue;
         GameWorld* const world = CurrentWorld();
-        PitStopGarage* const challenges = world->level->challenges;
-        auto hasChallenge = [&] { return challenges && Garage_IncludesPlayer(challenges, profile); };
+        PitStopGarage* const garage = world->level->garage;
+        auto isInGarage = [&] { return garage && Garage_IncludesPlayer(garage, profile); };
 
         if (Level_IsTransition(&world->assetId))
         {
@@ -399,7 +399,7 @@ void Session_UpdatePresence()
         }
         else if (Movie_SameAsset(&g_garageLevelId, &world->assetId))
         {
-            context = hasChallenge() ? 4 : 5;
+            context = isInGarage() ? 4 : 5;
         }
         else if (!g_isOnline)
         {
@@ -445,7 +445,7 @@ void Session_UpdatePresence()
         }
         else if (MultiplayerUiBusy())
         {
-            Presence_SetValue(profile, kPresenceContext, hasChallenge() ? 8 : 7, false);
+            Presence_SetValue(profile, kPresenceContext, isInGarage() ? 8 : 7, false);
         }
     }
 }
@@ -479,9 +479,9 @@ void Session_Reset()
     g_firstPlayerPad = 255;
 
     if (g_session.banjoProfile)
-        g_session.banjoProfile->vf0();
+        g_session.banjoProfile->Release();
     if (g_session.kazooieProfile)
-        g_session.kazooieProfile->vf0();
+        g_session.kazooieProfile->Release();
 
     if (g_storageBoxesReady)
     {
@@ -526,10 +526,10 @@ void Session_Update()
         const int32_t status = UserStatusCache_Query(UserStatusCache_Get(), key);
         if (status == 2)
         {
-            if (!profile->hasAchievement41)
+            if (!profile->hasDevAchievement)
             {
-                profile->hasAchievement41 = 1;
-                Player_AwardAchievement(profile, kAchievement41);
+                profile->hasDevAchievement = 1;
+                Player_AwardAchievement(profile, kAchievementWhatsThatSmell);
             }
         }
         else if (status == 1)
@@ -739,7 +739,7 @@ void Session_ReleaseHolders(bool retire)
             continue;
         if (retire)
             Session_RetirePlayers(profile);
-        profile->vf0();
+        profile->Release();
         g_session.releasedPlayers[k - 1] = profile;
         g_session.players[k - 1] = nullptr;
         --g_session.playerCount;

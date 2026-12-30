@@ -240,10 +240,10 @@ int32_t GameFontRenderer_GetFontMetrics(GameFontRenderer* renderer, void* font, 
     const float lineHeight = FontCache_GetLineHeight(FontCache_GetFont(record->index));
     const float scaled = lineHeight * (record->size / lineHeight);
     metrics->lineHeight = std::ceil(scaled * 1.1f);
-    metrics->unk10 = std::ceil(scaled);
-    metrics->unk0C = std::ceil(scaled);
+    metrics->maxHeight = std::ceil(scaled);
+    metrics->maxWidth = std::ceil(scaled);
     metrics->ascent = std::ceil(scaled);
-    metrics->unk14 = metrics->unk0C;
+    metrics->maxAdvance = metrics->maxWidth;
     metrics->descent = 0.0f;
     return 0;
 }

@@ -234,7 +234,7 @@ const ActorMindAction* ActorMindAction_FindRandomVariant(int32_t count, const Ac
 
 // Turns the actor toward the point through its pad: Done once it faces within the threshold, else Running.
 int32_t actorMind_TurnToFacePoint(Entity* entity, WorldPad* pad, const Vec4* point, float threshold); // 0x8227DC40
-// Whether the body may change its state now, by flags: 1 not into a stand, 2 not in a timed loop, 8 only when it's
+// Whether the body may change its state now, by flags: 1 not into a stand, 2 even in a timed loop, 8 only when it's
 // asked to, 0x10 even as it comes into a stand.
 bool actorBody_CanSafelyChangeState(const Entity* entity, ActorBody* body, uint32_t flags, bool forced); // 0x8227DDC8
 void actorMind_LeaveFlock(ActorMind* mind, const uint32_t* params); // 0x8227E538, ends flying in a group

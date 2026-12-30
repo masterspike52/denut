@@ -179,7 +179,7 @@ void VehicleSpawner::operator delete(void* block)
     Mem_Free(block);
 }
 
-Entity* VehicleSpawner::vf1()
+Entity* VehicleSpawner::SpawnIntoWorld()
 {
     return VehicleSpawner_Spawn(this);
 }
@@ -195,7 +195,7 @@ Entity* VehicleSpawner_Spawn(VehicleSpawner* spawn)
 }
 
 // 0x8254CBB0. Spawns a vehicle from a copy of the vehicle_params asset set up from the spawner.
-// Nothing checks that Object_Create made one before its unk1484 and ownerPlayer are set.
+// Nothing checks that Object_Create made one before its canShowIndicators and ownerPlayer are set.
 Entity* VehicleSpawner_CreateVehicle(const VehicleSpawner* spawn)
 {
     AssetId id;
@@ -227,12 +227,12 @@ Entity* VehicleSpawner_CreateVehicle(const VehicleSpawner* spawn)
     auto* const vehicle =
         reinterpret_cast<Entity*>(Object_Create(ObjectTypes_Find(ObjCreateParams_ClassName(params)), params, nullptr));
     Mem_Free(params);
-    vehicle->unk1484 = 1;
+    vehicle->canShowIndicators = 1;
     vehicle->ownerPlayer = spawn->player;
     return vehicle;
 }
 
-Entity* SingleBlockSpawner::vf1()
+Entity* SingleBlockSpawner::SpawnIntoWorld()
 {
     return SingleBlockSpawner_Spawn(this);
 }
@@ -570,7 +570,7 @@ Entity* Vehicle_GetDriverSeatRider(const Entity* vehicle)
     return nullptr;
 }
 
-// 0x825F6D48. Lets the vehicle's physics go: its action, its breakable constraint, its blocks' parts (vf12),
+// 0x825F6D48. Lets the vehicle's physics go: its action, its breakable constraint, its blocks' parts (RemovePhysics),
 // then its body, resetting probe first, and its collision shape.
 void Vehicle_ReleasePhysics(Entity* vehicle, GameWorld* world)
 {
@@ -584,7 +584,7 @@ void Vehicle_ReleasePhysics(Entity* vehicle, GameWorld* world)
     Vehicle_DestroyBreakableConstraint(vehicle, world);
     Vehicle_ReleasePhysicsParts(vehicle, world);
     for (VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
-        reinterpret_cast<VehicleBlockClass*>(entry->block)->vf12(vehicle);
+        reinterpret_cast<VehicleBlockClass*>(entry->block)->RemovePhysics(vehicle);
     if (void* const body = vehicle->rigidBody)
     {
         Entity_RemoveFromPhysics(vehicle);
@@ -617,12 +617,12 @@ void Vehicle_DestroyBreakableConstraint(Entity* vehicle, GameWorld* world)
 // 0x825DA450
 void Vehicle_ReleaseCollisionShape(Entity* vehicle)
 {
-    if (vehicle->unkC84)
+    if (vehicle->moppTreeShape)
     {
-        HavokReferencedObject_RemoveReference(vehicle->unkC84);
-        HavokReferencedObject_RemoveReference(vehicle->unkC88);
-        vehicle->unkC84 = nullptr;
-        vehicle->unkC88 = nullptr;
+        HavokReferencedObject_RemoveReference(vehicle->moppTreeShape);
+        HavokReferencedObject_RemoveReference(vehicle->moppCode);
+        vehicle->moppTreeShape = nullptr;
+        vehicle->moppCode = nullptr;
     }
     if (vehicle->listShape)
     {
@@ -635,7 +635,7 @@ void Vehicle_ReleaseCollisionShape(Entity* vehicle)
 // 0x8229EDF8. Takes the entity's body, action and powered chain out of its world's physics.
 void Entity_RemoveFromPhysics(Entity* entity)
 {
-    constexpr uint8_t kKeyframedMotion = 9; // hkpMotion::MOTION_KEYFRAMED
+    constexpr uint8_t kCharacterMotion = 9; // hkpMotion::MOTION_CHARACTER
     auto* const world = reinterpret_cast<GameWorld*>(entity->world);
     CollisionInfo_DetachFromBody(&entity->collisionInfo, entity->rigidBody, world);
     Entity_RemovePartsFromPhysics(entity);
@@ -647,7 +647,7 @@ void Entity_RemoveFromPhysics(Entity* entity)
     }
     Entity_StopProbe(entity);
     void* const body = entity->rigidBody;
-    if (body && HavokEntity_MotionType(body) != kKeyframedMotion && HavokEntity_World(body))
+    if (body && HavokEntity_MotionType(body) != kCharacterMotion && HavokEntity_World(body))
         WorldPhysics_RemoveBody(&world->physics, world, body, 1);
     if (EntityRagdoll* const chain = entity->ragdoll)
     {
@@ -674,10 +674,10 @@ void Entity_StopProbe(Entity* entity)
 
 namespace
 {
-constexpr uint32_t kProperty2001 = 0x2001; // the body property that ties an MovingPart to its navigation
+constexpr uint32_t kPropertyBreakablePart = 0x2001; // the body property that ties an MovingPart to its navigation
 }
 
-// 0x8234A040. Calls the vf2 of what navigation leads to on its item when its vf5 is true.
+// 0x8234A040. Takes the part's agent out of its navigation's obstacle set if it's in it.
 void MovingPart_LeaveObstacleSet(MovingPart* entry)
 {
     Navigation* const owner = entry->navigation ? entry->navigation->navigation : nullptr;
@@ -689,7 +689,7 @@ void MovingPart_LeaveObstacleSet(MovingPart* entry)
         PathEngineObstacleSet_RemoveAgent(set, agent);
 }
 
-// 0x8234A118. Calls the vf1 of what navigation leads to on its item unless its vf5 is true.
+// 0x8234A118. Adds the part's agent to its navigation's obstacle set unless it's in it already.
 void MovingPart_JoinObstacleSet(MovingPart* entry)
 {
     Navigation* const owner = entry->navigation ? entry->navigation->navigation : nullptr;
@@ -723,7 +723,7 @@ void MovingPart_OnBodyRemoved(MovingPart* entry, GameWorld* world)
         entry->probe.probe = nullptr;
     }
     CollisionInfo_DetachFromBody(&entry->collisionInfo, entry->body, world);
-    if (HavokEntity_HasProperty(entry->body, kProperty2001))
+    if (HavokEntity_HasProperty(entry->body, kPropertyBreakablePart))
         MovingPart_JoinObstacleSet(entry);
     entry->worldState = 0;
 }
@@ -851,9 +851,9 @@ public:
     VehicleConstraintData();
     ~VehicleConstraintData() override;
     static void operator delete(void* p, std::size_t size);
-    void vf5(int32_t unk, int32_t* out) override;
-    void vf9(bool* out) override;
-    void vf11(void* info) override;
+    void GetRuntimeInfo(int32_t unk, int32_t* out) override;
+    void IsBuildJacobianCallbackRequired(bool* out) override;
+    void GetConstraintInfo(void* info) override;
 
     uint8_t unk0C[4];
     uint16_t transformsType; // 0x10, the atom type, 2
@@ -865,9 +865,9 @@ public:
     uint16_t motorType;     // 0xA0, the atom type, 18
     uint8_t motorIsEnabled; // 0xA2, set while the motor runs
     uint8_t motorAxis;      // 0xA3
-    uint16_t unkA4;         // 0xA4
-    uint16_t unkA6;         // 0xA6
-    uint16_t unkA8;         // 0xA8
+    uint16_t initialisedOffset;         // 0xA4
+    uint16_t previousTargetAngleOffset;         // 0xA6
+    uint16_t angLimitSolverResultOffset;         // 0xA8
     uint8_t unkAA[2];
     float targetAngle;            // 0xAC, the motor's target angle
     HavokReferencedObject* motor; // 0xB0, the motor
@@ -895,9 +895,9 @@ VehicleConstraintData::VehicleConstraintData()
     otherPivot = Vec4{};
     motorType = 18;
     motorIsEnabled = 0;
-    unkA4 = 16;
-    unkA6 = 20;
-    unkA8 = 16;
+    initialisedOffset = 16;
+    previousTargetAngleOffset = 20;
+    angLimitSolverResultOffset = 16;
     targetAngle = 0.0f;
     constexpr int32_t kMotorSize = 28;
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kMotorSize, kConstraintMemoryClass);
@@ -929,20 +929,20 @@ void VehicleConstraintData::operator delete(void* p, std::size_t size)
 }
 
 // 0x82345610
-void VehicleConstraintData::vf5(int32_t, int32_t* out)
+void VehicleConstraintData::GetRuntimeInfo(int32_t, int32_t* out)
 {
     out[1] = 2;
     out[0] = 0x18;
 }
 
 // 0x82351580
-void VehicleConstraintData::vf9(bool* out)
+void VehicleConstraintData::IsBuildJacobianCallbackRequired(bool* out)
 {
     *out = false;
 }
 
 // 0x82345628. The atoms are 0xB4 bytes in the game.
-void VehicleConstraintData::vf11(void* info)
+void VehicleConstraintData::GetConstraintInfo(void* info)
 {
     hkpConstraintData_GetConstraintInfoFromAtoms(&transformsType, 0xB4, info);
 }
@@ -1040,7 +1040,7 @@ void Vehicle_CreateBreakableConstraint(Entity* vehicle, GameWorld* world)
         hkpConstraintInstance_ctor(instance, body, HavokWorld_FixedBody(physics), vehicle->breakableData, 1);
     vehicle->breakableConstraint = constraint;
     HavokConstraint_SetUserData(constraint, data->userData);
-    vehicle->unkC00_vec = HavokRigidBody_AxisY(body);
+    vehicle->bodyUpAxis = HavokRigidBody_AxisY(body);
     Vehicle_AimBreakableConstraint(vehicle, body);
     if (Vehicle_CanAddBreakableConstraint(vehicle))
         hkpWorld_AddConstraint(t_threadContext.world, constraint);
@@ -1060,7 +1060,7 @@ void Vehicle_CreateBreakableConstraint(Entity* vehicle, GameWorld* world)
 }
 
 // 0x825F82A8. Sets the constraint's other side from the body's z axis (+0x100): with vehicleState bit 0x200, square to
-// the world axis nearest its y (+0xF0), the motor aimed by the steering, else to unkC00_vec with tighter angle limits.
+// the world axis nearest its y (+0xF0), the motor aimed by the steering, else to bodyUpAxis with tighter angle limits.
 void Vehicle_AimBreakableConstraint(Entity* vehicle, void* body)
 {
     auto* const data = static_cast<VehicleConstraintData*>(vehicle->constraintData);
@@ -1091,7 +1091,7 @@ void Vehicle_AimBreakableConstraint(Entity* vehicle, void* body)
         data->minAngle = -0.34906584f;
         data->maxAngle = 0.34906584f;
         data->limitTauFactor = 0.0099999998f;
-        up = vehicle->unkC00_vec;
+        up = vehicle->bodyUpAxis;
         side = Vec3_Normalize(Vec3_Cross(forward, up));
     }
     data->otherAxes[0] = side;
@@ -1099,16 +1099,16 @@ void Vehicle_AimBreakableConstraint(Entity* vehicle, void* body)
     data->otherAxes[2] = forward;
 }
 
-// 0x825F84C8. Keeps the body's y axis (+0xF0) in unkC00_vec, then whether the breakable constraint may be in the world:
+// 0x825F84C8. Keeps the body's y axis (+0xF0) in bodyUpAxis, then whether the breakable constraint may be in the world:
 // that axis near upright, none of the blocking flags and states, and local or hasNetTransform clear.
 bool Vehicle_CanAddBreakableConstraint(Entity* vehicle)
 {
     const Vec4 up = HavokRigidBody_AxisY(vehicle->rigidBody);
-    vehicle->unkC00_vec = up;
+    vehicle->bodyUpAxis = up;
     // The dot is with v40, which nothing sets; taken as v72 (the y axis), as v40 | v72 is elsewhere.
     if (!(up.y > 0.9f))
         return false;
-    if ((vehicle->vehicleState & 0x40) || vehicle->unk36C || vehicle->isPickedUp || vehicle->editorCount > 0 ||
+    if ((vehicle->vehicleState & 0x40) || vehicle->isHeldByActuator || vehicle->isPickedUp || vehicle->editorCount > 0 ||
         vehicle->hasGyroscopePower || (vehicle->vehicleState & 0x400) || vehicle->isHeld)
         return false;
     const bool local = vehicle->netObject ? NetObj_IsLocal(vehicle->netObject) : vehicle->isLocal != 0;
@@ -1140,21 +1140,21 @@ void Vehicle_SetBreakableConstraintInWorld(Entity* vehicle, bool inWorld)
 }
 
 // 0x825F7970. Its breakable constraint's step: it goes in the world and out, mends once upright again, and while whole
-// its other side follows the body, unkC00_vec closing on the body's own up.
+// its other side follows the body, bodyUpAxis closing on the body's own up.
 void Vehicle_StepBreakableConstraint(Entity* vehicle, float dt)
 {
-    constexpr uint32_t kFrozen = 0x400;
+    constexpr uint32_t kVehicleInFlight = 0x400;
     constexpr uint32_t kStabiliserInWorld = 0x100000;
     const float upright = Math_PolynomialCos(20.0f); // in radians, though 20 looks meant as degrees
     const bool remote = !vehicle_core::IsLocal(vehicle) && vehicle->hasNetTransform;
-    const bool held = (vehicle->vehicleState & kFrozen) || vehicle->isPickedUp || vehicle->editorCount > 0 || remote;
+    const bool held = (vehicle->vehicleState & kVehicleInFlight) || vehicle->isPickedUp || vehicle->editorCount > 0 || remote;
     if (held && (vehicle->vehicleState & kStabiliserInWorld))
     {
         vehicle->vehicleState &= ~kStabiliserInWorld;
         Vehicle_ApplyPhysicsRunFlags(vehicle);
         return;
     }
-    if (!held && !vehicle->unk36C && !(vehicle->vehicleState & kStabiliserInWorld))
+    if (!held && !vehicle->isHeldByActuator && !(vehicle->vehicleState & kStabiliserInWorld))
     {
         vehicle->vehicleState |= kStabiliserInWorld;
         Vehicle_ApplyPhysicsRunFlags(vehicle);
@@ -1225,10 +1225,10 @@ void Vehicle_StepBreakableConstraint(Entity* vehicle, float dt)
         data->maxAngle = 0.34906584f;
         data->limitTauFactor = 0.0099999998f;
         const float t = dt * 3.0f;
-        const Vec4& kept = vehicle->unkC00_vec;
+        const Vec4& kept = vehicle->bodyUpAxis;
         const Vec4 up = Vec3_Normalize(Vec4{(bodyUp.x - kept.x) * t + kept.x, (bodyUp.y - kept.y) * t + kept.y,
                                             (bodyUp.z - kept.z) * t + kept.z, (bodyUp.w - kept.w) * t + kept.w});
-        vehicle->unkC00_vec = up;
+        vehicle->bodyUpAxis = up;
         side = Vec3_Normalize(Vec3_Cross(forward, up));
     }
     data->otherAxes[0] = side;
@@ -1263,7 +1263,7 @@ float Vehicle_GetSpeedMph(const Entity* vehicle)
     {
         float total = 0.0f;
         for (uint32_t i = 0; i < parts->carCount; ++i)
-            total += parts->cars[i]->vf12();
+            total += parts->cars[i]->CalcMPH();
         return total / static_cast<float>(parts->carCount);
     }
     if (!vehicle->rigidBody)
@@ -1316,13 +1316,13 @@ bool Entity_IsGroupReleased(const Entity* entity)
     return !world->holds.holdCounts[group] && world->holds.releaseTimers[group] <= 0.0f;
 }
 
-// 0x8227D588. The entity's pad, while its group is clear and its mind is free; else null.
+// 0x8227D588. The entity's pad, while its group is clear and its body takes input; else null.
 WorldPad* Entity_GetUsablePad(const Entity* entity)
 {
     if (!Entity_IsGroupReleased(entity))
         return nullptr;
-    const ActorBody* const mind = entity->body;
-    if (mind->noInputThisStep || mind->noInputCount || mind->noInputTime > 0.0f)
+    const ActorBody* const body = entity->body;
+    if (body->noInputThisStep || body->noInputCount || body->noInputTime > 0.0f)
         return nullptr;
     return entity->pad;
 }
@@ -1377,7 +1377,7 @@ void Vehicle_BuildCollisionShape(Entity* vehicle)
     InlineArray_Init(&vehicle->newShapeBlocks, sizeof(uint32_t), 1024, 0);
     InlineArray_Init(&vehicle->newShapeFlags, sizeof(int32_t), 1024, 0);
     for (VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
-        reinterpret_cast<VehicleBlockClass*>(entry->block)->vf11(vehicle);
+        reinterpret_cast<VehicleBlockClass*>(entry->block)->AddShapes(vehicle);
 
     const uint32_t count = vehicle->newShapes.count;
     const LevelScript* const script = Level_CurrentScript();
@@ -1405,15 +1405,15 @@ void Vehicle_BuildCollisionShape(Entity* vehicle)
         hkpMoppCompilerInput_ctor(&input);
         input.unk20 = 1;
         auto* const list = static_cast<HavokListShape*>(vehicle->listShape);
-        vehicle->unkC88 = hkpMoppUtility_buildCode(list ? HavokListShape_Container(list) : nullptr, &input, nullptr);
+        vehicle->moppCode = hkpMoppUtility_buildCode(list ? HavokListShape_Container(list) : nullptr, &input, nullptr);
         constexpr int32_t kTreeSize = 0x40;
         void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, kTreeSize, kShapeMemoryClass);
         static_cast<HavokReferencedObject*>(memory)->memSizeAndFlags = kTreeSize;
-        vehicle->unkC84 = hkpMoppBvTreeShape_ctor(memory, list, vehicle->unkC88);
+        vehicle->moppTreeShape = hkpMoppBvTreeShape_ctor(memory, list, vehicle->moppCode);
     }
     else
     {
-        vehicle->unkC84 = nullptr;
+        vehicle->moppTreeShape = nullptr;
     }
     InlineArray_Free(&vehicle->newShapes);
     InlineArray_Free(&vehicle->newShapeBlocks);
@@ -1432,14 +1432,14 @@ HavokReferencedObject* Vehicle_CreateRigidBody(Entity* vehicle, float mass)
     VehicleMassParts_CombineProperties(parts, &parts->massProperties, &ratio);
     const LevelScript* const script = Level_CurrentScript();
     info.collisionFilterInfo = script && script->isReplay ? 29 : 7;
-    info.shape = vehicle->unkC84 ? vehicle->unkC84 : vehicle->listShape;
+    info.shape = vehicle->moppTreeShape ? vehicle->moppTreeShape : vehicle->listShape;
     info.inertiaTensor[0] = parts->massProperties.inertiaTensor[0];
     info.inertiaTensor[1] = parts->massProperties.inertiaTensor[1];
     info.inertiaTensor[2] = parts->massProperties.inertiaTensor[2];
     info.centerOfMass = parts->massProperties.centerOfMass;
     info.mass = mass;
     info.contactCallbackDelay = 5;
-    info.unkB5 = 2;
+    info.contactShapeKeyCount = 2;
     if (vehicle->noEditBlockCount)
     {
         info.motionType = 7;
@@ -1580,10 +1580,10 @@ void AddAction(WorldPhysics* block, void* action)
 void Entity_MakeActuator(Entity* vehicle)
 {
     constexpr int32_t kActuatorMemoryClass = 41;
-    constexpr uint8_t kMotionType7 = 7;
+    constexpr uint8_t kMotionFixed = 7;
     auto* const world = reinterpret_cast<GameWorld*>(vehicle->world);
     void* const body = vehicle->rigidBody;
-    if (!world || !body || !HavokEntity_World(body) || HavokEntity_MotionType(body) == kMotionType7)
+    if (!world || !body || !HavokEntity_World(body) || HavokEntity_MotionType(body) == kMotionFixed)
         return;
     void* const memory = hkThreadMemory_allocateChunk(t_havokThreadMemory, sizeof(Actuator), kActuatorMemoryClass);
     auto* const actuator = new (memory) Actuator(body);
@@ -1623,8 +1623,8 @@ void Vehicle_ApplyPhysicsRunFlags(Entity* vehicle)
     Vehicle_SetBreakableConstraintInWorld(vehicle, (flags >> 20) & 1);
 }
 
-// 0x825DC580, DataRef_82160A08
-void VehicleImpulseListener::vf0(void* body, const Matrix44*, RigidBodyProbe* probe, float deltaTime)
+// 0x825DC580
+void VehicleImpulseListener::AdjustForces(void* body, const Matrix44*, RigidBodyProbe* probe, float deltaTime)
 {
     if (!isEnabled || !isOffGround)
         return;
@@ -1659,14 +1659,14 @@ bool Vehicle_AddProbeListener(Entity* vehicle, RigidBodyProbeListener* listener)
     return true;
 }
 
-// 0x825DC1D0. Runs the controllers objects' vf1, gives the vehicle its probeListener, then takes four of
+// 0x825DC1D0. Starts the controllers, gives the vehicle its probeListener, then takes four of
 // vehicleFixedParams' floats and clears airPitchStrength to airPushStrength.
 void Vehicle_StartControllers(Entity* vehicle)
 {
     for (VehicleController* const object : vehicle->controllers)
     {
         if (object)
-            object->vf1();
+            object->Start();
     }
     if (!vehicle->probeListener)
     {
@@ -1693,7 +1693,7 @@ void Vehicle_SetControllersOff(Entity* vehicle, int32_t off)
     for (VehicleController* const object : vehicle->controllers)
     {
         if (object)
-            object->vf2(off == 0);
+            object->SetEnabled(off == 0);
     }
     if (vehicle->probeListener)
         static_cast<VehicleImpulseListener*>(vehicle->probeListener)->isEnabled = off == 0;
@@ -1701,10 +1701,10 @@ void Vehicle_SetControllersOff(Entity* vehicle, int32_t off)
 }
 
 // 0x825F7858. Links the probe's entries, flags (0x2000) the blocks of those with unmatched faces, gives the body its
-// avatar probe (with makesProbe) and RigidBodyPhysics action, then sets the probe's scale from unk620.
+// avatar probe (with makesProbe) and RigidBodyPhysics action, then sets the probe's scale from probeVolumeShare.
 void Vehicle_StartBodyProbe(Entity* vehicle, VehicleBodyProbe* probe)
 {
-    probe->vf5(); // called with a 1 it doesn't read
+    probe->LinkFaces(); // called with a 1 it doesn't read
     RigidBodyProbeEntry* const begin = InlineArray_Begin<RigidBodyProbeEntry>(probe->shapeEntries);
     RigidBodyProbeEntry* const end = InlineArray_End<RigidBodyProbeEntry>(probe->shapeEntries);
     if (begin && end)
@@ -1728,13 +1728,13 @@ void Vehicle_StartBodyProbe(Entity* vehicle, VehicleBodyProbe* probe)
     if (void* const body = vehicle->rigidBody)
     {
         if (vehicle->makesProbe)
-            Entity_MakeProbe(vehicle, body, vehicle->unk608 != 0, vehicle->probeDragLevel);
+            Entity_MakeProbe(vehicle, body, vehicle->sinks != 0, vehicle->probeDragLevel);
         Entity_StartProbe(vehicle, body);
     }
-    Entity_SetProbeVolumeShare(vehicle, vehicle->unk620);
+    Entity_SetProbeVolumeShare(vehicle, vehicle->probeVolumeShare);
 }
 
-// 0x825F6FC0. With a body, puts its parts into the world and makes the probe its blocks fill (vf9). Sets
+// 0x825F6FC0. With a body, puts its parts into the world and makes the probe its blocks fill (EnterWorld). Sets
 // averageBlockHealth, and maxHealth and health to the lesser of blockHealthTotal and blockGlobals[5] times the average.
 void Vehicle_BuildPhysicsParts(Entity* vehicle, GameWorld* world)
 {
@@ -1767,7 +1767,7 @@ void Vehicle_BuildPhysicsParts(Entity* vehicle, GameWorld* world)
         vehicle->probe = probe;
         vehicle->blockWeight = 0.0f;
         for (VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
-            reinterpret_cast<VehicleBlockClass*>(entry->block)->vf9(vehicle, world);
+            reinterpret_cast<VehicleBlockClass*>(entry->block)->EnterWorld(vehicle, world);
         Vehicle_StartBodyProbe(vehicle, probe);
         Vehicle_StartControllers(vehicle);
         if (!vehicle->actuator)
@@ -1797,8 +1797,8 @@ void Vehicle_BuildPhysicsParts(Entity* vehicle, GameWorld* world)
     vehicle->health = health;
 }
 
-// 0x825F7290. Sets vehicleState's bits 0x20000 to 0x100000 from its physics, runs vf10 of the block entries with flag
-// 2, then takes its parts out of the world and lets them go along with probe, probeAction and the two listeners.
+// 0x825F7290. Sets vehicleState's bits 0x20000 to 0x100000 from its physics and has the blocks with flag 2 leave the
+// world, then takes its parts out of it and lets them go along with probe, probeAction and the two listeners.
 void Vehicle_ReleasePhysicsParts(Entity* vehicle, GameWorld* world)
 {
     void* const physics = world->physics.havokWorld;
@@ -1816,7 +1816,7 @@ void Vehicle_ReleasePhysicsParts(Entity* vehicle, GameWorld* world)
     for (VehicleBlockEntry* entry = vehicle->blocks; entry < vehicle->blocksEnd; ++entry)
     {
         if (entry->flags & 2)
-            reinterpret_cast<VehicleBlockClass*>(entry->block)->vf10(vehicle, world);
+            reinterpret_cast<VehicleBlockClass*>(entry->block)->LeaveWorld(vehicle, world);
     }
 
     for (int32_t i = static_cast<int32_t>(parts->carCount) - 1; i >= 0; --i)
@@ -1854,7 +1854,7 @@ void Vehicle_ReleasePhysicsParts(Entity* vehicle, GameWorld* world)
     for (VehicleController* const object : vehicle->controllers)
     {
         if (object)
-            object->vf3();
+            object->Stop();
     }
     // probeAction is already gone here, so Vehicle_RemoveProbeListener finds nothing.
     if (vehicle->probeListener)
@@ -1972,7 +1972,7 @@ void Vehicle_MoveRidersToSplit(Entity* vehicle, Entity* split)
     }
 }
 
-Entity* BlueprintSpawner::vf1()
+Entity* BlueprintSpawner::SpawnIntoWorld()
 {
     return BlueprintSpawner_Spawn(this);
 }
@@ -2320,7 +2320,7 @@ BlueprintAssetSpawner::~BlueprintAssetSpawner()
         Asset_Release(const_cast<VehicleBlueprint*>(blueprint));
 }
 
-Entity* BlueprintAssetSpawner::vf1()
+Entity* BlueprintAssetSpawner::SpawnIntoWorld()
 {
     return BlueprintAssetSpawner_Spawn(this);
 }
@@ -2364,12 +2364,12 @@ CutsceneVehicleSpawner::CutsceneVehicleSpawner(GameWorld* world, const AssetId* 
 // 0x8254CA78 is the deleting form: it resets the vtable, runs BlueprintAssetSpawner's destructor and frees.
 CutsceneVehicleSpawner::~CutsceneVehicleSpawner() = default;
 
-Entity* CutsceneVehicleSpawner::vf1()
+Entity* CutsceneVehicleSpawner::SpawnIntoWorld()
 {
     return CutsceneVehicleSpawner_Spawn(this);
 }
 
-Entity* SplitVehicleSpawner::vf1()
+Entity* SplitVehicleSpawner::SpawnIntoWorld()
 {
     return SplitVehicleSpawner_Spawn(this);
 }
@@ -2391,7 +2391,7 @@ Entity* SplitVehicleSpawner_Spawn(SplitVehicleSpawner* spawn)
     return vehicle;
 }
 
-Entity* NetVehicleSpawner::vf1()
+Entity* NetVehicleSpawner::SpawnIntoWorld()
 {
     return NetVehicleSpawner_Spawn(this);
 }
@@ -2454,7 +2454,7 @@ Entity* Cutscene_SpawnActorVehicle(Cutscene* cutscene, GameWorld* world, int32_t
     }
     *spawned = 1;
     CutsceneVehicleSpawner spawn(world, blueprint, rider, rider2, rider3, cutscene, index, suspensionShare, actorOffset, isKeyframed, position, rotation);
-    return spawn.vf1();
+    return spawn.SpawnIntoWorld();
 }
 
 // 0x824FAD28. Nothing checks that a vehicle was made before its missingBlocksFrames is read.
@@ -2496,7 +2496,7 @@ Entity* Vehicle_SpawnPlayerBlueprint(GameWorld* world, Profile* player, const As
     return vehicle;
 }
 
-Entity* PlayerBlueprintSpawner::vf1()
+Entity* PlayerBlueprintSpawner::SpawnIntoWorld()
 {
     return PlayerBlueprintSpawner_Spawn(this);
 }
@@ -2731,7 +2731,7 @@ void Vehicle_ApplyDamage(Entity* vehicle, float damage, const CollisionContact* 
         message.damage = damage;
         message.vehicle = vehicle;
         message.damageFlags = source ? source->flags : 0;
-        (*reinterpret_cast<WorldActorObject**>(vehicle->chargedShields->begin))->vf3(&message);
+        (*reinterpret_cast<WorldActorObject**>(vehicle->chargedShields->begin))->HandleMessage(&message);
         return;
     }
     if (g_isOnline)
@@ -2790,7 +2790,7 @@ void Vehicle_RecordDamageFlash(Entity* vehicle)
     if (const ScriptHandle* const entry = ScriptHandles_Find(&script->handles, vehicle, 0))
     {
         Event event{entry->id, vehicle->flashTime};
-        script->recorder->vf4(script, kEvent, &event);
+        script->recorder->RecordEvent(script, kEvent, &event);
     }
 }
 
@@ -2835,7 +2835,7 @@ void VehicleNetObj_CreditDamage(MultiplayerObject* net, const CollisionContact* 
         WorldMessage_Init(&query, kObjMsgAvatarMultiPlayerGetControllingPlayerID);
         query.wasAnswered = 0;
         query.player = nullptr;
-        static_cast<WorldActorObject*>(source->otherEntity)->vf3(&query);
+        static_cast<WorldActorObject*>(source->otherEntity)->HandleMessage(&query);
         if (query.wasAnswered)
             killer = query.player;
     }
@@ -2930,12 +2930,12 @@ void Vehicle_RecordDamageStage(Entity* vehicle)
     ScriptHandle* const entry = ScriptHandles_Find(&script->handles, vehicle, 0);
     if (!entry)
         return;
-    if (entry->word3.unk00 != stage)
+    if (entry->word3.gateParams != stage)
     {
         const uint32_t event[2] = {entry->id, vehicle->damageStage};
-        script->recorder->vf4(script, kEvent, event);
+        script->recorder->RecordEvent(script, kEvent, event);
     }
-    entry->word3.unk00 = stage;
+    entry->word3.gateParams = stage;
 }
 
 // 0x825296F0. Records event 119 for the vehicle, with whether isOn is clear; the script is its level's, or the
@@ -2956,5 +2956,5 @@ void Vehicle_RecordWreckState(Entity* vehicle, bool isOn)
         uint8_t off;
         uint8_t pad[3];
     } event{entry->id, !isOn, {}};
-    script->recorder->vf4(script, kEvent, &event);
+    script->recorder->RecordEvent(script, kEvent, &event);
 }

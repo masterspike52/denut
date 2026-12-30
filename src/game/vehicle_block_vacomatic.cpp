@@ -85,7 +85,7 @@ void MovePhantom(HavokReferencedObject* phantom, const Vec4& rotation, const Vec
 class Overlaps final : public HavokCdBodyPairCollector
 {
 public:
-    void vf1(const HavokCdBody*, const HavokCdBody* other) override
+    void AddCdBodyPair(const HavokCdBody*, const HavokCdBody* other) override
     {
         while (const HavokCdBody* const parent = HavokCdBody_Parent(other))
             other = parent;
@@ -142,8 +142,8 @@ void AskToSuckUp(const VehicleBlockVacomatic* self, Entity* entity, int32_t take
     WorldMessage_Init(message, kObjMsgAvatarSuckUpQuery);
     message->takesIt = take;
     message->suckPosition = self->suckPosition;
-    message->unk30 = self->blowPosition;
-    message->unk40 = self->blowDirection;
+    message->blowPosition = self->blowPosition;
+    message->blowDirection = self->blowDirection;
     entity->objectClass->handleMessage(reinterpret_cast<Object*>(entity), message);
 }
 
@@ -226,8 +226,8 @@ void vehicleBlockVacomatic_InitClass(VehicleBlockTable* table)
     table->secondUpdate = vehicleBlockVacomatic_SecondUpdate;
     table->enterWorld = vehicleBlockVacomatic_EnterWorld;
     table->leaveWorld = vehicleBlockVacomatic_LeaveWorld;
-    table->onMerged = vehicleBlockVacomatic_OnDriverEntered;
-    table->onSplit = vehicleBlockVacomatic_OnDriverLeft;
+    table->onDriverEntered = vehicleBlockVacomatic_OnDriverEntered;
+    table->onDriverLeft = vehicleBlockVacomatic_OnDriverLeft;
 }
 
 // 0x82623298
@@ -313,7 +313,7 @@ void vehicleBlockVacomatic_HandleMessage(Object* object, void* message)
         EndEffects(self);
         break;
     case kObjMsgBanjoVehicleBlockBeingEditedChange:
-        vehicleBlock_SetModelValue(self, kEditedValue, static_cast<const VehicleMessageInt*>(message)->unk04 != 0);
+        vehicleBlock_SetModelValue(self, kEditedValue, static_cast<const VehicleMessageInt*>(message)->value != 0);
         break;
     case kObjMsgBanjoVehicleBlockGetEditHelperSwitch:
     {

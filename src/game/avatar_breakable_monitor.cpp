@@ -122,8 +122,8 @@ int32_t EntityAvatarBreakableMonitor_Init(Object* object, const ObjCreateParams*
 {
     Entity* const entity = AsEntity(object);
     EntityAvatarBreakableMonitorState& own = Fields(entity);
-    const auto& own1C0 = *static_cast<const EntityAvatarBreakableMonitorParams*>(params);
-    own.bodyAsset = own1C0.bodyAsset;
+    const auto& ownParams = *static_cast<const EntityAvatarBreakableMonitorParams*>(params);
+    own.bodyAsset = ownParams.bodyAsset;
     own.partTracker = static_cast<EntityPresenceTracker*>(Mem_Alloc(sizeof(EntityPresenceTracker)));
     if (EntityPresenceTracker* const tracker = own.partTracker)
     {
@@ -136,8 +136,8 @@ int32_t EntityAvatarBreakableMonitor_Init(Object* object, const ObjCreateParams*
     }
     InlineArray_Init(&own.leftBodies, sizeof(void*), 0, 0);
     own.watchedBody = nullptr;
-    own.requiredPartCount = own1C0.requiredPartCount;
-    own.regionId = own1C0.regionId;
+    own.requiredPartCount = ownParams.requiredPartCount;
+    own.regionId = ownParams.regionId;
     return 1;
 }
 

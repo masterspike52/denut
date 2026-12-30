@@ -18,6 +18,6 @@ void actorBody_StartAttackPoints(ActorAttackPoints* points, Entity* entity, int1
                              float scale); // 0x823AA230
 // Lets go of a removed entity: off hits, or kept in deferredRemovals while defersRemovals is set.
 void actorBody_ForgetAttackPointHit(ActorAttackPoints* points, void* object); // 0x823AA320
-// Adds an entity to hits, unless it's the world's avatar or there already.
+// Adds an entity to hits, unless it's the world's background or there already.
 int32_t actorBody_AddAttackPointHit(ActorAttackPoints* points, const Entity* entity, void* object); // 0x823AA400
 void actorBody_EndAttackPoints(ActorBody* body, int16_t kind); // 0x8227B290, ends the points of the id

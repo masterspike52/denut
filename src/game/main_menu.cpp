@@ -128,7 +128,7 @@ int32_t MainMenu::OnInit(const void*)
 }
 
 // 0x82566298
-void MainMenu::vf5()
+void MainMenu::OnDestroy()
 {
     if (frontendText.data)
     {
@@ -139,7 +139,7 @@ void MainMenu::vf5()
 
 // 0x82566410. Enables the resume button once, for a first player with a save, and starts the multiplayer
 // frontend for an invite once the party has someone to play it.
-void MainMenu::vf6(float)
+void MainMenu::Update(float)
 {
     if (!hasCheckedForSave)
     {
@@ -172,7 +172,7 @@ void MainMenu::vf6(float)
 }
 
 // 0x82566538
-int32_t MainMenu::vf12(void* source, int32_t, uint8_t user)
+int32_t MainMenu::OnPress(void* source, int32_t, uint8_t user)
 {
     if (isMultiplayerStarting)
         return 1;
@@ -238,7 +238,7 @@ int32_t MainMenu::vf12(void* source, int32_t, uint8_t user)
 }
 
 // The vtable holds UIScene_UnregisterFocusOnWorldLeft itself here.
-void MainMenu::vf19(uintptr_t world)
+void MainMenu::OnWorldLeft(uintptr_t world)
 {
     UIScene_UnregisterFocusOnWorldLeft(this, world);
 }
@@ -316,7 +316,7 @@ int32_t MainMenuMultiPlayer_c::OnInit(const void* data)
 }
 
 // 0x82566BD8
-void MainMenuMultiPlayer_c::vf5()
+void MainMenuMultiPlayer_c::OnDestroy()
 {
     if (frontendText.data)
     {
@@ -332,7 +332,7 @@ void MainMenuMultiPlayer_c::vf5()
 }
 
 // 0x82566DE8. Closes once the first player is gone or signed out.
-void MainMenuMultiPlayer_c::vf6(float)
+void MainMenuMultiPlayer_c::Update(float)
 {
     const Profile* const player = g_session.players[0];
     if (!g_session.hasFirstPlayer || !(player && player->isLocal && !player->isAI))
@@ -340,7 +340,7 @@ void MainMenuMultiPlayer_c::vf6(float)
 }
 
 // 0x82566E50. Contest and co-op head for the multiplayer frontend; B closes.
-int32_t MainMenuMultiPlayer_c::vf12(void* source, int32_t, uint8_t)
+int32_t MainMenuMultiPlayer_c::OnPress(void* source, int32_t, uint8_t)
 {
     if (!g_session.hasFirstPlayer)
     {
@@ -360,7 +360,7 @@ int32_t MainMenuMultiPlayer_c::vf12(void* source, int32_t, uint8_t)
 }
 
 // The vtable holds UIScene_UnregisterFocusOnWorldLeft itself here.
-void MainMenuMultiPlayer_c::vf19(uintptr_t world)
+void MainMenuMultiPlayer_c::OnWorldLeft(uintptr_t world)
 {
     UIScene_UnregisterFocusOnWorldLeft(this, world);
 }

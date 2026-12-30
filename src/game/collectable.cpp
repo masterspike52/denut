@@ -12,6 +12,7 @@
 #include "game/anim_player.h"
 #include "game/asset_handlers.h"
 #include "game/avatar_callouts.h"
+#include "game/avatars_showdown_town_util.h"
 #include "game/camera.h"
 #include "game/challenges.h"
 #include "game/effect_manager.h"
@@ -108,7 +109,7 @@ class SpinHook final : public AnimBoneHook
 {
 public:
     // 0x82260740
-    void vf0(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
+    void PlaceBone(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
              Matrix44* out) const override
     {
         Matrix44 turn;
@@ -142,8 +143,8 @@ void Collectable_CreateItemBodies(Entity* entity, GameWorld* world)
 {
     constexpr int32_t kLoadedShapes = 1;
     constexpr int32_t kLoadedPackfile = 4;
-    constexpr uint32_t kProperty200B = 0x200B;
-    constexpr uint32_t kProperty2023 = 0x2023;
+    constexpr uint32_t kPropertyCollectable = 0x200B;
+    constexpr uint32_t kPropertyCounted = 0x2023;
     HavokAsset* const asset = entity->havokAsset;
     if (!asset)
         return;
@@ -174,8 +175,8 @@ void Collectable_CreateItemBodies(Entity* entity, GameWorld* world)
                                   HavokRigidBody_AngularDamping(body) * 50.0f);
         HavokEntity_SetQuality(body, 5);
         HavokEntity_SetFilterInfoWord(body, 2);
-        hkpWorldObject_AddProperty(body, kProperty200B, 1);
-        hkpWorldObject_AddProperty(body, kProperty2023, 1);
+        hkpWorldObject_AddProperty(body, kPropertyCollectable, 1);
+        hkpWorldObject_AddProperty(body, kPropertyCounted, 1);
         const bool placed = (item->idAndFlags & 0xFFFF) != 0;
         if (placed)
         {
@@ -213,7 +214,7 @@ void Collectable_RemoveItem(Entity* entity, InlineArray* items, CollectableItem*
             if (ScriptHandle* const part = ScriptHandles_Find(&script->handles, key, kPartHandle))
             {
                 const uint32_t id = part->id;
-                script->recorder->vf4(script, kEventPartHidden, &id);
+                script->recorder->RecordEvent(script, kEventPartHidden, &id);
                 ScriptHandles_Remove(&script->handles, part);
             }
         }
@@ -255,7 +256,7 @@ void Collectable_OnItemTaken(Entity* entity, Entity* who, const Vec4* position, 
         WorldMessage_Init(&message, kObjMsgBanjoChallengeCollectedObject);
         message.object = reinterpret_cast<WorldEntityObject*>(entity);
         message.collector = who;
-        message.unk10 = 0;
+        message.vanishes = 0;
         message.wasCounted = 0;
         WorldMessages_Post(world, &message);
     }
@@ -345,7 +346,7 @@ void CollectableListener::Reset()
 
 // 0x82384568. A player's touch is dropped and reported at once, any other character's just dropped; another moving
 // body frees the collectable's own.
-void CollectableListener::vf0(HavokContactPointAddedEvent* event)
+void CollectableListener::contactPointAddedCallback(HavokContactPointAddedEvent* event)
 {
     const HavokCdBody* own = event->bodyA;
     const HavokCdBody* touching = event->bodyB;
@@ -382,7 +383,7 @@ void CollectableListener::vf0(HavokContactPointAddedEvent* event)
 }
 
 // 0x82384770
-void CollectableListener::vf1(void* event)
+void CollectableListener::contactPointConfirmedCallback(void* event)
 {
     const auto* const point = static_cast<const HavokContactPointConfirmedEvent*>(event);
     if (wasTouched || point->separatingSpeed >= -minContactSpeed)
@@ -496,7 +497,7 @@ int32_t Collectable_Init(Object* object, const ObjCreateParams* createParams)
     }
     entity->collisionFlags = (entity->collisionFlags | 4) & ~1u;
     own.firstDialog = params->firstDialog;
-    own.dialogFlag = static_cast<uint32_t>(HudIndicators_FindTypeByName(params->dialogFlagName));
+    own.dialogFlag = showdown_town::GameFlagByName(params->dialogFlagName);
     own.nearEffect = params->nearEffect;
     own.collectedEffect = params->collectedEffect;
     own.kind = static_cast<uint8_t>(params->kind);
@@ -791,7 +792,7 @@ void LevelScript_RemovePartHandles(LevelScript* script, void* entity)
     for (ScriptHandle* entry = ScriptHandles_IterFirstOfType(&script->handles, &parts, kPartPool); entry;
          entry = ScriptHandles_IterNextOfType(&script->handles, &parts))
     {
-        if (entry->kind15.ownerHandleId != handle->id)
+        if (entry->objectPart.ownerHandleId != handle->id)
             continue;
         if (auto** const slot = static_cast<ScriptHandle**>(FixedPool_Alloc(&found)))
             *slot = entry;
@@ -821,16 +822,16 @@ void LevelScript_UpdatePartHandle(LevelScript* script, void* entity, int32_t ind
     if (!part)
     {
         part = ScriptHandles_Add(&script->handles, key, kPartHandle, kPartPool);
-        part->kind15.modelAsset = entry->model->assetId;
-        part->kind15.position = entry->frames->r[3];
-        part->kind15.rotation = Quat_Normalize(Quat_FromMatrix(*entry->frames));
-        part->kind15.ownerHandleId = handle->id;
-        std::memcpy(part->kind15.tintAndOpacity, entry->tint, sizeof(entry->tint));
-        std::memcpy(part->kind15.tintAndOpacity + 0xC, &entry->unk4C, sizeof(entry->unk4C));
-        std::memcpy(part->kind15.tintAndOpacity + 0x10, entry->color, sizeof(entry->color));
+        part->objectPart.modelAsset = entry->model->assetId;
+        part->objectPart.position = entry->frames->r[3];
+        part->objectPart.rotation = Quat_Normalize(Quat_FromMatrix(*entry->frames));
+        part->objectPart.ownerHandleId = handle->id;
+        std::memcpy(part->objectPart.tintAndOpacity, entry->tint, sizeof(entry->tint));
+        std::memcpy(part->objectPart.tintAndOpacity + 0xC, &entry->tintAlpha, sizeof(entry->tintAlpha));
+        std::memcpy(part->objectPart.tintAndOpacity + 0x10, entry->color, sizeof(entry->color));
         LevelScript_RecordSpawnObject(script, part);
         ScriptHandleKind_SendCurrentTransform(part->kindId, script, part, false);
     }
-    part->kind15.position = entry->frames->r[3];
-    part->kind15.rotation = Quat_Normalize(Quat_FromMatrix(*entry->frames));
+    part->objectPart.position = entry->frames->r[3];
+    part->objectPart.rotation = Quat_Normalize(Quat_FromMatrix(*entry->frames));
 }

@@ -214,7 +214,7 @@ int32_t RtlFreeHeap(void* heap, uint32_t flags, void* block);                   
 uint32_t RtlSizeHeap(void* heap, uint32_t flags, const void* block);             // 0x8220F138
 void* XPhysicalAlloc(uint32_t size, uint32_t physicalAddress, uint32_t alignment, uint32_t protect); // 0x826F1FB8
 void XPhysicalFree(void* block);                                                 // 0x826F2048
-uint32_t j_MmQueryAllocationSize(void* block); // 0x826F2040, XPhysicalSize: the size of a physical block
+uint32_t XPhysicalSize(void* block); // 0x826F2040, XPhysicalSize: the size of a physical block
 void* VirtualAlloc(void* address, uint32_t size, uint32_t type, uint32_t protect); // 0x826F07D0
 int32_t VirtualFree(void* address, uint32_t size, uint32_t type);                  // 0x826F0820
 constexpr uint32_t kMemCommit = 0x1000;         // MEM_COMMIT
@@ -319,8 +319,8 @@ void* XNotifyCreateListener(uint64_t areas); // 0x826F06F0
 // xam.xex, called through 0x82D0235C and 0x82D023BC.
 int32_t XNotifyGetNext(void* listener, uint32_t filter, uint32_t* id, uintptr_t* param);
 void XNotifyPositionUI(uint32_t position);
-// Fills the party's 0xF08-byte listedFriends through the pointer at 0x82DE6948; 0x80004001 while that's null.
-int32_t SharedVf0_util_82C0B3C8(void* friends); // 0x82C0B3C8
+// Fills the party's 0xF08-byte xboxParty through the pointer at 0x82DE6948; 0x80004001 while that's null.
+int32_t XPartyGetUserList(void* friends); // 0x82C0B3C8
 
 struct XUserSigninInfo // XUSER_SIGNIN_INFO
 {
@@ -342,11 +342,11 @@ int32_t ResetEvent(void* event);                                             // 
 uint32_t WaitForSingleObject(void* handle, uint32_t milliseconds);           // 0x821F3B10
 uint32_t WaitForSingleObjectEx(void* handle, uint32_t milliseconds, int32_t alertable); // 0x821B0410
 uint32_t XGetLastError();                                              // 0x826F1A78
-void j_SetLastError(uint32_t error);                                    // 0x82274A78
+void SetLastError(uint32_t error);                                    // 0x82274A78
 uint32_t GetTickCount();                                                // 0x821CB910
 int32_t QueryPerformanceCounter(int64_t* counter);                      // 0x8224B858
 int32_t QueryPerformanceFrequency(int64_t* frequency);                  // 0x821F3A60
-void j_KeQuerySystemTime(uint64_t* time);                               // 0x826F41C0, 100 ns units since 1601
+void GetSystemTimeAsFileTime(uint64_t* time);                               // 0x826F41C0, 100 ns units since 1601
 int32_t EngineInit_SetFloatingPointMode(uint32_t value, uint32_t mask); // 0x82C0E3D0, _controlfp
 void* GetModuleHandleA(const char* name);                               // 0x826F4210
 void OutputDebugStringA(const char* text);                              // 0x821B3490

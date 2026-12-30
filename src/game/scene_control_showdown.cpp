@@ -244,7 +244,7 @@ void EntitySceneControlBanjoXHouseInterior_Step(Object* object, GameWorld* world
         effect->bodyModel = nullptr;
         effect->isShown = 1;
         effect->outlineViewport = 0;
-        effect->unk130 = self->pickedPage != 4;
+        effect->drawsInColour = self->pickedPage != 4;
     }
 
     for (int i = 0; i < 7; ++i)
@@ -526,7 +526,7 @@ enum RewardKind : int32_t
     kRewardBlockSet,
     kReward2,
     kReward3,
-    kReward4,
+    kRewardOtherFlag,
 };
 
 // What rewardStep is: per kind, the dialog comes up, then the reward is given and its display is waited for.
@@ -714,10 +714,10 @@ void EntitySceneControlBanjoXShowDownTown_LateStep(Object* object, GameWorld* wo
     {
         self->flapBridge = BridgeBody(world, AssetId_FromName("|REFERENCE_flapbridge|", 0));
         self->flapBridgeConstraint = static_cast<HavokReferencedObject*>(hkpEntity_GetConstraint(self->flapBridge, 0));
-        self->unkD8 = HavokConstraint_Data(self->flapBridgeConstraint);
+        self->flapBridgeConstraintData = HavokConstraint_Data(self->flapBridgeConstraint);
         self->flappyBridge = BridgeBody(world, AssetId_FromName("|REFERENCE_flappybridge1|", 0));
         self->flappyBridgeConstraint = static_cast<HavokReferencedObject*>(hkpEntity_GetConstraint(self->flappyBridge, 0));
-        self->unkE4 = HavokConstraint_Data(self->flappyBridgeConstraint);
+        self->flappyBridgeConstraintData = HavokConstraint_Data(self->flappyBridgeConstraint);
         if (flapDown)
             PushBridge(self->world, self->flapBridge);
         if (flappyDown)
@@ -740,7 +740,7 @@ void EntitySceneControlBanjoXShowDownTown_HandleMessage(Object* object, void* me
     {
     case kObjMsgSceneBegin:
         self->dialogCue = world->objectHolder->prizeCue;
-        self->rewardCue = world->objectHolder->unk24;
+        self->rewardCue = world->objectHolder->rewardCue;
         EntitySceneControlBanjoXShowDownTown_SpawnDlcPortalMarkers(world);
         break;
     case kObjMsgSceneEnd:
@@ -875,7 +875,7 @@ void EntitySceneControlBanjoXShowDownTown_GiveRewards(EntitySceneControlBanjoXSh
             self->rewardStep = kTownLastFlags;
         break;
     case kTownLastFlags:
-        GiveFlags(self, kReward4, kReward4, &self->otherFlagDialog);
+        GiveFlags(self, kRewardOtherFlag, kRewardOtherFlag, &self->otherFlagDialog);
         self->rewardStep = kTownIdle;
         break;
     }

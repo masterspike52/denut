@@ -122,7 +122,7 @@ void ListFadedBones(RagdollDefinition* holder, const SkeletonBone* bones, uint32
 // 0x823715E0
 RagdollDefinition* Ragdoll_LoadFromAsset(const ModelInstance* model, const AssetId* asset)
 {
-    constexpr uint32_t kChunk5 = 5;
+    constexpr uint32_t kChunkRagdoll = 5;
     auto* const holder = static_cast<RagdollDefinition*>(Mem_AllocZeroed(sizeof(RagdollDefinition)));
     std::memset(holder->entryOfBone, kNoEntry, sizeof(holder->entryOfBone));
     holder->unk34C = holder;
@@ -133,7 +133,7 @@ RagdollDefinition* Ragdoll_LoadFromAsset(const ModelInstance* model, const Asset
     const auto* const chunks = CaffAt<const HavokAssetChunk>(havok->chunkTable);
     for (uint32_t i = 0; i < havok->chunkCount; ++i)
     {
-        if (chunks[i].type == kChunk5)
+        if (chunks[i].type == kChunkRagdoll)
         {
             holder->ragdollChunk = Caff_Pointer(chunks[i].data);
             break;

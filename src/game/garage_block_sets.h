@@ -26,7 +26,7 @@ struct GarageBlockAsset
     uint8_t unk128[4];
     AssetId cellsAsset;         // 0x12C, the asset whose section 1 gives the block's size, or none
     char paintColourName[0x20]; // 0x130, a "paint_colours" entry's name, or empty
-    char unlockFlagName[0x40];  // 0x150, the flag GarageBlockSets_AddBlocksFromAsset can set
+    char seenFlagName[0x40];  // 0x150, the flag of having looked at the block in the garage's parts
     float mass;                 // 0x190, as in VehicleBlockParams, like the two after it
     float health;               // 0x194
     float fuel;                 // 0x198
@@ -69,12 +69,12 @@ struct GarageClassGrouping
     LevelDialogHint hint; // 0x84, the hint moving onto it shows
 };
 
-// An entry of the list at 0x82E19E60, and of 0x82E19E74 and 0x82E19E88: a grouping and how many of its blocks are
-// still locked.
+// An entry of the list at 0x82E19E60, and of 0x82E19E74 and 0x82E19E88: a grouping and how many of its blocks
+// no local player has looked at yet.
 struct GarageBlockGroup
 {
     int32_t grouping;    // 0x00, the "class_groupings" index, or -1
-    int32_t lockedCount; // 0x04
+    int32_t unseenCount; // 0x04
 };
 
 // An entry of the "unlockable_blocksets" asset, 0x90 bytes: the block list and the flag that unlocks it.
@@ -136,7 +136,7 @@ bool GarageBlocks_TakeOrGiveBack(const AssetId* block, Profile* player, int32_t 
 void GarageBlocks_ResetCheckCounts(Profile* player, int32_t reset); // 0x824FACA0
 // Whether the player has every block of the blueprint; true when it doesn't load.
 bool GarageBlocks_HasEnoughForBlueprint(const AssetId* blueprint, Profile* player); // 0x824FB520
-bool GarageBlockSets_IsFlagUnlocked(uint32_t flag);                            // 0x824FB740
+bool GarageBlockSets_AnyPlayerHasFlag(uint32_t flag);                            // 0x824FB740
 void GarageBlockSets_AddBlocksFromAsset(const AssetId* list, int32_t setFlags); // 0x824FA620
 // Adds an entry for each listed block of the block's class, with the player's count of it.
 void GarageBlocks_ListSameKind(const AssetId* block, Array** entries,

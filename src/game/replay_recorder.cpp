@@ -68,8 +68,8 @@ int32_t CurrentSlot()
 
 bool IsCompressing(const ReplayChunk* chunk)
 {
-    return chunk->state == kAsyncLoadQueued || chunk->state == kAsyncLoadCompressing ||
-           chunk->state == kAsyncLoadCompressed;
+    return chunk->state == kReplayChunkQueued || chunk->state == kReplayChunkCompressing ||
+           chunk->state == kReplayChunkCompressed;
 }
 
 // Takes the first chunk off the recording's list.
@@ -140,10 +140,10 @@ ReplayRecordingBase::~ReplayRecordingBase()
 // 0x8252AC68, ReplayRecording's deleting destructor
 
 // 0x8224B0B8
-bool ReplayRecordingBase::vf1(LevelScript*, int32_t event, const void* arg, float time)
+bool ReplayRecordingBase::RecordEventAtTime(LevelScript*, int32_t event, const void* arg, float time)
 {
     ReplayChunk* chunk = lastChunk;
-    if (!chunk || (std::atomic_thread_fence(std::memory_order_acquire), chunk->state != kAsyncLoadIdle))
+    if (!chunk || (std::atomic_thread_fence(std::memory_order_acquire), chunk->state != kReplayChunkIdle))
     {
         ReplayRecordingBase_StartChunk(this);
         chunk = lastChunk;
@@ -155,7 +155,7 @@ bool ReplayRecordingBase::vf1(LevelScript*, int32_t event, const void* arg, floa
 }
 
 // 0x8252ABC8
-bool ReplayRecordingBase::vf2(void* buffer, uint32_t* size)
+bool ReplayRecordingBase::CopyCompressedData(void* buffer, uint32_t* size)
 {
     auto* out = static_cast<uint8_t*>(buffer);
     if (!buffer)
@@ -173,27 +173,27 @@ bool ReplayRecordingBase::vf2(void* buffer, uint32_t* size)
 }
 
 // 0x8252A980
-void ReplayRecordingBase::vf3()
+void ReplayRecordingBase::WaitForCompression()
 {
     for (ReplayChunk* chunk = firstChunk; chunk; chunk = chunk->next)
         ReplayChunk_WaitForCompression(chunk);
 }
 
 // 0x8252AC50. Records at the time since the recording started.
-bool ReplayKeyframe::vf4(LevelScript* script, int32_t event, const void* arg)
+bool ReplayKeyframe::RecordEvent(LevelScript* script, int32_t event, const void* arg)
 {
-    return ReplayRecordingBase::vf1(script, event, arg, script->world->clock.replayTime - startTime);
+    return ReplayRecordingBase::RecordEventAtTime(script, event, arg, script->world->clock.replayTime - startTime);
 }
 
 // 0x8252AD80
-bool ReplayRecording::vf2(void* buffer, uint32_t* size)
+bool ReplayRecording::CopyCompressedData(void* buffer, uint32_t* size)
 {
     uint32_t keyframeSize = 0;
     if (buffer)
         keyframeSize = *size;
     else
         *size = 0;
-    if (!firstSavedChunk->keyframe->vf2(buffer, &keyframeSize))
+    if (!firstSavedChunk->keyframe->CopyCompressedData(buffer, &keyframeSize))
         return false;
     uint8_t* out = buffer ? static_cast<uint8_t*>(buffer) + keyframeSize : nullptr;
     const uint32_t first = CopyChunk(firstSavedChunk, out);
@@ -221,17 +221,17 @@ bool ReplayRecording::vf2(void* buffer, uint32_t* size)
 }
 
 // 0x8252ACC0
-void ReplayRecording::vf3()
+void ReplayRecording::WaitForCompression()
 {
 }
 
 // 0x8224B148. Out of room, it drops its oldest chunk and tries again.
-bool ReplayRecording::vf4(LevelScript* script, int32_t event, const void* arg)
+bool ReplayRecording::RecordEvent(LevelScript* script, int32_t event, const void* arg)
 {
-    if (ReplayRecordingBase::vf1(script, event, arg, script->world->clock.replayTime - startTime))
+    if (ReplayRecordingBase::RecordEventAtTime(script, event, arg, script->world->clock.replayTime - startTime))
         return true;
     ReplayRecording_DropOldestChunks(this, 1);
-    return ReplayRecordingBase::vf1(script, event, arg, script->world->clock.replayTime - startTime);
+    return ReplayRecordingBase::RecordEventAtTime(script, event, arg, script->world->clock.replayTime - startTime);
 }
 
 // 0x825273F0. The checksum of the record sizes.
@@ -271,26 +271,26 @@ bool ReplayChunk_AppendRecord(ReplayChunk* chunk, float time, int32_t event, con
 void ReplayChunk_StartCompression(ReplayChunk* chunk)
 {
     std::atomic_thread_fence(std::memory_order_acquire);
-    if (chunk->state == kAsyncLoadIdle)
+    if (chunk->state == kReplayChunkIdle)
     {
-        chunk->state = kAsyncLoadQueued;
+        chunk->state = kReplayChunkQueued;
         if (!chunk->dataSize)
         {
             chunk->compressedData = nullptr;
             chunk->compressedSize = 0;
-            chunk->state = kAsyncLoadDone;
+            chunk->state = kReplayChunkDone;
             std::atomic_thread_fence(std::memory_order_release);
         }
         else if (CurrentSlot() == kIoThreadSlot)
         {
             ReplayChunk_Compress(chunk);
-            chunk->state = kAsyncLoadDone;
+            chunk->state = kReplayChunkDone;
             std::atomic_thread_fence(std::memory_order_release);
         }
         else if (CurrentSlot() == kMainThreadSlot)
         {
             std::atomic_thread_fence(std::memory_order_release);
-            Job_Post(kJobAsyncLoad, kIoThreadSlot, reinterpret_cast<uintptr_t>(chunk));
+            Job_Post(kJobCompressReplayChunk, kIoThreadSlot, reinterpret_cast<uintptr_t>(chunk));
         }
     }
     std::atomic_thread_fence(std::memory_order_release);
@@ -300,7 +300,7 @@ void ReplayChunk_StartCompression(ReplayChunk* chunk)
 void ReplayChunk_WaitForCompression(ReplayChunk* chunk)
 {
     if (chunk->keyframe)
-        chunk->keyframe->vf3();
+        chunk->keyframe->WaitForCompression();
     for (;;)
     {
         std::atomic_thread_fence(std::memory_order_acquire);
@@ -314,7 +314,7 @@ void ReplayChunk_WaitForCompression(ReplayChunk* chunk)
 bool ReplayChunk_IsCompressed(ReplayChunk* chunk)
 {
     std::atomic_thread_fence(std::memory_order_acquire);
-    if (chunk->state != kAsyncLoadDone)
+    if (chunk->state != kReplayChunkDone)
         return false;
     if (!chunk->keyframe)
         return true;
@@ -364,7 +364,7 @@ bool ReplayRecordingBase_StartChunk(ReplayRecordingBase* recording)
     chunk->dataCapacity = size;
     chunk->compressedData = nullptr;
     chunk->compressedSize = 0;
-    chunk->state = kAsyncLoadIdle;
+    chunk->state = kReplayChunkIdle;
     std::atomic_thread_fence(std::memory_order_release);
     if (!chunk->rawData)
     {
@@ -390,7 +390,7 @@ bool Replay_AreChunksCompressed(const ReplayRecording* recording)
     for (const ReplayChunk* chunk = recording->firstSavedChunk; chunk; chunk = chunk->next)
     {
         std::atomic_thread_fence(std::memory_order_acquire);
-        bool done = chunk->state == kAsyncLoadDone;
+        bool done = chunk->state == kReplayChunkDone;
         if (done && chunk->keyframe)
         {
             for (ReplayChunk* inner = chunk->keyframe->firstChunk; inner; inner = inner->next)
@@ -495,7 +495,7 @@ void LevelScript_OnLoaded(LevelScript* script)
     }
     script->wasRiding = 0;
     script->lastRide = 0;
-    script->wasInChallenges = 0;
+    script->wasInGarage = 0;
     script->wasInCutscene = 0;
     if (const uint32_t gameAsset = script->world->level->gameId)
         script->challengeAsset = gameAsset;
@@ -730,8 +730,8 @@ struct LevelScriptEventGameResults
         int32_t place; // 0x04
         int32_t score; // 0x08, the score
         float time;    // 0x0C
-        bool unk10;
-        bool unk11;
+        bool hasFinished;
+        bool isInRound;
         uint8_t unk12[2];
     } entries[8];
     int32_t sideResults[4]; // 0xA0
@@ -754,7 +754,7 @@ void LevelScript_RecordGameResults(LevelScript* script)
     {
         auto& entry = end.entries[i];
         WorldLevel_GetPlayerResult(level, i, &entry.hasResult, &entry.place, &entry.score, pairs[i], &entry.time,
-                                        &entry.unk10, &entry.unk11);
+                                        &entry.hasFinished, &entry.isInRound);
     }
     for (int32_t side = 0; side < 2; ++side)
     {
@@ -770,8 +770,8 @@ void LevelScript_RecordGameResults(LevelScript* script)
             words[1] = 0;
         }
     }
-    script->recorder->vf4(script, kEventEnd, &end);
-    script->recorder->vf4(script, kEventPairs, pairs);
+    script->recorder->RecordEvent(script, kEventEnd, &end);
+    script->recorder->RecordEvent(script, kEventPairs, pairs);
 }
 
 // 0x82530D80. Marks the script's replay save done and lets the compression arena free it. Offline, or online in the
@@ -801,7 +801,7 @@ void LevelScript_ReleaseReplaySave(LevelScript* script)
             const auto* const end = reinterpret_cast<ReplaySave* const*>(saves->end);
             if (std::find(begin, end, save) == end)
                 break;
-            save->recording->vf3();
+            save->recording->WaitForCompression();
             CompressionArena_UpdateReplaySaves(arena);
         }
     }
@@ -926,12 +926,12 @@ bool ReplaySave_BuildUploadBuffer(ReplaySave* save, const GameWorld* world,
         JobWorker_Loop();
 
     bool built = false;
-    if (recording->vf2(nullptr, &replaySize))
+    if (recording->CopyCompressedData(nullptr, &replaySize))
     {
         *buffer = Mem_Alloc(replaySize + sizeof(ReplaySaveHeader));
         *size = replaySize + sizeof(ReplaySaveHeader);
         uint32_t written = replaySize;
-        if (recording->vf2(static_cast<uint8_t*>(*buffer) + sizeof(ReplaySaveHeader), &written))
+        if (recording->CopyCompressedData(static_cast<uint8_t*>(*buffer) + sizeof(ReplaySaveHeader), &written))
         {
             header.hasReplayData = 1;
             std::memcpy(*buffer, &header, sizeof(ReplaySaveHeader));
@@ -977,12 +977,12 @@ bool ReplaySave_BuildSaveBuffer(uintptr_t context, void** data, uint32_t* size)
 
     uint32_t replaySize = 0;
     header.hasReplayData = 0;
-    if (save->recording->vf2(nullptr, &replaySize))
+    if (save->recording->CopyCompressedData(nullptr, &replaySize))
     {
         const uint32_t total = replaySize + sizeof(ReplaySaveHeader);
         *data = Mem_Alloc(total);
         *size = total;
-        if (save->recording->vf2(static_cast<uint8_t*>(*data) + sizeof(ReplaySaveHeader), &replaySize))
+        if (save->recording->CopyCompressedData(static_cast<uint8_t*>(*data) + sizeof(ReplaySaveHeader), &replaySize))
             header.hasReplayData = 1;
     }
     else
@@ -1110,30 +1110,30 @@ void LevelScript_RecordScreenBlurs(LevelScript* script)
          entry = ScriptHandles_IterNextOfType(&script->handles, &cursor))
     {
         const auto* const target = static_cast<const ScreenBlurEffect*>(entry->key);
-        if (target->secondFade == entry->kind21.sentValue || std::fabs(now - entry->kind21.sentTime) < entry->kind21.sendInterval)
+        if (target->secondFade == entry->screenBlur.sentValue || std::fabs(now - entry->screenBlur.sentTime) < entry->screenBlur.sendInterval)
             continue;
-        entry->kind21.sentValue = target->secondFade;
-        entry->kind21.sentTime = now;
+        entry->screenBlur.sentValue = target->secondFade;
+        entry->screenBlur.sentTime = now;
         const LevelScriptEventScreenBlur event = {entry->id, target->fade, target->scale, target->secondFade};
-        script->recorder->vf4(script, kEvent, &event);
+        script->recorder->RecordEvent(script, kEvent, &event);
     }
 }
 
-// 0x82530A30. Records whether the world's challenges take in the first player (event 53) or not (54) when that
+// 0x82530A30. Records whether the first player is in the world's garage (event 53) or not (54) when that
 // changes, or always when force is set. The Xbox hands an unset buffer with them.
-void LevelScript_RecordIsInChallenges(LevelScript* script, int32_t force)
+void LevelScript_RecordIsInGarage(LevelScript* script, int32_t force)
 {
     constexpr int32_t kEventIn = 53;
     constexpr int32_t kEventOut = 54;
     if (!g_session.hasFirstPlayer)
         return;
-    PitStopGarage* const challenges = script->world->level->challenges;
-    const bool in = challenges && Garage_IncludesPlayer(challenges, g_session.players[0]);
-    if (!force && in == (script->wasInChallenges != 0))
+    PitStopGarage* const garage = script->world->level->garage;
+    const bool in = garage && Garage_IncludesPlayer(garage, g_session.players[0]);
+    if (!force && in == (script->wasInGarage != 0))
         return;
     uint8_t unused[8] = {};
-    script->recorder->vf4(script, in ? kEventIn : kEventOut, unused);
-    script->wasInChallenges = in;
+    script->recorder->RecordEvent(script, in ? kEventIn : kEventOut, unused);
+    script->wasInGarage = in;
 }
 
 // 0x82530908. Records what the first player rides, by its handle id, when that changes, or always when force is set.
@@ -1159,7 +1159,7 @@ void LevelScript_RecordPlayerRide(LevelScript* script, int32_t force)
         return;
     ScriptHandle* const handle = ScriptHandles_Find(&script->handles, ride, 0);
     const LevelScriptEventPlayerRide event = {riding ? static_cast<int32_t>(handle->id) : -1, riding};
-    script->recorder->vf4(script, kEvent, &event);
+    script->recorder->RecordEvent(script, kEvent, &event);
     script->wasRiding = riding;
     script->lastRide = riding ? ride : nullptr;
 }
@@ -1174,7 +1174,7 @@ void LevelScript_RecordIsInCutscene(LevelScript* script, int32_t force)
     if (!force && playing == (script->wasInCutscene != 0))
         return;
     uint8_t unused[8] = {};
-    script->recorder->vf4(script, playing ? kEventPlaying : kEventStopped, unused);
+    script->recorder->RecordEvent(script, playing ? kEventPlaying : kEventStopped, unused);
     script->wasInCutscene = playing;
 }
 
@@ -1292,9 +1292,9 @@ void LevelScript_RecordScores(LevelScript* script, int32_t force)
 {
     constexpr int32_t kEventFirstValue = 97;
     constexpr int32_t kEventSideScore = 98;
-    constexpr int32_t kEventSideUnk = 99;
+    constexpr int32_t kEventSidePlace = 99;
     constexpr int32_t kEventPlayerScore = 100;
-    constexpr int32_t kEventPlayerUnk = 101;
+    constexpr int32_t kEventPlayerMedalAndPlace = 101;
     constexpr size_t kNameSize = 60;
 
     if (!g_session.hasFirstPlayer)
@@ -1319,7 +1319,7 @@ void LevelScript_RecordScores(LevelScript* script, int32_t force)
         script->sentTimeValue = value;
         script->timeValueSentTime = now;
         std::memcpy(&rank, &value, sizeof(rank));
-        script->recorder->vf4(script, kEventFirstValue, &value);
+        script->recorder->RecordEvent(script, kEventFirstValue, &value);
     }
     if (script->forcedTimeRecords)
         --script->forcedTimeRecords;
@@ -1344,14 +1344,14 @@ void LevelScript_RecordScores(LevelScript* script, int32_t force)
             if (changed)
             {
                 score = {i, static_cast<int32_t>(entry.sentScore)};
-                script->recorder->vf4(script, kEventSideScore, &score);
+                script->recorder->RecordEvent(script, kEventSideScore, &score);
             }
             if (force || changed)
             {
                 entry.sentScore = f;
                 entry.scoreSentTime = now;
                 score = {i, sideScore};
-                script->recorder->vf4(script, kEventSideScore, &score);
+                script->recorder->RecordEvent(script, kEventSideScore, &score);
             }
             if (force || entry.sentPlace != rank)
             {
@@ -1361,7 +1361,7 @@ void LevelScript_RecordScores(LevelScript* script, int32_t force)
                     int32_t index;
                     uint32_t value;
                 } event = {i, rank};
-                script->recorder->vf4(script, kEventSideUnk, &event);
+                script->recorder->RecordEvent(script, kEventSidePlace, &event);
             }
         }
         return;
@@ -1375,9 +1375,9 @@ void LevelScript_RecordScores(LevelScript* script, int32_t force)
         int32_t playerScore;
         int32_t unk;
         int32_t side;
-        int32_t unk4;
+        int32_t playerColour;
         uint64_t xuid;
-        LevelGame_GetPlayerInfo(level, i, &valid, &local, nullptr, &playerScore, &unk, &rank, &side, &unk4, name,
+        LevelGame_GetPlayerInfo(level, i, &valid, &local, nullptr, &playerScore, &unk, &rank, &side, &playerColour, name,
                                    kNameSize, &xuid);
         if (!valid)
             continue;
@@ -1386,14 +1386,14 @@ void LevelScript_RecordScores(LevelScript* script, int32_t force)
         if (changed)
         {
             score = {i, static_cast<int32_t>(entry.sentScore)};
-            script->recorder->vf4(script, kEventPlayerScore, &score);
+            script->recorder->RecordEvent(script, kEventPlayerScore, &score);
         }
         if (force || changed)
         {
             entry.sentScore = f;
             entry.scoreSentTime = now;
             score = {i, playerScore};
-            script->recorder->vf4(script, kEventPlayerScore, &score);
+            script->recorder->RecordEvent(script, kEventPlayerScore, &score);
         }
         if (force || entry.sentMedal != unk || entry.sentPlace != rank)
         {
@@ -1405,7 +1405,7 @@ void LevelScript_RecordScores(LevelScript* script, int32_t force)
                 int32_t value;
                 uint32_t value2;
             } event = {i, unk, rank};
-            script->recorder->vf4(script, kEventPlayerUnk, &event);
+            script->recorder->RecordEvent(script, kEventPlayerMedalAndPlace, &event);
         }
     }
 }
@@ -1461,7 +1461,7 @@ void LevelScript_UpdateRecording(LevelScript* script)
         entry->volumeSentTime = now;
         entry->volumeChanged = 0;
         const LevelScriptEventCueVolume event = {entry->id, entry->volume};
-        script->recorder->vf4(script, kEventVolume, &event);
+        script->recorder->RecordEvent(script, kEventVolume, &event);
     }
 
     ArenaCursor cursor = {&stopped.arena.first, nullptr};
@@ -1481,7 +1481,7 @@ void LevelScript_UpdateRecording(LevelScript* script)
         if (level && level->keepsHandles && !level->isReplay)
             level->recordsEffectsAndDecals[i] = 1;
     }
-    LevelScript_RecordIsInChallenges(script, 0);
+    LevelScript_RecordIsInGarage(script, 0);
     LevelScript_RecordScores(script, 0);
     LevelScript_RecordPlayerRide(script, 0);
     LevelScript_RecordIsInCutscene(script, 0);
@@ -1537,7 +1537,7 @@ struct LevelScriptEventGamePlayers
         bool valid;
         uint8_t unused[3];
         int32_t side; // 0x08
-        int32_t unk0C;
+        int32_t colour;
         char16_t name[16]; // 0x10
         uint64_t xuid;     // 0x30
     } players[8]; // 0x08
@@ -1602,20 +1602,20 @@ void LevelScript_RecordModelEffects(LevelScript* script, ModelInstance* root, ui
             if (attachment && !found)
                 continue;
             entry = ScriptHandles_Add(&script->handles, effect, 0, kEffectPool);
-            entry->kind10.heldBySpawner = 0;
+            entry->effect.heldBySpawner = 0;
             entry->sentRotation = identity;
-            entry->kind10.isRecorded = 0;
-            entry->kind10.spacedParamCount = 0;
-            std::memcpy(entry->kind10.attachmentPath, path, sizeof(path));
+            entry->effect.isRecorded = 0;
+            entry->effect.spacedParamCount = 0;
+            std::memcpy(entry->effect.attachmentPath, path, sizeof(path));
         }
         LevelScriptEventModelEffect event{};
         event.id = id;
-        std::memcpy(event.path, entry->kind10.attachmentPath, sizeof(event.path));
+        std::memcpy(event.path, entry->effect.attachmentPath, sizeof(event.path));
         event.index = i;
         event.handle = entry->id;
-        script->recorder->vf4(script, isEntity ? 63 : 64, &event);
+        script->recorder->RecordEvent(script, isEntity ? 63 : 64, &event);
         const uint32_t handle = entry->id;
-        script->recorder->vf4(script, effect->isActive ? 66 : 67, &handle);
+        script->recorder->RecordEvent(script, effect->isActive ? 66 : 67, &handle);
     }
     for (int32_t i = 0; i < instance->attachmentCount; ++i)
     {
@@ -1641,17 +1641,17 @@ void LevelScript_AddEffect(Effect* effect, const AssetId* id, const void* params
     ScriptHandle* const entry = ScriptHandles_Add(&script->handles, effect, 0, kEffectPool);
     if (!entry)
         return;
-    entry->kind10.heldBySpawner = heldBySpawner;
-    entry->kind10.isRecorded = 1;
+    entry->effect.heldBySpawner = heldBySpawner;
+    entry->effect.isRecorded = 1;
     entry->sentRotation = Vec4{0.0f, 0.0f, 0.0f, 1.0f}; // kDefaultRotation
-    entry->kind10.spacedParamCount = 0;
-    entry->kind10.effectAsset = id ? *id : 0;
-    std::memcpy(entry->kind10.spawnBlock, params, sizeof(entry->kind10.spawnBlock));
-    entry->kind10.duration = duration;
-    entry->kind10.effectFlags = static_cast<uint32_t>(flags);
-    entry->kind10.wasForced = always;
-    entry->kind10.ownEffectType = effectType;
-    entry->kind10.colourAsset = colour ? *colour : kNoAsset;
+    entry->effect.spacedParamCount = 0;
+    entry->effect.effectAsset = id ? *id : 0;
+    std::memcpy(entry->effect.spawnBlock, params, sizeof(entry->effect.spawnBlock));
+    entry->effect.duration = duration;
+    entry->effect.effectFlags = static_cast<uint32_t>(flags);
+    entry->effect.wasForced = always;
+    entry->effect.ownEffectType = effectType;
+    entry->effect.colourAsset = colour ? *colour : kNoAsset;
     if (script->isRecording && !script->isReplay)
         LevelScript_OnHandleAdded(script, entry);
 }
@@ -1667,7 +1667,7 @@ void LevelScript_RecordVehicleBlock(LevelScript* script, ScriptHandle* entry)
     ReplayRecordingBase* const recording = script->recorder;
 
     const uint32_t event30[2] = {id, block->asset};
-    recording->vf4(script, 30, event30);
+    recording->RecordEvent(script, 30, event30);
     ModelInstance* const instance = block->model;
     if (instance)
         LevelScript_RecordModelEffects(script, instance, id, false, instance, nullptr);
@@ -1687,12 +1687,12 @@ void LevelScript_RecordVehicleBlock(LevelScript* script, ScriptHandle* entry)
                 uint32_t bone;
                 uint8_t scaled;
                 uint8_t unused[3];
-            } event{bone->id, id, bone->kind8.bone, bone->kind8.givesScale, {}};
-            recording->vf4(script, 73, &event);
+            } event{bone->id, id, bone->blockBone.bone, bone->blockBone.givesScale, {}};
+            recording->RecordEvent(script, 73, &event);
         }
     }
     const uint32_t event28[2] = {id, block->damageStage};
-    recording->vf4(script, 28, event28);
+    recording->RecordEvent(script, 28, event28);
 
     // Without an animation the stopped flag is 0; with one it's set while the animation's state is 0.
     const struct
@@ -1705,7 +1705,7 @@ void LevelScript_RecordVehicleBlock(LevelScript* script, ScriptHandle* entry)
         uint32_t one2;
     } event36{id, block->animState, vehicleBlock_GetAnimTime(block), 1.0f,
               block->animation && AnimClip_GetWrapMode(&block->animation->clip) == 0 ? 1u : 0u, 1};
-    recording->vf4(script, 36, &event36);
+    recording->RecordEvent(script, 36, &event36);
 
     for (int32_t j = 0; j < kModelValues; ++j)
     {
@@ -1725,11 +1725,11 @@ void LevelScript_RecordVehicleBlock(LevelScript* script, ScriptHandle* entry)
             uint8_t unused[2];
         } event{id, static_cast<uint8_t>(j),
                 static_cast<uint8_t>((model->objectValues.firstSlotValues[j >> 1] >> ((j & 1) * 4)) & 0xF), {}};
-        recording->vf4(script, 34, &event);
+        recording->RecordEvent(script, 34, &event);
     }
 }
 
-// 0x8252E0F8. Records the entity handle's recordedColour with event 17 while the script records. The Xbox reads
+// 0x8252E0F8. Records the tint the handle keeps with event 17 while the script records. The Xbox reads
 // recorder through the script given, even when it's null.
 void LevelScript_RecordObjectTint(LevelScript* script, ScriptHandle* entry)
 {
@@ -1739,11 +1739,11 @@ void LevelScript_RecordObjectTint(LevelScript* script, ScriptHandle* entry)
     const LevelScript* const state = script ? script : Level_CurrentScript();
     if (state && state->isReplay)
         return;
-    const uint32_t event[2] = {entry->id, entry->entityRecord.recordedColour};
-    script->recorder->vf4(script, 17, event);
+    const uint32_t event[2] = {entry->id, entry->entityRecord.recordedTint};
+    script->recorder->RecordEvent(script, 17, event);
 }
 
-// 0x8252EE30. Keeps the non-zero ids of the ten in backgroundModelIds, then records all with event 110 once none is 0.
+// 0x8252EE30. Keeps the non-zero ids of the ten digit models, then records all with event 110 once none is 0.
 void LevelScript_NoteDigitModels(LevelScript* script, const uint32_t* ids)
 {
     constexpr int32_t kEvent = 110;
@@ -1755,18 +1755,18 @@ void LevelScript_NoteDigitModels(LevelScript* script, const uint32_t* ids)
     for (int i = 0; i < kCount; ++i)
     {
         if (ids[i])
-            script->backgroundModelIds[i] = ids[i];
+            script->digitModelIds[i] = ids[i];
     }
     if (!script->isRecording)
         return;
     uint32_t event[kCount];
     for (int i = 0; i < kCount; ++i)
     {
-        if (!script->backgroundModelIds[i])
+        if (!script->digitModelIds[i])
             return;
-        event[i] = script->backgroundModelIds[i];
+        event[i] = script->digitModelIds[i];
     }
-    script->recorder->vf4(script, kEvent, event);
+    script->recorder->RecordEvent(script, kEvent, event);
 }
 
 namespace
@@ -1777,7 +1777,7 @@ void NoteAssetId(LevelScript* script, Array** ids, const AssetId* id, int32_t ev
     if (!script->isRecording || script->isReplay)
         return;
     AssetId value = *id;
-    script->recorder->vf4(script, event, &value);
+    script->recorder->RecordEvent(script, event, &value);
 }
 } // namespace
 
@@ -1818,7 +1818,7 @@ void LevelScript_RecordScoreSceneShown(Profile* player, bool show)
             uint8_t unk01[3];
             uint32_t unk04;
         } event{show, {}, 0};
-        script->recorder->vf4(script, kEvent, &event);
+        script->recorder->RecordEvent(script, kEvent, &event);
     }
     script->scoreSceneIsShown = show;
 }
@@ -1843,9 +1843,9 @@ void LevelScript_RecordEntities(LevelScript* script)
         if (!entity->isShownInSlot[0] || entity->hiddenCount)
         {
             const uint32_t event[2] = {entry->id, 1};
-            script->recorder->vf4(script, kLevelScriptEvent87, event);
+            script->recorder->RecordEvent(script, kLevelScriptEventHideObject, event);
         }
-        if (entry->entityRecord.hasRecordedColour)
+        if (entry->entityRecord.hasRecordedTint)
             LevelScript_RecordObjectTint(script, entry);
     }
 }
@@ -1874,7 +1874,7 @@ void LevelScript_RecordWaterLayer(LevelScript* script, int32_t index, int32_t la
     event.value = value;
     event.value2 = value2;
     event.mode = mode;
-    script->recorder->vf4(script, kEvent, &event);
+    script->recorder->RecordEvent(script, kEvent, &event);
 }
 
 // 0x8252DD70. Records the water's sheets entries (event 47) and each entry's body's two layers (event 48).
@@ -1890,15 +1890,15 @@ void LevelScript_RecordWater(LevelScript* script)
         uint8_t entry[kEntrySize];
         int32_t index; // 0x11C
         int32_t layer;
-        float unk04;
-        float unk0C;
+        float height;
+        float speed;
         int32_t mode; // 0x12C
     } event{};
     for (int32_t i = 0; i < static_cast<int32_t>(Array_Count(water->sheets)); ++i)
     {
         std::memcpy(event.entry, static_cast<const uint8_t*>(Array_At(water->sheets, static_cast<uint32_t>(i))) + kEntryOffset,
                     kEntrySize);
-        script->recorder->vf4(script, 47, &event);
+        script->recorder->RecordEvent(script, 47, &event);
         for (int32_t layer = 0; layer < 2; ++layer)
         {
             const int32_t slot = LevelWater_FindBodyForSheet(water, i);
@@ -1909,13 +1909,13 @@ void LevelScript_RecordWater(LevelScript* script)
             const bool high = (bodyLayer.flags & 0x80000000u) != 0;
             event.layer = layer;
             event.index = i;
-            event.unk04 = high ? bodyLayer.targetHeight : bodyLayer.height;
-            event.unk0C = high ? bodyLayer.speed : 1.0f;
+            event.height = high ? bodyLayer.targetHeight : bodyLayer.height;
+            event.speed = high ? bodyLayer.speed : 1.0f;
             if (!body->layerEnabled[layer])
                 event.mode = 6;
             else
                 event.mode = high && (bodyLayer.flags & 0x40000000u) ? 2 : 0;
-            script->recorder->vf4(script, 48, &event);
+            script->recorder->RecordEvent(script, 48, &event);
         }
     }
 }
@@ -1924,7 +1924,7 @@ void LevelScript_RecordWater(LevelScript* script)
 // then 66 or 67 by its effect's isActive.
 void LevelScript_OnHandleAdded(LevelScript* script, ScriptHandle* entry)
 {
-    if (!entry->kind10.isRecorded || !script->recordsEffectsAndDecals[0])
+    if (!entry->effect.isRecorded || !script->recordsEffectsAndDecals[0])
         return;
     // The Xbox leaves the gaps unset.
     struct
@@ -1942,19 +1942,19 @@ void LevelScript_OnHandleAdded(LevelScript* script, ScriptHandle* entry)
         uint8_t unused3[0xC];
     } event{};
     event.id = entry->id;
-    event.asset = entry->kind10.effectAsset;
-    std::memcpy(event.params, entry->kind10.spawnBlock, sizeof(event.params));
-    event.flags = entry->kind10.effectFlags;
-    event.colour = entry->kind10.colourAsset;
-    event.duration = entry->kind10.duration;
-    event.ofType = entry->kind10.wasForced;
-    event.type = entry->kind10.ownEffectType;
+    event.asset = entry->effect.effectAsset;
+    std::memcpy(event.params, entry->effect.spawnBlock, sizeof(event.params));
+    event.flags = entry->effect.effectFlags;
+    event.colour = entry->effect.colourAsset;
+    event.duration = entry->effect.duration;
+    event.ofType = entry->effect.wasForced;
+    event.type = entry->effect.ownEffectType;
     static_assert(sizeof(event) == 304);
-    script->recorder->vf4(script, 62, &event);
+    script->recorder->RecordEvent(script, 62, &event);
     if (const auto* const effect = static_cast<const Effect*>(entry->key))
     {
         const uint32_t handle = entry->id;
-        script->recorder->vf4(script, effect->isActive ? 66 : 67, &handle);
+        script->recorder->RecordEvent(script, effect->isActive ? 66 : 67, &handle);
     }
 }
 
@@ -1970,7 +1970,7 @@ void RecordEffectFlag(Effect* effect, int32_t event, bool set)
     if (!entry || !effect || (effect->isActive != 0) != set)
         return;
     const uint32_t handle = entry->id;
-    script->recorder->vf4(script, event, &handle);
+    script->recorder->RecordEvent(script, event, &handle);
 }
 
 // Whether playback keeps the effect's isActive as it is: it's a replay object of an effect kind that event 62
@@ -2032,7 +2032,7 @@ void EffectInstance_RecordParameter(EffectInstance* target, int32_t param, uintp
         return;
     if (param == 2 || param == 3 || param == 9 || param == 10 || param == 11)
     {
-        auto& kind = entry->kind10;
+        auto& kind = entry->effect;
         int32_t index = -1;
         const int32_t count = kind.spacedParamCount;
         for (int32_t i = 0; i < count; ++i)
@@ -2084,7 +2084,7 @@ void EffectInstance_RecordParameter(EffectInstance* target, int32_t param, uintp
         std::memcpy(event.value, reinterpret_cast<const void*>(value), static_cast<size_t>(size));
         type = 68;
     }
-    script->recorder->vf4(script, type, &event);
+    script->recorder->RecordEvent(script, type, &event);
 }
 
 // 0x82530CE0. Records a type 10 pool 13 target's points, position and floats with event 84.
@@ -2109,7 +2109,7 @@ void LevelScript_RecordRegionWalls(LevelScript* script, ScriptHandle* entry)
     event.unk[1] = target->wallHeight;
     event.unk[2] = target->alpha;
     std::memcpy(event.points, target->polygonCorners, static_cast<size_t>(event.count) * sizeof(Vec4));
-    script->recorder->vf4(script, 84, &event);
+    script->recorder->RecordEvent(script, 84, &event);
 }
 
 // 0x8252CEB0. Records pool 13's handles (event 81, then 84 or 114 by their target's type) and pool 19's (81).
@@ -2123,7 +2123,7 @@ void LevelScript_RecordWorldEffects(LevelScript* script)
         event.id = entry->id;
         event.type = entry->named.effectType;
         std::memcpy(event.values, entry->named.packedValues, sizeof(event.values));
-        script->recorder->vf4(script, 81, &event);
+        script->recorder->RecordEvent(script, 81, &event);
         const auto* const target = static_cast<const WorldObject*>(entry->key);
         if (target->bucket == 10)
             LevelScript_RecordRegionWalls(script, entry);
@@ -2135,7 +2135,7 @@ void LevelScript_RecordWorldEffects(LevelScript* script)
                 bool on;
                 uint8_t unused[3];
             } event114{entry->id, static_cast<const HologramEffect*>(target)->wantsShown != 0, {}};
-            script->recorder->vf4(script, 114, &event114);
+            script->recorder->RecordEvent(script, 114, &event114);
         }
     }
     for (ScriptHandle* entry = ScriptHandles_IterFirstOfType(&script->handles, &cursor, 19); entry;
@@ -2143,9 +2143,9 @@ void LevelScript_RecordWorldEffects(LevelScript* script)
     {
         LevelScriptEventEffectCreated event{};
         event.id = entry->id;
-        event.type = entry->kind19.effectType;
-        std::memcpy(event.values, entry->kind19.packedValues, sizeof(event.values));
-        script->recorder->vf4(script, 81, &event);
+        event.type = entry->windFunnel.effectType;
+        std::memcpy(event.values, entry->windFunnel.packedValues, sizeof(event.values));
+        script->recorder->RecordEvent(script, 81, &event);
     }
 }
 
@@ -2198,9 +2198,9 @@ void LevelScript_AddWorldEffect(LevelScript* script, WorldObject* effect, const 
     if (type == kKeyedType)
     {
         entry = ScriptHandles_Add(&script->handles, effect, 0, 19);
-        LevelScript_PackEffectValues(script, entry->kind19.packedValues, values);
-        entry->kind19.effectType = type;
-        packed = entry->kind19.packedValues;
+        LevelScript_PackEffectValues(script, entry->windFunnel.packedValues, values);
+        entry->windFunnel.effectType = type;
+        packed = entry->windFunnel.packedValues;
     }
     else
     {
@@ -2210,9 +2210,9 @@ void LevelScript_AddWorldEffect(LevelScript* script, WorldObject* effect, const 
         packed = entry->named.packedValues;
         if (type == kValuesType)
         {
-            entry->kind21.sentValue = 0.0f;
-            entry->kind21.sentTime = kNeverSent;
-            entry->kind21.sendInterval = static_cast<const ScreenBlurEffect*>(effect)->secondFade;
+            entry->screenBlur.sentValue = 0.0f;
+            entry->screenBlur.sentTime = kNeverSent;
+            entry->screenBlur.sendInterval = static_cast<const ScreenBlurEffect*>(effect)->secondFade;
         }
     }
     if (!script->isRecording)
@@ -2221,7 +2221,7 @@ void LevelScript_AddWorldEffect(LevelScript* script, WorldObject* effect, const 
     event.id = entry->id;
     event.type = static_cast<uint32_t>(type);
     std::memcpy(event.values, packed, sizeof(event.values));
-    script->recorder->vf4(script, 81, &event);
+    script->recorder->RecordEvent(script, 81, &event);
 }
 
 // 0x8252D010. Records each playing sound handle's cue, sliders and volume, and releases those that stopped.
@@ -2258,19 +2258,19 @@ void LevelScript_RecordSounds(LevelScript* script)
             name.index = i;
             strncpy_s(name.name, sizeof(name.name), entry->sliderNames[i], sizeof(name.name) - 1);
             name.name[sizeof(name.name) - 1] = 0;
-            script->recorder->vf4(script, 44, &name);
+            script->recorder->RecordEvent(script, 44, &name);
             const struct
             {
                 uint32_t id;
                 int32_t index;
                 float value;
             } value{entry->id, i, Audio_GetSoundSliderValue(entry->key, entry->sliderNames[i])};
-            script->recorder->vf4(script, 45, &value);
+            script->recorder->RecordEvent(script, 45, &value);
         }
         if (entry->volumeWasSet)
         {
             const LevelScriptEventCueVolume event = {entry->id, entry->volume};
-            script->recorder->vf4(script, 46, &event);
+            script->recorder->RecordEvent(script, 46, &event);
         }
     }
 
@@ -2297,18 +2297,18 @@ void LevelScript_RecordSpawnObject(LevelScript* script, ScriptHandle* entry)
         uint8_t unused[8];
         Vec4 position; // 0x10
         Vec4 rotation; // 0x20
-        uint8_t unk30[0x20];
+        uint8_t tintAndOpacity[0x20];
         uint32_t owner; // 0x50
         uint8_t unused2[0xC];
     } event{};
     static_assert(sizeof(event) == 96);
     event.id = entry->id;
-    event.model = entry->kind15.modelAsset;
-    event.position = entry->kind15.position;
-    event.rotation = entry->kind15.rotation;
-    std::memcpy(event.unk30, entry->kind15.tintAndOpacity, sizeof(event.unk30));
-    event.owner = entry->kind15.ownerHandleId;
-    script->recorder->vf4(script, 105, &event);
+    event.model = entry->objectPart.modelAsset;
+    event.position = entry->objectPart.position;
+    event.rotation = entry->objectPart.rotation;
+    std::memcpy(event.tintAndOpacity, entry->objectPart.tintAndOpacity, sizeof(event.tintAndOpacity));
+    event.owner = entry->objectPart.ownerHandleId;
+    script->recorder->RecordEvent(script, 105, &event);
 }
 
 // 0x82274C60. Records the multiplayer game's players and sides with event 112, then the scores.
@@ -2331,7 +2331,7 @@ void LevelScript_RecordGamePlayers(LevelScript* script)
         int32_t unk = 0;
         uint32_t rank = 0;
         LevelGame_GetPlayerInfo(level, static_cast<int32_t>(i), &player.valid, &local, &key, &score, &unk, &rank,
-                                   &player.side, &player.unk0C, player.name, 16, &player.xuid);
+                                   &player.side, &player.colour, player.name, 16, &player.xuid);
         player.id = -1;
         if (player.valid && key)
         {
@@ -2350,7 +2350,7 @@ void LevelScript_RecordGamePlayers(LevelScript* script)
         LevelGame_GetSideInfo(level, static_cast<int32_t>(i), &score, &unk, &event.sides[i].colour,
                                    event.sides[i].name, 128);
     }
-    script->recorder->vf4(script, 112, &event);
+    script->recorder->RecordEvent(script, 112, &event);
     LevelScript_RecordScores(script, 1);
 }
 
@@ -2374,11 +2374,11 @@ void LevelScript_RecordScoreTimeAward(LevelScript* script)
         uint32_t unk2C[4];
         uint32_t unk3C;
         uint32_t online;
-    } event{block.scoreColour, 0, block.score, block.time, block.unk10, block.showsTime, block.showsScore, block.showsRanking,
+    } event{block.scoreColour, 0, block.score, block.time, block.timeUpKind, block.showsTime, block.showsScore, block.showsRanking,
             block.scoreIsPosition, block.showsHealth, block.rankMode, {block.barValues[0], block.barValues[1], block.barValues[2], block.barValues[3]},
-            block.unk3C, g_isOnline};
+            block.lowerIsBetter, g_isOnline};
     static_assert(sizeof(event) == 68);
-    script->recorder->vf4(script, 93, &event);
+    script->recorder->RecordEvent(script, 93, &event);
 }
 
 // 0x8252FC80. Records the asset ids the script noted: the multiplayer frontend bundles online, then notedBundles's
@@ -2389,13 +2389,13 @@ void LevelScript_RecordNotedAssets(LevelScript* script)
     if (g_isOnline)
     {
         AssetId id = AssetId_FromName("aid_bundle_banjox_ui_frontend_multiplayer", 0);
-        recording->vf4(script, 77, &id);
+        recording->RecordEvent(script, 77, &id);
         id = AssetId_FromName("aid_streambundle_banjox_ui_frontend_multiplayer", 0);
-        recording->vf4(script, 78, &id);
+        recording->RecordEvent(script, 78, &id);
     }
-    ForEachAssetId(script->notedBundles, [&](AssetId id) { script->recorder->vf4(script, 77, &id); });
-    ForEachAssetId(script->notedStreamBundles, [&](AssetId id) { script->recorder->vf4(script, 78, &id); });
-    ForEachAssetId(script->notedAssets, [&](AssetId id) { script->recorder->vf4(script, 76, &id); });
+    ForEachAssetId(script->notedBundles, [&](AssetId id) { script->recorder->RecordEvent(script, 77, &id); });
+    ForEachAssetId(script->notedStreamBundles, [&](AssetId id) { script->recorder->RecordEvent(script, 78, &id); });
+    ForEachAssetId(script->notedAssets, [&](AssetId id) { script->recorder->RecordEvent(script, 76, &id); });
 }
 
 // 0x82528188. Records the whole state of the level into the recording recorder points at.
@@ -2403,19 +2403,19 @@ void LevelScript_RecordLevelState(LevelScript* script)
 {
     constexpr int32_t kBlockPool = 1;
     constexpr int32_t kEffectPool = 10;
-    constexpr int32_t kPool15 = 15;
+    constexpr int32_t kPartPool = 15;
     GameWorld* const world = script->world;
     script->replaySave->level = world->assetId;
     LevelScript_RecordNotedAssets(script);
 
     bool all = true;
-    for (const uint32_t value : script->backgroundModelIds)
+    for (const uint32_t value : script->digitModelIds)
         all = all && value != 0;
     if (all)
     {
         uint32_t event[10];
-        std::memcpy(event, script->backgroundModelIds, sizeof(event));
-        script->recorder->vf4(script, 110, event);
+        std::memcpy(event, script->digitModelIds, sizeof(event));
+        script->recorder->RecordEvent(script, 110, event);
     }
 
     const SkyModels* const sky = script->world->skyModels;
@@ -2424,11 +2424,11 @@ void LevelScript_RecordLevelState(LevelScript* script)
         struct
         {
             AssetId model;
-            float unk04;
+            float scale;
             float angleRates[3]; // 0x14
-            uint32_t unk24;
+            uint32_t staysAtOrigin;
             uint32_t unk28;
-            int32_t unk2C;
+            int32_t marksStencil;
         } event[4]{};
         for (int i = 0; i < 4; ++i)
         {
@@ -2436,19 +2436,19 @@ void LevelScript_RecordLevelState(LevelScript* script)
             if (!entry.model)
                 continue;
             event[i].model = entry.model->assetId;
-            event[i].unk04 = entry.scale;
-            event[i].unk24 = entry.staysAtOrigin;
+            event[i].scale = entry.scale;
+            event[i].staysAtOrigin = entry.staysAtOrigin;
             event[i].unk28 = entry.unk28;
-            event[i].unk2C = entry.marksStencil;
+            event[i].marksStencil = entry.marksStencil;
             std::memcpy(event[i].angleRates, entry.spinRates, sizeof(event[i].angleRates));
         }
         static_assert(sizeof(event) == 128);
-        script->recorder->vf4(script, 75, event);
+        script->recorder->RecordEvent(script, 75, event);
     }
 
     const GameWorld* const current = script->world;
     const Vec4 bounds[4] = {current->bounds.lowCorner, current->bounds.highCorner, current->lowCorner, current->highCorner};
-    script->recorder->vf4(script, 38, bounds);
+    script->recorder->RecordEvent(script, 38, bounds);
 
     ScriptHandleCursor cursor;
     for (ScriptHandle* entry = ScriptHandles_IterFirstOfType(&script->handles, &cursor, kBlockPool); entry;
@@ -2462,7 +2462,7 @@ void LevelScript_RecordLevelState(LevelScript* script)
         LevelScript_OnHandleAdded(script, entry);
     LevelScript_RecordWorldEffects(script);
     LevelScript_RecordSounds(script);
-    for (ScriptHandle* entry = ScriptHandles_IterFirstOfType(&script->handles, &cursor, kPool15); entry;
+    for (ScriptHandle* entry = ScriptHandles_IterFirstOfType(&script->handles, &cursor, kPartPool); entry;
          entry = ScriptHandles_IterNextOfType(&script->handles, &cursor))
         LevelScript_RecordSpawnObject(script, entry);
 
@@ -2470,18 +2470,18 @@ void LevelScript_RecordLevelState(LevelScript* script)
     for (int32_t i = 0; i < environment->lightCount; ++i)
     {
         const int32_t event[2] = {environment->lights[i].lightId, environment->lights[i].isOn};
-        script->recorder->vf4(script, 49, event);
+        script->recorder->RecordEvent(script, 49, event);
     }
     LevelScript_RecordGamePlayers(script);
     if (script->scoreTimeAward.isShown)
         LevelScript_RecordScoreTimeAward(script);
     LevelScript_RecordPlayerRide(script, 1);
     const uint32_t camera = script->cameraHandle->id;
-    script->recorder->vf4(script, 57, &camera);
-    LevelScript_RecordIsInChallenges(script, 1);
+    script->recorder->RecordEvent(script, 57, &camera);
+    LevelScript_RecordIsInGarage(script, 1);
     LevelScript_RecordIsInCutscene(script, 1);
     uint8_t unused[8] = {}; // the Xbox hands an unset buffer
-    script->recorder->vf4(script, 107, unused);
+    script->recorder->RecordEvent(script, 107, unused);
 }
 
 namespace
@@ -2508,7 +2508,7 @@ void RecordStateWithExtra(LevelScript* script, ScriptHandle* entry, int32_t even
     LevelScriptEntityState_Fill(static_cast<Entity*>(entry->key), &record.state, &entry->entityRecord);
     record.state.id = entry->id;
     std::memcpy(record.extra, entry->spawnExtra, Extra);
-    script->recorder->vf4(script, event, &record);
+    script->recorder->RecordEvent(script, event, &record);
 }
 
 // Copies the name as far as 255 bytes and ends it.
@@ -2544,13 +2544,13 @@ void LevelScriptEntityState_Fill(Entity* entity, LevelScriptEntityState* out, co
 }
 
 // 0x8252C118. Words 2 and 14: the state, with event 21.
-// 0x8252A328, DataRef_8214ABC0: word 14's vf26, a branch to it
+// 0x8252A328: word 14's, a branch to it
 void ScriptHandleKind_RecordEntityState(const void*, LevelScript* script, ScriptHandle* entry)
 {
     LevelScriptEntityState state;
     LevelScriptEntityState_Fill(static_cast<Entity*>(entry->key), &state, &entry->entityRecord);
     state.id = entry->id;
-    script->recorder->vf4(script, 21, &state);
+    script->recorder->RecordEvent(script, 21, &state);
 }
 
 // 0x8252CD20. Word 3's: the state, with event 24.
@@ -2559,7 +2559,7 @@ void ScriptHandleKind_RecordVehicleState(const void*, LevelScript* script, Scrip
     LevelScriptEntityState state;
     LevelScriptEntityState_Fill(static_cast<Entity*>(entry->key), &state, &entry->entityRecord);
     state.id = entry->id;
-    script->recorder->vf4(script, 24, &state);
+    script->recorder->RecordEvent(script, 24, &state);
 }
 
 // 0x8252A2A0. Word 7's: the state and its 0x1D8 bytes, with event 59.
@@ -2605,7 +2605,7 @@ void ScriptHandleKind_RecordActorState(const void* kind, LevelScript* script, Sc
         event.state.id = entry->id;
         event.height = body->height;
         event.radius = body->radius;
-        script->recorder->vf4(script, 23, &event);
+        script->recorder->RecordEvent(script, 23, &event);
     }
     else
     {
@@ -2638,7 +2638,7 @@ void LevelScript_RecordFollowedEntity(LevelScript* script, Entity* entity)
     }
     const ScriptHandle* const handle = ScriptHandles_Find(&script->handles, entity, 0);
     const int32_t id = handle ? static_cast<int32_t>(handle->id) : -1;
-    script->recorder->vf4(script, 50, &id);
+    script->recorder->RecordEvent(script, 50, &id);
 }
 
 // 0x8252F390. Records where a vehicle's block sits (event 31) when its vehicle's handle changed or when forced:
@@ -2684,12 +2684,12 @@ void LevelScript_RecordBlockPlacement(LevelScript* script, VehicleBlock* block, 
             event.other = static_cast<int32_t>(otherHandle->id);
         }
     }
-    script->recorder->vf4(script, 31, &event);
+    script->recorder->RecordEvent(script, 31, &event);
 }
 
 // 0x8252D890. Adds a pool 7 handle for the entry posed by its matrices, then records it (events 2 and 120) once the
 // path to its attachment is found. The Xbox moves the unset v76 for the position and reads a null body's name.
-void LevelScript_RecordMovingPart(LevelScript* script, MovingPart* entry, bool isAvatar)
+void LevelScript_RecordMovingPart(LevelScript* script, MovingPart* entry, bool isDartboardPlatform)
 {
     constexpr int32_t kPool = 7;
     constexpr int32_t kPathDepth = 3;
@@ -2700,25 +2700,25 @@ void LevelScript_RecordMovingPart(LevelScript* script, MovingPart* entry, bool i
     if (!handle)
     {
         handle = ScriptHandles_Add(&script->handles, entry, 0, kPool);
-        handle->kind5.bone = entry->bone;
-        handle->kind5.pathWasLookedFor = 0;
-        handle->kind5.pathWasFound = 0;
-        handle->kind5.isAdded = 1;
-        handle->kind5.attachmentPath[0] = handle->kind5.attachmentPath[1] = handle->kind5.attachmentPath[2] = -1;
+        handle->movingPart.bone = entry->bone;
+        handle->movingPart.pathWasLookedFor = 0;
+        handle->movingPart.pathWasFound = 0;
+        handle->movingPart.isAdded = 1;
+        handle->movingPart.attachmentPath[0] = handle->movingPart.attachmentPath[1] = handle->movingPart.attachmentPath[2] = -1;
         Matrix44 m;
         MovingPart_GetFrameWithoutOffset(&m, entry);
-        handle->kind5.position = m.r[3];
-        handle->kind5.rotation = Quat_Normalize(Quat_FromMatrix(m));
+        handle->movingPart.position = m.r[3];
+        handle->movingPart.rotation = Quat_Normalize(Quat_FromMatrix(m));
         if (entry->body)
-            handle->kind5.position = TransformPoint(HavokRigidBody_CenterOfMassLocal(entry->body), m);
+            handle->movingPart.position = TransformPoint(HavokRigidBody_CenterOfMassLocal(entry->body), m);
     }
-    if (!handle->kind5.pathWasLookedFor)
+    if (!handle->movingPart.pathWasLookedFor)
     {
-        handle->kind5.pathWasLookedFor = 1;
-        handle->kind5.pathWasFound = ModelInstance_FindAttachmentPath(reinterpret_cast<ModelInstance*>(entry->entity->model),
-                                                          attachment, handle->kind5.attachmentPath, kPathDepth);
+        handle->movingPart.pathWasLookedFor = 1;
+        handle->movingPart.pathWasFound = ModelInstance_FindAttachmentPath(reinterpret_cast<ModelInstance*>(entry->entity->model),
+                                                          attachment, handle->movingPart.attachmentPath, kPathDepth);
     }
-    if (attachment && !handle->kind5.pathWasFound)
+    if (attachment && !handle->movingPart.pathWasFound)
         return;
     const ScriptHandle* const owner = ScriptHandles_Find(&script->handles, entry->entity, 0);
     if (!owner)
@@ -2729,20 +2729,20 @@ void LevelScript_RecordMovingPart(LevelScript* script, MovingPart* entry, bool i
         int32_t path[3];
         uint32_t bone;    // 0x10
         uint32_t handle;  // 0x14
-        uint8_t isAvatar; // 0x18
+        uint8_t isDartboardPlatform; // 0x18
         char name[0x100];
         uint8_t unused[3];
     } event{};
     static_assert(sizeof(event) == 0x11C);
     event.owner = owner->id;
-    event.isAvatar = isAvatar;
+    event.isDartboardPlatform = isDartboardPlatform;
     event.bone = entry->bone;
-    std::memcpy(event.path, handle->kind5.attachmentPath, sizeof(event.path));
+    std::memcpy(event.path, handle->movingPart.attachmentPath, sizeof(event.path));
     CopyName(event.name, HavokEntity_Name(entry->body));
     event.handle = handle->id;
-    script->recorder->vf4(script, 2, &event);
+    script->recorder->RecordEvent(script, 2, &event);
     const uint32_t id = handle->id;
-    script->recorder->vf4(script, 120, &id);
+    script->recorder->RecordEvent(script, 120, &id);
 }
 
 // 0x8252DC48. As 8252D890 for a pool 16 handle of type 4, recorded with event 3.
@@ -2758,18 +2758,18 @@ void LevelScript_RecordMovingPartBone(LevelScript* script, MovingPart* entry)
     if (!handle)
     {
         handle = ScriptHandles_Add(&script->handles, entry, kType, kPool);
-        handle->kind16.pathWasLookedFor = 0;
-        handle->kind16.pathWasFound = 0;
-        handle->kind16.bone = entry->bone;
-        handle->kind16.attachmentPath[0] = handle->kind16.attachmentPath[1] = handle->kind16.attachmentPath[2] = -1;
+        handle->movingPartBone.pathWasLookedFor = 0;
+        handle->movingPartBone.pathWasFound = 0;
+        handle->movingPartBone.bone = entry->bone;
+        handle->movingPartBone.attachmentPath[0] = handle->movingPartBone.attachmentPath[1] = handle->movingPartBone.attachmentPath[2] = -1;
     }
-    if (!handle->kind16.pathWasLookedFor)
+    if (!handle->movingPartBone.pathWasLookedFor)
     {
-        handle->kind16.pathWasLookedFor = 1;
-        handle->kind16.pathWasFound = ModelInstance_FindAttachmentPath(reinterpret_cast<ModelInstance*>(entry->entity->model),
-                                                           attachment, handle->kind16.attachmentPath, kPathDepth);
+        handle->movingPartBone.pathWasLookedFor = 1;
+        handle->movingPartBone.pathWasFound = ModelInstance_FindAttachmentPath(reinterpret_cast<ModelInstance*>(entry->entity->model),
+                                                           attachment, handle->movingPartBone.attachmentPath, kPathDepth);
     }
-    if (attachment && !handle->kind16.pathWasFound)
+    if (attachment && !handle->movingPartBone.pathWasFound)
         return;
     const ScriptHandle* const owner = ScriptHandles_Find(&script->handles, entry->entity, 0);
     if (!owner)
@@ -2781,25 +2781,25 @@ void LevelScript_RecordMovingPartBone(LevelScript* script, MovingPart* entry)
         uint32_t bone;   // 0x10
         uint32_t handle; // 0x14
     } event{owner->id, {}, entry->bone, handle->id};
-    std::memcpy(event.path, handle->kind16.attachmentPath, sizeof(event.path));
-    script->recorder->vf4(script, 3, &event);
+    std::memcpy(event.path, handle->movingPartBone.attachmentPath, sizeof(event.path));
+    script->recorder->RecordEvent(script, 3, &event);
 }
 
-// 0x8252C188. The entity kinds' keyframe: the kind's vf26, the entity's movingParts entries, its effects, its
+// 0x8252C188. The entity kinds' keyframe: the kind's state, the entity's movingParts entries, its effects, its
 // bones' handles (event 72), its model values (86) and its playing animations (4).
 void ScriptHandleKind_RecordEntityKeyframe(const void* kind, LevelScript* script, ScriptHandle* entry)
 {
-    constexpr int32_t kAvatarType = 122;
+    constexpr int32_t kDartboardPlatformType = 122;
     constexpr int kModelValueBitsSlot = 11; // chunk 27: a count, then a bit per value from byte 4
     constexpr int32_t kModelValues = 64;
     auto* const entity = static_cast<Entity*>(entry->key);
     const uint32_t id = entry->id;
     ScriptHandleKind_RecordState(kind, script, entry);
-    const bool avatar = entity->type == kAvatarType;
+    const bool isDartboardPlatform = entity->type == kDartboardPlatformType;
     for (MovingPart* it = entity->movingParts; it < entity->movingPartsEnd; ++it)
     {
-        LevelScript_RecordMovingPart(script, it, avatar);
-        if (avatar)
+        LevelScript_RecordMovingPart(script, it, isDartboardPlatform);
+        if (isDartboardPlatform)
             LevelScript_RecordMovingPartBone(script, it);
     }
 
@@ -2815,7 +2815,7 @@ void ScriptHandleKind_RecordEntityKeyframe(const void* kind, LevelScript* script
             if (!bone)
                 continue;
             const uint32_t event[3] = {bone->id, id, bone->kindBone.bone};
-            script->recorder->vf4(script, 72, event);
+            script->recorder->RecordEvent(script, 72, event);
         }
     }
 
@@ -2830,7 +2830,7 @@ void ScriptHandleKind_RecordEntityKeyframe(const void* kind, LevelScript* script
             continue;
         const uint8_t index = static_cast<uint8_t>(j);
         const LevelScriptEventSetModelValue event{id, index, Entity_GetModelValue(entity, index), 0};
-        script->recorder->vf4(script, kLevelScriptEvent86, &event);
+        script->recorder->RecordEvent(script, kLevelScriptEventSetModelValue, &event);
     }
 
     const EntityAnimSlots* const slots = entity->animSlots;
@@ -2855,7 +2855,7 @@ void ScriptHandleKind_RecordEntityKeyframe(const void* kind, LevelScript* script
         event.slot = static_cast<int32_t>(i);
         event.anim = anim->assetId;
         AnimMixParams_Pack(&params, event.params);
-        script->recorder->vf4(script, 4, &event);
+        script->recorder->RecordEvent(script, 4, &event);
     }
 }
 
@@ -2866,7 +2866,7 @@ void ScriptHandleKind_RecordVehicleKeyframe(const void* kind, LevelScript* scrip
     ScriptHandleKind_RecordEntityKeyframe(kind, script, entry);
     auto* const entity = static_cast<Entity*>(entry->key);
     const uint32_t event[2] = {entry->id, entity->damageStage};
-    script->recorder->vf4(script, 26, event);
+    script->recorder->RecordEvent(script, 26, event);
     bool first = true;
     for (VehicleBlockEntry* it = entity->blocks; it < entity->blocksEnd; ++it)
     {
@@ -2880,7 +2880,7 @@ void ScriptHandleKind_RecordAirGateKeyframe(const void* kind, LevelScript* scrip
 {
     ScriptHandleKind_RecordEntityKeyframe(kind, script, entry);
     const uint32_t event[2] = {entry->id, entry->word10.gateState};
-    script->recorder->vf4(script, 90, event);
+    script->recorder->RecordEvent(script, 90, event);
     LevelScript_RecordVisibility(static_cast<Entity*>(entry->key));
 }
 
@@ -2899,9 +2899,9 @@ void ScriptHandleKind_RecordMrPatchKeyframe(const void* kind, LevelScript* scrip
         if (!handle)
         {
             handle = ScriptHandles_Add(&script->handles, key, 0, kPool);
-            handle->kind23.hasTransform = 0;
+            handle->ragdollBody.hasTransform = 0;
         }
         const uint32_t event[3] = {handle->id, entry->id, list->ragdoll->entries[i].entryNumber};
-        script->recorder->vf4(script, 92, event);
+        script->recorder->RecordEvent(script, 92, event);
     }
 }

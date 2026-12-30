@@ -22,7 +22,7 @@ const ObjectClass* EntityBodyCamera_GetClass(); // 0x82436D60
 
 void EntityBodyHuman_GetSize(ObjectSizes* sizes);                            // 0x82436F40
 int32_t EntityBodyHuman_Init(Object* object, const ObjCreateParams* params); // 0x82437008
-// The table's slots 3 and 5, and 7 and 8 together.
+// The table's handleMessage and step; EntityBodyHuman_Move is both its move and its moveUncollided.
 void EntityBodyHuman_HandleMessage(Object* object, void* message); // 0x82226380
 void EntityBodyHuman_Step(Object* object, Entity* entity, GameWorld* world,
                                        WorldPad* pad); // 0x82221D38

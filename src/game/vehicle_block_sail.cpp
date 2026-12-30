@@ -33,14 +33,14 @@ VehicleBlockSail* Sail(VehicleBlock* block)
     return static_cast<VehicleBlockSail*>(block);
 }
 
-// Pushes the body the force's way, less the nearer the vehicle is to its wings' top speed.
+// Pushes the body the force's way, less the nearer the vehicle is to its thrusters' top speed.
 void PushBelowTopSpeed(const Entity* vehicle, void* body, const Vec4& force, float dt)
 {
     const float size = Length3(force);
     if (size <= 0.0f)
         return;
     const Vec4 direction = Scale(force, 1.0f / size);
-    const float part = RigidBody_GetTopSpeedFade(body, &direction, 0.0f, vehicle->driveSummary.wingTopSpeed);
+    const float part = RigidBody_GetTopSpeedFade(body, &direction, 0.0f, vehicle->driveSummary.thrusterTopSpeed);
     if (part <= 0.0f)
         return;
     const Vec4 push = Scale(force, part);
@@ -97,7 +97,7 @@ const ObjectClass* VehicleBlockSail_GetClass()
         table->update = VehicleBlockSail_Update;
         table->secondUpdate = VehicleBlockSail_SecondUpdate;
         table->addShapes = VehicleBlockSail_AddShapes;
-        table->addToPhysicsLists = vehicleBlock_AddWingToPhysicsLists<VehicleBlockSail>;
+        table->addToPhysicsLists = vehicleBlock_AddThrusterToPhysicsLists<VehicleBlockSail>;
     }>();
 }
 
@@ -108,10 +108,10 @@ int32_t VehicleBlockSail_Init(Object* object, const ObjCreateParams* created)
     auto* const self = static_cast<VehicleBlockSail*>(object);
     const auto* const params = static_cast<const VehicleBlockSailParams*>(created);
     self->localDirection = kAxisZ;
-    self->unk480 = kNowhere;
+    self->forceOffset = kNowhere;
     self->fullPush = params->fullPush;
     self->fuel = params->fuel;
-    std::memcpy(&self->wingEntry, params->wingEntry, offsetof(VehicleWingEntry, block));
+    std::memcpy(&self->thrusterEntry, params->thrusterEntry, offsetof(VehicleThrusterEntry, block));
     const uint8_t* const roles = Block_BoneRoles(self);
     for (int32_t i = 0; i < kVanes; ++i)
     {
@@ -184,7 +184,7 @@ void VehicleBlockSail_Update(VehicleBlock* block, Entity* vehicle, float dt)
     const Vec4 asked = Scale(direction, self->fullPush);
     const Vec4 turn = kBlockTurns[self->turn];
     const Vec4 at = self->localTransform.r[3];
-    self->pushShare = Vehicle_RequestBlockForce(vehicle, self->id, &self->unk480, &asked, &turn, &at, 0, 1, 0.0f, 1,
+    self->pushShare = Vehicle_RequestBlockForce(vehicle, self->id, &self->forceOffset, &asked, &turn, &at, 0, 1, 0.0f, 1,
                                             &self->forcePoint, &self->pointForce, &self->bodyForce, &self->torque);
     if (!Vehicle_CountRiders(vehicle, 2))
         self->pushShare = 0.0f;
@@ -283,15 +283,15 @@ void VehicleBlockSail_AddShapes(VehicleBlock* block, Entity* vehicle)
     auto* const self = Sail(block);
     vehicleBlock_AddShapes(self, vehicle);
     const Vec4& at = self->localTransform.r[3];
-    self->wingEntry.position[0] = at.x;
-    self->wingEntry.position[1] = at.y;
-    self->wingEntry.position[2] = at.z;
+    self->thrusterEntry.position[0] = at.x;
+    self->thrusterEntry.position[1] = at.y;
+    self->thrusterEntry.position[2] = at.z;
     const Vec4 way = Quat_Rotate(kBlockTurns[self->turn], kAxisZ);
-    self->wingEntry.direction[0] = way.x;
-    self->wingEntry.direction[1] = way.y;
-    self->wingEntry.direction[2] = way.z;
-    self->wingEntry.block = self;
-    self->wingEntry.unk2C = self->fullPush;
+    self->thrusterEntry.direction[0] = way.x;
+    self->thrusterEntry.direction[1] = way.y;
+    self->thrusterEntry.direction[2] = way.z;
+    self->thrusterEntry.block = self;
+    self->thrusterEntry.strength = self->fullPush;
 }
 
 // 0x8261B090

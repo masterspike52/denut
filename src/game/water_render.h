@@ -16,7 +16,7 @@ void LevelWaterBody_Render(LevelWaterBody* body, D3DDevice* device, const Matrix
                                       const Matrix44* projection, int32_t viewport); // 0x82386BF8
 // Pixel and vertex constant 255: (simU, simU + simShare, simV, simV + simShare).
 void LevelWaterSurfaceSim_SetAreaConstants(const LevelWaterSurfaceSim* source, D3DDevice* device); // 0x821C33B8
-// The ripple animation's place in its current frame, 0 to 1.
+// How far through all its frames the ripple animation is, 0 to 1.
 float LevelWaterBody_GetRippleCycleShare(const LevelWaterBody* body); // 0x82388DC8
 // Steps the body's two layer heights and its current by the time.
 void LevelWaterBody_StepLevelsAndCurrent(LevelWaterBody* body, float time); // 0x82386B10

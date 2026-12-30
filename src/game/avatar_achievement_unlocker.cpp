@@ -55,10 +55,10 @@ const ObjectClass* EntityAvatarAchievementUnlocker_GetClass()
 int32_t EntityAvatarAchievementUnlocker_Init(Object* object, const ObjCreateParams* params)
 {
     EntityAvatarAchievementUnlockerState& own = Fields(AsEntity(object));
-    const auto& own1C0 = *static_cast<const EntityAvatarAchievementUnlockerParams*>(params);
-    own.reach = own1C0.reach;
-    own.achievement = static_cast<uint16_t>(own1C0.achievement);
-    own.objectType = ObjType_FindByName(own1C0.objectTypeName);
+    const auto& ownParams = *static_cast<const EntityAvatarAchievementUnlockerParams*>(params);
+    own.reach = ownParams.reach;
+    own.achievement = static_cast<uint16_t>(ownParams.achievement);
+    own.objectType = ObjType_FindByName(ownParams.objectTypeName);
     return own.achievement && own.objectType;
 }
 

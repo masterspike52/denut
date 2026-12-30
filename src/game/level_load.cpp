@@ -227,7 +227,7 @@ void Level_Create(AssetId* id, WorldSlot* slot)
     }
     slot->world = World_Create(id, slot->stateAfterLoad);
     if (g_app)
-        AudioListener_SetWorld(g_app->layoutStack, slot->world);
+        ViewportLayoutStack_PushWorld(g_app->layoutStack, slot->world);
     if (g_worldCreatedHook)
         g_worldCreatedHook(slot->world);
     World_PushState(slot->world, 2);

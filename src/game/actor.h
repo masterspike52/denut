@@ -11,8 +11,8 @@ struct Entity;
 struct TargetBox; // 0x823A0968
 struct WorldPad;
 
-// What an actor's slot 13 takes.
-struct ActorSlot13Arg
+// What an actor's isOtherScared takes.
+struct ActorScaredQuery
 {
     Entity* entity; // 0x00
     int32_t unk04;  // 0x04, set, the answer is 0
@@ -21,7 +21,7 @@ struct ActorSlot13Arg
 // The class table of an actor, type 5, and of every class deriving from it.
 struct ActorClass : AvatarClass
 {
-    int32_t (*unk34)(Entity* entity, const ActorSlot13Arg* arg); // 0x34
+    int32_t (*isOtherScared)(Entity* entity, const ActorScaredQuery* arg); // 0x34
     TargetBox* (*getTarget)(Entity* entity);                     // 0x38, its strategy's target, or null
 };
 

@@ -164,7 +164,7 @@ void Text_InitFonts()
     Text_MeasureGlyphs();
 
     g_textStyle.unk14 = 0;
-    g_textStyle.unk04 = 0;
+    g_textStyle.isDrawing = 0;
     g_textStyle.scaleX = 1.0f;
     g_textStyle.scaleY = 1.0f;
     g_textStyle.font = 0;
@@ -190,7 +190,7 @@ void Text_InitFonts()
 // 0x822E12C8
 void Text_ResetStyle()
 {
-    g_textStyle.unk04 = 1;
+    g_textStyle.isDrawing = 1;
     Render_BeginScreenDraw();
     g_textStyle.font = 0;
     g_textStyle.unk14 = 0;
@@ -203,7 +203,7 @@ void Text_ResetStyle()
 void Text_EndAndResetStyle()
 {
     g_asciiTextState[1] = 0;
-    g_textStyle.unk04 = 0;
+    g_textStyle.isDrawing = 0;
     Render_EndScreenDraw();
     g_textStyle.unk14 = 0;
     g_textStyle.font = 0;

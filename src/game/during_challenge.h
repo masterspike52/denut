@@ -16,11 +16,11 @@ struct MultiPlayerDuringChallenge : UIScene
     MultiPlayerDuringChallenge(); // 0x82567708's construction
     int32_t ProcessMessage(XuiMessage* message) override; // 0x825660F8
     int32_t OnInit(const void* data) override;            // 0x82567878
-    void vf5() override;                                  // 0x825677D8
-    void vf6(float frameTime) override;                   // 0x82567A70
+    void OnDestroy() override;                                  // 0x825677D8
+    void Update(float frameTime) override;                   // 0x82567A70
     void OnTransitionIn() override;                       // 0x82567B10
-    void vf9() override;                                  // 0x82567C00
-    int32_t vf12(void* source, int32_t unk, uint8_t user) override; // 0x82567C68
+    void OnTransitionedOut() override;                                  // 0x82567C00
+    int32_t OnPress(void* source, int32_t unk, uint8_t user) override; // 0x82567C68
 
     uint8_t unkB1[0xF];
     void* quitToLobbyButton = nullptr;         // 0xC0, "navButton_QuitToLobby"

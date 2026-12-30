@@ -187,7 +187,7 @@ void VehicleEditor_UpdateHeldPlacement(VehicleEditor* editor); // 0x82632EF8, pl
 bool VehicleEditor_IsCellOnCursorLayer(VehicleEditor* editor, const uint32_t* cell); // 0x82632FE8
 int32_t VehicleEditor_VisitCellOffLayer(const uint32_t* cell, void* context); // 0x8262D008
 int32_t VehicleEditor_VisitCellOffCursorRay(const uint32_t* cell, void* context); // 0x8262D040
-int VehicleEditorMirrorPlace_CompareScores(const void* a, const void* b); // 0x826340D8, by distanceSquared
+int VehicleEditorMirrorPlace_CompareScores(const void* a, const void* b); // 0x826340D8, lowest first
 void VehicleEditor_UpdateBlockFading(VehicleEditor* editor, int32_t mode, int32_t hint); // 0x8262CDA0
 bool VehicleEditor_IsBlockInFrontOfCursor(VehicleEditor* editor, const VehicleBlock* block); // 0x8262CF40
 void VehicleEditor_ReadGarageState(VehicleEditor* editor); // 0x821B6F40, reads the garage slot's state

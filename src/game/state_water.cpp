@@ -34,7 +34,7 @@ struct EntityStateDive : ActorState
     int32_t resumesCarried; // 0x84, set, that starts again after it
     int32_t callout;        // 0x88, a callout
     CalloutEffects calloutEffects;  // 0x8C, what that started
-    StateOffFloor offFloorState;    // 0xF4
+    StateOnFloor onFloorState;    // 0xF4
     StateInteractions interactions; // 0x100
     float gravityScaleBefore;       // 0x12C, the body's gravityScale from before
 };
@@ -51,9 +51,9 @@ struct EntityStateDiveParams : ActorStateParams
     char callout[0x40];                   // 0x17C
     int32_t endsOnPress;                  // 0x1BC
     uint32_t diveButtons;                 // 0x1C0
-    char offFloorState[0x40];             // 0x1C4
-    int32_t offFloorIgnoresMovable;       // 0x204
-    int32_t offFloorIgnoresTarget;        // 0x208
+    char onFloorState[0x40];             // 0x1C4
+    int32_t onFloorIgnoresMovable;       // 0x204
+    int32_t onFloorIgnoresTarget;        // 0x208
     StateInteractionsParams interactions; // 0x20C
     uint8_t unk318[4];
 };
@@ -84,7 +84,7 @@ int32_t entityStateDive_Init(Object* object, const ObjCreateParams* params)
     self->endsOnPress = own->endsOnPress;
     self->diveButtons = own->diveButtons;
     self->maxStickAmount = own->maxStickAmount;
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     StateInteractions_ReadParams(&self->interactions, &own->interactions);
     if (self->activeFlag)
         SetFlag(body, self->activeFlag);
@@ -134,7 +134,7 @@ void entityStateDive_Step(Object* object, ActorBody* body, Entity* entity, GameW
     self->runTime += entity->frameTime;
     if (actorState_UpdateInteractions(entity, self, pad, &self->interactions))
         return;
-    if (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState))
+    if (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState))
         return;
     const bool over = self->endsOnPress ? (Sample(pad).pressed & self->diveButtons) != 0 : !(Sample(pad).buttons & self->diveButtons);
     if (over || Flag(body, kActorBodyFlagIsOnTheFloor))
@@ -196,7 +196,7 @@ struct EntityStateIntoWater : ActorState
     int32_t activeFlag;             // 0x70, a flag it sets
     int32_t unk74;                  // 0x74
     int32_t pressWhileSinking;      // 0x78, set, ceilingPressState counts on the way down too
-    StateOffFloor offFloorState;    // 0x7C
+    StateOnFloor onFloorState;    // 0x7C
     StateButtons ceilingPressState; // 0x88
     int32_t deadState;              // 0x90, the state with its health run out
     CalloutEffects calloutEffects;  // 0x94, what its callout started
@@ -220,9 +220,9 @@ struct EntityStateIntoWaterParams : ActorStateParams
     char activeFlag[0x40];    // 0x1C4
     int32_t unk204;
     int32_t pressWhileSinking;      // 0x208
-    char offFloorState[0x40];       // 0x20C
-    int32_t offFloorIgnoresMovable; // 0x24C
-    int32_t offFloorIgnoresTarget;  // 0x250
+    char onFloorState[0x40];       // 0x20C
+    int32_t onFloorIgnoresMovable; // 0x24C
+    int32_t onFloorIgnoresTarget;  // 0x250
     char ceilingPressState[0x40];   // 0x254
     uint32_t ceilingPressButtons;   // 0x294
     char deadState[0x40];           // 0x298
@@ -258,7 +258,7 @@ int32_t entityStateIntoWater_Init(Object* object, const ObjCreateParams* params)
     body->medium = 1;
     self->gravityScaleBefore = body->gravityScale;
     body->gravityScale = own->gravityScale;
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     self->ceilingPressState = {StateByName(own->ceilingPressState), own->ceilingPressButtons};
     self->deadState = StateByName(own->deadState);
     body->rightStickByCamera = 0;
@@ -312,7 +312,7 @@ void entityStateIntoWater_Step(Object* object, ActorBody* body, Entity* entity, 
     actorBody_StandUpright(body);
     if (!Flag(body, kActorBodyFlagIsDying) && !body->isRecovering)
     {
-        if (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState))
+        if (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState))
             return;
         if ((self->pressWhileSinking || body->entity->velocity.y >= 0.0f) && actorState_ChangeOnPressOrCeilingHit(self, pad, &self->ceilingPressState))
             return;
@@ -350,7 +350,7 @@ void ShowAirBubbles(const Entity* entity, bool shown)
     const auto* const model = reinterpret_cast<const ModelInstance*>(entity->model);
     for (EffectInstance* effect = LocatorList_FindInstanceByName(&model->effects, "underWaterAirBubbles"); effect;)
     {
-        effect->vf1(0, shown);
+        effect->SetParameter(0, shown);
         const Effect* const next = LocatorList_FindNextByName(&model->effects, "underWaterAirBubbles", effect->ownerEffect);
         effect = next ? next->instance : nullptr;
     }
@@ -375,7 +375,7 @@ struct EntityStateSwim : ActorState
     StateFlagButtons flagPressState;      // 0xB8
     StateButtons boltHeadState;           // 0xC4
     int32_t waterTopState;                // 0xCC
-    StateOffFloor offFloorState;          // 0xD0
+    StateOnFloor onFloorState;          // 0xD0
     StateInteractions interactions;       // 0xDC
     int32_t holdsCarried;                 // 0x108, set, it holds what it carries
     int32_t canRelease;                   // 0x10C, set once releaseAnimationTime has passed
@@ -398,9 +398,9 @@ struct EntityStateSwimParams : ActorStateParams
     StateFlagButtonsParams flagPressState; // 0x1C4
     char boltHeadState[0x40];              // 0x248
     uint32_t boltHeadButtons;              // 0x288
-    char offFloorState[0x40];              // 0x28C
-    int32_t offFloorIgnoresMovable;        // 0x2CC
-    int32_t offFloorIgnoresTarget;         // 0x2D0
+    char onFloorState[0x40];              // 0x28C
+    int32_t onFloorIgnoresMovable;        // 0x2CC
+    int32_t onFloorIgnoresTarget;         // 0x2D0
     char waterTopState[0x40];              // 0x2D4
     StateInteractionsParams interactions;  // 0x314
     uint8_t unk420[4];
@@ -434,7 +434,7 @@ int32_t entityStateSwim_Init(Object* object, const ObjCreateParams* params)
     StateFlagButtons_ReadParams(&self->flagPressState, &own->flagPressState);
     self->boltHeadState = {StateByName(own->boltHeadState), own->boltHeadButtons};
     self->waterTopState = StateByName(own->waterTopState);
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     StateInteractions_ReadParams(&self->interactions, &own->interactions);
     SetFlag(body, kActorBodyFlagIsSwimming);
     SetFlag(body, kActorBodyFlagIsWaterBased);
@@ -490,7 +490,7 @@ void entityStateSwim_Step(Object* object, ActorBody* body, Entity* entity, GameW
     actorBody_SteerPitch(body, stick, &self->steering);
     if (actorState_UpdateInteractions(self->body->entity, self, pad, &self->interactions))
         return;
-    if (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState))
+    if (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState))
         return;
     if (actorState_ChangeAtWaterTop(self, &self->waterTopState))
         return;
@@ -543,7 +543,7 @@ struct EntityStateSwimStill : ActorState
     SteeredSpeed steeredSpeed;            // 0xC0
     StateFlagButtons flagPressState;      // 0xC8
     StateButtons boltHeadState;           // 0xD4
-    StateOffFloor offFloorState;          // 0xDC
+    StateOnFloor onFloorState;          // 0xDC
     int32_t waterTopState;                // 0xE8
     StateInteractions interactions;       // 0xEC
     int32_t mediumBefore;                 // 0x118, the body's medium from before
@@ -563,9 +563,9 @@ struct EntityStateSwimStillParams : ActorStateParams
     StateFlagButtonsParams flagPressState; // 0x240
     char boltHeadState[0x40];              // 0x2C4
     uint32_t boltHeadButtons;              // 0x304
-    char offFloorState[0x40];              // 0x308
-    int32_t offFloorIgnoresMovable;        // 0x348
-    int32_t offFloorIgnoresTarget;         // 0x34C
+    char onFloorState[0x40];              // 0x308
+    int32_t onFloorIgnoresMovable;        // 0x348
+    int32_t onFloorIgnoresTarget;         // 0x34C
     char waterTopState[0x40];              // 0x350
     StateInteractionsParams interactions;  // 0x390
     uint8_t unk49C[4];
@@ -604,7 +604,7 @@ int32_t entityStateSwimStill_Init(Object* object, const ObjCreateParams* params)
     SteeredSpeed_Init(&self->steeredSpeed, body);
     StateFlagButtons_ReadParams(&self->flagPressState, &own->flagPressState);
     self->boltHeadState = {StateByName(own->boltHeadState), own->boltHeadButtons};
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     self->waterTopState = StateByName(own->waterTopState);
     StateInteractions_ReadParams(&self->interactions, &own->interactions);
     SetFlag(body, kActorBodyFlagIsStanding);
@@ -683,7 +683,7 @@ void entityStateSwimStill_Step(Object* object, ActorBody* body, Entity* entity, 
     actorState_PlayAnimOnLoopEnd(self, nullptr);
     if (actorState_UpdateInteractions(entity, self, pad, &self->interactions))
         return;
-    if (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState))
+    if (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState))
         return;
     int32_t found = 0;
     if (actorState_ChangeOnBoltHeadPress(self, pad, &self->boltHeadState, &found))
@@ -747,7 +747,7 @@ struct EntityStateSwimSurface : ActorState
     int32_t activeFlag;             // 0xA0, a flag it sets
     StateButtons leaveWaterState;   // 0xA4
     StateButtons ceilingPressState; // 0xAC
-    StateOffFloor offFloorState;    // 0xB4
+    StateOnFloor onFloorState;    // 0xB4
     StateInteractions interactions; // 0xC0
     int32_t mediumBefore;           // 0xEC, the body's medium from before
     float minVelocityYBefore;       // 0xF0, its minVelocityY
@@ -779,9 +779,9 @@ struct EntityStateSwimSurfaceParams : ActorStateParams
     uint32_t leaveWaterButtons;           // 0x260
     char ceilingPressState[0x40];         // 0x264
     uint32_t ceilingPressButtons;         // 0x2A4
-    char offFloorState[0x40];             // 0x2A8
-    int32_t offFloorIgnoresMovable;       // 0x2E8
-    int32_t offFloorIgnoresTarget;        // 0x2EC
+    char onFloorState[0x40];             // 0x2A8
+    int32_t onFloorIgnoresMovable;       // 0x2E8
+    int32_t onFloorIgnoresTarget;        // 0x2EC
     StateInteractionsParams interactions; // 0x2F0
     uint8_t unk3FC[4];
 };
@@ -853,7 +853,7 @@ int32_t entityStateSwimSurface_Init(Object* object, const ObjCreateParams* param
     self->activeFlag = FlagByName(own->activeFlag);
     self->leaveWaterState = {StateByName(own->leaveWaterState), own->leaveWaterButtons};
     self->ceilingPressState = {StateByName(own->ceilingPressState), own->ceilingPressButtons};
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     StateInteractions_ReadParams(&self->interactions, &own->interactions);
     SetFlag(body, kActorBodyFlagIsSwimming);
     SetFlag(body, kActorBodyFlagIsSwimmingSurface);
@@ -908,7 +908,7 @@ bool entityStateSwimSurface_UpdateNextState(ActorState* state, const WorldPad* p
     auto* const self = static_cast<EntityStateSwimSurface*>(state);
     ActorBody* const body = self->body;
     Entity* const entity = body->entity;
-    if ((self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState)) ||
+    if ((self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState)) ||
         actorState_ChangeOnPressToLeaveWater(self, pad, &self->leaveWaterState) || actorState_ChangeOnPressOrCeilingHit(self, pad, &self->ceilingPressState) ||
         actorState_UpdateInteractions(entity, self, pad, &self->interactions))
         return true;
@@ -996,7 +996,7 @@ struct EntityStateTreadWater : ActorState
     int32_t turnState;              // 0x70, the state it turns with
     StateButtons leaveWaterState;   // 0x74
     StateButtons ceilingPressState; // 0x7C
-    StateOffFloor offFloorState;    // 0x84
+    StateOnFloor onFloorState;    // 0x84
     StateInteractions interactions; // 0x90
     int32_t mediumBefore;           // 0xBC, the body's medium from before
     float gravityScaleBefore;       // 0xC0, and its gravityScale
@@ -1014,9 +1014,9 @@ struct EntityStateTreadWaterParams : ActorStateParams
     uint32_t leaveWaterButtons;           // 0x1B8
     char ceilingPressState[0x40];         // 0x1BC
     uint32_t ceilingPressButtons;         // 0x1FC
-    char offFloorState[0x40];             // 0x200
-    int32_t offFloorIgnoresMovable;       // 0x240
-    int32_t offFloorIgnoresTarget;        // 0x244
+    char onFloorState[0x40];             // 0x200
+    int32_t onFloorIgnoresMovable;       // 0x240
+    int32_t onFloorIgnoresTarget;        // 0x244
     StateInteractionsParams interactions; // 0x248
     uint8_t unk354[4];
 };
@@ -1046,7 +1046,7 @@ int32_t entityStateTreadWater_Init(Object* object, const ObjCreateParams* params
     self->turnState = StateByName(own->turnState);
     self->leaveWaterState = {StateByName(own->leaveWaterState), own->leaveWaterButtons};
     self->ceilingPressState = {StateByName(own->ceilingPressState), own->ceilingPressButtons};
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     StateInteractions_ReadParams(&self->interactions, &own->interactions);
     SetFlag(body, kActorBodyFlagIsStanding);
     SetFlag(body, kActorBodyFlagIsWaterBased);
@@ -1102,7 +1102,7 @@ void entityStateTreadWater_Step(Object* object, ActorBody* body, Entity* entity,
     actorState_PlayAnimOnLoopEnd(self, nullptr);
     if (actorState_UpdateInteractions(entity, self, pad, &self->interactions))
         return;
-    if (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState))
+    if (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState))
         return;
     if (actorState_ChangeOnPressToLeaveWater(self, pad, &self->leaveWaterState) || actorState_ChangeOnPressOrCeilingHit(self, pad, &self->ceilingPressState))
         return;

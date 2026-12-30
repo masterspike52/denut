@@ -35,7 +35,7 @@ struct LiveChallengeRecord
     char coopLoadingTextKey[0x20];    // 0x80, of coopLoadingText
     char teamLoadingTextKey[0x20];    // 0xA0, of teamLoadingText
     char noTeamsLoadingTextKey[0x20]; // 0xC0, of noTeamsLoadingText
-    int32_t unkE0;                    // 0xE0, Multiplayer_CanRewind needs it set
+    int32_t allowsRewind;                    // 0xE0, Multiplayer_CanRewind needs it set
     int32_t allowsVehicleOwnerChange; // 0xE4, while clear, a vehicle's net object can't change owner
     uint8_t unkE8[4];
     // 0xEC: the g_liveChallengeSkillGroups entries it's filed under, two per kind (10, 6, 9 then 5); the second may be
@@ -90,7 +90,7 @@ extern LiveChallengeCategory g_liveChallengeCategories[6];
 struct LiveGameTypeColour
 {
     char paintName[0x20];    // 0x00, its "paint_colours" entry
-    char gameFlagName[0x40]; // 0x20, a game flag's name
+    char indicatorName[0x40]; // 0x20, the name of its HUD indicator type
     char fontTagName[0x20];  // 0x60, its name for a font tag
     float tintScale;         // 0x80, the tint's scale at its start
 };
@@ -99,7 +99,7 @@ struct LiveGameTypeColour
 struct LiveGameTypeTeam
 {
     int32_t colourPlayerValue; // 0x00, the player value whose colour the side takes
-    char gameFlagName[0x40];   // 0x04, a game flag's name
+    char indicatorName[0x40];   // 0x04, the name of its HUD indicator type
 };
 
 // The live game type list's 0x52C-byte header, which LiveChallenges_Load copies from the asset.

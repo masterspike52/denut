@@ -611,7 +611,7 @@ void ScreenDroplets_Draw(void* arg, int32_t viewport, float, float, float, float
     D3DDevice_SetTexture(device, 0, PostProcess_GetCurrentViewportCopy(0), SamplerBit(0));
     SetSamplerAddressModes(device, 0, 2, 2);
     const uint32_t savedBit31 = device->blendEnable >> 31;
-    const uint32_t saved2E6C = device->depthEnabled;
+    const uint32_t savedDepthEnabled = device->depthEnabled;
     const uint32_t savedLow2948 = device->rasterMode & 7;
     DisableDepthTest(device);
     SetCullMode(device, 0);
@@ -714,8 +714,8 @@ void ScreenDroplets_Draw(void* arg, int32_t viewport, float, float, float, float
 
     D3DDevice_SetAlphaBlendEnable(device, savedBit31);
     SetCullMode(device, savedLow2948);
-    device->depthEnabled = saved2E6C;
-    device->depthStencil = (device->depthStencil & ~2u) | (((device->depthStencilSurface ? saved2E6C : 0) << 1) & 2u);
+    device->depthEnabled = savedDepthEnabled;
+    device->depthStencil = (device->depthStencil & ~2u) | (((device->depthStencilSurface ? savedDepthEnabled : 0) << 1) & 2u);
     device->dirtyStates |= 0x20800;
 }
 

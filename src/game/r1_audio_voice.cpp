@@ -84,7 +84,7 @@ void SetOutputVolumes(AudioSubmixVoice_c* voice, MasterMap masterMap)
     {
         AudioSubmixVoice_c* output = voice->outputVoices[i];
         entries[i].index = i;
-        entries[i].map = output ? (output->vf10() ? &voice->reverbVolumeMap : &voice->voiceVolumeMap) : masterMap();
+        entries[i].map = output ? (output->IsReverbVoice() ? &voice->reverbVolumeMap : &voice->voiceVolumeMap) : masterMap();
     }
     const XAudioVoiceOutputVolume volume = {count, entries};
     XAudioVoice_SetOutputVolume(voice->xaudioVoice, &volume);
@@ -134,7 +134,7 @@ AudioSpecialEffectLinePass_c::AudioSpecialEffectLinePass_c(const AudioSpecialEff
 }
 
 // 0x82B6D038. Picks the two speakers either side of the angle it enters at and of the opposite one it leaves at.
-void AudioSpecialEffectLinePass_c::vf1()
+void AudioSpecialEffectLinePass_c::Start()
 {
     const int32_t entry = settings.startAngle % 360;
     const float entryAngle = static_cast<float>(entry);
@@ -190,7 +190,7 @@ void AudioSpecialEffectLinePass_c::CalculateSpeakerVolumes(XAudioChannelMapEntry
 }
 
 // 0x82B6D1B0
-void AudioSpecialEffectLinePass_c::vf3(XAudioChannelMapEntry* entries)
+void AudioSpecialEffectLinePass_c::FillChannelMap(XAudioChannelMapEntry* entries)
 {
     for (int32_t i = 0; i < 6; ++i)
     {
@@ -210,7 +210,7 @@ AudioSpecialEffectUseSpeaker_c::AudioSpecialEffectUseSpeaker_c(const AudioSpecia
 }
 
 // 0x82B6D5D8. -2 splits the sound at random between two neighbouring speakers, -3 halves it over the front pair.
-void AudioSpecialEffectUseSpeaker_c::vf3(XAudioChannelMapEntry* entries)
+void AudioSpecialEffectUseSpeaker_c::FillChannelMap(XAudioChannelMapEntry* entries)
 {
     for (int32_t i = 0; i < 6; ++i)
     {
@@ -325,7 +325,7 @@ void R1_Audio_AudioSubmixVoice_c_PrepareChannelMapData(AudioSubmixVoice_c* voice
         if (!voice->specialEffect)
             R1_Audio_OutOfMemory(voice->system, nullptr);
         if (voice->specialEffect)
-            voice->specialEffect->vf1();
+            voice->specialEffect->Start();
         return;
     }
 
@@ -454,11 +454,11 @@ AudioSubmixVoiceVolume_c::AudioSubmixVoiceVolume_c(AudioWorkspace_c* workspace) 
 
 // 0x82207A60. Hands XAudio changed volumes, then steps a filter fade over 0.1 seconds.
 // The Xbox can print the volumes and warns when there is no XAudio voice.
-void AudioSubmixVoiceVolume_c::vf2(float frameTime)
+void AudioSubmixVoiceVolume_c::Update(float frameTime)
 {
     if (voiceVolume != lastVolume || reverbVolume != lastReverbVolume)
     {
-        vf7();
+        UpdateVolumeMaps();
         SetOutputVolumes(this, [this] { return &masterVolumeMap; });
         lastVolume = voiceVolume;
         lastReverbVolume = reverbVolume;
@@ -478,7 +478,7 @@ void AudioSubmixVoiceVolume_c::vf2(float frameTime)
 }
 
 // 0x821EFF20. Every channel at the volume, and at the reverb volume to reverb voices.
-void AudioSubmixVoiceVolume_c::vf7()
+void AudioSubmixVoiceVolume_c::UpdateVolumeMaps()
 {
     const int32_t channels = channelCount; // AudioSubmixVoice_GetChannelCount
     masterVolumeMap = {static_cast<uint8_t>(channels), masterVolumes};
@@ -504,25 +504,25 @@ bool AudioSubmixVoiceVolume_c::Create(const std::vector<AudioSubmixVoice_c*>* ou
         return false;
     const int32_t count = R1_Audio_AudioSubmixVoice_c_SetChannelNum(this, channels);
     R1_Audio_AudioSubmixVoice_c_PrepareChannelMapData(this, count, sends, levels, effect);
-    vf23();
+    BuildChannelMaps();
     XAudioVoiceOutputEntry entries[3];
     const XAudioVoiceOutput output = {ConnectOutputs(this, outputs, entries), entries};
     return CreateXAudioVoice(this, &output, static_cast<uint8_t>(count), 6, stage, chain);
 }
 
 // 0x8223CA80
-void AudioSubmixVoiceVolume_c::vf18(float volume)
+void AudioSubmixVoiceVolume_c::SetVolume(float volume)
 {
     voiceVolume = Clamp01(volume);
 }
 
 // 0x821B5B28
-void AudioSubmixVoiceVolume_c::vf19(float reverb)
+void AudioSubmixVoiceVolume_c::SetReverbVolume(float reverb)
 {
     reverbVolume = Clamp01(reverb);
 }
 
-// 0x822351B0. A fade runs over vf2's next 0.1 seconds; the Xbox warns when there is no XAudio voice.
+// 0x822351B0. A fade runs over Update's next 0.1 seconds; the Xbox warns when there is no XAudio voice.
 void AudioSubmixVoiceVolume_c::SetVariableFilter(float value, uint32_t, bool fade)
 {
     if (value == filterLevel)
@@ -545,7 +545,7 @@ void AudioSubmixVoiceVolume_c::SetVariableFilter(float value, uint32_t, bool fad
 }
 
 // 0x82272C20. The 5 words from isFilterFading as the Xbox lays them out.
-void AudioSubmixVoiceVolume_c::vf22(void* out)
+void AudioSubmixVoiceVolume_c::GetFilterState(void* out)
 {
     auto* bytes = static_cast<uint8_t*>(out);
     std::memset(bytes, 0, 4);
@@ -558,7 +558,7 @@ void AudioSubmixVoiceVolume_c::vf22(void* out)
 
 // 0x821C0EF0. speakers's speakers to the master voice, channel for channel to other voices.
 // masterMap counts the channels, not the speakers.
-void AudioSubmixVoiceVolume_c::vf23()
+void AudioSubmixVoiceVolume_c::BuildChannelMaps()
 {
     int32_t next = 0;
     for (int32_t i = 0; i < 6; ++i)
@@ -581,10 +581,10 @@ AudioSubmixVoiceMulti_c::AudioSubmixVoiceMulti_c(AudioWorkspace_c* workspace) : 
 
 // 0x82250DC0. While a special effect runs it sets the volumes each step, otherwise when the volume changes.
 // The Xbox reports XAudio refusing.
-void AudioSubmixVoiceMulti_c::vf2(float)
+void AudioSubmixVoiceMulti_c::Update(float)
 {
     if (specialEffect && AudioSpecialEffect_IsRunning(specialEffect))
-        vf7();
+        UpdateVolumeMaps();
     else
     {
         if (voiceVolume == lastVolume)
@@ -604,7 +604,7 @@ void AudioSubmixVoiceMulti_c::vf2(float)
 }
 
 // 0x82B6A330. The special effect fills the master voice's volumes; other voices get channel 0 at full.
-void AudioSubmixVoiceMulti_c::vf7()
+void AudioSubmixVoiceMulti_c::UpdateVolumeMaps()
 {
     specialEffect->CalculateSpeakerVolumes(masterVolumes);
     masterVolumeMap = {6, masterVolumes};
@@ -625,14 +625,14 @@ bool AudioSubmixVoiceMulti_c::Create(const std::vector<AudioSubmixVoice_c*>* out
         return false;
     const int32_t count = R1_Audio_AudioSubmixVoice_c_SetChannelNum(this, channels);
     R1_Audio_AudioSubmixVoice_c_PrepareChannelMapData(this, count, sends, levels, effect);
-    vf23();
+    BuildChannelMaps();
     XAudioVoiceOutputEntry entries[3];
     const XAudioVoiceOutput output = {ConnectOutputs(this, outputs, entries), entries};
     return CreateXAudioVoice(this, &output, static_cast<uint8_t>(count), 6, stage, chain);
 }
 
 // 0x82B6A3E0
-void AudioSubmixVoiceMulti_c::vf20(float volume)
+void AudioSubmixVoiceMulti_c::SetMasterVolume(float volume)
 {
     volume = Clamp01(volume);
     if (volume == voiceVolume)
@@ -642,11 +642,11 @@ void AudioSubmixVoiceMulti_c::vf20(float volume)
 }
 
 // 0x82B6A208. With a special effect it fills the master voice's map; else speakers's speakers do, like Volume's.
-void AudioSubmixVoiceMulti_c::vf23()
+void AudioSubmixVoiceMulti_c::BuildChannelMaps()
 {
     if (specialEffect)
     {
-        specialEffect->vf3(masterMapEntries);
+        specialEffect->FillChannelMap(masterMapEntries);
         masterMap = {6, masterMapEntries};
         voiceMap = {1, voiceMapEntries};
         voiceMapEntries[0] = {0, 0, 1.0f};
@@ -675,7 +675,7 @@ AudioSubmixVoice3d_c::AudioSubmixVoice3d_c(AudioWorkspace_c* workspace) : AudioS
 
 // 0x82224090. X3DAudio's speaker volumes for the emitter, the loudest over every listener with usesAllListeners set.
 // The Xbox warns without an XAudio voice, a positive maximum distance or a non-negative radius.
-void AudioSubmixVoice3d_c::vf1(const float* position, const float* velocity, const float* front, const float* top,
+void AudioSubmixVoice3d_c::UpdateSpatialVolumes(const float* position, const float* velocity, const float* front, const float* top,
                                const X3DAudioCone* cone, float scale)
 {
     if (!xaudioVoice || maxDistance <= 0.0f || emitterRadius < 0.0f)
@@ -743,9 +743,9 @@ void AudioSubmixVoice3d_c::vf1(const float* position, const float* velocity, con
     directLowPass = 1.0f - dsp.lpfDirectCoefficient;
     reverbLowPass = 1.0f - dsp.lpfReverbCoefficient;
     if (fadeInDistance > 0.0f)
-        vf25(&dsp, position, listener->position);
+        SetFadedVolumesFromDspSettings(&dsp, position, listener->position);
     else
-        vf24(&dsp);
+        SetVolumesFromDspSettings(&dsp);
     SetOutputVolumes(this, [this] { return &masterVolumeMap; });
 }
 
@@ -756,7 +756,7 @@ bool AudioSubmixVoice3d_c::Create(const std::vector<AudioSubmixVoice_c*>* output
     if (xaudioVoice || outputs->size() >= 3)
         return false;
     const int32_t count = R1_Audio_AudioSubmixVoice_c_SetChannelNum(this, channels);
-    vf23();
+    BuildChannelMaps();
     XAudioVoiceOutputEntry entries[3];
     const XAudioVoiceOutput output = {ConnectOutputs(this, outputs, entries), entries};
     return CreateXAudioVoice(this, &output, static_cast<uint8_t>(count), static_cast<uint8_t>(6 * count), stage,
@@ -764,26 +764,27 @@ bool AudioSubmixVoice3d_c::Create(const std::vector<AudioSubmixVoice_c*>* output
 }
 
 // 0x8223B800. Keeps the furthest distance.
-void AudioSubmixVoice3d_c::vf15(float distance)
+void AudioSubmixVoice3d_c::ExtendMaxDistance(float distance)
 {
     if (distance > maxDistance)
         maxDistance = distance;
 }
 
 // 0x82B6D778
-void AudioSubmixVoice3d_c::vf19(float value)
+void AudioSubmixVoice3d_c::SetReverbVolume(float value)
 {
     reverbScale = Clamp01(value);
 }
 
 // 0x82B6D7C8
-void AudioSubmixVoice3d_c::vf20(float volume)
+void AudioSubmixVoice3d_c::SetMasterVolume(float volume)
 {
     voiceVolume = Clamp01(volume);
 }
 
-// 0x82265938. Every channel to every speaker, silent until vf24 sets the volumes; channel for channel to other voices.
-void AudioSubmixVoice3d_c::vf23()
+// 0x82265938. Every channel to every speaker, silent until SetVolumesFromDspSettings; channel for channel to
+// other voices.
+void AudioSubmixVoice3d_c::BuildChannelMaps()
 {
     const int32_t channels = channelCount;
     for (int32_t i = 0; i < channels; ++i)
@@ -796,7 +797,7 @@ void AudioSubmixVoice3d_c::vf23()
 }
 
 // 0x82244E30. X3DAudio's matrix at the volume to the master voice, full to other voices, the reverb level to reverbs.
-void AudioSubmixVoice3d_c::vf24(const X3DAudioDspSettings* settings)
+void AudioSubmixVoice3d_c::SetVolumesFromDspSettings(const X3DAudioDspSettings* settings)
 {
     const int32_t channels = channelCount;
     masterVolumeMap = {static_cast<uint8_t>(6 * channels), masterVolumes};
@@ -819,12 +820,12 @@ void AudioSubmixVoice3d_c::vf24(const X3DAudioDspSettings* settings)
     }
 }
 
-// 0x821EFFC0. Like vf24, but from fadeInDistance to 10 further (or maxDistance) X3DAudio's matrix fades in from
-// kNearSpeakerVolumes.
-void AudioSubmixVoice3d_c::vf25(const X3DAudioDspSettings* settings, const float* position, const float* listener)
+// 0x821EFFC0. Like SetVolumesFromDspSettings, but from fadeInDistance to 10 further (or maxDistance) X3DAudio's
+// matrix fades in from kNearSpeakerVolumes.
+void AudioSubmixVoice3d_c::SetFadedVolumesFromDspSettings(const X3DAudioDspSettings* settings, const float* position, const float* listener)
 {
     const int32_t channels = channelCount;
-    const float distance = Distance(position, listener); // Math_Sqrt_wrapper
+    const float distance = Distance(position, listener); // 0x82206D48
     float end = fadeInDistance + 10.0f;
     if (end > maxDistance && maxDistance > fadeInDistance)
         end = maxDistance;
@@ -889,19 +890,19 @@ AudioCluster_c::~AudioCluster_c()
 
 // 0x82207C68. Positions the cluster at its sounds' average and eases its entry's occlusion.
 // The Xbox can print the occlusion.
-void AudioCluster_c::vf2(float)
+void AudioCluster_c::Update(float)
 {
-    if (!soundCount || listenerId == -1 || !listenerManager->vf8(listenerId))
+    if (!soundCount || listenerId == -1 || !listenerManager->IsListenerEnabled(listenerId))
         return;
     AudioCluster_UpdatePosition(this);
     AudioOcclusionQuery* entry = occlusionQuery;
-    std::memcpy(entry->listenerPosition, listenerManager->vf5(listenerId), sizeof(entry->listenerPosition));
+    std::memcpy(entry->listenerPosition, listenerManager->GetListenerPosition(listenerId), sizeof(entry->listenerPosition));
     const float x = position[0] - entry->listenerPosition[0];
     const float y = position[1] - entry->listenerPosition[1];
     const float z = position[2] - entry->listenerPosition[2];
     mergeDistanceSq = (x * x + y * y + z * z) * 0.0064f; // Vector3_DistanceSq
     const float scale = workspaceId == -1 ? system->GetDefaultDistanceScalar() : workspace->distanceScalar; // AudioWorkspace_GetDistanceScalar
-    AudioSubmixVoice3d_c::vf1(position, velocity, front, top, &cone, scale);
+    AudioSubmixVoice3d_c::UpdateSpatialVolumes(position, velocity, front, top, &cone, scale);
     std::memcpy(entry->clusterPosition, position, sizeof(entry->clusterPosition));
     entry->hasPositions = 1;
     entry->occlusion = (entry->targetOcclusion - entry->occlusion) * 0.04f + entry->occlusion;
@@ -916,7 +917,7 @@ void AudioCluster_c::vf2(float)
 }
 
 // 0x821EBE70. The 5 words from isFilterFading.
-void AudioCluster_c::vf22(void* out)
+void AudioCluster_c::GetFilterState(void* out)
 {
     auto* bytes = static_cast<uint8_t*>(out);
     std::memcpy(bytes, &isFilterFading, 4);
@@ -958,7 +959,7 @@ AudioOcclusionQuery* AudioOcclusionQueue_AllocQuery(AudioOcclusionQueue* queue)
     }
     AudioOcclusionQuery* entry = new (memory) AudioOcclusionQuery();
     queue->queries.push_back(entry);
-    ++queue->unk10;
+    ++queue->activeQueryCount;
     return entry;
 }
 
@@ -973,7 +974,7 @@ void AudioOcclusionQueue_ReleaseQuery(AudioOcclusionQueue* queue, AudioOcclusion
         std::memset(item->listenerPosition, 0, sizeof(item->listenerPosition));
     }
     *entry = nullptr;
-    --queue->unk10;
+    --queue->activeQueryCount;
 }
 
 // 0x821B4AD0
@@ -1008,7 +1009,7 @@ AudioSubmixVoiceReverb_c::~AudioSubmixVoiceReverb_c()
 
 // 0x821CAAB8. Steps a crossfade between the two reverbs, then hands XAudio the volumes; a preset that came
 // during a fade starts once it ends. The Xbox can print the level and reports XAudio refusing.
-void AudioSubmixVoiceReverb_c::vf2(float)
+void AudioSubmixVoiceReverb_c::Update(float)
 {
     if (!xaudioVoice)
         return;
@@ -1039,7 +1040,7 @@ void AudioSubmixVoiceReverb_c::vf2(float)
             secondShare = secondShare > 0.0f ? fadeStep * 2.0f + secondShare : 0.0f;
         }
     }
-    vf7();
+    UpdateVolumeMaps();
     XAudioVoiceOutputVolumeEntry entries[2] = {{0, &firstVolumeMap}, {1, &secondVolumeMap}};
     const XAudioVoiceOutputVolume volume = {2, entries};
     XAudioVoice_SetOutputVolume(xaudioVoice, &volume);
@@ -1048,13 +1049,13 @@ void AudioSubmixVoiceReverb_c::vf2(float)
         const int32_t reverb = preset;
         hasPendingPreset = 0;
         preset = 40;
-        vf13(reverb);
+        SetReverb(reverb);
     }
     lastLevel = reverbLevel;
 }
 
 // 0x82B6BE38. Each reverb's share of the level, on all six channels.
-void AudioSubmixVoiceReverb_c::vf7()
+void AudioSubmixVoiceReverb_c::UpdateVolumeMaps()
 {
     secondVolumeMap = {6, secondVolumes};
     firstVolumeMap = {6, firstVolumes};
@@ -1074,7 +1075,7 @@ bool AudioSubmixVoiceReverb_c::Create(const std::vector<AudioSubmixVoice_c*>* ou
     if (xaudioVoice || outputs->size() >= 3)
         return false;
     R1_Audio_AudioSubmixVoice_c_SetChannelNum(this, 1);
-    vf23();
+    BuildChannelMaps();
     XAudioVoiceOutputEntry entries[3];
     const XAudioVoiceOutput output = {ConnectOutputs(this, outputs, entries), entries};
     XAudioSubmixVoiceInit init;
@@ -1108,7 +1109,7 @@ bool AudioSubmixVoiceReverb_c::Create(const std::vector<AudioSubmixVoice_c*>* ou
 }
 
 // 0x821BEA10. Fades to the preset through whichever reverb is quieter; one asked for during a fade waits for it.
-void AudioSubmixVoiceReverb_c::vf13(int32_t reverb)
+void AudioSubmixVoiceReverb_c::SetReverb(int32_t reverb)
 {
     if (reverb == preset)
         return;
@@ -1137,13 +1138,13 @@ void AudioSubmixVoiceReverb_c::vf13(int32_t reverb)
 }
 
 // 0x821BEB10
-void AudioSubmixVoiceReverb_c::vf18(float level)
+void AudioSubmixVoiceReverb_c::SetVolume(float level)
 {
     reverbLevel = Clamp01(level);
 }
 
 // 0x82B6BD30. Channel for channel except the centre, at each reverb's share on its map.
-void AudioSubmixVoiceReverb_c::vf23()
+void AudioSubmixVoiceReverb_c::BuildChannelMaps()
 {
     for (int32_t i = 0; i < 6; ++i)
     {

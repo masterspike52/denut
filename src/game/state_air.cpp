@@ -230,7 +230,7 @@ struct EntityStateFlip : ActorState
     float flipRadius;               // 0x78, how far round there
     float maxStickAmount;           // 0x7C, the most the stick steers it
     StateCallout waterState;        // 0x80
-    StateOffFloor offFloorState;    // 0x8C
+    StateOnFloor onFloorState;    // 0x8C
     StateInteractions interactions; // 0x98
     GravityGunBeam* beam;           // 0xC4, the beam to what it flips
     void* flippedBody;              // 0xC8, that's body
@@ -249,9 +249,9 @@ struct EntityStateFlipParams : ActorStateParams
     float turnScale;                      // 0x13C, how much its turning is scaled
     float maxStickAmount;                 // 0x140
     StateCalloutParams waterState;        // 0x144
-    char offFloorState[0x40];             // 0x1C8
-    int32_t offFloorIgnoresMovable;       // 0x208
-    int32_t offFloorIgnoresTarget;        // 0x20C
+    char onFloorState[0x40];             // 0x1C8
+    int32_t onFloorIgnoresMovable;       // 0x208
+    int32_t onFloorIgnoresTarget;        // 0x20C
     StateInteractionsParams interactions; // 0x210
     uint8_t unk31C[4];
 };
@@ -292,7 +292,7 @@ int32_t entityStateFlip_Init(Object* object, const ObjCreateParams* params)
     self->flipRadius = own->flipRadius;
     self->maxStickAmount = own->maxStickAmount;
     StateCallout_ReadParams(&self->waterState, &own->waterState);
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     StateInteractions_ReadParams(&self->interactions, &own->interactions);
     PushTurnRecords(body);
     actorBody_ScaleTurnRecords(body, own->turnScale);
@@ -335,7 +335,7 @@ void entityStateFlip_Step(Object* object, ActorBody* body, Entity* entity, GameW
         if (actorState_ChangeOnEnteringWater(self, &self->waterState))
             return;
     }
-    else if (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState))
+    else if (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState))
     {
         return;
     }
@@ -425,7 +425,7 @@ struct EntityStateFly : ActorState
     float unk88;                           // 0x88
     float flightSettings[24];              // 0x8C, how it flies: 2 is its roll, 9 to 17 for 8253E5A8
     StateFlagButtons flagPressStates[2];   // 0xEC
-    StateOffFloor offFloorState;           // 0x104
+    StateOnFloor onFloorState;           // 0x104
     StateCallout waterState;               // 0x110
     int32_t climbsPoles;                   // 0x11C, the climb pole's
     int32_t mediumBefore;                  // 0x120, the body's medium from before
@@ -446,9 +446,9 @@ struct EntityStateFlyParams : ActorStateParams
     float unk1F8;
     float unk1FC;
     float flightSettings[24];                  // 0x200
-    char offFloorState[0x40];                  // 0x260
-    int32_t offFloorIgnoresMovable;            // 0x2A0
-    int32_t offFloorIgnoresTarget;             // 0x2A4
+    char onFloorState[0x40];                  // 0x260
+    int32_t onFloorIgnoresMovable;            // 0x2A0
+    int32_t onFloorIgnoresTarget;             // 0x2A4
     StateCalloutParams waterState;             // 0x2A8
     int32_t climbsPoles;                       // 0x32C
     StateFlagButtonsParams flagPressStates[2]; // 0x330
@@ -474,7 +474,8 @@ void actorBody_SetAvoidsObstacles(ActorBody* body, int32_t on)
         body->mover->avoidPush = Vec4{};
 }
 
-// 0x82460878. Has its vehicle's body face its target, or on ahead, a step at a time.
+// 0x82460878. While it's in water, has its mover turn it to its target, or on ahead, a step at a time. Out of water
+// the mover's goal rotation is dropped.
 void entityStateFly_FaceTargetInWater(Entity* entity)
 {
     ActorBody* const body = entity->body;
@@ -564,7 +565,7 @@ int32_t entityStateFly_Init(Object* object, const ObjCreateParams* params)
     self->unk84 = own->unk1F8;
     self->unk88 = own->unk1FC;
     std::memcpy(self->flightSettings, own->flightSettings, sizeof(self->flightSettings));
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     StateCallout_ReadParams(&self->waterState, &own->waterState);
     self->climbsPoles = own->climbsPoles;
     for (int i = 0; i < 2; ++i)
@@ -624,7 +625,7 @@ void entityStateFly_Step(Object* object, ActorBody* body, Entity* entity, GameWo
     self->runTime += entity->frameTime;
     if (actorState_ChangeOnEnteringWater(self, &self->waterState))
         return;
-    if (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState))
+    if (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState))
         return;
     for (const StateFlagButtons& record : self->flagPressStates)
     {
@@ -661,7 +662,7 @@ struct EntityStateFlyStill : ActorState
 {
     int32_t moveState;           // 0x60, the state the stick changes to
     int32_t activeFlag;          // 0x64, a flag it sets
-    StateOffFloor offFloorState; // 0x68
+    StateOnFloor onFloorState; // 0x68
     StateCallout waterState;     // 0x74
     int32_t mediumBefore;        // 0x80, the body's medium from before
     float gravityScaleBefore;    // 0x84, and its gravityScale
@@ -670,9 +671,9 @@ struct EntityStateFlyStillParams : ActorStateParams
 {
     char moveState[0x40];           // 0xA8
     char activeFlag[0x40];          // 0xE8
-    char offFloorState[0x40];       // 0x128
-    int32_t offFloorIgnoresMovable; // 0x168
-    int32_t offFloorIgnoresTarget;  // 0x16C
+    char onFloorState[0x40];       // 0x128
+    int32_t onFloorIgnoresMovable; // 0x168
+    int32_t onFloorIgnoresTarget;  // 0x16C
     StateCalloutParams waterState;  // 0x170
 };
 static_assert(sizeof(EntityStateFlyStillParams) == 0x1F4);
@@ -693,7 +694,7 @@ int32_t entityStateFlyStill_Init(Object* object, const ObjCreateParams* params)
     ActorBody* const body = self->body;
     self->moveState = StateByName(own->moveState);
     self->activeFlag = FlagByName(own->activeFlag);
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     StateCallout_ReadParams(&self->waterState, &own->waterState);
     self->mediumBefore = body->medium;
     body->medium = 2;
@@ -729,7 +730,7 @@ void entityStateFlyStill_Step(Object* object, ActorBody* body, Entity* entity, G
     Actor_SetVelocity(body, &still, false);
     SetTarget(body, still);
     actorState_PlayAnimOnLoopEnd(self, nullptr);
-    if (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState))
+    if (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState))
         return;
     if (actorState_ChangeOnEnteringWater(self, &self->waterState))
         return;
@@ -1715,8 +1716,8 @@ void entityStateJumpSlam_SetEmpPulseParams(ActorState* state)
     const auto* const model = reinterpret_cast<const ModelInstance*>(entity->model);
     if (EffectInstance* const pulse = LocatorList_FindInstanceByName(&model->effects, "empPulse"))
     {
-        pulse->vf1(10, std::bit_cast<uint32_t>(self->explosion.endRadius));
-        pulse->vf1(7, std::bit_cast<uint32_t>(self->explosion.duration));
+        pulse->SetParameter(10, std::bit_cast<uint32_t>(self->explosion.endRadius));
+        pulse->SetParameter(7, std::bit_cast<uint32_t>(self->explosion.duration));
     }
 }
 

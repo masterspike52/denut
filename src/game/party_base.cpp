@@ -85,7 +85,7 @@ MultiplayerSession::~MultiplayerSession()
 }
 
 // 0x82687CA0
-void MultiplayerSession::vf0()
+void MultiplayerSession::Initialise()
 {
     if (isInitialised == 1)
         return;
@@ -95,12 +95,12 @@ void MultiplayerSession::vf0()
     for (uint32_t slot = 0; slot < 16; ++slot)
         freePeerSlots[slot] = slot;
     MultiplayerSession_SetUpNetObjects(this);
-    std::memset(listedFriends, 0, sizeof(listedFriends));
-    friendsListener = XNotifyCreateListener(128);
-    if (friendsListener)
+    std::memset(xboxParty, 0, sizeof(xboxParty));
+    xboxPartyListener = XNotifyCreateListener(128);
+    if (xboxPartyListener)
     {
-        SharedVf0_util_82C0B3C8(listedFriends);
-        MultiplayerSession_DrainFriendNotifications(this);
+        XPartyGetUserList(xboxParty);
+        MultiplayerSession_DrainXboxPartyNotifications(this);
     }
     MultiplayerSession_Update(this, 0.1f);
 }
@@ -108,26 +108,26 @@ void MultiplayerSession::vf0()
 // 0x826B0E88
 void MultiplayerSession_SetUpNetObjects(MultiplayerSession* party)
 {
-    party->vf20();
+    party->AddNetObjectClasses();
     PartyNetObjects* const objects = party->netObjects;
     const size_t classes = objects->classes.size();
     objects->objectsByClass.resize(classes);
     objects->localObjectsByClass.resize(classes);
     party->machineCodec = new MachineFieldCodec();
     party->objectCodec = new ObjectFieldCodec();
-    party->machineCodec->vf1(party);
-    party->objectCodec->vf1(party);
+    party->machineCodec->PrepareFieldDescs(party);
+    party->objectCodec->PrepareFieldDescs(party);
 }
 
 // 0x826939A0
-MultiplayerObject* MultiplayerSession::vf2(Profile* player, bool usesPrivateSlot)
+MultiplayerObject* MultiplayerSession::CreatePlayer(Profile* player, bool usesPrivateSlot)
 {
     void* const block = Mem_Alloc(sizeof(PlayerNetObject));
     return block ? new (block) PlayerNetObject(this, player, usesPrivateSlot) : nullptr;
 }
 
 // 0x8269E6E8
-void MultiplayerSession::vf19()
+void MultiplayerSession::MakeGlobalObject()
 {
     void* const block = Mem_Alloc(sizeof(PartyGlobalObject));
     if (!block)
@@ -136,25 +136,25 @@ void MultiplayerSession::vf19()
 }
 
 // 0x826886F0
-void MultiplayerSession::vf16()
+void MultiplayerSession::MakeMachineFieldDescs()
 {
     machineFieldDescs = new MachineNetFieldDescs();
 }
 
 // 0x8235D098
-NetFieldBlockDesc* MultiplayerSession::vf17()
+NetFieldBlockDesc* MultiplayerSession::GetMachineFieldDescs()
 {
     return machineFieldDescs;
 }
 
 // 0x82688750
-void MultiplayerSession::vf18(NetMachine* machine)
+void MultiplayerSession::MakeMachineFields(NetMachine* machine)
 {
     machine->fields = new NetMachineFields(machine->party);
 }
 
 // 0x826881C8
-void MultiplayerSession::vf21(int32_t peer, BitStream*, bool acked)
+void MultiplayerSession::OnPacketSent(int32_t peer, BitStream*, bool acked)
 {
     NetMachine* const machine = MultiplayerSession_FindMachineByPeer(this, peer);
     if (!machine)
@@ -166,7 +166,7 @@ void MultiplayerSession::vf21(int32_t peer, BitStream*, bool acked)
 }
 
 // 0x82688230
-void MultiplayerSession::vf22(int32_t from, int32_t origin, BitStream*)
+void MultiplayerSession::OnPacketReceived(int32_t from, int32_t origin, BitStream*)
 {
     if (NetMachine* const machine = MultiplayerSession_FindMachineByPeer(this, from))
         machine->lastHeardTime = SystemClock_GetInstance()->GetSeconds();

@@ -98,8 +98,8 @@ struct MapScene : UIScene // 0x822289D8
     MapScene() : UIScene(12) {}
     ~MapScene() override;                      // 0x825C82C8, its deleting form 0x825C8278
     int32_t OnInit(const void* data) override; // 0x825C83B0
-    void vf6(float frameTime) override;        // 0x821E05B8
-    void* vf21() override;                     // 0x825C89E0
+    void Update(float frameTime) override;        // 0x821E05B8
+    void* SaveState() override;                     // 0x825C89E0
 
     uint8_t unkB1[0xF];
     Vec4 speedoCentre; // 0xC0, the speedo's centre: OnInit adds its half size to it, though nothing sets it first
@@ -151,7 +151,7 @@ struct MapScene : UIScene // 0x822289D8
     float targetBlinkTimer = 0.0f; // 0xAE4, the target's blink timer; MapScene_ShowSpeedTarget sets it to 0.3
     float wholeMapWidth;  // 0xAE8, the whole map's width in pixels
     float wholeMapHeight; // 0xAEC, and height
-    int32_t usesHideReasons;     // 0xAF0, set by OnInit: vf6 then keeps hideCount up for each reason to hide
+    int32_t usesHideReasons;     // 0xAF0, set by OnInit: Update then keeps hideCount up for each reason to hide
     int32_t hiddenByGame;        // 0xAF4, hidden while the world's group 1 holds it or a transition runs
     int32_t hiddenByPartyLink;   // 0xAF8, hidden while the party link is down
     int32_t hiddenWithoutAvatar; // 0xAFC, hidden while the player has no avatar
@@ -168,7 +168,7 @@ struct MapScene : UIScene // 0x822289D8
     MapIcon pauseMapIcons[64]; // 0x2530, the pause map's icons
 };
 
-// What Map_c's vf21 saves, 12 bytes on the Xbox: only the scene index is set.
+// What Map_c's SaveState saves, 12 bytes on the Xbox: only the scene index is set.
 struct MapState
 {
     int32_t sceneIndex; // 0x00

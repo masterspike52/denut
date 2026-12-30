@@ -37,13 +37,13 @@ namespace
 {
 constexpr uint8_t kMotionKeyframed = 6; // an hkpMotion's type
 constexpr uint8_t kMotionFixed = 7;     // likewise
-constexpr uint8_t kMotionType9 = 9;     // likewise
+constexpr uint8_t kMotionCharacter = 9;     // likewise
 constexpr const char* kActuatorDisabled = "Actuator (disabled)";
 constexpr uint32_t kPhantomLayers = 164;
 constexpr uint32_t kPhantomFilterInfo = 16; // what hkpGroupFilter_SetLayer16Collisions gives
 constexpr uint32_t kListenerOwn = 1;        // of collisionFlags
 constexpr uint32_t kListenerOff = 4;        // likewise
-constexpr uint32_t kInfoFlag40 = 0x40;      // of a collision info's flags
+constexpr uint32_t kInfoTouchesUnmovable = 0x40;      // of a collision info's flags
 constexpr int kModelSizeSlot = 5;           // ModelChunks 0x14
 
 Vec4 Sub(const Vec4& a, const Vec4& b)
@@ -136,7 +136,7 @@ void TakeProbeWater(HavokReferencedObject* action, float& submergedVolume, float
 class OtherBodyPairCollector final : public HavokCdBodyPairCollector
 {
 public:
-    void vf1(const HavokCdBody* body, const HavokCdBody* other) override;
+    void AddCdBodyPair(const HavokCdBody* body, const HavokCdBody* other) override;
 
     const HavokCdBody* hitRoot = nullptr;      // 0x08, the root of the body tested
     uint32_t hitShapeKey = 0;                  // 0x0C, its shape key
@@ -147,7 +147,7 @@ public:
 };
 
 // 0x822AC870
-void OtherBodyPairCollector::vf1(const HavokCdBody* body, const HavokCdBody* other)
+void OtherBodyPairCollector::AddCdBodyPair(const HavokCdBody* body, const HavokCdBody* other)
 {
     const HavokCdBody* const bodyRoot = Root(body);
     const HavokCdBody* const otherRoot = Root(other);
@@ -188,7 +188,7 @@ void avatar_StepAfterPhysics(Entity* entity, GameWorld* world)
     avatar_UpdateProbeWater(entity);
     avatar_UpdateSwingsAndContacts(entity);
     avatar_UpdateMovingParts(entity);
-    if (entity->unk36C)
+    if (entity->isHeldByActuator)
     {
         const Vec4 rotation = HavokRigidBody_Rotation(entity->rigidBody);
         ActuatorHold_Step(&entity->actuatorHold, EntityActuator(entity), entity->rigidBody, entity, &rotation);
@@ -231,7 +231,7 @@ void avatar_SyncWithBody(Entity* entity, GameWorld* world)
             const Vec4 position = entity->position;
             if (!Entity_GetParent(entity))
             {
-                if (entity->unk36C)
+                if (entity->isHeldByActuator)
                     Actuator_Disable(&entity->actuatorHold, entity, body, EntityActuator(entity));
                 struct MovedMessage : WorldMessage // objMsgId_Scene_MoveToPositionHavok
                 {
@@ -245,7 +245,7 @@ void avatar_SyncWithBody(Entity* entity, GameWorld* world)
             if (!Unmovable(body))
                 HavokRigidBody_SetVelocities(body, entity->velocity, entity->angularVelocity);
         }
-        else if (HavokEntity_MotionType(body) != kMotionType9)
+        else if (HavokEntity_MotionType(body) != kMotionCharacter)
         {
             Matrix44 transform{};
             hkpMotion_approxTransformAt(HavokEntity_Motion(body), hkpWorld_GetCurrentTime(HavokEntity_World(body)), &transform);
@@ -412,18 +412,18 @@ void avatar_UpdateProbeWater(Entity* entity)
 // 0x82216908
 void avatar_TakeProbeWater(Entity* entity)
 {
-    TakeProbeWater(entity->probeAction, entity->submergedVolume, entity->unk61C, entity->unk620, entity->isProbeInWater, entity->isPartlySubmerged);
+    TakeProbeWater(entity->probeAction, entity->submergedVolume, entity->probeShareVolume, entity->probeVolumeShare, entity->isProbeInWater, entity->isPartlySubmerged);
 }
 
 void avatar_TakeProbeWater(MovingPart* entry)
 {
-    TakeProbeWater(entry->probe.probeAction, entry->submergedVolume, entry->unk19C, entry->unk1A0, entry->isInWater, entry->isPartlySubmerged);
+    TakeProbeWater(entry->probe.probeAction, entry->submergedVolume, entry->probeShareVolume, entry->probeVolumeShare, entry->isInWater, entry->isPartlySubmerged);
 }
 
 // 0x822A06B0
 void avatar_UpdateSwingsAndContacts(Entity* entity)
 {
-    constexpr int32_t kBallAndSocket = 1; // what hkpConstraintUtils_GetConstraintPivots gives
+    constexpr int32_t kUnsupported = 1; // what hkpConstraintUtils_GetConstraintPivots gives for a kind without pivots
     constexpr int32_t kLimitedHinge = 2;  // the constraint data's type
     for (auto* it = InlineArray_Begin<EntitySwing>(entity->swings); it < InlineArray_End<EntitySwing>(entity->swings);
          ++it)
@@ -432,7 +432,7 @@ void avatar_UpdateSwingsAndContacts(Entity* entity)
         void* const bodyB = HavokConstraint_Entity(it->constraint, 1);
         Vec4 pivotA{};
         Vec4 pivotB{};
-        if (hkpConstraintUtils_GetConstraintPivots(it->constraint, &pivotA, &pivotB) == kBallAndSocket)
+        if (hkpConstraintUtils_GetConstraintPivots(it->constraint, &pivotA, &pivotB) == kUnsupported)
         {
             it->position = HavokRigidBody_GetCurrentPosition(bodyA);
         }
@@ -462,20 +462,20 @@ void avatar_UpdateSwingsAndContacts(Entity* entity)
     {
         CollisionInfo_CollectContacts(info, entity->rigidBody, nullptr, flags);
         info->listener->rejected = rejected;
-        hit = (info->flags & kInfoFlag40) != 0;
+        hit = (info->flags & kInfoTouchesUnmovable) != 0;
     }
     for (auto* it = InlineArray_Begin<EntityBodyListener>(entity->bodyListeners); it < InlineArray_End<EntityBodyListener>(entity->bodyListeners);
          ++it)
     {
         CollisionInfo_CollectContacts(info, it->body, it->listener, flags);
         it->listener->rejected = rejected;
-        if (info->flags & kInfoFlag40)
+        if (info->flags & kInfoTouchesUnmovable)
             hit = true;
     }
     if (hit)
-        info->flags |= kInfoFlag40;
+        info->flags |= kInfoTouchesUnmovable;
     else
-        info->flags &= ~kInfoFlag40;
+        info->flags &= ~kInfoTouchesUnmovable;
 }
 
 // 0x822171C8
@@ -574,14 +574,14 @@ void MovingPart_StepAfterPhysics(MovingPart* entry, GameWorld* world, int32_t re
 // 0x823494D8
 void MovingPart_OnBodyAdded(MovingPart* entry, GameWorld* world)
 {
-    constexpr uint32_t kPropertyNavigates = 0x2001;
+    constexpr uint32_t kPropertyBreakablePart = 0x2001;
     CollisionInfo_AttachToBody(&entry->collisionInfo, entry->body, world, 3, 2, 2, 0, 0);
     if (!hkpEntity_GetNumConstraints(entry->body))
     {
-        Entity_MakeProbe(entry, entry->body, entry->unk3E0 != 0, entry->probeDragLevel);
+        Entity_MakeProbe(entry, entry->body, entry->sinks != 0, entry->probeDragLevel);
         Entity_StartProbe(entry, entry->body);
     }
-    if (HavokEntity_HasProperty(entry->body, kPropertyNavigates))
+    if (HavokEntity_HasProperty(entry->body, kPropertyBreakablePart))
         MovingPart_LeaveObstacleSet(entry);
     entry->mass = hkpRigidBody_getMass(HavokEntity_Motion(entry->body));
     HavokRigidBody_GetShapeBox(entry->body, &entry->boxMin, &entry->boxMax);
@@ -639,10 +639,10 @@ void ActuatorHold_Step(ActuatorHold* hold, Actuator* actuator, void* body, Entit
     const float high = std::max(hold->turnStrength * 0.5f, low);
     const float wanted = -((hold->turnTime * 1.5f - hold->timeLeft) * 0.0464f - hold->turnTime * 0.165f);
     actuator->linearDamping = 0.8f;
-    actuator->unk84 = 0.8f;
+    actuator->linearSmoothing = 0.8f;
     actuator->linearPeriod = std::min(std::max(wanted, low), high);
     actuator->angularDamping = actuator->linearDamping;
-    actuator->torqueSmoothing = actuator->unk84;
+    actuator->torqueSmoothing = actuator->linearSmoothing;
     actuator->angularPeriod = actuator->linearPeriod;
     actuator->inverseAngularPeriodSquared = actuator->inverseLinearPeriodSquared;
     actuator->inverseAngularPeriod = actuator->inverseLinearPeriod;
@@ -701,7 +701,7 @@ float Quat_GetTwistAngle(const Vec4& rotation, const Vec4& axis)
 void avatar_StepActuator(Entity* entity)
 {
     void* const body = entity->rigidBody;
-    if (!body || !HavokEntity_World(body) || entity->unk36C)
+    if (!body || !HavokEntity_World(body) || entity->isHeldByActuator)
         return;
     avatar_FollowNetTarget(entity);
     if (HavokEntity_MotionType(body) == kMotionFixed)
@@ -766,7 +766,7 @@ void avatar_FollowNetTarget(Entity* entity)
         if (static_cast<uint32_t>(entity->netUpdateTime) != 0 && elapsed < kSettleTime)
             scale = Math_Remap(static_cast<float>(elapsed), 0.0f, static_cast<float>(kSettleTime), 0.5f, 1.0f);
         actuator->linearDamping = scale;
-        actuator->unk84 = 0.6f; // flt_82D9F978
+        actuator->linearSmoothing = 0.6f; // flt_82D9F978
         actuator->linearPeriod = entity->netLinearPeriod;
         actuator->angularDamping = scale;
         actuator->torqueSmoothing = 0.0f; // flt_82D9F984
@@ -787,7 +787,7 @@ void avatar_ApplyActuatorTarget(Entity* entity)
     Actuator* const actuator = EntityActuator(entity);
     actuator->forceScale = entity->targetForceScale;
     actuator->linearDamping = entity->targetLinearDamping;
-    actuator->unk84 = entity->unk5E4;
+    actuator->linearSmoothing = entity->targetLinearSmoothing;
     actuator->linearPeriod = entity->targetLinearPeriod;
     actuator->angularDamping = entity->targetAngularDamping;
     actuator->torqueSmoothing = entity->targetTorqueSmoothing;
@@ -841,7 +841,7 @@ void avatar_StepSettling(Entity* entity)
         entity->turnsToTarget = 0;
         entity->targetPosition = entity->position;
         entity->targetLinearDamping = 1.0f;
-        entity->unk5E4 = 0.1f;
+        entity->targetLinearSmoothing = 0.1f;
         entity->targetLinearPeriod = 0.0f;
         return;
     }
@@ -854,7 +854,7 @@ void avatar_StepSettling(Entity* entity)
     Entity_GetWorldAngles(entity, angles);
     const float upright[3] = {0.0f, angles[1], 0.0f};
     actuator->linearDamping = 1.0f;
-    actuator->unk84 = 0.5f;
+    actuator->linearSmoothing = 0.5f;
     actuator->linearPeriod = entity->settleTime;
     Actuator_SetTargets(actuator, position, Quat_FromEuler(upright));
     entity->holdsTarget = 1;

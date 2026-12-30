@@ -31,8 +31,8 @@ struct WorldMessageSuckUpQuery : WorldMessage // objMsgId_Avatar_SuckUpQuery, 96
     float strength;          // 0x20
     int32_t ignoresDistance; // 0x24
     uint8_t unk28[8];
-    Vec4 unk30;         // 0x30
-    Vec4 unk40;         // 0x40
+    Vec4 blowPosition;         // 0x30
+    Vec4 blowDirection;         // 0x40
     int32_t isAccepted; // 0x50, the answer: whether it can be
     int32_t callout;    // 0x54, the callout an actor gives for it
     uint8_t unk58[8];
@@ -162,8 +162,8 @@ int32_t EntityAvatarNuttyAcresCoconutCocoon_IsPathClear(Entity* entity, Entity* 
 // The fireball, hot or cold, which heat and water change over.
 struct EntityAvatarNuttyAcresFireballParams : AvatarParams
 {
-    int32_t unk1C0;             // 0x1C0
-    uint32_t unk1C4;            // 0x1C4
+    int32_t challengeKind;             // 0x1C0
+    uint32_t challengeBits;            // 0x1C4
     int32_t startsHot;          // 0x1C8, set, it starts hot
     float waterChangeTime;      // 0x1CC, with those down to recoverTime its HeatState's
     float liquidHitChangeTime;  // 0x1D0
@@ -188,8 +188,8 @@ struct EntityAvatarNuttyAcresFireball : Entity // 3136 bytes on the Xbox
 {
     uint32_t unkAC0;            // 0xAC0, from its params' 0x208
     HeatState heat;             // 0xAC4, how hot it is
-    int32_t unkB24;             // 0xB24, from its params' 0x1C0
-    uint32_t unkB28;            // 0xB28, from 0x1C4
+    int32_t challengeKind;             // 0xB24, from its params' 0x1C0
+    uint32_t challengeBits;            // 0xB28, from 0x1C4
     uint32_t hotColour;         // 0xB2C, its colour while hot
     float unkB30;               // 0xB30, from 0x1EC
     uint32_t coldColour;        // 0xB34, its colour while cold
@@ -256,7 +256,7 @@ struct EntityPropsNuttyAcresCookingEgg : Entity // 3280 bytes on the Xbox
     float tintWeight;     // 0xBE0, the weight of its tint, 0 to 1
     uint8_t unkBE4[4];
     float flamesTimeLeft; // 0xBE8, how long the last flames still count for
-    int32_t unkBEC;       // 0xBEC
+    int32_t isInFlames;       // 0xBEC
     uint8_t unkBF0[4];
     int32_t coolsAsInWater;        // 0xBF4, set, it cools as in water
     CalloutEffects cookedEffects;  // 0xBF8, the effects while it's cooked

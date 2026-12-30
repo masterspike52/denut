@@ -33,7 +33,7 @@ void banjoactor_HandleMessage(Object* object, void* message);           // 0x822
 MultiplayerObject* banjoactor_CreateNetObject(MultiplayerSession* party);         // 0x823CF920
 void banjoactor_Step(Entity* entity, GameWorld* world);                // 0x8220CC48
 void banjoactor_StepAfterPhysics(Entity* entity, GameWorld* world);                // 0x8221FB18
-int32_t banjoactor_IsOtherScared(Entity* entity, const ActorSlot13Arg* arg);   // 0x823D0988, whether arg's is scared
+int32_t banjoactor_IsOtherScared(Entity* entity, const ActorScaredQuery* arg);   // 0x823D0988, whether arg's is scared
 TargetBox* banjoactor_GetTarget(Entity* entity);                           // 0x823D09B8, the target its strategy finds
 
 // The messages' work, in banjoactor.cpp.
@@ -62,8 +62,8 @@ bool banjoactor_CarryHeldToPlace(Entity* entity, void* held); // 0x823D0068
 uint16_t LevelPlaces_FindNearestFree(const InlineArray* spots, int32_t tag, const Vec4* position,
                                           const Vec4* rotation, Vec4* outPosition, Vec4* outRotation, int32_t* kind,
                                           int32_t* facing); // 0x82258B18
-bool banjoactor_CanSeeTalkTarget(const Entity* entity, const ActorBody* body,
-                                      GameWorld* world); // 0x823D0478, whether it sees its lastTalkTarget
+bool banjoactor_CanSeeBoltHead(const Entity* entity, const ActorBody* body,
+                                      GameWorld* world); // 0x823D0478, whether it sees the bolt head it was near
 bool banjoactor_MustDropHeld(const Entity* entity, const ActorBody* body, void* held,
                                       const Entity* carried); // 0x823D05A8, whether it has to let go
 bool HavokEntity_IsPointNearBox(void* body, const Vec4* point); // 0x821C5980, whether the point is within 8 of the body's box
@@ -77,7 +77,7 @@ void banjoactor_UpdateScreenCorruption(Entity* entity, GameWorld* world); // 0x8
 void ScreenCorruptionEffect_PlaceLines(ScreenCorruptionEffect* effect); // 0x823125E8, places the corruption's lines
 void banjoactor_AddPlayerIndicators(Entity* entity, GameWorld* world); // 0x823D4738, the others' indicators
 void banjoactor_UpdateLeaderHologram(Entity* entity, GameWorld* world); // 0x823D44B8, the leader's hologram
-void banjoactor_MarkSuperUser(Entity* entity); // 0x823D4898, a value of its model for a friend's
+void banjoactor_MarkSuperUser(Entity* entity); // 0x823D4898, a value of its model for a super user's
 void banjoactor_ReturnToPath(Entity* entity); // 0x823D4958, puts it back on its path
 
 // Its net object's step, in banjoactor_net.cpp.

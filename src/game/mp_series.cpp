@@ -37,7 +37,7 @@ constexpr const char* kSeriesTypeNames[5] = {"SeriesType_All", "SeriesType_AllRa
 
 uint8_t Round(const MultiplayerSession* party)
 {
-    return static_cast<uint8_t>(PartyFields(party)->seriesIndex.vf14());
+    return static_cast<uint8_t>(PartyFields(party)->seriesIndex.GetLocalValue());
 }
 
 // StdVector16_NotEqual (0x824E5E18) compares the ids only.
@@ -102,7 +102,7 @@ void UpdateHost(MultiplayerInfo* info, MultiplayerSession* party, bool several, 
             }
         }
         const auto* const sent = reinterpret_cast<const GameLiveSeriesVDT*>(
-            Caff_Pointer(static_cast<uint32_t>(PartyFields(party)->currentSeries.vf14())));
+            Caff_Pointer(static_cast<uint32_t>(PartyFields(party)->currentSeries.GetLocalValue())));
         if (!sent || (!info->isSeriesRunning && !MultiplayerPrompts_IsHostingMM(UIManager_Get()->matchmaking) &&
                       sent->seriesType != kCustomSeries && sent->includesDlc != static_cast<uint8_t>(g_loadedDlcCount > 0)))
             changed = true;
@@ -177,7 +177,7 @@ GameLiveSeriesVDT* GameLiveSeriesVDT_Create()
 }
 
 // 0x824E4D00
-void GameLiveSeriesVDT::vf0(void*, BitStream* stream)
+void GameLiveSeriesVDT::Write(void*, BitStream* stream)
 {
     BitStream_WriteBits(stream, isSeries != 0, 1);
     if (!isSeries)
@@ -195,7 +195,7 @@ void GameLiveSeriesVDT::vf0(void*, BitStream* stream)
 }
 
 // 0x824E4E48
-void GameLiveSeriesVDT::vf1(void*, BitStream* stream)
+void GameLiveSeriesVDT::Read(void*, BitStream* stream)
 {
     isSeries = BitStream_ReadBool(stream);
     if (!isSeries)
@@ -221,13 +221,13 @@ void GameLiveSeriesVDT::vf1(void*, BitStream* stream)
 }
 
 // 0x82A6AA10, shared with other classes.
-int32_t GameLiveSeriesVDT::vf2()
+int32_t GameLiveSeriesVDT::GetType()
 {
     return 8;
 }
 
 // 0x824E4FA8. The game count's brace is left open.
-std::string GameLiveSeriesVDT::vf3(int32_t)
+std::string GameLiveSeriesVDT::FormatText(int32_t)
 {
     std::ostringstream text;
     text << "gameLiveSeriesVDT_c - active {" << std::boolalpha << (isSeries != 0) << "} type {"
@@ -238,7 +238,7 @@ std::string GameLiveSeriesVDT::vf3(int32_t)
 }
 
 // 0x824E4C98
-void GameLiveSeriesVDT::vf4(int32_t flags)
+void GameLiveSeriesVDT::Destroy(int32_t flags)
 {
     if (flags & 1)
         delete this;
@@ -274,7 +274,7 @@ void MultiplayerSeries_Update(MultiplayerInfo* info)
     if (party->localMachine && party->localMachine->isHost)
         UpdateHost(info, party, several, round);
     else
-        info->isSeries = static_cast<uint8_t>(PartyFields(party)->matchType.vf14()) == kSeriesMenu;
+        info->isSeries = static_cast<uint8_t>(PartyFields(party)->matchType.GetLocalValue()) == kSeriesMenu;
 
     if (info->isSeries)
     {

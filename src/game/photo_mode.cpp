@@ -313,7 +313,7 @@ EnclosedArea* PhotoMode_FindStartArea(PhotoMode* mode, Profile* player, const vo
 }
 
 // 0x82516800. Moves the camera's entry along, then marks the camera under water (0x20) when it's below the water,
-// or when its group's enclosed box isn't open or it's past the box's plane; else 0x10.
+// or in an enclosed area with water and has no box or is past the box's plane; else 0x10.
 void PhotoMode_UpdateUnderwaterFlag(PhotoMode* mode)
 {
     GameWorld* const world = mode->world;
@@ -855,8 +855,8 @@ void PhotoMode_MoveCameraOutOfWalls(PhotoMode* mode)
     {
         if (Entity* const entity = mode->world->players[profile->padIndex].entity)
         {
-            const ActorBody* const mind = entity->body;
-            void* const body = mind->physicsKind ? entity->rigidBody : mind->capsule->characterBody->rigidBody;
+            const ActorBody* const actorBody = entity->body;
+            void* const body = actorBody->physicsKind ? entity->rigidBody : actorBody->capsule->characterBody->rigidBody;
             if (body)
                 target = HavokRigidBody_GetCurrentPosition(body);
             player = entity;
@@ -1017,7 +1017,7 @@ void PhotoMode_Init(PhotoMode* mode, GameWorld* world)
     }
     Camera_Init(&mode->camera, "Photo_Camera_Name", 3);
     mode->camera.aspectMode = 3;
-    mode->camera.flags |= kCameraFlag10;
+    mode->camera.flags |= kCameraFlagDepthOfField;
     mode->focusDistance = 10.0f;
     mode->state = 0;
     mode->startPosition = Vec4{};

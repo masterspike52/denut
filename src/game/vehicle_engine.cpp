@@ -19,9 +19,9 @@ using namespace vehicle_core;
 namespace
 {
 constexpr Vec4 kZero{0.0f, 0.0f, 0.0f, 0.0f};
-constexpr uint32_t kFlagUpright = 0x8; // in the vehicle's vehicleState
-constexpr uint32_t kFlagInWater = 0x40;
-constexpr uint32_t kFlagEngineOff = 0x1000;
+constexpr uint32_t kFlagWheelsTouch = 0x8; // in the vehicle's vehicleState
+constexpr uint32_t kFlagTouchesUnmovable = 0x40;
+constexpr uint32_t kFlagFlying = 0x1000;
 constexpr uint32_t kFlagSteersInAir = 0x8000000;
 
 // The wheels that touch; -1 stands for a car without any.
@@ -34,7 +34,7 @@ int32_t TouchingWheels(const Entity* vehicle)
 
 bool IsOffGround(const Entity* vehicle)
 {
-    return !(vehicle->vehicleState & (kFlagUpright | kFlagInWater)) && !TouchingWheels(vehicle) &&
+    return !(vehicle->vehicleState & (kFlagWheelsTouch | kFlagTouchesUnmovable)) && !TouchingWheels(vehicle) &&
            !vehicle->vehicleParts.touchCounts[1];
 }
 
@@ -53,7 +53,7 @@ Vec4 Rotated(const Matrix44* transform, const Vec4& v)
 } // namespace
 
 // 0x825E6670. Makes the listener, then puts it on the vehicle's probe.
-void VehicleEngine::vf1()
+void VehicleEngine::Start()
 {
     if (!listener)
         listener = new VehicleEngineListener;
@@ -62,14 +62,14 @@ void VehicleEngine::vf1()
 }
 
 // 0x825E6720
-void VehicleEngine::vf2(bool on)
+void VehicleEngine::SetEnabled(bool on)
 {
     if (listener)
         listener->isEnabled = on;
 }
 
 // 0x825E6738
-void VehicleEngine::vf3()
+void VehicleEngine::Stop()
 {
     if (!listener)
         return;
@@ -78,17 +78,17 @@ void VehicleEngine::vf3()
     listener = nullptr;
 }
 
-// 0x8224D630. It's on unless the vehicle is in the air or has its engine off.
-void VehicleEngine::vf5(float)
+// 0x8224D630. It's on unless the vehicle flies, or is in water and touches nothing.
+void VehicleEngine::Step(float)
 {
-    constexpr uint32_t kFlagDriven = 1;
+    constexpr uint32_t kFlagIsInWater = 1;
     const uint32_t flags = vehicle->vehicleState;
-    const bool off = (flags & kFlagEngineOff) || ((flags & kFlagDriven) && IsOffGround(vehicle));
+    const bool off = (flags & kFlagFlying) || ((flags & kFlagIsInWater) && IsOffGround(vehicle));
     activity = off ? 0.0f : 1.0f;
 }
 
 // 0x821DCA28
-void VehicleEngine::vf6(float)
+void VehicleEngine::UpdateControls(float)
 {
     const VehicleDriverPad* const driver = IsFrozen(vehicle) ? nullptr : Vehicle_GetDriverPad(vehicle, false);
     throttle = 0.0f;
@@ -122,7 +122,7 @@ void VehicleEngine_UpdateSteering(VehicleEngine* engine, const VehicleDriverPad*
 }
 
 // 0x821DCAE0. Gives the listener what it steps by; the byte wheelCount needs a driver, the others don't.
-void VehicleEngine::vf7(float deltaTime)
+void VehicleEngine::StepAfterPhysicsWhileActive(float deltaTime)
 {
     if (listener)
     {
@@ -158,7 +158,7 @@ void VehicleEngine::vf7(float deltaTime)
 }
 
 // 0x821D65A8
-void VehicleEngine::vf8(float)
+void VehicleEngine::StepAfterPhysics(float)
 {
     if (listener)
         listener->isEnabled = activity >= 0.5f;
@@ -166,7 +166,7 @@ void VehicleEngine::vf8(float)
 
 // 0x825E6790. out is a turned by c, moved by d and placed on the vehicle, and b turned the same way is its push; a
 // vehicle with a part of kind 2 splits that between out2 and out3.
-float VehicleEngine::vf9(int32_t, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e,
+float VehicleEngine::GetBlockForce(int32_t, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e,
                              int32_t f, int32_t g, float h, Vec4* out, Vec4* out2, Vec4* out3, Vec4* out4)
 {
     constexpr float kShare = 0.1f; // 0x3DCCCCD0
@@ -202,14 +202,14 @@ float VehicleEngine::vf9(int32_t, const Vec4* a, const Vec4* b, const Vec4* c, c
 }
 
 // 0x825E6E68
-void VehicleEngineListener::vf0(void* body, const Matrix44* transform, RigidBodyProbe* probe, float deltaTime)
+void VehicleEngineListener::AdjustForces(void* body, const Matrix44* transform, RigidBodyProbe* probe, float deltaTime)
 {
     constexpr float kKept = 0.9f; // unk_821688E0
     steeredInAir = 0;
     if (!isEnabled)
         return;
     const float scale = dragScale;
-    if (InlineArray* const list = probe->vf7(1))
+    if (InlineArray* const list = probe->GetImpulseList(1))
         ProbeImpulse_ScaleList(list, scale);
     if (cushionCount > 0)
         VehicleEngineListener_TurnWithHoverCushions(this, body, transform, probe, deltaTime);

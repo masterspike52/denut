@@ -46,8 +46,8 @@ struct BoggysGym : UIScene
     ~BoggysGym() override;                                         // 0x825CC018
     int32_t ProcessMessage(XuiMessage* message) override;          // 0x825CBEB8
     int32_t OnInit(const void* data) override;                     // 0x825CC0F8
-    void vf6(float frameTime) override;                            // 0x825CC780
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825CC5A0
+    void Update(float frameTime) override;                            // 0x825CC780
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825CC5A0
 
     uint8_t unkB1[0xF];
     void* titleText = nullptr;     // 0xC0, "titleText"

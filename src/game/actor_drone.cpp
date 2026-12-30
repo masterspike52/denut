@@ -34,7 +34,7 @@ GameWorld* EntityWorld(const Entity* entity)
 void SendToTargets(GameWorld* world, void* message)
 {
     for (WorldActorEntry* entry = world->actors; entry < world->actorsEnd; ++entry)
-        entry->actor->vf3(message);
+        entry->actor->HandleMessage(message);
 }
 
 int32_t CountSet(const ActorBody* block)

@@ -860,9 +860,9 @@ int32_t EntityAvatarWorldOfSportSumoBlock_Init(Object* object, const ObjCreatePa
 // 0x82436C28
 void EntityAvatarWorldOfSportSumoBlock_Step(Entity* entity, GameWorld* world)
 {
-    constexpr uint32_t kFlagNew = 0x1;
+    constexpr uint32_t kContactUnmovable = 0x1;
     constexpr uint32_t kFlagIgnored = 0x4;
-    constexpr uint32_t kFlagImpact = 0x800000;
+    constexpr uint32_t kRecordFromPhysics = 0x800000;
     EntityAvatarWorldOfSportSumoBlockState& own = entity->worldOfSportSumoBlock;
     if (own.impactDelayLeft != 0.0f)
         own.impactDelayLeft = std::fmax(own.impactDelayLeft - entity->frameTime, 0.0f);
@@ -873,7 +873,7 @@ void EntityAvatarWorldOfSportSumoBlock_Step(Entity* entity, GameWorld* world)
         for (const auto* record = InlineArray_Begin<CollisionContactRecord>(entity->collisionInfo.records); record < end;
              ++record, ++contact)
         {
-            if ((record->flags & kFlagIgnored) || !(record->flags & kFlagImpact) || !(record->flags & kFlagNew) ||
+            if ((record->flags & kFlagIgnored) || !(record->flags & kRecordFromPhysics) || !(record->flags & kContactUnmovable) ||
                 !(contact->impulse > own.minImpulse))
                 continue;
             if (own.impactCue)

@@ -56,7 +56,7 @@ void avatar_RemoveBodyContactListener(Entity* entity, void* body)
         }
         hkpEntity_RemoveCollisionListener(body, element->listener);
         if (element->listener)
-            element->listener->vf4(1);
+            element->listener->Destroy(1);
         HavokEntity_CompactCollisionListeners(body);
         InlineArray_RemoveUnordered(&entity->bodyListeners, element);
         --end;

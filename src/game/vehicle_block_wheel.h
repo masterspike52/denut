@@ -14,7 +14,7 @@ class VehicleCar;
 
 struct VehicleBlockWheelParams : VehicleBlockParams
 {
-    uint8_t wheelEntry[0x8C];    // 0x3C0, a VehicleWheelEntry's flags to unkD8
+    uint8_t wheelEntry[0x8C];    // 0x3C0, a VehicleWheelEntry's flags to steerRates
     uint32_t landingCue;         // 0x44C, the cue as it lands
     uint32_t suspensionCue;      // 0x450, and the one its suspension plays
     float suspensionVolumeScale; // 0x454, how loud that is for its speed

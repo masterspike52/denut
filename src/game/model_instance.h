@@ -229,9 +229,9 @@ struct ModelMembrane
     float restDown;        // 0x40
     float stretchedAcross; // 0x44
     float stretchedDown;   // 0x48
-    float unk4C;           // 0x4C
+    float springStrength;           // 0x4C
     float damping;         // 0x50
-    float unk54;           // 0x54
+    float maxPull;           // 0x54
     float shortestRest;    // 0x58
     uint8_t unk5C[4];
 };
@@ -294,7 +294,9 @@ struct SkeletonBone
     float position[3];     // 0x0C, its position
     float rotation[4];     // 0x18, its rotation, a quaternion
     uint16_t parent;       // 0x28, its parent, 0xFFFF for none
-    uint8_t unk2A[6];
+    uint16_t firstChild;   // 0x2A, its first child, 0xFFFF for none
+    uint16_t nextSibling;  // 0x2C, its parent's next child, likewise
+    uint8_t unk2E[2];
     uint16_t mirrorBone; // 0x30, the bone it mirrors to: 0xFFFF for none, 0xEEEE for itself
     uint8_t depth;       // 0x32, its depth
     uint8_t unk33;
@@ -471,7 +473,22 @@ struct RenderGraphPass
 struct RenderGraphPasses
 {
     RenderGraphPass passes[8]; // 0x00
-    uint32_t unk40[0x10];
+    uint32_t vertexStreams;   // 0x40, what the draw items bind: eight arrays, then their counts
+    uint32_t extraStreams;    // 0x44
+    uint32_t vertexShaders;   // 0x48
+    uint32_t pixelShaders;    // 0x4C
+    uint32_t blendColours;    // 0x50
+    uint32_t shaderConstants; // 0x54
+    uint32_t textures;        // 0x58
+    uint32_t indexBuffers;    // 0x5C
+    uint32_t vertexStreamCount;   // 0x60
+    uint32_t extraStreamCount;    // 0x64
+    uint32_t vertexShaderCount;   // 0x68
+    uint32_t pixelShaderCount;    // 0x6C
+    uint32_t blendColourCount;    // 0x70
+    uint32_t shaderConstantCount; // 0x74
+    uint32_t textureCount;        // 0x78
+    uint32_t indexBufferCount;    // 0x7C
     uint32_t drawableMarker;  // 0x80, 7 for a graph that can be drawn
     uint32_t matricesPerDraw; // 0x84, the matrices one draw takes
 };
@@ -511,7 +528,7 @@ struct RenderGraphObjects
 };
 struct RenderGraphObject
 {
-    uint8_t unk00[4];
+    uint32_t path;     // 0x00, its name with its parents' before it
     uint32_t name;     // 0x04, its name
     uint32_t bitIndex; // 0x08
     uint8_t unk0C[0x40];
@@ -547,11 +564,11 @@ struct ModelLights
     int32_t lightCount; // 0x04
 };
 
-// 0x13C in a model instance: a render graph instance and two 32-byte slots with a used word each.
+// 0x13C in a model instance: a render graph instance and two 32-byte slots with a changed word each.
 struct ModelObjectValueSlots
 {
     uint8_t slotValues[2][0x20]; // 0x00
-    uint32_t slotChanged[2];     // 0x40, set while the slot is in use
+    uint32_t slotChanged[2];     // 0x40, set until ModelObjectState_UpdateShownObjects takes the slot's new values
 };
 // A model's chunk 0: grids of cells, each cell with an id holding a box.
 struct ModelBoxCell
@@ -612,7 +629,7 @@ struct ModelAttachmentDesc
 // A model's chunk 12: what its instances attach. Addresses are Caff ones.
 struct ModelAttachmentsChunk
 {
-    uint32_t unk00;
+    uint32_t assetIdCount;    // 0x00, the asset ids
     int32_t attachmentCount;  // 0x04, the attachments
     int32_t frameCount;       // 0x08, the frames
     int32_t centreCount;      // 0x0C, the vectors
@@ -634,7 +651,7 @@ struct ModelEffectDesc
     float axis[3];         // 0x104, the axis it's turned about
     float angle;           // 0x110, the angle
     float position[3];     // 0x114, its position
-    float unk120[3];       // 0x120
+    float extents[3];       // 0x120
     uint32_t bone;         // 0x12C
     uint8_t arcsInBursts;  // 0x130, an electric bolt arcs in bursts when set
     uint8_t startsShown;   // 0x131, what the effect's isActive gets
@@ -710,7 +727,7 @@ void RenderGraphInstance_SetTint(RenderGraphInstance* instance, int32_t slot, fl
 void ColorRGB_ScaleHSVValue(float* rgb, float scale); // 0x82377848
 void DelayedRelease_Free(ModelInstance* instance); // 0x822E23A0
 void DelayedRelease_Schedule(ModelInstance* instance); // 0x822E2588
-void ModelObjectState_UpdateShownObjects(ModelObjectState* block, int32_t slot); // 0x822E8338, frees a used slot
+void ModelObjectState_UpdateShownObjects(ModelObjectState* block, int32_t slot); // 0x822E8338, once the slot's values changed
 // Picks the graph's levels and draw settings' passes for the slot by the depth of its points through the matrices.
 void ModelObjectState_SelectLods(ModelObjectState* block, int32_t slot, const Matrix44* matrix, const Matrix44* matrix2,
                         float scale, uint32_t lowest, uint32_t highest); // 0x822E82C0
@@ -725,7 +742,7 @@ void RenderGraphInstanceData_SetLodBlend(const RenderGraph* graph, RenderGraphIn
                                         uint32_t level, float blend, int32_t slot); // 0x82BC3E50
 void RenderGraphInstance_PickFurLayerCount(RenderGraphInstance* instance, const Matrix44* matrix, const Matrix44* matrix2,
                                  float scale); // 0x82377DC0
-uint32_t RenderGraph_GetFlags(const RenderGraph* graph); // 0x82263410, its unk108
+uint32_t RenderGraph_GetFlags(const RenderGraph* graph); // 0x82263410
 void Matrix_TransformPoint(const Matrix44* matrix, const float* point, float* out); // 0x829FB598
 float Vector3_Length(const float* v); // 0x829FBB18, the length of v's first three
 void RenderGraphInstanceData_ResetLods(const RenderGraph* graph, RenderGraphInstanceData* data,

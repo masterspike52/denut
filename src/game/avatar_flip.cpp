@@ -76,7 +76,7 @@ bool avatar_StartFlip(Entity* entity, void* body, int32_t turnsUpright, const Ve
 
     VehicleMessageFindUpVector message{};
     WorldMessage_Init(&message, kVehicleMsgFlipFindUpVector);
-    static_cast<WorldEntityObject*>(entity)->vf3(&message);
+    static_cast<WorldEntityObject*>(entity)->HandleMessage(&message);
     const Vec4 up = message.hasUpVector ? message.upVector : kAxisY;
     if (turnsUpright)
     {
@@ -192,10 +192,10 @@ void avatar_StartFlipActuator(ActuatorHold* hold, Actuator* actuator, void* body
 {
     constexpr float kDamping = 0.8f;
     actuator->linearDamping = kDamping;
-    actuator->unk84 = kDamping;
+    actuator->linearSmoothing = kDamping;
     actuator->linearPeriod = hold->turnTime * 0.165f;
     actuator->angularDamping = actuator->linearDamping;
-    actuator->torqueSmoothing = actuator->unk84;
+    actuator->torqueSmoothing = actuator->linearSmoothing;
     actuator->angularPeriod = actuator->linearPeriod;
     actuator->inverseAngularPeriodSquared = actuator->inverseLinearPeriodSquared;
     actuator->inverseAngularPeriod = actuator->inverseLinearPeriod;

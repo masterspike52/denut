@@ -21,8 +21,8 @@ struct IngameViewLayout : UIScene // 0x82228A88
     uint32_t containerScenes[2]; // 0xC0, a container scene id per viewport
 };
 
-constexpr int32_t kFullViewportScene33 = 33;
-constexpr int32_t kFullViewportScene75 = 75; // the CommonShop scene
+constexpr int32_t kFullViewportBoggysGym = 33;
+constexpr int32_t kFullViewportCommonShop = 75; // the CommonShop scene
 
 struct GameWorld;
 
@@ -37,7 +37,7 @@ struct ChallengeCountdownParams // 0x823B8AC8
     float result;         // 0x14
     int32_t isScore;      // 0x18
     const void* nameKey;  // 0x1C
-    int32_t unk20;        // 0x20
+    int32_t showsMedals;        // 0x20
     int32_t endsByItself; // 0x24
     uint32_t replayGame;  // 0x28
 };
@@ -109,7 +109,7 @@ struct DialogScene : UIScene
     explicit DialogScene(int32_t sceneIndex);  // 0x825B3078
     ~DialogScene() override;                   // 0x825B3170, its deleting form 0x825B3120
     int32_t OnInit(const void* data) override; // 0x825B31D8, from a DialogSceneParams
-    void vf6(float frameTime) override;        // 0x825B33E8
+    void Update(float frameTime) override;        // 0x825B33E8
 
     uint8_t unkB1[0xF];
     struct SpeechBubble* speechBubble; // 0xC0, the "dialogText" bubble
@@ -173,8 +173,8 @@ struct VehicleDials : UIScene
     VehicleDials() : UIScene(11) {}
     ~VehicleDials() override = default;        // 0x825D7520, its deleting form
     int32_t OnInit(const void* data) override; // 0x825D7578
-    void* vf21() override;                     // 0x825D75F0, a VehicleDialsState
-    void vf22(const void* state) override;     // 0x825D7640
+    void* SaveState() override;                     // 0x825D75F0, a VehicleDialsState
+    void RestoreState(const void* state) override;     // 0x825D7640
 
     uint8_t unkB1[0xF];
     void* unkC0 = nullptr;
@@ -186,7 +186,7 @@ struct VehicleDials : UIScene
     uint8_t unkD8[8];
 };
 
-// What VehicleDials' vf21 saves, 12 bytes on the Xbox.
+// What VehicleDials' SaveState saves, 12 bytes on the Xbox.
 struct VehicleDialsState
 {
     int32_t sceneIndex; // 0x00, the scene index
@@ -255,7 +255,7 @@ struct ScoreTimeAwardScene : UIScene
 {
     ScoreTimeAwardScene() : UIScene(53) {}
     int32_t OnInit(const void* data) override; // 0x825CBAA8
-    void vf6(float frameTime) override;        // 0x825CBB20
+    void Update(float frameTime) override;        // 0x825CBB20
 
     uint8_t unkB1[0xF];
     void* scoreBonusText = nullptr; // 0xC0, the "scoreBonusText"
@@ -277,8 +277,8 @@ struct NotesDisplay : UIScene
 {
     NotesDisplay() : UIScene(21) {}
     int32_t OnInit(const void* data) override; // 0x825CACE0, data is a NotesDisplayParams
-    void vf6(float frameTime) override;        // 0x8225A920
-    void* vf21() override;                     // UIScene_SaveSceneIndex
+    void Update(float frameTime) override;        // 0x8225A920
+    void* SaveState() override;                     // UIScene_SaveSceneIndex
 
     uint8_t unkB1[0xF];
     void* countText = nullptr; // 0xC0, the "numNotes" text
@@ -318,7 +318,7 @@ struct ChalScoreTimeParams // 0x82553C78
     float time;               // 0x1C, the time
     uint32_t unk20;           // 0x20
     uint32_t rankMode;        // 0x24
-    uint32_t unk28;           // 0x28
+    uint32_t lowerIsBetter;           // 0x28
     const uint32_t* barValues; // 0x2C, four values; 32 bits on the Xbox
     uint32_t isOnline; // 0x30, set for an online game
 };
@@ -495,10 +495,10 @@ struct IngameLoadVehicleDisplay : UIScene
     ~IngameLoadVehicleDisplay() override;               // 0x825C3060, its deleting form
     int32_t ProcessMessage(XuiMessage* message) override;           // 0x825C2B40
     int32_t OnInit(const void* data) override;                      // 0x825C3238
-    void vf5() override;                                            // 0x825C35C0
-    void vf6(float frameTime) override;                             // 0x825C3D00
+    void OnDestroy() override;                                            // 0x825C35C0
+    void Update(float frameTime) override;                             // 0x825C3D00
     void OnTransitionOut(bool unk) override;                        // 0x825C4740
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825C36B0
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825C36B0
 
     uint8_t unkB1[0xC0 - 0xB1];
     void* selectedVehicleText = nullptr; // 0xC0, "selectedBlueprintText": the vehicle's number
@@ -538,10 +538,10 @@ struct IngameLoadVehicleDisplay : UIScene
     int32_t focusedList = 0;     // 0x168, the focused list: 0 categories, 1 vehicles, 2 components
     int32_t loadingVehicle = -1; // 0x16C, the vehicle still loading, or -1
     float lastNotifyTime = 0.0f; // 0x170, when the last list notify came
-    int32_t needsRefill = 0;      // 0x174, FrontEnd_Get sets it here and on the frontend display; vf6 then refills it
+    int32_t needsRefill = 0;      // 0x174, FrontEnd_Get sets it here and on the frontend display; Update then refills
     int32_t saveSize = 0;         // 0x178, from IngameLoadVehicleDisplay_c_SetMenuMode
-    uint8_t holdsWorldGroups = 0; // 0x17C, while set vf5 lowers the world's 0x60 counters
-    uint8_t pickingDevice = 0;    // 0x17D, set while the storage device is picked; vf13 takes nothing then
+    uint8_t holdsWorldGroups = 0; // 0x17C, while set OnDestroy lowers the world's 0x60 counters
+    uint8_t pickingDevice = 0;    // 0x17D, set while the storage device is picked; OnPressing takes nothing then
     uint8_t shownSaveState = 0;   // 0x17E, the blueprint save state's isIdle as the face buttons last saw it
     uint8_t isLeaving = 0;        // 0x17F, set once it transitions out; the face buttons are left alone then
 };
@@ -586,10 +586,10 @@ struct ChallengeStartDisplay : UIScene
     ChallengeStartDisplay();  // 0x825AC150
     ~ChallengeStartDisplay() override; // 0x825AC378
     int32_t OnInit(const void* data) override;                       // 0x825AC490
-    void vf5() override;                                              // 0x825AC718
-    void vf6(float frameTime) override;                               // 0x825AC780
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override;  // ChallengeStartDisplay_c_OnPressing
-    void* vf16(void* target, void* from) override;                   // ChallengeStartDisplay_c_FilterNavigation
+    void OnDestroy() override;                                              // 0x825AC718
+    void Update(float frameTime) override;                               // 0x825AC780
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override;  // ChallengeStartDisplay_c_OnPressing
+    void* OnNavigate(void* target, void* from) override;                   // ChallengeStartDisplay_c_FilterNavigation
 
     uint8_t unkB1[0xF];
     void* worldTitleText = nullptr;           // 0xC0, "WorldTitleText", online Multiplayer_Get's worldName
@@ -653,7 +653,7 @@ UIScene* IngameView_GetRewindDialScene(ViewportLayoutStack* owner, Profile* play
 UIScene* IngameView_GetTimedScene(ViewportLayoutStack* owner, Profile* player);                // 0x823B9840
 UIScene* IngameView_GetListMsgBoxScene(ViewportLayoutStack* owner, Profile* player);              // 0x823B9C60
 UIScene* IngameView_GetGarageModeDisplayScene(ViewportLayoutStack* owner, Profile* player);       // 0x823B9E70
-UIScene* AudioListener_Update_helper_823B9FD0(ViewportLayoutStack* owner, Profile* player);       // 0x823B9FD0
+UIScene* IngameView_GetScene22(ViewportLayoutStack* owner, Profile* player);       // 0x823B9FD0
 UIScene* IngameView_GetBanjoHealthIndicatorScene(ViewportLayoutStack* owner, Profile* player);    // 0x823BA080
 UIScene* IngameView_GetInfoPointScene(ViewportLayoutStack* owner, Profile* player);               // 0x823BA1E0
 UIScene* IngameView_GetMPTimerScene(ViewportLayoutStack* owner, Profile* player);                 // 0x823BA340

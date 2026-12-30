@@ -62,7 +62,7 @@ struct CoursePropElement : LevelElement
 struct CourseAvatarElement : LevelElement
 {
     AssetId spawnedAsset;    // 0x34, the object
-    int32_t unk38;           // 0x38, its value 15
+    int32_t modelVariation;           // 0x38, its value 15
     uint32_t checkpointBits; // 0x3C, the checkpoints it's there from
 };
 // And of a checkpoint's.
@@ -233,7 +233,7 @@ void EntitySceneControlBanjoXCourseController_SpawnCheckpointAvatars(EntityScene
         auto* const entity = reinterpret_cast<Entity*>(World_CreateObjectAt(
             world, &element->spawnedAsset, &position, element->anglesAndScale, element->anglesAndScale[3], level->gameRef, 0, 0));
         record->entity = entity;
-        Entity_SetModelValue(entity, 15, static_cast<uint8_t>(element->unk38), false);
+        Entity_SetModelValue(entity, 15, static_cast<uint8_t>(element->modelVariation), false);
         record->shouldShow = 0;
         record->checkpointBits = element->checkpointBits;
         ++entity->keyframedCount;
@@ -406,7 +406,7 @@ int32_t EntitySceneControlBanjoXGateController_Init(Object* object, const ObjCre
     auto* const self = static_cast<EntitySceneControlBanjoXGateController*>(object);
     const auto* const own = static_cast<const EntitySceneControlBanjoXGateControllerParams*>(params);
     self->moveOffset = Vec4{own->moveOffset[0], own->moveOffset[1], own->moveOffset[2], 0.0f};
-    self->unkA0 = Quat_Normalize(Quat_FromEuler(own->unkB4));
+    self->moveRotation = Quat_Normalize(Quat_FromEuler(own->moveAngles));
     InlineArray_Init(&self->bodies, sizeof(GateEntry), 0, 0);
     self->findsBodiesById = own->findsBodiesById;
     if (self->findsBodiesById)
@@ -720,7 +720,7 @@ void EntitySceneControlBanjoXPolice_Step(Object* object, GameWorld* world, float
     EntitySceneControlBanjoXPolice_UpdateAlarm(self);
 
     Profile* const player = g_session.players[0];
-    if (self->officerCount > player->counters[kMostPoliceCounter] && g_session.hasFirstPlayer)
+    if (g_session.hasFirstPlayer && self->officerCount > player->counters[kMostPoliceCounter])
     {
         QueueDialog(world, &self->mostPoliceDialog);
         if (player->counters[kMostPoliceCounter] != self->officerCount)

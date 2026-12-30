@@ -37,7 +37,7 @@ constexpr int32_t kStateSprites = 0;
 constexpr int32_t kStateDualTexture = 1;
 constexpr int32_t kStateSprites3d = 2;
 constexpr int32_t kStateDualTexture3d = 3;
-constexpr int32_t kStateHidden = 4;
+constexpr int32_t kStateDrawObject = 4;
 constexpr int32_t kStateArrows = 6;
 constexpr int32_t kStateModels = 7;
 
@@ -285,7 +285,7 @@ int32_t ParticleEmitter_Render(ParticleEmitter* emitter, GameWorld* world, int32
     if (!Frustum_TestBox(&g_cameraFrustum, &emitter->boundsLow, &emitter->boundsHigh))
         return 0;
     emitter->awaitsDraw = 0;
-    if (emitter->state == kStateHidden)
+    if (emitter->state == kStateDrawObject)
         return 0;
 
     int32_t inUse = 0;
@@ -420,7 +420,7 @@ int32_t ParticleEmitter_SortParticlesByDistance(ParticleEmitter* emitter, int32_
 }
 
 // 0x82327EB0. Draws the particles as sprites, one quad list per animation frame; dual turns each by all three angles.
-void ParticleEmitter_RenderSprites(ParticleEmitter* emitter, bool dual, int32_t viewport)
+void ParticleEmitter_RenderSprites(ParticleEmitter* emitter, bool turnsAllAngles, int32_t viewport)
 {
     D3DDevice* const device = g_device;
     uint8_t counts[32] = {};
@@ -493,18 +493,18 @@ void ParticleEmitter_RenderSprites(ParticleEmitter* emitter, bool dual, int32_t 
             const uint32_t rgba = PackColorTurned(color);
             float angles[3];
             ParticleAngles(*particle, angles);
-            if (dual)
+            if (turnsAllAngles)
                 ParticleSprite_WriteRotated(&cursor, &particle->position, width, height, angles, std::rotr(rgba, 8), viewport);
             else
                 ParticleSprite_WriteBillboard(&cursor, &particle->position, width, height, angles[2], std::rotr(rgba, 8),
-                                     (flags & 0x800) ? 1.0f / emitter->unk17C : 0.0f, viewport);
+                                     (flags & 0x800) ? 1.0f / emitter->spatialSize : 0.0f, viewport);
         }
         device->commandPosition = device->verticesEnd;
     }
 }
 
 // 0x82328438. Draws the particles with their frame of both textures, normal mapped and unlit.
-void ParticleEmitter_RenderDualTextureSprites(ParticleEmitter* emitter, bool dual, int32_t viewport)
+void ParticleEmitter_RenderDualTextureSprites(ParticleEmitter* emitter, bool turnsAllAngles, int32_t viewport)
 {
     D3DDevice* const device = g_device;
     ParticleEmitter_SetLightingConstants(emitter, device, &ViewMatrix(viewport));
@@ -538,7 +538,7 @@ void ParticleEmitter_RenderDualTextureSprites(ParticleEmitter* emitter, bool dua
             float angles[3];
             ParticleAngles(*particle, angles);
             const uint32_t color = std::rotr(Color_PackFloat4ToU32(particle->colorFade.currentValues), 8);
-            if (dual)
+            if (turnsAllAngles)
                 ParticleSprite_WriteRotated(&cursor, &particle->position, width, height, angles, color, viewport);
             else
                 ParticleSprite_WriteBillboard(&cursor, &particle->position, width, height, angles[2], color, 0.0f, viewport);
@@ -580,8 +580,8 @@ void ParticleEmitter_SetLightingConstants(const ParticleEmitter* emitter, D3DDev
     device->pixelConstant4[3] = half.w;
     device->dirtyPixelConstants |= 1ull << 62;
 
-    const Vec4 tint = LoadColorTurned(emitter->tintColor);
-    device->pixelConstant5[3] = emitter->unk178;
+    const Vec4 tint = LoadColorTurned(emitter->highlightColour);
+    device->pixelConstant5[3] = emitter->highlightPower;
     device->pixelConstant5[0] = tint.x;
     device->pixelConstant5[1] = tint.y;
     device->pixelConstant5[2] = tint.z;

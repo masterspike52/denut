@@ -11,7 +11,7 @@
 struct VehicleBlockSailParams : VehicleBlockParams
 {
     float fullPush;               // 0x3C0, the block's
-    uint8_t wingEntry[0x4C];      // 0x3C4, likewise; the block sets its last field
+    uint8_t thrusterEntry[0x4C];      // 0x3C4, likewise; the block sets its last field
     BlockSoundRecord sounds[3]; // 0x410, its sounds
 };
 static_assert(sizeof(VehicleBlockSailParams) == 0x4D0);
@@ -19,7 +19,7 @@ static_assert(sizeof(VehicleBlockSailParams) == 0x4D0);
 // A sail, 1616 bytes on the Xbox.
 struct VehicleBlockSail : VehicleBlock
 {
-    alignas(16) Vec4 unk480;     // 0x480
+    alignas(16) Vec4 forceOffset;     // 0x480
     Vec4 localDirection;         // 0x490, the way it pushes, on the block
     float fullPush;              // 0x4A0, how hard
     float pushShare;             // 0x4A4, how much of that it was last asked for
@@ -27,7 +27,7 @@ struct VehicleBlockSail : VehicleBlock
     Vec4 pointForce;             // 0x4C0, a force there
     Vec4 bodyForce;              // 0x4D0, a force on the whole vehicle
     Vec4 torque;                 // 0x4E0, a torque
-    VehicleWingEntry wingEntry;  // 0x4F0, what it adds to the vehicle's physics
+    VehicleThrusterEntry thrusterEntry;  // 0x4F0, what it adds to the vehicle's physics
     BlockSoundHandle* pushSoundHandle;       // 0x53C, while it pushes
     BlockSoundRecord pushSound;              // 0x540
     BlockSoundHandle* secondPushSoundHandle; // 0x580, likewise

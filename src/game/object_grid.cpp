@@ -343,7 +343,7 @@ void TargetBox_Destroy(InlineArray* boxes, TargetBox* box)
     WorldMessageTargetRemoved message;
     WorldMessage_Init(&message, kObjMsgSceneTargetRemoved);
     message.target = box;
-    message.unk08 = 0;
+    message.wasHidden = 0;
     World_SendToObjects(world, &message);
     WorldMessages_Post(world, &message);
     ObjectGrid_RemoveEntry(&world->objectGrid, &box->gridEntry, &box->gridEntry.minCode, &box->gridEntry.maxCode);
@@ -360,7 +360,7 @@ void TargetBox_Destroy(InlineArray* boxes, TargetBox* box)
     Mem_Free(box);
 }
 
-// 0x823A0B18. Raises the box's removedCount; going up from 0 tells the world the target is gone, with unk08 set.
+// 0x823A0B18. Raises the box's removedCount; going up from 0 tells the world the target is gone, with wasHidden set.
 void TargetBox_RaiseRemovedCount(TargetBox* box)
 {
     if (!box->removedCount)
@@ -369,7 +369,7 @@ void TargetBox_RaiseRemovedCount(TargetBox* box)
         WorldMessageTargetRemoved message;
         WorldMessage_Init(&message, kObjMsgSceneTargetRemoved);
         message.target = box;
-        message.unk08 = 1;
+        message.wasHidden = 1;
         World_SendToObjects(world, &message);
         WorldMessages_Post(world, &message);
     }

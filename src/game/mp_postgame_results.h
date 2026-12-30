@@ -20,9 +20,9 @@ struct MultiPlayerPostGameResults : UIScene
     ~MultiPlayerPostGameResults() override; // 0x825859C8 is the deleting form
     int32_t ProcessMessage(XuiMessage* message) override; // 0x825660F8
     int32_t OnInit(const void* data) override;            // 0x82585B10, the data a ResultsSceneParams
-    void vf5() override;                                  // 0x82585A80, MultiPlayerPostGameResults_CloseSubScenes
-    void vf6(float frameTime) override;                   // 0x825862E0
-    int32_t vf12(void* source, int32_t unk, uint8_t user) override; // 0x825869D0
+    void OnDestroy() override;                                  // 0x82585A80, MultiPlayerPostGameResults_CloseSubScenes
+    void Update(float frameTime) override;                   // 0x825862E0
+    int32_t OnPress(void* source, int32_t unk, uint8_t user) override; // 0x825869D0
 
     uint8_t unkB1[0xF];
     void* seriesCurrentMatchText = nullptr; // 0xC0, "seriesCurrentMatchText"

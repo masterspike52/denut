@@ -45,13 +45,13 @@ static_assert(offsetof(Camera, name) - offsetof(Camera, position) == 0x84 - 0x10
 static_assert(offsetof(Camera, flags) - offsetof(Camera, position) == 0xA8 - 0x10);
 static_assert(offsetof(Camera, maxZ) - offsetof(Camera, position) == 0xC8 - 0x10);
 
-constexpr uint32_t kCameraFlag1 = 1; // Camera_Init then zeroes pitch to roll and leaves rotation
-constexpr uint32_t kCameraFlag10 = 0x10; // depthOfField holds values
+constexpr uint32_t kCameraFlagUsesAngles = 1; // Camera_Init then zeroes pitch to roll and leaves rotation
+constexpr uint32_t kCameraFlagDepthOfField = 0x10; // depthOfField holds values
 
 struct App;
 struct GameWorld;
 
-// An entry of ViewportLayoutStack's stack; AudioListener_Attach works on the top one.
+// An entry of ViewportLayoutStack's stack; ViewportLayoutStack_SetLayout works on the top one.
 struct ViewportLayoutEntry
 {
     uint32_t sceneId;               // 0x00, the scene opened for the layout, or -1
@@ -62,13 +62,13 @@ struct ViewportLayoutEntry
     uint32_t wantedHold;            // 0x18, the hold wanted; once it differs each scene's hideCount changes
     uint32_t showsSecondButtonMenu; // 0x1C, set while the second full button menu is shown
     // 0x20, per slot; IngameView_ShowScoreTimeAward clears the player's. ViewportLayoutStack_Update keeps slots 0 and 1
-    // whether the pause holder is held up here, and at 0x28 (heldMenus[2 + slot]) whether the face button menu is.
+    // whether it hides the score and time here, and at 0x28 (heldMenus[2 + slot]) whether it hides the face buttons.
     uint32_t heldMenus[4];     // 0x20
     float sceneCloseTimers[2]; // 0x30, per slot: the time until ViewportLayoutStack_Update closes scene 7, or -1 for none
     // 0x38, per slot; IngameView_HideMsgBox sets the player's when it keeps the message box. At 0x40
     // (closesMessageBox[2 + slot]) ViewportLayoutStack_Update closes the list message box.
     uint32_t closesMessageBox[4]; // 0x38
-    GameWorld* world;             // 0x48, the world AudioListener_SetWorld pushed it for; passed on to App_OpenScene
+    GameWorld* world;             // 0x48, the world ViewportLayoutStack_PushWorld pushed it for; passed on to App_OpenScene
 };
 
 // What App::layoutStack points to: the app and a stack of entries.
@@ -205,7 +205,7 @@ struct D3DTexture;
 void Viewport_GetSplitScreenPixelRect(uint32_t viewport, D3DRect* rect, D3DTexture* texture); // 0x821D7CA0
 float Camera_LodScaleSquared(float angle, float height);            // 0x8225CF80
 float Math_Tan(float x);                                // 0x821D66C8, tan through the CRT
-ViewportLayoutEntry* AudioListener_SetWorld(ViewportLayoutStack* owner, GameWorld* world);      // 0x823B8178
+ViewportLayoutEntry* ViewportLayoutStack_PushWorld(ViewportLayoutStack* owner, GameWorld* world);      // 0x823B8178
 void ViewportLayoutStack_PopWorld(ViewportLayoutStack* owner, GameWorld* world);        // 0x823B8250
-void AudioListener_Attach(ViewportLayoutStack* owner, GameWorld* world, int32_t layout); // 0x823B85B8
+void ViewportLayoutStack_SetLayout(ViewportLayoutStack* owner, GameWorld* world, int32_t layout); // 0x823B85B8
 int32_t ViewportLayoutEntry_SetUpSlots(ViewportLayoutStack* owner, ViewportLayoutEntry* entry, int32_t layout); // 0x823B8728

@@ -86,9 +86,9 @@ void InitWater(GameWorld* world)
     water->playerPush = 1.0f;
     water->diffusionPasses = 4;
     water->pushReach = 0.5f;
-    water->unk5C = 15.0f;
-    water->unk60 = 1.0f;
-    water->unk64 = 0.5f;
+    water->evictionStrength = 15.0f;
+    water->evictionDensity = 1.0f;
+    water->normalFlatness = 0.5f;
     water->simHoldTime = 2.0f;
     water->simFadeTime = 2.0f;
     water->densityDrift = 0.02f;
@@ -166,7 +166,7 @@ GameWorld* World_Create(const AssetId* id, int32_t state)
     InlineArray_Init(&world->actorGroups.avoidedEntities, sizeof(Entity*), 4, 0);
     world->cylinders.world = world;
     InlineArray_Init(&world->cylinders.cylinders, sizeof(LevelElementCylinderVolumeEntry), 6, 0);
-    world->unk7C0 = world;
+    world->tearDownWorld = world;
 
     auto* const environment = static_cast<WorldEnvironment*>(Mem_AllocZeroed(sizeof(WorldEnvironment)));
     auto* const lights = static_cast<WorldEnvironmentLightBoxes*>(Mem_Alloc(sizeof(WorldEnvironmentLightBoxes)));
@@ -303,14 +303,14 @@ GameWorld* World_Create(const AssetId* id, int32_t state)
     world->turningParts.world = world;
     InlineArray_Init(&world->turningParts.parts, sizeof(TurningPart), 5, 0);
     InlineArray_Init(&world->turningParts.queuedMotions, sizeof(QueuedPartMotion), 5, 0);
-    world->unk107C = world;
+    world->scatterWorld = world;
     world->unk1094 = 1;
     InlineArray_Init(&world->scatterPatches, sizeof(ScatterPatch), 0, 0);
     world->reverb.world = world;
     world->reverb.zoneReverb = 1;
     world->reverb.defaultReverb = 1;
     InlineArray_Init(&world->reverb.zones, sizeof(ReverbZoneEntry), 0, 0);
-    world->unk15A8 = world;
+    world->pendingTaskWorld = world;
 
     if (g_returnsToFrontend)
     {

@@ -44,7 +44,7 @@ constexpr float kRangeScale = 5.1f;
 constexpr float kAngleScale = 13.475118f; // 127 over 3 pi
 constexpr float kGravity = -0.981f;
 constexpr float kTwoPi = 6.2831855f;
-constexpr float kInv255 = 0.0039215689f;
+constexpr float kByteScale = 0.0039215689f;
 constexpr uint64_t kVertexConstants192To195 = 0x8000;
 constexpr uint64_t kVertexConstants192To199 = 0xC000;
 constexpr uint64_t kVertexConstants192To215 = 0xFC00;
@@ -534,8 +534,8 @@ D3DPixelShader* ParticleSystem_GetPixelShader(ParticleSystem* system, uint32_t i
 GpuParticleBuffer* GpuParticleBuffer_Create(ParticleSystem* system, uint32_t kind, int32_t shadingMode, int32_t isSoftEdged,
                                             int32_t isFourFrame, int32_t isShareable, uint32_t count, uint32_t undrawnCount,
                                             float pointSize, int32_t ignoresLight, int32_t isShadowed, float dragBase, float endAlpha,
-                                            float fadeInEnd, float fadeOutStart, int32_t unkAC, int32_t unkDC, float unkE0,
-                                            float gravity, float softEdgeDistance, float fourFrameSetting, int32_t unkB0, int32_t wobbles,
+                                            float fadeInEnd, float fadeOutStart, int32_t skipsAxisDrag, int32_t flickers, float flickersPerSecond,
+                                            float gravity, float softEdgeDistance, float framesPerSecond, int32_t turnsAlongVelocity, int32_t wobbles,
                                             float wobbleFirstA, float wobbleFirstB, float wobbleFirstC, float wobbleFirstD, float wobbleSecondA,
                                             float wobbleSecondB, float wobbleSecondC, float wobbleSecondD, int32_t hasRamp, int32_t rampsBeforeSplit,
                                             float rampSplit)
@@ -548,18 +548,18 @@ GpuParticleBuffer* GpuParticleBuffer_Create(ParticleSystem* system, uint32_t kin
     buffer->isSoftEdged = isSoftEdged;
     buffer->halfPointSize = pointSize * 0.5f;
     buffer->isFourFrame = isFourFrame;
-    buffer->fourFrameSetting = fourFrameSetting;
+    buffer->framesPerSecond = framesPerSecond;
     buffer->ignoresLight = ignoresLight;
     buffer->dragBase = dragBase;
     buffer->isShadowed = isShadowed;
     buffer->wobbleFirstA = wobbleFirstA;
-    buffer->unkAC = unkAC;
+    buffer->skipsAxisDrag = skipsAxisDrag;
     buffer->wobbleFirstB = wobbleFirstB;
-    buffer->unkB0 = unkB0;
+    buffer->turnsAlongVelocity = turnsAlongVelocity;
     buffer->wobbleFirstC = wobbleFirstC;
     buffer->wobbles = wobbles;
     buffer->wobbleFirstD = wobbleFirstD;
-    buffer->unkDC = unkDC;
+    buffer->flickers = flickers;
     buffer->wobbleSecondA = wobbleSecondA;
     buffer->hasRamp = hasRamp;
     buffer->wobbleSecondB = wobbleSecondB;
@@ -567,7 +567,7 @@ GpuParticleBuffer* GpuParticleBuffer_Create(ParticleSystem* system, uint32_t kin
     buffer->wobbleSecondC = wobbleSecondC;
     buffer->undrawnCount = undrawnCount;
     buffer->wobbleSecondD = wobbleSecondD;
-    buffer->unkE0 = unkE0;
+    buffer->flickersPerSecond = flickersPerSecond;
     buffer->rampSplit = rampSplit;
     buffer->gravity = gravity;
     buffer->vertexCount = count + undrawnCount > kMaxVertices ? kMaxVertices : count + undrawnCount;
@@ -735,7 +735,7 @@ GpuParticleBuffer* GpuParticleBuffer_Create(ParticleSystem* system, uint32_t kin
     buffer->unk74 = 5.0f;
     buffer->unk78 = 1.0f;
     buffer->lightColour = Vec4{1.0f, 1.0f, 1.0f, 1.0f};
-    buffer->unk98 = 1.0f;
+    buffer->highlightPower = 1.0f;
     buffer->perturbationScale = 0.0f;
     buffer->highlightColour = 255;
     buffer->blendFactorAlpha = 0.0f;
@@ -990,7 +990,7 @@ void GpuParticleBuffer_Draw(GpuParticleBuffer* buffer, float time, uint32_t view
     constants[20] = static_cast<float>(width) * 0.5f;
     constants[21] = static_cast<float>(height) * 0.5f;
     constants[22] = time;
-    constants[23] = buffer->fourFrameSetting;
+    constants[23] = buffer->framesPerSecond;
     constants[24] = 1.0f;
     constants[25] = 1.0f;
     constants[26] = 1.0f;
@@ -1017,7 +1017,7 @@ void GpuParticleBuffer_Draw(GpuParticleBuffer* buffer, float time, uint32_t view
     const float between = fadeIn == fadeOut ? 0.0f : 1.0f / std::fabs(fadeOut - fadeIn);
     constants[70] = between;
     constants[71] = (1.0f - fadeOut) * between;
-    constants[72] = buffer->unkE0;
+    constants[72] = buffer->flickersPerSecond;
     constants[73] = buffer->gravity * 0.5f;
     constants[74] = buffer->gravity;
     constants[76] = buffer->wobbleFirstD;
@@ -1062,7 +1062,7 @@ void GpuParticleBuffer_Draw(GpuParticleBuffer* buffer, float time, uint32_t view
                                      1.0f / static_cast<float>(height),
                                      1.0f / buffer->softEdgeDistance,
                                      0.0f};
-    const int32_t bools[4] = {buffer->unkAC, buffer->unkDC, buffer->unkB0, buffer->hasRamp};
+    const int32_t bools[4] = {buffer->skipsAxisDrag, buffer->flickers, buffer->turnsAlongVelocity, buffer->hasRamp};
     D3DDevice_SetVertexShaderConstantF(device, 192, constants, 23, kVertexConstants192To215);
     D3DDevice_SetPixelShaderConstantF(device, 192, pixelConstants, 2, kPixelConstants192To195);
     D3DDevice_SetShaderConstantB(device, 0, bools, 4);
@@ -1090,7 +1090,7 @@ void GpuParticleBuffer_Draw(GpuParticleBuffer* buffer, float time, uint32_t view
         PutConstant(device->pixelConstant7, Vec4{toward.x * scale, toward.y * scale, toward.z * scale, toward.w * scale},
                     device, kPixelConstants4To7);
         const Vec4 tint = LoadColor(buffer->highlightColour);
-        PutConstant(device->pixelConstant8, Vec4{tint.x, tint.y, tint.z, buffer->unk98}, device, kPixelConstants8To11);
+        PutConstant(device->pixelConstant8, Vec4{tint.x, tint.y, tint.z, buffer->highlightPower}, device, kPixelConstants8To11);
         PutConstant(device->pixelConstant9, LoadColor(ArgbToRgba(buffer->colour)), device, kPixelConstants8To11);
         const uint32_t sampler = buffer->isSoftEdged ? 2 : 1;
         D3DDevice_SetTexture(device, sampler, second, SamplerBit(sampler));
@@ -1240,7 +1240,7 @@ GpuParticleIndependent* GpuParticleIndependent_Create(const AssetId* texture, co
     particles->pixelShader = D3DDevice_CreatePixelShader(asset);
     Asset_Release(asset);
     particles->alphaReference = 127;
-    particles->unk14 = 1;
+    particles->writesDepth = 1;
     particles->lastDeathTime = 0.0f;
     return particles;
 }
@@ -1347,17 +1347,17 @@ void GpuParticleIndependent_Draw(GpuParticleIndependent* particles, float time, 
 
     D3DDevice* device = g_device;
     const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
-    const uint32_t saved2E5C = device->colourWriteMask;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
     const int64_t savedRef = static_cast<int64_t>(device->alphaReference * 255.0f + 0.5f);
     const uint32_t savedBit31 = device->blendEnable >> 31;
-    const uint32_t saved2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t saved2948 = device->rasterMode & 7;
-    SetAlphaRef(device, static_cast<float>(particles->alphaReference) * kInv255);
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    SetAlphaRef(device, static_cast<float>(particles->alphaReference) * kByteScale);
     SetAlphaTestEnabled(device, 1);
     D3DDevice_SetAlphaBlendEnable(g_device, 1);
     SetCullMode(g_device, 0);
     SetColourWriteEnable(g_device, 7);
-    SetDepthWrite(g_device, particles->unk14);
+    SetDepthWrite(g_device, particles->writesDepth);
     device = g_device;
     device->vertexDeclaration = nullptr;
     device->dirtyStates |= 0x80000;
@@ -1368,12 +1368,12 @@ void GpuParticleIndependent_Draw(GpuParticleIndependent* particles, float time, 
     D3DDevice_SetTexture(g_device, 1, particles->secondTexture, SamplerBit(1));
     D3DDevice_DrawVertices(g_device, kQuadList, 0, 4 * particles->particleCount);
 
-    SetDepthWrite(g_device, saved2934);
-    SetColourWriteEnable(g_device, saved2E5C);
-    SetCullMode(g_device, saved2948);
+    SetDepthWrite(g_device, savedDepthWrite);
+    SetColourWriteEnable(g_device, savedColourWriteMask);
+    SetCullMode(g_device, savedCullMode);
     D3DDevice_SetAlphaBlendEnable(g_device, savedBit31);
     SetAlphaTestEnabled(g_device, savedAlphaTest);
-    SetAlphaRef(g_device, static_cast<float>(savedRef) * kInv255);
+    SetAlphaRef(g_device, static_cast<float>(savedRef) * kByteScale);
 }
 
 // 0x8231C578. Each emitter's interval is the reciprocal of its rate, or 1 without one.
@@ -1453,7 +1453,7 @@ ExplosionEffectInstance::~ExplosionEffectInstance()
 // 0x8231C900, ExplosionEffectInstance's deleting destructor: the body above, then Mem_Free.
 
 // 0x8231D8D0
-void ExplosionEffectInstance::vf0(float time, uint32_t viewport)
+void ExplosionEffectInstance::Draw(float time, uint32_t viewport)
 {
     D3DDevice_SetTexture(g_device, 1, PostProcess_GetViewportDepth(), SamplerBit(1));
     if (quads)
@@ -1468,10 +1468,10 @@ void ExplosionEffectInstance::vf0(float time, uint32_t viewport)
 }
 
 // 0x8231D9A8
-int32_t ExplosionEffectInstance::vf1(int32_t param, uintptr_t value)
+int32_t ExplosionEffectInstance::SetParameter(int32_t param, uintptr_t value)
 {
     if (param != 5)
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     quadClock = fallingClock = colouredClock = thetaClock = startTime = lastUpdateTime;
     ownerEffect->isActive = 1;
     EffectInstance_RecordParameter(this, 5, 0, 0);
@@ -1651,7 +1651,7 @@ ExplosionEffectSystem::~ExplosionEffectSystem()
 // 0x8231DA10, ExplosionEffectSystem's deleting destructor: the body above, then Mem_Free.
 
 // 0x8231DAE0
-EffectInstance* ExplosionEffectSystem::vf1(void* asset, Effect* effect, float time, const AssetId*, void* extra)
+EffectInstance* ExplosionEffectSystem::CreateInstance(void* asset, Effect* effect, float time, const AssetId*, void* extra)
 {
     auto* const node = static_cast<Node*>(Mem_Alloc(sizeof(Node)));
     node->instance = new ExplosionEffectInstance(effect, static_cast<const ExplosionEffectAsset*>(asset), time,
@@ -1662,7 +1662,7 @@ EffectInstance* ExplosionEffectSystem::vf1(void* asset, Effect* effect, float ti
 }
 
 // 0x8231DB68
-void ExplosionEffectSystem::vf3(GameWorld*, float time)
+void ExplosionEffectSystem::Update(GameWorld*, float time)
 {
     for (Node* node = firstNode; node; node = node->next)
         static_cast<ExplosionEffectInstance*>(node->instance)->Update(time);
@@ -1696,7 +1696,7 @@ GpuParticleAsset* GpuParticleAsset_Create(const QuadParticleDef* asset)
 
     particles->blendMode = asset->blendMode;
     particles->blendFactorAlpha = asset->blendFactorAlpha > 1.0f ? 1.0f : asset->blendFactorAlpha;
-    particles->pixelColour = Vec4{asset->pixelColour[0] * kInv255, asset->pixelColour[1] * kInv255, asset->pixelColour[2] * kInv255,
+    particles->pixelColour = Vec4{asset->pixelColour[0] * kByteScale, asset->pixelColour[1] * kByteScale, asset->pixelColour[2] * kByteScale,
                             asset->pixelAlpha};
     particles->dragBase = asset->dragBase > kMaxFadeBase ? kMaxFadeBase : asset->dragBase;
     particles->gravity = asset->gravity;
@@ -1727,7 +1727,7 @@ GpuParticleAsset* GpuParticleAsset_Create(const QuadParticleDef* asset)
     particles->pixelShader = D3DDevice_CreatePixelShader(shader);
     Asset_Release(shader);
     particles->lastDeathTime = 0.0f;
-    particles->unk80 = asset->unkD4;
+    particles->isUnlit = asset->isUnlit;
     particles->drawnThisFrame = 0;
     particles->isShareable = asset->keepsOwnParticles == 0;
     return particles;
@@ -1805,7 +1805,7 @@ bool EffectHandlerKind3_CanShareAsset(const QuadParticleDef* asset, const GpuPar
         asset->blendMode != particles->blendMode || asset->blendFactorAlpha != particles->blendFactorAlpha || asset->dragBase != particles->dragBase ||
         asset->fadeInEnd != particles->fadeInEnd || asset->fadeOutStart != particles->fadeOutStart ||
         static_cast<uint32_t>(static_cast<int64_t>(asset->alphaReference * 255.0f)) != particles->alphaReference ||
-        asset->lean != particles->lean || asset->unkD4 != particles->unk80)
+        asset->lean != particles->lean || asset->isUnlit != particles->isUnlit)
         return false;
     const uint32_t count = asset->keptCount > kMaxAssetParticles ? kMaxAssetParticles : asset->keptCount;
     return particles->particleCount >= count;
@@ -1846,16 +1846,16 @@ void GpuParticleAsset_Draw(GpuParticleAsset* particles, float time, uint32_t vie
     D3DDevice_SetVertexShaderConstantF(device, 192, constants, 7, kVertexConstants192To199);
     PutConstant(device->pixelConstant192, particles->pixelColour, device, kPixelConstants192To195);
     PutConstant(device->pixelConstant193, g_environmentConstants.lightDirection, device, kPixelConstants192To195);
-    D3DDevice_SetBoolConstants(device, 0, &particles->unk80, 1);
+    D3DDevice_SetBoolConstants(device, 0, &particles->isUnlit, 1);
 
     const uint32_t savedBlend = (device->blendModes & 0xFF) >> 5;
     const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
     const uint32_t savedBit31 = device->blendEnable >> 31;
     const uint32_t savedBit30 = (device->blendEnable >> 30) & 1;
-    const uint32_t saved2E5C = device->colourWriteMask;
-    const uint32_t saved2948 = device->rasterMode & 7;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
+    const uint32_t savedCullMode = device->rasterMode & 7;
     const int64_t savedRef = static_cast<int64_t>(device->alphaReference * 255.0f + 0.5f);
-    SetAlphaRef(device, static_cast<float>(particles->alphaReference) * kInv255);
+    SetAlphaRef(device, static_cast<float>(particles->alphaReference) * kByteScale);
     SetAlphaTestEnabled(device, 1);
     D3DDevice_SetSrcBlend(device, 6);
     D3DDevice_SetDestBlend(device, 7);
@@ -1924,13 +1924,13 @@ void GpuParticleAsset_Draw(GpuParticleAsset* particles, float time, uint32_t vie
     if (particles->secondRangeCount)
         D3DDevice_DrawVertices(device, kQuadList, 4 * particles->secondRangeStart, 4 * particles->secondRangeCount);
 
-    SetColourWriteEnable(device, saved2E5C);
-    SetCullMode(device, saved2948);
+    SetColourWriteEnable(device, savedColourWriteMask);
+    SetCullMode(device, savedCullMode);
     D3DDevice_SetSeparateAlphaBlendEnable(device, savedBit30);
     D3DDevice_SetAlphaBlendEnable(device, savedBit31);
     SetAlphaTestEnabled(device, savedAlphaTest);
     D3DDevice_SetBlendOp(device, savedBlend);
-    SetAlphaRef(device, static_cast<float>(savedRef) * kInv255);
+    SetAlphaRef(device, static_cast<float>(savedRef) * kByteScale);
 }
 
 // 0x822F7218. The colour comes from the effect's id argument, or the asset's; with tintsByScreen it also makes the
@@ -1944,7 +1944,7 @@ QuadParticleInstance::QuadParticleInstance(Effect* effect, GpuParticleAsset* par
     particleDef = asset;
     ownerWorld = world;
     const uint8_t* const rgb = colour ? colour : asset->colour;
-    tint = Vec4{rgb[0] * kInv255, rgb[1] * kInv255, rgb[2] * kInv255, 1.0f};
+    tint = Vec4{rgb[0] * kByteScale, rgb[1] * kByteScale, rgb[2] * kByteScale, 1.0f};
     needsColourReadback = 0;
     if (asset->tintsByScreen)
     {
@@ -1994,7 +1994,7 @@ QuadParticleInstance::~QuadParticleInstance()
 // 0x822F7660, QuadParticleInstance's deleting destructor: the body above, then Mem_Free.
 
 // 0x822F8618. 7 and 22 take a float's bits; each but 22 is also recorded for replays.
-int32_t QuadParticleInstance::vf1(int32_t param, uintptr_t value)
+int32_t QuadParticleInstance::SetParameter(int32_t param, uintptr_t value)
 {
     switch (param)
     {
@@ -2018,7 +2018,7 @@ int32_t QuadParticleInstance::vf1(int32_t param, uintptr_t value)
         needsPlacement = 1;
         return 1;
     default:
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     }
 }
 
@@ -2242,7 +2242,7 @@ QuadParticleSystem::~QuadParticleSystem()
 // 0x822F6D10, QuadParticleSystem's deleting destructor: the body above, then Mem_Free.
 
 // 0x822F6E18. An asset that doesn't insist on its own shares the first particles that fit it.
-EffectInstance* QuadParticleSystem::vf1(void* asset, Effect* effect, float time, const AssetId* id, void*)
+EffectInstance* QuadParticleSystem::CreateInstance(void* asset, Effect* effect, float time, const AssetId* id, void*)
 {
     if (usedBytes > kMaxAssetBytes)
         return nullptr;
@@ -2285,8 +2285,8 @@ EffectInstance* QuadParticleSystem::vf1(void* asset, Effect* effect, float time,
     return instance;
 }
 
-// 0x822F6F80. The particles stay until vf9 finds them unused.
-bool QuadParticleSystem::vf2(Effect* effect)
+// 0x822F6F80. The particles stay until ReleaseUnused finds them unused.
+bool QuadParticleSystem::RemoveInstance(Effect* effect)
 {
     Node* previous = nullptr;
     Node* node = firstInstance;
@@ -2312,7 +2312,7 @@ bool QuadParticleSystem::vf2(Effect* effect)
 }
 
 // 0x821B2B60. Removes the effects that are done and not held; past 384 KB of particles it drops the unused ones.
-void QuadParticleSystem::vf3(GameWorld*, float time)
+void QuadParticleSystem::Update(GameWorld*, float time)
 {
     for (Node* node = firstInstance; node;)
     {
@@ -2331,11 +2331,11 @@ void QuadParticleSystem::vf3(GameWorld*, float time)
         }
     }
     if (usedBytes > kTrimAssetBytes)
-        vf9(time);
+        ReleaseUnused(time);
 }
 
 // 0x82274B30
-void QuadParticleSystem::vf6(float, uint32_t viewport)
+void QuadParticleSystem::DrawEarly(float, uint32_t viewport)
 {
     for (AssetNode* node = firstAsset; node; node = node->next)
         node->particles->drawnThisFrame = 0;
@@ -2347,14 +2347,14 @@ void QuadParticleSystem::vf6(float, uint32_t viewport)
 }
 
 // 0x821B5798
-void QuadParticleSystem::vf7(float time, uint32_t viewport)
+void QuadParticleSystem::DrawMiddle(float time, uint32_t viewport)
 {
     for (AssetNode* node = firstAsset; node; node = node->next)
         GpuParticleAsset_Draw(node->particles, time, viewport);
 }
 
 // 0x822F7050
-void QuadParticleSystem::vf9(float time)
+void QuadParticleSystem::ReleaseUnused(float time)
 {
     AssetNode* previous = nullptr;
     for (AssetNode* node = firstAsset; node;)
@@ -2444,8 +2444,8 @@ GpuParticleBuffer* CreateEmitterBuffer(ParticleSystem* system, const GpuParticle
 {
     return GpuParticleBuffer_Create(system, def->vertexKind, def->shadingMode, def->isSoftEdged, def->isFourFrame, def->particleEffectId ? 0 : 1, count,
                                     undrawnCount, def->pointSize, def->ignoresLight, def->isShadowed, def->dragBase, def->endAlphaMin, def->fadeInEnd,
-                                    def->fadeOutStart, def->unk150, def->unkB0, def->unkB4, def->gravity, def->softEdgeDistance,
-                                    def->fourFrameSetting, def->unk30, def->wobbles, def->wobbleFirst[0], def->wobbleFirst[1], def->wobbleFirst[2],
+                                    def->fadeOutStart, def->skipsAxisDrag, def->flickers, def->flickersPerSecond, def->gravity, def->softEdgeDistance,
+                                    def->framesPerSecond, def->turnsAlongVelocity, def->wobbles, def->wobbleFirst[0], def->wobbleFirst[1], def->wobbleFirst[2],
                                     def->wobbleFirst[3], def->wobbleSecond[0], def->wobbleSecond[1], def->wobbleSecond[2], def->wobbleSecond[3],
                                     def->hasRamp, def->rampsBeforeSplit, def->rampSplit);
 }
@@ -2575,7 +2575,7 @@ ParticleSystem::~ParticleSystem()
 
 // 0x82244490. An emitter without a spawned effect shares the first buffer it matches; one with keeps its own, with at
 // most 50 vertices.
-EffectInstance* ParticleSystem::vf1(void* asset, Effect* effect, float time, const AssetId* id, void* extra)
+EffectInstance* ParticleSystem::CreateInstance(void* asset, Effect* effect, float time, const AssetId* id, void* extra)
 {
     uint32_t limit = kMaxParticleBytes;
     if (g_isOnline)
@@ -2605,7 +2605,7 @@ EffectInstance* ParticleSystem::vf1(void* asset, Effect* effect, float time, con
         {
             if (node->buffer->isShareable && GpuParticleBuffer_MatchesEmitterDef(def, node->buffer) &&
                 static_cast<uint8_t>(def->drawsOverSceneCopy == 1) == node->drawsOverSceneCopy &&
-                static_cast<uint8_t>(def->drawsInFirstPass == 1) == node->drawsInFirstPass &&
+                static_cast<uint8_t>(def->drawsEarly == 1) == node->drawsEarly &&
                 static_cast<uint8_t>(def->drawsLate == 1) == node->drawsLate)
             {
                 shared = node;
@@ -2623,7 +2623,7 @@ EffectInstance* ParticleSystem::vf1(void* asset, Effect* effect, float time, con
         GpuParticleBuffer* buffer = count ? CreateEmitterBuffer(this, def, count, undrawnCount) : nullptr;
         if (!buffer)
         {
-            vf9(time);
+            ReleaseUnused(time);
             if (!count)
                 return nullptr;
             buffer = CreateEmitterBuffer(this, def, count, undrawnCount);
@@ -2633,7 +2633,7 @@ EffectInstance* ParticleSystem::vf1(void* asset, Effect* effect, float time, con
         GpuParticleBuffer_SetTextures(buffer, &def->textureId, &def->secondTextureId);
         buffer->blendMode = def->blendMode;
         buffer->blendFactorAlpha = def->blendFactorAlpha > 1.0f ? 1.0f : (def->blendFactorAlpha < 0.0f ? 0.0f : def->blendFactorAlpha);
-        buffer->unk98 = def->unk64;
+        buffer->highlightPower = def->highlightPower;
         buffer->highlightColour = def->highlightColour;
         buffer->perturbationScale = def->perturbationScale;
         buffer->colour = EmitterColour(def);
@@ -2643,7 +2643,7 @@ EffectInstance* ParticleSystem::vf1(void* asset, Effect* effect, float time, con
         shared->userCount = 1;
         shared->byteCount = BufferBytes(buffer);
         shared->drawsOverSceneCopy = def->drawsOverSceneCopy == 1;
-        shared->drawsInFirstPass = def->drawsInFirstPass == 1;
+        shared->drawsEarly = def->drawsEarly == 1;
         shared->drawsLate = def->drawsLate == 1;
         shared->next = nullptr;
         BufferNode** tail = &firstBuffer;
@@ -2666,8 +2666,8 @@ EffectInstance* ParticleSystem::vf1(void* asset, Effect* effect, float time, con
     return instance;
 }
 
-// 0x822390D8. The buffer stays until vf9 finds it unused.
-bool ParticleSystem::vf2(Effect* effect)
+// 0x822390D8. The buffer stays until ReleaseUnused finds it unused.
+bool ParticleSystem::RemoveInstance(Effect* effect)
 {
     InstanceNode* previous = nullptr;
     InstanceNode* node = firstInstance;
@@ -2693,7 +2693,7 @@ bool ParticleSystem::vf2(Effect* effect)
 }
 
 // 0x821F8770. Removes the effects that are done and not held, then generates each buffer's queued particles.
-void ParticleSystem::vf3(GameWorld* world, float time)
+void ParticleSystem::Update(GameWorld* world, float time)
 {
     for (InstanceNode* node = firstInstance; node;)
     {
@@ -2712,7 +2712,7 @@ void ParticleSystem::vf3(GameWorld* world, float time)
         }
     }
     if (usedBytes > kTrimParticleBytes)
-        vf9(time);
+        ReleaseUnused(time);
     D3DDevice_SetPredication(Device(), 3);
     D3DDevice_SetTexture(Device(), 0, noiseTexture, SamplerBit(0));
     for (BufferNode* node = firstBuffer; node; node = node->next)
@@ -2724,7 +2724,7 @@ void ParticleSystem::vf3(GameWorld* world, float time)
 }
 
 // 0x82257428. Draws the buffers flagged for this pass after the instances' screen colour passes.
-void ParticleSystem::vf6(float time, uint32_t viewport)
+void ParticleSystem::DrawEarly(float time, uint32_t viewport)
 {
     for (BufferNode* node = firstBuffer; node; node = node->next)
         node->buffer->drawnThisFrame = 0;
@@ -2736,31 +2736,31 @@ void ParticleSystem::vf6(float time, uint32_t viewport)
     D3DDevice_SetTexture(Device(), 1, PostProcess_GetViewportDepth(), SamplerBit(1));
     for (BufferNode* node = firstBuffer; node; node = node->next)
     {
-        if (!node->drawsOverSceneCopy && node->drawsInFirstPass)
+        if (!node->drawsOverSceneCopy && node->drawsEarly)
             GpuParticleBuffer_Draw(node->buffer, time, viewport, true);
     }
 }
 
 // 0x821F9D10
-void ParticleSystem::vf7(float time, uint32_t viewport)
+void ParticleSystem::DrawMiddle(float time, uint32_t viewport)
 {
     D3DDevice_SetTexture(Device(), 1, PostProcess_GetViewportDepth(), SamplerBit(1));
     D3DDevice_SetShaderGPRAllocation(Device(), 0, 44, 0x54);
     for (BufferNode* node = firstBuffer; node; node = node->next)
     {
-        if (!node->drawsOverSceneCopy && !node->drawsInFirstPass && !node->drawsLate)
+        if (!node->drawsOverSceneCopy && !node->drawsEarly && !node->drawsLate)
             GpuParticleBuffer_Draw(node->buffer, time, viewport, true);
     }
     D3DDevice_SetShaderGPRAllocation(Device(), 0, 32, 0x60);
 }
 
 // 0x821CF788. These buffers draw untiled, each made ready to draw again first.
-void ParticleSystem::vf8(float time, uint32_t viewport)
+void ParticleSystem::DrawLate(float time, uint32_t viewport)
 {
     D3DDevice_SetTexture(Device(), 1, PostProcess_GetViewportDepth(), SamplerBit(1));
     for (BufferNode* node = firstBuffer; node; node = node->next)
     {
-        if (!node->drawsOverSceneCopy && !node->drawsInFirstPass && node->drawsLate)
+        if (!node->drawsOverSceneCopy && !node->drawsEarly && node->drawsLate)
         {
             node->buffer->drawnThisFrame = 0;
             GpuParticleBuffer_Draw(node->buffer, time, viewport, false);
@@ -2769,7 +2769,7 @@ void ParticleSystem::vf8(float time, uint32_t viewport)
 }
 
 // 0x822443E0
-void ParticleSystem::vf9(float time)
+void ParticleSystem::ReleaseUnused(float time)
 {
     BufferNode* previous = nullptr;
     for (BufferNode* node = firstBuffer; node;)
@@ -2807,20 +2807,20 @@ bool GpuParticleBuffer_MatchesEmitterDef(const GpuParticleEmitterDef* def, const
     if (def->isSoftEdged != buffer->isSoftEdged || (def->isSoftEdged && def->softEdgeDistance != buffer->softEdgeDistance))
         return false;
     if (def->blendMode != buffer->blendMode || def->blendFactorAlpha != buffer->blendFactorAlpha || def->highlightColour != buffer->highlightColour ||
-        def->unk64 != buffer->unk98 || def->perturbationScale != buffer->perturbationScale)
+        def->highlightPower != buffer->highlightPower || def->perturbationScale != buffer->perturbationScale)
         return false;
     if (def->shadingMode && EmitterColour(def) != buffer->colour)
         return false;
     if (def->pointSize > buffer->halfPointSize * 2.0f + 10.0f)
         return false;
-    if (def->isFourFrame != buffer->isFourFrame || (def->isFourFrame && def->fourFrameSetting != buffer->fourFrameSetting))
+    if (def->isFourFrame != buffer->isFourFrame || (def->isFourFrame && def->framesPerSecond != buffer->framesPerSecond))
         return false;
-    if (def->ignoresLight != buffer->ignoresLight || def->isShadowed != buffer->isShadowed || def->unk30 != buffer->unkB0 ||
+    if (def->ignoresLight != buffer->ignoresLight || def->isShadowed != buffer->isShadowed || def->turnsAlongVelocity != buffer->turnsAlongVelocity ||
         def->dragBase != buffer->dragBase)
         return false;
-    if (def->unkB0 != buffer->unkDC || (def->unkB0 && def->unkB4 != buffer->unkE0))
+    if (def->flickers != buffer->flickers || (def->flickers && def->flickersPerSecond != buffer->flickersPerSecond))
         return false;
-    if ((kind == 3 && def->unk150 != buffer->unkAC) || ((kind == 2 || kind == 3) && def->endAlphaMin != buffer->endAlpha))
+    if ((kind == 3 && def->skipsAxisDrag != buffer->skipsAxisDrag) || ((kind == 2 || kind == 3) && def->endAlphaMin != buffer->endAlpha))
         return false;
     if (kind && def->gravity != buffer->gravity)
         return false;
@@ -2855,7 +2855,7 @@ GpuParticleInstance::GpuParticleInstance(Effect* effect, GpuParticleBuffer* buff
     clock = time - def->clockOffset;
     ownerWorld = world;
     if (colour)
-        tint = Vec4{colour[0] * kInv255, colour[1] * kInv255, colour[2] * kInv255, 1.0f};
+        tint = Vec4{colour[0] * kByteScale, colour[1] * kByteScale, colour[2] * kByteScale, 1.0f};
     else
         tint = Vec4{def->colour[0], def->colour[1], def->colour[2], 1.0f};
     needsColourReadback = 0;
@@ -3000,7 +3000,7 @@ GpuParticleInstance::~GpuParticleInstance()
 // 0x82246738, GpuParticleInstance's deleting destructor: the body above, then Mem_Free.
 
 // 0x8231F828
-void GpuParticleInstance::vf0(float time, uint32_t viewport)
+void GpuParticleInstance::Draw(float time, uint32_t viewport)
 {
     D3DDevice_SetTexture(Device(), 1, PostProcess_GetViewportDepth(), SamplerBit(1));
     GpuParticleBuffer_Draw(particleBuffer, time, viewport, true);
@@ -3008,7 +3008,7 @@ void GpuParticleInstance::vf0(float time, uint32_t viewport)
 
 // 0x8224A6B0. 7 to 9, 20 and 22 take a float's bits, 12 and 15 a vector's address; each but 22 is recorded for
 // replays.
-int32_t GpuParticleInstance::vf1(int32_t param, uintptr_t value)
+int32_t GpuParticleInstance::SetParameter(int32_t param, uintptr_t value)
 {
     const float bits = std::bit_cast<float>(static_cast<uint32_t>(value));
     const auto place = [this] {
@@ -3102,7 +3102,7 @@ int32_t GpuParticleInstance::vf1(int32_t param, uintptr_t value)
         }
         return 1;
     default:
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     }
 }
 
@@ -3632,7 +3632,7 @@ void GpuParticleInstance_ExportLocators(GpuParticleInstance* instance, float tim
         wobble[7] = buffer->wobbleSecondD;
     }
     D3DDevice_SetVertexShaderConstantF(Device(), 195, wobble, 2, kVertexConstants192To199);
-    const int32_t flag = instance->particleBuffer->unkAC;
+    const int32_t flag = instance->particleBuffer->skipsAxisDrag;
     D3DDevice_SetShaderConstantB(Device(), 0, &flag, 1);
     D3DDevice_SetPredication(Device(), 3);
     device = Device();

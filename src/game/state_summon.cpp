@@ -77,7 +77,7 @@ struct EntityStateSaveBlueprint : ActorState
     float displayTime;                    // 0x80, the time in it that shows the display
     int32_t displayShown;                 // 0x84, set once that's shown
     StateCallout waterState;              // 0x88
-    StateOffFloor offFloorState;          // 0x94
+    StateOnFloor onFloorState;          // 0x94
 };
 struct EntityStateSaveBlueprintParams : ActorStateParams
 {
@@ -85,9 +85,9 @@ struct EntityStateSaveBlueprintParams : ActorStateParams
     char saveAnimation[0x40];       // 0xE8
     float displayTime;              // 0x128
     StateCalloutParams waterState;  // 0x12C
-    char offFloorState[0x40];       // 0x1B0
-    int32_t offFloorIgnoresMovable; // 0x1F0
-    int32_t offFloorIgnoresTarget;  // 0x1F4
+    char onFloorState[0x40];       // 0x1B0
+    int32_t onFloorIgnoresMovable; // 0x1F0
+    int32_t onFloorIgnoresTarget;  // 0x1F4
 };
 static_assert(sizeof(EntityStateSaveBlueprintParams) == 0x1F8);
 
@@ -105,7 +105,7 @@ struct EntityStateSummonVehicle : ActorState
     StateFlagButtons flagPressState;       // 0x84
     StateButtons boltHeadState;            // 0x90
     StateCallout waterState;               // 0x98
-    StateOffFloor offFloorState;           // 0xA4
+    StateOnFloor onFloorState;           // 0xA4
     StateButtons pressState;               // 0xB0
     int32_t slideState;                    // 0xB8, the state to walk off in
     int32_t fallState;                     // 0xBC, the state over a drop
@@ -127,9 +127,9 @@ struct EntityStateSummonVehicleParams : ActorStateParams
     char slideState[0x40];                 // 0x1FC
     char fallState[0x40];                  // 0x23C
     StateCalloutParams waterState;         // 0x27C
-    char offFloorState[0x40];              // 0x300
-    int32_t offFloorIgnoresMovable;        // 0x340
-    int32_t offFloorIgnoresTarget;         // 0x344
+    char onFloorState[0x40];              // 0x300
+    int32_t onFloorIgnoresMovable;        // 0x340
+    int32_t onFloorIgnoresTarget;         // 0x344
     StateInteractionsParams interactions;  // 0x348
     uint8_t unk454[4];
 };
@@ -329,7 +329,7 @@ void entityStateSaveBlueprint_StartSave(BlueprintSaveState* state, Profile* play
 void entityStateSaveBlueprint_ShowNameKeyboard(BlueprintSaveState* state, Profile* player)
 {
     const uint32_t slot = Player_SlotFromController(player);
-    LocTextReader* const texts = &g_currentWorldSlot->world->level->challenges->locText;
+    LocTextReader* const texts = &g_currentWorldSlot->world->level->garage->locText;
     char16_t name[kNameLength];
     char16_t title[kTextLength];
     char16_t description[kTextLength];
@@ -443,7 +443,7 @@ int32_t entityStateSaveBlueprint_Init(Object* object, const ObjCreateParams* par
     self->saveAnimation = FindAnimation(body, own->saveAnimation);
     self->displayTime = own->displayTime;
     StateCallout_ReadParams(&self->waterState, &own->waterState);
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     SetFlag(body, kActorBodyFlagSavingBlueprint);
     body->leftStickByCamera = 0;
     body->rightStickByCamera = 0;
@@ -484,7 +484,7 @@ void entityStateSaveBlueprint_Step(Object* object, ActorBody* body, Entity* enti
         if (actorState_ChangeOnEnteringWater(self, &self->waterState))
             return;
     }
-    else if (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState))
+    else if (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState))
     {
         return;
     }
@@ -550,7 +550,7 @@ int32_t entityStateSummonVehicle_Init(Object* object, const ObjCreateParams* par
     StateFlagButtons_ReadParams(&self->flagPressState, &own->flagPressState);
     self->boltHeadState = {StateByName(own->boltHeadState), own->boltHeadButtons};
     StateCallout_ReadParams(&self->waterState, &own->waterState);
-    self->offFloorState = {StateByName(own->offFloorState), own->offFloorIgnoresMovable, own->offFloorIgnoresTarget};
+    self->onFloorState = {StateByName(own->onFloorState), own->onFloorIgnoresMovable, own->onFloorIgnoresTarget};
     self->pressState = {StateByName(own->pressState), own->pressButtons};
     self->slideState = StateByName(own->slideState);
     self->fallState = StateByName(own->fallState);
@@ -605,7 +605,7 @@ void entityStateSummonVehicle_Step(Object* object, ActorBody* body, Entity* enti
             if (actorState_ChangeOnEnteringWater(self, &self->waterState))
                 return;
         }
-        else if (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState))
+        else if (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState))
         {
             return;
         }
@@ -698,7 +698,7 @@ void entityStateSummonVehicle_LateStep(Object* object, ActorBody*, Entity* entit
 {
     auto* const self = static_cast<EntityStateSummonVehicle*>(object);
     constexpr int32_t kFoundInShape = 2;
-    constexpr int32_t kFound3 = 3;
+    constexpr int32_t kFoundInMarkedShape = 3;
     constexpr uint32_t kFlagSummoned = 0x5AC;
     if ((!self->isCommitted && StepFlip(self, &self->interactions)) || self->phase != kSummonPlacing)
         return;
@@ -721,7 +721,7 @@ void entityStateSummonVehicle_LateStep(Object* object, ActorBody*, Entity* entit
         Send(entity, &message);
         EnclosedAreas_RemoveEntity(&entity->world->enclosedAreas, entity);
     }
-    if (place == kFoundInShape || place == kFound3)
+    if (place == kFoundInShape || place == kFoundInMarkedShape)
     {
         const GameWorld* const filled = level->fillers.world;
         if (filled && filled->navigation.queriesDone)

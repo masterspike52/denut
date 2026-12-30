@@ -68,7 +68,7 @@ constexpr uint32_t kReplayMagic = 0xBEEF;
 constexpr int32_t kTextSize = 256;
 constexpr uint32_t kGamertagSize = 16;
 constexpr int32_t kSelectSound = 0; // frontend sound 0
-constexpr int32_t kSound5 = 5;      // frontend sound 5, when it can't
+constexpr int32_t kCantSound = 5;      // frontend sound 5, when it can't
 
 Profile* PadProfile(const Leaderboard* board)
 {
@@ -130,7 +130,7 @@ int32_t LeaderboardSelectionList::HandleMessage(XuiMessage* message)
 
 // 0x82564080. A header shows its act and is disabled; a challenge shows its name once its act's flag is set,
 // else "???".
-int32_t LeaderboardSelectionList::vf10(int32_t index, GameListItem* item)
+int32_t LeaderboardSelectionList::FillItem(int32_t index, GameListItem* item)
 {
     LeaderboardSelectionEntry& entry = entries[index];
     const int32_t act = entry.act;
@@ -160,7 +160,7 @@ int32_t LeaderboardSelectionList::vf10(int32_t index, GameListItem* item)
 }
 
 // 0x82564278
-int32_t LeaderboardSelectionList::vf12()
+int32_t LeaderboardSelectionList::GetItemCount()
 {
     return entryCount;
 }
@@ -228,12 +228,12 @@ int32_t Leaderboard_CreateInstance(void* object, void** instance)
     return 0;
 }
 
-// 0x82564280. Outside a party game it becomes the open leaderboard. The Xbox asks for unk32F0 before
+// 0x82564280. Outside a party game it becomes the open leaderboard. The Xbox asks for itemControlCount before
 // CreateInstance gives the list its object.
 Leaderboard::Leaderboard()
 {
     rowCount = 0;
-    unk32F0 = 0;
+    itemControlCount = 0;
     state = 0;
     readMode = kReadTop;
     noEntriesText = nullptr;
@@ -248,7 +248,7 @@ Leaderboard::Leaderboard()
     if (!g_isOnline)
     {
         NamedAssets_Find("leaderboards_replayicon", &replayIcon);
-        unk32F0 = XuiList_CountItemControls(object);
+        itemControlCount = XuiList_CountItemControls(object);
         g_openLeaderboard = this;
     }
 }
@@ -268,7 +268,7 @@ int32_t Leaderboard::HandleMessage(XuiMessage* message)
 
 // 0x82564448. The rank, gamertag and score, and the replay icon on a row with one; a row that loads more says so.
 // The Xbox lets the text run to 2048 characters in its 256.
-int32_t Leaderboard::vf10(int32_t index, GameListItem* item)
+int32_t Leaderboard::FillItem(int32_t index, GameListItem* item)
 {
     const LeaderboardRow& row = rows[index];
     char16_t text[kTextSize] = {};
@@ -307,7 +307,7 @@ int32_t Leaderboard::vf10(int32_t index, GameListItem* item)
 }
 
 // 0x82564938
-int32_t Leaderboard::vf12()
+int32_t Leaderboard::GetItemCount()
 {
     return rowCount;
 }
@@ -730,7 +730,7 @@ void Leaderboard_ShowSelectedGamerCard(Leaderboard* board, uint32_t user)
 {
     const int32_t current = XuiList_GetCurrentItem(board->object);
     Profile* const profile = Profile_FindLocal(static_cast<int32_t>(user));
-    int32_t sound = kSound5;
+    int32_t sound = kCantSound;
     if (profile && !g_isSignOutPending && !profile->profileViewingPrivilege)
     {
         Profile* const pad = PadProfile(board);
@@ -757,7 +757,7 @@ void Leaderboard_DownloadSelectedReplay(Leaderboard* board)
         Leaderboard_ShowErrorMessage(board, "replays_privilegeerror");
     if (!row.hasReplay || board->isDownloading || barred)
     {
-        Audio_PlayCueFromTable(g_frontendSounds, kSound5);
+        Audio_PlayCueFromTable(g_frontendSounds, kCantSound);
         return;
     }
 

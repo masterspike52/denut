@@ -547,15 +547,15 @@ void Rope_AddEndToWorld(Rope* rope, int32_t end)
 void Rope_AddBodyToWorld(Rope* rope, void* body, int32_t index)
 {
     constexpr uint32_t kSegmentProperty = 0x2019;
-    constexpr uint32_t kEndProperty201C = 0x201C;
-    constexpr uint32_t kEndProperty2025 = 0x2025;
+    constexpr uint32_t kPropertyBreaksNothingOff = 0x201C;
+    constexpr uint32_t kPropertyRopeEnd = 0x2025;
     const auto asks = [](RopeEnd* end) { return end->marksBody && end->marksBody(end); };
 
     WorldPhysics_AddBody(&rope->world->physics, body, 1);
     if ((index == 0 && asks(rope->startAttachment)) || (index == rope->segmentCount - 1 && asks(rope->endAttachment)))
     {
-        AddBodyProperty(body, kEndProperty2025);
-        AddBodyProperty(body, kEndProperty201C);
+        AddBodyProperty(body, kPropertyRopeEnd);
+        AddBodyProperty(body, kPropertyBreaksNothingOff);
     }
     else
     {
@@ -872,7 +872,7 @@ int32_t Rope_Init(Object* object, const ObjCreateParams* createParams)
     if (rope->usesOneModel == 1)
     {
         Rope_PoseBones(rope);
-        rope->unk1B6[0] = 1;
+        rope->hasGrabJoints = 1;
     }
     return 1;
 }
@@ -1210,7 +1210,7 @@ void Rope_RecordSegment(Entity* entity, int32_t index, WorldDrawEntry* entry,
     if (!segment)
         return;
     HandleIdEvent event{static_cast<uint32_t>(segment->id)};
-    script->recorder->vf4(script, kEventSegmentHidden, &event);
+    script->recorder->RecordEvent(script, kEventSegmentHidden, &event);
     ScriptHandles_Remove(&script->handles, segment);
 }
 
@@ -1237,14 +1237,14 @@ void Entity_RecordBoneScale(Entity* entity, int32_t bone, float scale)
         entry->kindBone.entity = entity;
         entry->kindBone.sentScale = -1.0f;
         BoneHandleEvent event{static_cast<uint32_t>(entry->id), static_cast<uint32_t>(handle->id), bone};
-        script->recorder->vf4(script, kEventBoneAdded, &event);
+        script->recorder->RecordEvent(script, kEventBoneAdded, &event);
         ScriptHandle_SetSendsOnce(entry->kindId, entry);
     }
     ScriptHandle_SetSendsOnce(entry->kindId, entry);
     if (scale == entry->kindBone.sentScale)
         return;
     BoneScaleEvent event{static_cast<uint32_t>(entry->id), scale};
-    script->recorder->vf4(script, kEventBoneScale, &event);
+    script->recorder->RecordEvent(script, kEventBoneScale, &event);
     entry->kindBone.sentScale = scale;
     ScriptHandleKind_SendCurrentTransform(entry->kindId, script, entry, true);
 }

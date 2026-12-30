@@ -30,6 +30,7 @@ struct LevelElement
 };
 static_assert(sizeof(LevelElement) == 0x34);
 
+// Type 2.
 struct LevelElementGroup : LevelElement
 {
     uint32_t memberIds;       // 0x34, an Array of element ids LevelElementList_AppendAsset makes, as a 32-bit address
@@ -37,6 +38,7 @@ struct LevelElementGroup : LevelElement
     int32_t unk3C;            // 0x3C
 };
 
+// Type 4.
 struct LevelElementPlayerSpawn : LevelElement
 {
     int32_t spawnId; // 0x34, matched against a multiplayer object's playerValue and script command ids
@@ -44,7 +46,7 @@ struct LevelElementPlayerSpawn : LevelElement
     int32_t waitsForCommand;    // 0x78, set to wait for script command 21 unless the run's unk is set
 };
 
-// A sound at the element, or with a next element the first node of an audio path chained through linkedElementId.
+// Type 7: a sound at the element, or with a next element the first node of an audio path (linkedElementId chains it).
 struct LevelElementSound : LevelElement
 {
     uint32_t cue;        // 0x34, the cue, 0 for none
@@ -52,17 +54,17 @@ struct LevelElementSound : LevelElement
     float pathValue;     // 0x78, the node's value on the path
 };
 
-// A polyline's first element; the chain goes on through linkedElementId.
+// Type 19: a polyline's first element; the chain goes on through linkedElementId.
 struct LevelElementPole : LevelElement
 {
     uint8_t kind;  // 0x34, the polyline's
-    uint8_t unk35; // 0x35, clears the polyline's unk3C
+    uint8_t hasNoTopState; // 0x35, clears the polyline's hasTopState
     uint8_t unk36[2];
     float radius; // 0x38, the radius its bounds are grown by
-    float unk3C;  // 0x3C, its size goes to the polyline's unk34
+    float maxRoundAngle;  // 0x3C, its size goes to the polyline's maxRoundAngle
 };
 
-// A multiplayer game's state 6 spawns its three assets and a vehicle from blueprint at it.
+// Type 21: a multiplayer game's state 6 spawns its three assets and a vehicle from blueprint at it.
 struct LevelElementCompetitorSpawn : LevelElement
 {
     int32_t spawnId;              // 0x34, matched against a multiplayer object's aiNumber, or offline the player value
@@ -77,13 +79,13 @@ struct LevelElementCompetitorSpawn : LevelElement
     int32_t areaId;               // 0x58, the enclosed area state 6 puts a placed player in, 0 for none
 };
 
-// A multiplayer objective point; points of one group chain through linkedElementId, then on to group nextGroup.
+// Type 22: a multiplayer objective point; points of one group chain through linkedElementId, then on to nextGroup.
 struct LevelElementCheckpoint : LevelElement
 {
     float halfWidth;        // 0x34, its point's
     float halfHeight;       // 0x38, its point's halfExtent
     int32_t gateShape;      // 0x3C, 1 or 2 makes the gate; objectives skip it while clear
-    int32_t pointKind;      // 0x40, its point's keepsState
+    int32_t pointKind;      // 0x40, its point's: 0 a gate to cross, 1 a region to be in
     uint32_t pathPointType; // 0x44, its path point's type, which segment class leads to it
     int32_t group;          // 0x48, its group
     int32_t nextGroup;      // 0x4C, the group after it, 0 for none
@@ -95,7 +97,7 @@ struct LevelElementCheckpoint : LevelElement
     int32_t usesAngles;  // 0x64, its path point's
 };
 
-// A vehicle block objective kinds 2 and 8 make, with a vehicle around it.
+// Type 23: a vehicle block objective kinds 2 and 8 make, with a vehicle around it.
 struct LevelElementVehicleBlock : LevelElement
 {
     uint32_t blockAsset;   // 0x34, the block's asset
@@ -104,6 +106,7 @@ struct LevelElementVehicleBlock : LevelElement
     char indicatorName[1]; // 0x40, a HUD indicator name
 };
 
+// Type 27.
 struct LevelElementRope : LevelElement
 {
     AssetId ropeAsset; // 0x34, the object's asset
@@ -112,10 +115,10 @@ struct LevelElementRope : LevelElement
     int32_t endKind;   // 0x40, the linkedElementId element's end, likewise
 };
 
-// A water point at the element, and an effect there.
+// Type 31: a LevelPusher at the element, and an effect there.
 struct LevelElementPusher : LevelElement
 {
-    int32_t unk34;    // 0x34, the point's unk50
+    int32_t unk34;    // 0x34, the pusher's unk50
     float strength;   // 0x38, its strength and nextStrength
     float length;     // 0x3C
     float nearRadius; // 0x40

@@ -70,8 +70,8 @@ constexpr int32_t kQueryResponse = 1;
 const char* const kQueryTypes[2] = {"CONNECTION_QUERY_TYPE_REQUEST", "CONNECTION_QUERY_TYPE_RESPONSE"}; // off_82D89208
 constexpr int32_t kQosComplete = 4; // LiveQosProbe::state
 constexpr int32_t kQosAnswered = 1; // LiveQosProbe::result
-constexpr uint32_t kDefaultLoad = 32;
-constexpr uint32_t kMaxLoad = 127;
+constexpr uint32_t kDefaultUpstreamCapacity = 32;
+constexpr uint32_t kMaxUpstreamCapacity = 127;
 constexpr int32_t kErrorLostConnection = 0;
 
 float Now()
@@ -97,7 +97,7 @@ int32_t ConnectStatus(int32_t peer)
 void Activate(NetMachine* link)
 {
     link->linkState = kLinkActive;
-    link->vf7();
+    link->BecomeActive();
     link->linkStateTime = Now();
 }
 } // namespace
@@ -142,13 +142,13 @@ NetMachine::~NetMachine()
 }
 
 // 0x8268C830. The Xbox reads the host's state without checking there is one.
-void NetMachine::vf7()
+void NetMachine::BecomeActive()
 {
     const auto key = static_cast<uint32_t>(this->key);
     MultiplayerSession* const party = this->party;
-    if (vf5())
+    if (IsRemoteMachine())
     {
-        NetMachine* const link = vf3();
+        NetMachine* const link = GetLink();
         party->activeMachines.insert({key, this});
         party->activeLinks.insert({key, link});
     }
@@ -157,30 +157,30 @@ void NetMachine::vf7()
         party->activeMachines.insert({key, this});
     }
     fieldScope = new NetFieldScope{{}, static_cast<int32_t>(peerSlot), 0};
-    party->vf18(this);
+    party->MakeMachineFields(this);
     fields->machine = this;
-    NetFieldBlock_Init(fields, party->vf17(), fieldScope);
+    NetFieldBlock_Init(fields, party->GetMachineFieldDescs(), fieldScope);
     if (isHost)
     {
-        party->machineCodec->vf3(party, this);
-        party->objectCodec->vf3(party, this);
+        party->machineCodec->OnHostActivated(party, this);
+        party->objectCodec->OnHostActivated(party, this);
     }
     else if (MultiplayerSession_FindHost(party)->state == kMachineActive)
     {
-        fields->vf3(MultiplayerSession_FindHost(party));
+        fields->InitOwnerSides(MultiplayerSession_FindHost(party));
     }
-    party->machineCodec->vf6(party, this);
-    party->objectCodec->vf6(party, this);
+    party->machineCodec->OnMachineActivated(party, this);
+    party->objectCodec->OnMachineActivated(party, this);
     MultiplayerSession_AddMachineToVoiceRoutes(party, this);
-    party->vf14(this);
+    party->OnMachineActivated(this);
     state = kMachineActive;
 }
 
 // 0x8268CA50
-void NetMachine::vf8()
+void NetMachine::Deactivate()
 {
     MultiplayerSession* const party = this->party;
-    party->vf15(this);
+    party->OnMachineDropping(this);
     for (NetVoiceRoute* route : party->voiceRoutes)
         NetVoiceRoute_RemoveMachine(route, this);
     MultiplayerSession_NotifyMachineDropped(party, this);
@@ -189,7 +189,7 @@ void NetMachine::vf8()
     delete fieldScope;
     fieldScope = nullptr;
     const auto key = static_cast<uint32_t>(this->key);
-    if (vf5())
+    if (IsRemoteMachine())
     {
         party->activeMachines.erase(key);
         party->activeLinks.erase(key);
@@ -254,7 +254,7 @@ RemoteNetMachine::RemoteNetMachine(MultiplayerSession* party, bool joined, const
     isReachable = 0;
     hasMachineStatuses = 0;
     fieldsSentTime = 0.0f;
-    load = 0;
+    upstreamCapacity = 0;
     lastReconnectTime = 0.0f;
     pickCount = 0;
     lastQueryReplyTime = 0.0f;
@@ -282,7 +282,7 @@ RemoteNetMachine::~RemoteNetMachine()
 
 // 0x82690508. Pings each second, answers queries while connected, reconnects a lost peer and handles the timeouts:
 // the host reports a silent machine, another reroutes or reports it, and leaves when the host goes silent.
-void RemoteNetMachine::vf6(float)
+void RemoteNetMachine::Update(float)
 {
     const uint64_t now = SystemClock_GetInstance()->GetMilliseconds();
     MultiplayerSession* const party = this->party;
@@ -364,26 +364,26 @@ void RemoteNetMachine::vf6(float)
 }
 
 // 0x82690BB8
-void RemoteNetMachine::vf7()
+void RemoteNetMachine::BecomeActive()
 {
     ++party->activeLinkCount;
-    NetMachine::vf7();
+    NetMachine::BecomeActive();
 }
 
 // 0x82690BD0
-void RemoteNetMachine::vf8()
+void RemoteNetMachine::Deactivate()
 {
     --party->activeLinkCount;
-    NetMachine::vf8();
+    NetMachine::Deactivate();
 }
 
 // 0x82691460. The local machine answers for itself; another reaches it when its last reply says so.
-bool RemoteNetMachine::vf9(NetMachine* other)
+bool RemoteNetMachine::CanReach(NetMachine* other)
 {
     if (other == this)
         return true;
-    if (other->vf4())
-        return other->vf9(this);
+    if (other->IsLocalMachine())
+        return other->CanReach(this);
     if (hasMachineStatuses)
     {
         if (const MachineLinkStatus* const entry = RemoteNetMachine_FindLinkStatus(this, other->key))
@@ -499,7 +499,7 @@ bool RemoteNetMachine_Reroute(NetMachine* link)
     {
         if (link->isHost || party->localMachine->isHost)
             return false;
-        best = MultiplayerSession_FindHost(party)->vf3();
+        best = MultiplayerSession_FindHost(party)->GetLink();
         if (!best)
             return false;
         if (best->peerId >= 0)
@@ -567,7 +567,7 @@ bool MultiplayerSession_HandleSyncMachinesMessage(MultiplayerSession* party, int
                                    const XnKid* session, uint32_t slot, uint32_t key, bool joined, uint32_t players,
                                    const std::string* name)
 {
-    NetMachine* const from = MultiplayerSession_FindMachineByPeer(party, peer)->vf3();
+    NetMachine* const from = MultiplayerSession_FindMachineByPeer(party, peer)->GetLink();
     NetMachine* const local = party->localMachine;
     switch (type)
     {
@@ -621,7 +621,7 @@ bool MultiplayerSession_HandleSyncMachinesMessage(MultiplayerSession* party, int
         {
             if (party->state != kStateToOthers)
                 return true;
-            machine->vf7();
+            machine->BecomeActive();
             MultiplayerSession_SetState(party, kStateGlobalObj);
             for (const auto& [linkKey, link] : party->links)
             {
@@ -635,7 +635,7 @@ bool MultiplayerSession_HandleSyncMachinesMessage(MultiplayerSession* party, int
             party->keysToActivate.push_back(static_cast<int32_t>(key));
             return true;
         }
-        NetMachine* const link = machine->vf3();
+        NetMachine* const link = machine->GetLink();
         if (party->state == kStateConnected || party->state == kStateGlobalObj)
         {
             if (!link->linkState)
@@ -657,18 +657,18 @@ bool MultiplayerSession_HandleSyncMachinesMessage(MultiplayerSession* party, int
 ConnectionQueryMsg_c::~ConnectionQueryMsg_c() = default;
 
 // 0x826BA128
-int32_t ConnectionQueryMsg_c::vf1()
+int32_t ConnectionQueryMsg_c::GetType()
 {
     return 11;
 }
 
 // 0x826B9F10
-void ConnectionQueryMsg_c::vf20(BitStream* stream)
+void ConnectionQueryMsg_c::WriteFields(BitStream* stream)
 {
     BitStream_WriteBits(stream, static_cast<uint32_t>(queryType), 1);
     if (queryType != kQueryResponse)
         return;
-    BitStream_WriteBits(stream, load, 7);
+    BitStream_WriteBits(stream, upstreamCapacity, 7);
     for (const MachineLinkStatus& entry : machines)
     {
         BitStream_WriteBits(stream, 1, 1);
@@ -681,13 +681,13 @@ void ConnectionQueryMsg_c::vf20(BitStream* stream)
 }
 
 // 0x826B9E00
-void ConnectionQueryMsg_c::vf21(BitStream* stream)
+void ConnectionQueryMsg_c::ReadFields(BitStream* stream)
 {
     queryType = static_cast<int32_t>(BitStream_ReadBitsOrZero(stream, 1));
-    load = 0;
+    upstreamCapacity = 0;
     if (queryType != kQueryResponse)
         return;
-    load = BitStream_ReadBitsOrZero(stream, 7);
+    upstreamCapacity = BitStream_ReadBitsOrZero(stream, 7);
     while (BitStream_ReadBitsOrZero(stream, 1))
         machines.push_back(ConnectionQueryMsg_c_ReadEntry(stream));
 }
@@ -704,7 +704,7 @@ MachineLinkStatus ConnectionQueryMsg_c_ReadEntry(BitStream* stream)
 }
 
 // 0x826BA080
-std::string ConnectionQueryMsg_c::vf24(int32_t)
+std::string ConnectionQueryMsg_c::FormatMessageText(int32_t)
 {
     std::ostringstream text;
     text << "ConnectionQueryMsg_c - reply {" << kQueryTypes[queryType] << "}";
@@ -712,10 +712,10 @@ std::string ConnectionQueryMsg_c::vf24(int32_t)
 }
 
 // 0x826B9C88. A query marks the link as answering and gets a reply; a reply fills the link's view in.
-bool ConnectionQueryMsg_c::vf27()
+bool ConnectionQueryMsg_c::HandleForParty()
 {
     MultiplayerSession* const party = this->party;
-    NetMachine* const link = MultiplayerSession_FindMachineByPeer(party, peer)->vf3();
+    NetMachine* const link = MultiplayerSession_FindMachineByPeer(party, peer)->GetLink();
     MultiplayerSession_FindMachineByPeer(party, relayPeer);
     if (queryType == kQueryRequest)
     {
@@ -728,7 +728,7 @@ bool ConnectionQueryMsg_c::vf27()
         return true;
     if (!link->isReachable)
         link->isReachable = 1;
-    link->load = load;
+    link->upstreamCapacity = upstreamCapacity;
     link->machineStatuses = machines;
     link->hasMachineStatuses = 1;
     link->pickCount = 0;
@@ -760,11 +760,11 @@ void ConnectionQueryMsg_FillMachineStatuses(ConnectionQueryMsg_c* message, Multi
     }
 }
 
-// 0x826BA380. The load is the service's upstream bits per second over 4096, from 16 to 127, or 32 without them.
+// 0x826BA380. Sends this machine's capacity: its upstream bits per second over 4096, from 16 to 127, or 32 unknown.
 bool MultiplayerSession_SendQueryReply(MultiplayerSession* party, int32_t peer)
 {
     const float now = Now();
-    NetMachine* const link = MultiplayerSession_FindMachineByPeer(party, peer)->vf3();
+    NetMachine* const link = MultiplayerSession_FindMachineByPeer(party, peer)->GetLink();
     bool first = true;
     if (link->lastQueryReplyTime != 0.0f)
     {
@@ -779,14 +779,14 @@ bool MultiplayerSession_SendQueryReply(MultiplayerSession* party, int32_t peer)
     if (probe && probe->state == kQosComplete && probe->result == kQosAnswered)
     {
         const double bits = std::clamp(static_cast<double>(probe->qosInfo.upBitsPerSecond), 65536.0, 524288.0);
-        uint32_t load = static_cast<uint32_t>(static_cast<int64_t>(bits)) >> 12;
-        if (!load)
-            load = 1;
-        reply->load = std::min(load, kMaxLoad);
+        uint32_t capacity = static_cast<uint32_t>(static_cast<int64_t>(bits)) >> 12;
+        if (!capacity)
+            capacity = 1;
+        reply->upstreamCapacity = std::min(capacity, kMaxUpstreamCapacity);
     }
     else
     {
-        reply->load = kDefaultLoad;
+        reply->upstreamCapacity = kDefaultUpstreamCapacity;
     }
     if (first)
         NetMessage_SetResendInterval(reply, -1);
@@ -798,13 +798,13 @@ bool MultiplayerSession_SendQueryReply(MultiplayerSession* party, int32_t peer)
 ConnectionErrorMsg_c::~ConnectionErrorMsg_c() = default;
 
 // 0x826BAC58
-int32_t ConnectionErrorMsg_c::vf1()
+int32_t ConnectionErrorMsg_c::GetType()
 {
     return 7;
 }
 
 // 0x826BAA90
-void ConnectionErrorMsg_c::vf20(BitStream* stream)
+void ConnectionErrorMsg_c::WriteFields(BitStream* stream)
 {
     BitStream_WriteBits(stream, static_cast<uint32_t>(errorType), 4);
     if (errorType == kErrorLostConnection)
@@ -812,7 +812,7 @@ void ConnectionErrorMsg_c::vf20(BitStream* stream)
 }
 
 // 0x826BAAF0
-void ConnectionErrorMsg_c::vf21(BitStream* stream)
+void ConnectionErrorMsg_c::ReadFields(BitStream* stream)
 {
     errorType = static_cast<int32_t>(BitStream_ReadBitsOrZero(stream, 4));
     if (errorType == kErrorLostConnection)
@@ -820,7 +820,7 @@ void ConnectionErrorMsg_c::vf21(BitStream* stream)
 }
 
 // 0x826BABA8
-std::string ConnectionErrorMsg_c::vf24(int32_t)
+std::string ConnectionErrorMsg_c::FormatMessageText(int32_t)
 {
     std::ostringstream text;
     text << "ConnectionErrorMsg_c - lost connection, UID { " << static_cast<long>(machineKey) << "}";
@@ -828,7 +828,7 @@ std::string ConnectionErrorMsg_c::vf24(int32_t)
 }
 
 // 0x826BAC40
-bool ConnectionErrorMsg_c::vf27()
+bool ConnectionErrorMsg_c::HandleForParty()
 {
     return MultiplayerSession_HandleConnectionError(party, peer, errorType, machineKey);
 }
@@ -838,13 +838,13 @@ bool MultiplayerSession_HandleConnectionError(MultiplayerSession* party, int32_t
 {
     if (MultiplayerSession_IsMigratingHost(party))
         return false;
-    NetMachine* const from = MultiplayerSession_FindMachineByPeer(party, peer)->vf3();
+    NetMachine* const from = MultiplayerSession_FindMachineByPeer(party, peer)->GetLink();
     if (type != kErrorLostConnection)
         return true;
     NetMachine* const machine = MultiplayerSession_FindMachineByKey(party, static_cast<uint32_t>(key));
     if (!machine)
         return true;
-    NetMachine* const lost = machine->vf3();
+    NetMachine* const lost = machine->GetLink();
     if (!lost || (from && from->linkState == kLinkLeft) || lost->linkState == kLinkLeft)
         return true;
     NetMachine* drop = lost;
@@ -857,7 +857,7 @@ bool MultiplayerSession_HandleConnectionError(MultiplayerSession* party, int32_t
         MultiplayerSession_SendMessage(party, message, NetMachine_GetPeer(link));
     }
     if (drop->linkState == kLinkActive)
-        drop->vf8();
+        drop->Deactivate();
     else
         MultiplayerSession_NotifyMachineDropped(drop->party, drop);
     drop->linkState = kLinkLeft;
@@ -869,25 +869,25 @@ bool MultiplayerSession_HandleConnectionError(MultiplayerSession* party, int32_t
 PingMsg_c::~PingMsg_c() = default;
 
 // 0x826BBF00
-int32_t PingMsg_c::vf1()
+int32_t PingMsg_c::GetType()
 {
     return 6;
 }
 
 // 0x826BBE20
-void PingMsg_c::vf20(BitStream*)
+void PingMsg_c::WriteFields(BitStream*)
 {
     ++party->pingsWritten;
 }
 
 // 0x826BBE38
-std::string PingMsg_c::vf24(int32_t)
+std::string PingMsg_c::FormatMessageText(int32_t)
 {
     return "PingMsg_c";
 }
 
 // 0x826BBEB0
-bool PingMsg_c::vf27()
+bool PingMsg_c::HandleForParty()
 {
     if (MultiplayerSession* const party = this->party)
     {

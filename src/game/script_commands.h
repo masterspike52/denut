@@ -34,22 +34,22 @@ extern const char* const kActorStrategyActionNames[kActorStrategyNames];
 void Script_RegisterCameraFunctions(); // 0x822BB6A8, registers the base handlers, camera included
 
 int32_t ScriptCommand_Nop(void* command, void* script, bool unk, bool unk2);              // 0x822BB800
-int32_t ScriptCommand_Player(void* command, void* script, bool unk, bool unk2);           // 0x8239A0D8
+int32_t ScriptCommand_ActivateAndExplode(void* command, void* script, bool unk, bool unk2);           // 0x8239A0D8
 int32_t ScriptCommand_SetBackgroundModelValue(void* command, void* script, bool sceneHasBegun, bool unk2); // 0x8239A1C8
 int32_t ScriptCommand_Marker(void* command, void* script, bool unk, bool unk2);           // 0x8239A6D0
 int32_t ScriptCommand_Flow(void* command, void* script, bool sceneHasBegun, bool unk2);   // 0x8239A6F8
 int32_t ScriptCommand_Progress(void* command, void* script, bool unk, bool unk2);         // 0x8239A898
-int32_t ScriptCommand_Camera(void* command, void* script, bool unk, bool unk2);           // 0x82399AD8
-int32_t ScriptCommand_Objects(void* command, void* script, bool unk, bool unk2);          // 0x8239A230
+int32_t ScriptCommand_ActorsByType(void* command, void* script, bool unk, bool unk2);           // 0x82399AD8
+int32_t ScriptCommand_Conditions(void* command, void* script, bool unk, bool unk2);          // 0x8239A230
 int32_t ScriptCommand_Sound(void* command, void* script, bool unk, bool unk2);            // 0x8239B620
-int32_t ScriptCommand_Ui(void* command, void* script, bool sceneHasBegun, bool unk2);     // 0x8239C048
-int32_t ScriptCommand_Actors(void* command, void* script, bool unk, bool unk2);           // 0x8239B768
-int32_t ScriptCommand_Movement(void* command, void* script, bool unk, bool unk2);         // 0x8239AA58
+int32_t ScriptCommand_LocalPlayer(void* command, void* script, bool sceneHasBegun, bool unk2);     // 0x8239C048
+int32_t ScriptCommand_CutscenesAndMovies(void* command, void* script, bool unk, bool unk2);           // 0x8239B768
+int32_t ScriptCommand_ObjectsAndPlacements(void* command, void* script, bool unk, bool unk2);         // 0x8239AA58
 int32_t ScriptCommand_World(void* command, void* script, bool sceneHasBegun, bool unk2);  // 0x8239C318
 int32_t ScriptCommand_CollectObjectOfType(void* entry, void* context); // 0x8239B5D0, an object grid callback
 
 struct GameWorld;
-int32_t ScriptCommand_RunMovie(GameWorld* world, const AssetId* id, float fadeInTime, float skipAfter,
+int32_t ScriptCommand_RunMovie(GameWorld* world, const AssetId* id, float fadeInTime, float fadeOutTime,
                           float decibels, int32_t flag, int32_t intro); // 0x8239BDD8
 int32_t ScriptCommand_FrontendE(void* command, void* script, bool unk, bool unk2); // 0x824FBEF0
 int32_t ScriptCommand_FrontendC(void* command, void* script, bool unk, bool unk2); // 0x824FB9A0

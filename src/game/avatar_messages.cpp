@@ -87,7 +87,7 @@ constexpr uint32_t kSpawnPosition = 1;
 constexpr uint32_t kSpawnAngles = 4;
 constexpr uint32_t kSpawnAttach = 8;
 constexpr uint32_t kSpawnScale = 0x40;
-constexpr uint32_t kEmitterFlag8 = 8; // ParticleEmitter::flags
+constexpr uint32_t kEmitterFlagEndWhenDone = 8; // ParticleEmitter::flags
 // ParticleSpawnAttach::mode.
 constexpr uint32_t kAttachKinds = 0;
 constexpr uint32_t kAttachNode = 1;
@@ -95,7 +95,7 @@ constexpr uint32_t kAttachBone = 2;
 
 struct MessageWord : WorldMessage // the ones with one word, 8 bytes on the Xbox
 {
-    int32_t unk04;
+    int32_t value;
 };
 struct MessageFloat : WorldMessage // likewise
 {
@@ -218,7 +218,7 @@ void PlayEventCue(Entity* entity, const AnimMixEvent* event, size_t slot, size_t
 void SetNamedEffects(Entity* entity, const char* name, const float* strength)
 {
     constexpr int32_t kParamOff = 0;
-    constexpr int32_t kParamOn = 5;
+    constexpr int32_t kParamRestart = 5;
     constexpr int32_t kParamStrength = 0x14;
     ModelInstance* const model = Model(entity);
     for (Effect* effect = LocatorList_FindByName(&model->effects, name); effect;
@@ -226,15 +226,15 @@ void SetNamedEffects(Entity* entity, const char* name, const float* strength)
     {
         if (!strength)
         {
-            effect->instance->vf1(kParamOff, 0);
+            effect->instance->SetParameter(kParamOff, 0);
             continue;
         }
-        effect->instance->vf1(kParamOn, 0);
+        effect->instance->SetParameter(kParamRestart, 0);
         if (*strength != 1.0f)
         {
             uint32_t bits;
             std::memcpy(&bits, strength, sizeof(bits));
-            effect->instance->vf1(kParamStrength, bits);
+            effect->instance->SetParameter(kParamStrength, bits);
         }
     }
 }
@@ -295,7 +295,7 @@ void ShowNodeTexture(Entity* entity, const AnimMixEvent* event)
 class PhysicsEntryHook final : public AnimBoneHook
 {
 public:
-    void vf0(const RenderGraph* graph, uint32_t bone, void* context, const Matrix44* parent,
+    void PlaceBone(const RenderGraph* graph, uint32_t bone, void* context, const Matrix44* parent,
              const Matrix44* local, Matrix44* out) const override; // 0x82348920
 };
 const PhysicsEntryHook kPhysicsEntryHook{}; // 0x82D9E5D8
@@ -490,7 +490,7 @@ void AvatarRemoved(Entity* entity, const void* removed)
             continue;
         ParticleEmitter* const emitter = world->particles.tables[(fx->emitterHandle >> 8) & 0xFF]->entries[fx->emitterHandle & 0xFF];
         emitter->spawnInterval = -1.0f;
-        emitter->flags |= kEmitterFlag8;
+        emitter->flags |= kEmitterFlagEndWhenDone;
     }
     entity->attachedEffects.count = 0;
     entity->attachedEffects.end = entity->attachedEffects.data;
@@ -564,7 +564,7 @@ void LightingUpdated(Entity* entity)
 } // namespace
 
 // 0x82348920
-void PhysicsEntryHook::vf0(const RenderGraph*, uint32_t, void* context, const Matrix44* parent,
+void PhysicsEntryHook::PlaceBone(const RenderGraph*, uint32_t, void* context, const Matrix44* parent,
                            const Matrix44* local, Matrix44* out) const
 {
     const auto* const entry = static_cast<const MovingPart*>(context);
@@ -675,7 +675,7 @@ void avatar_RunAnimationEvent(Entity* entity, const StateAnimationEventMessage* 
         break;
     case 0x21:
         if (starts)
-            entity->unk2F8 = 0.0f;
+            entity->motionBlurTime = 0.0f;
         if (message->phase == kAnimEventRun)
         {
             const bool swap = EventValue<int32_t>(event, 0x14) != 0;
@@ -686,7 +686,7 @@ void avatar_RunAnimationEvent(Entity* entity, const StateAnimationEventMessage* 
                 old = Entity_GetModelValue(entity, index);
                 Entity_SetModelValue(entity, index, EventValue<uint8_t>(event, 0x19), false);
             }
-            Entity_SpawnMotionBlur(entity, EventValue<float>(event, 0x10), &entity->unk2F8);
+            Entity_SpawnMotionBlur(entity, EventValue<float>(event, 0x10), &entity->motionBlurTime);
             if (swap)
                 Entity_SetModelValue(entity, index, old, false);
         }
@@ -747,7 +747,7 @@ void avatar_CreateRagdoll(Entity* entity)
     if (!entity->ragdollId)
         return;
     entity->ragdollHolder = Ragdoll_LoadFromAsset(Model(entity), &entity->ragdollId);
-    const uint8_t flags[2] = {static_cast<uint8_t>(entity->unk7BC == 0), 1};
+    const uint8_t flags[2] = {static_cast<uint8_t>(entity->hasFreeRagdollRoot == 0), 1};
     EntityRagdoll* const bodies = Ragdoll_CreateBodies(entity, entity->ragdollHolder, flags);
     entity->ragdoll = bodies;
     void* const physics = entity->world->physics.havokWorld;
@@ -884,14 +884,14 @@ QuadList* Decals_GetHitLevelBoundaryBatch(GameWorld* world)
 // 0x822ADEE0. Clones each of the asset's systems, unless the asset has a chunk 5 to make them from.
 void avatar_ClonePhysicsSystems(Entity* entity)
 {
-    constexpr uint32_t kChunk5 = 5;
+    constexpr uint32_t kChunkRagdoll = 5;
     HavokAsset* const asset = entity->havokAsset;
     if (!asset || (!asset->physicsData && !asset->physicsSystem))
         return;
     const auto* const chunks = reinterpret_cast<const HavokAssetChunk*>(Caff_Pointer(asset->chunkTable));
     for (uint32_t i = 0; i < asset->chunkCount; ++i)
     {
-        if (chunks[i].type != kChunk5)
+        if (chunks[i].type != kChunkRagdoll)
             continue;
         if (chunks[i].data)
             return;
@@ -929,7 +929,7 @@ void avatar_CreateWorldPhysics(Entity* entity)
     if (void* const body = entity->rigidBody)
     {
         if (entity->makesProbe)
-            Entity_MakeProbe(entity, body, entity->unk608 != 0, entity->probeDragLevel);
+            Entity_MakeProbe(entity, body, entity->sinks != 0, entity->probeDragLevel);
         Entity_StartProbe(entity, body);
     }
     if (entity->model && !SkipsPhysicsParts(entity))
@@ -1099,8 +1099,8 @@ void avatar_HandleMessage(Object* object, void* data)
     case kObjMsgAvatarFlip:
     {
         auto* const flip = static_cast<WorldMessageFlip*>(data);
-        if (avatar_StartFlip(entity, flip->body, flip->unk0C, &flip->flipperPosition, &flip->rotation, flip->unk08,
-                                 flip->unk10))
+        if (avatar_StartFlip(entity, flip->body, flip->flipsUpright, &flip->flipperPosition, &flip->rotation, flip->isForced,
+                                 flip->ignoresUpVector))
             ++flip->wasFlipped;
         break;
     }
@@ -1136,7 +1136,7 @@ void avatar_HandleMessage(Object* object, void* data)
         Entity_RemoveFromPhysicalList(entity, true);
         break;
     case kMsgAvatarPhysicalListReturn:
-        Entity_ReturnToPhysicalList(entity, static_cast<const MessageWord*>(data)->unk04);
+        Entity_ReturnToPhysicalList(entity, static_cast<const MessageWord*>(data)->value);
         break;
     case kMsgAvatarPhysicalListReturnDefault:
         Entity_ReturnToPhysicalList(entity, entity->savedQueryMask);
@@ -1156,7 +1156,7 @@ void avatar_HandleMessage(Object* object, void* data)
         break;
     case kMsgAvatarSetEnclosedArea:
     {
-        const int32_t id = static_cast<const MessageWord*>(data)->unk04;
+        const int32_t id = static_cast<const MessageWord*>(data)->value;
         entity->area = nullptr;
         if (id)
         {
@@ -1184,7 +1184,7 @@ void avatar_HandleMessage(Object* object, void* data)
         Entity_ReturnToVisibleList(entity);
         break;
     case kVehicleMsgSceneReplayCreateFunctional:
-        static_cast<MessageWord*>(data)->unk04 = kReplayKindAvatar;
+        static_cast<MessageWord*>(data)->value = kReplayKindAvatar;
         break;
     case kObjMsgAvatarResetBreakable:
         avatar_RestoreBrokenBodies(entity);
@@ -1264,7 +1264,7 @@ void avatar_HandleMessage(Object* object, void* data)
         static_cast<WorldMessageSkittleState*>(data)->state = 0;
         break;
     case kObjMsgObjectGetGameRef:
-        static_cast<MessageWord*>(data)->unk04 = static_cast<int32_t>(entity->gameRef);
+        static_cast<MessageWord*>(data)->value = static_cast<int32_t>(entity->gameRef);
         break;
     case kObjMsgObjectGetCreatorPlayerId:
     {
@@ -1304,11 +1304,11 @@ void avatar_HandleMessage(Object* object, void* data)
         }
         break;
     case kObjMsgBanjoChallengeCollectedObject:
-        if (static_cast<const WorldMessageCollectedObject*>(data)->unk10)
+        if (static_cast<const WorldMessageCollectedObject*>(data)->vanishes)
             new EntityBreakUpEffect(entity->world, entity, 1, 0, nullptr, nullptr, nullptr, nullptr);
         break;
     case kObjMsgBanjoChallengeCanCheckObjectsDistance:
-        static_cast<MessageWord*>(data)->unk04 = 1;
+        static_cast<MessageWord*>(data)->value = 1;
         break;
     case kVehicleMsgCanBeBung:
     {

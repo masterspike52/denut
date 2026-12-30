@@ -83,7 +83,7 @@ ActorAttackPoints* actorBody_CreateAttackPoints(Entity* entity)
 }
 
 // 0x823AA230
-void actorBody_StartAttackPoints(ActorAttackPoints* points, Entity* entity, int16_t kind, uint16_t unk0E, float scale)
+void actorBody_StartAttackPoints(ActorAttackPoints* points, Entity* entity, int16_t kind, uint16_t flags, float scale)
 {
     const EntityBones* bones = nullptr;
     if (entity->world && entity->model)
@@ -105,7 +105,7 @@ void actorBody_StartAttackPoints(ActorAttackPoints* points, Entity* entity, int1
             ++points->activeCount;
         }
         item.radiusScale = scale;
-        item.flags = unk0E;
+        item.flags = flags;
     }
 }
 

@@ -57,12 +57,12 @@ namespace
 {
 
 constexpr int kCountdown = 1;       // IngameView::sceneIds index, 0xC4
-constexpr int kCountdownHolder = 3; // 0xCC, the scene whose hideCount the open countdowns hold up
+constexpr int kCountdownHeld = 3; // 0xCC, the scene whose hideCount the open countdowns hold up
 constexpr int32_t kCountdownSceneIndex = 54;
 constexpr int kMsgBox = 8;          // 0xE0
 constexpr int32_t kMsgBoxSceneIndex = 6;
 constexpr int kVehicleDials = 2;    // 0xC8; kFullViewportHeld's
-constexpr int kCrossHair = 3;       // 0xCC; kCountdownHolder's
+constexpr int kCrossHair = 3;       // 0xCC; kCountdownHeld's
 constexpr int kFaceButtonMenu = 10; // 0xE8
 constexpr int kReturnScene = 11;    // 0xEC
 constexpr int kFullButtonMenu = 12; // 0xF0
@@ -74,10 +74,10 @@ constexpr int kHudIndicators = 19;  // 0x10C
 constexpr int kDialogFirst = 14;    // 0xF8
 constexpr int kDialogSecond = 15;   // 0xFC
 constexpr int32_t kDialogSceneIndex = 13;
-constexpr int kChallengeScoreTime = 16;    // 0x100, the scene whose hideCount the pause menu holds up
+constexpr int kChallengeScoreTime = 16;    // 0x100, hidden while a dialog or the countdown is open
 constexpr int32_t kReturnUISceneIndex = 22;
 constexpr int kIntroMovie = 26;     // 0x128
-constexpr int kDialogHolder = 27;   // 0x12C, the scene whose hideCount the open dialogs hold up
+constexpr int kDialogHeld = 27;   // 0x12C, the scene whose hideCount the open dialogs hold up
 constexpr int kNotesDisplay = 28;   // 0x130
 constexpr int32_t kNotesDisplaySceneIndex = 21;
 constexpr float kBoxCueVolume = 0.8f; // flt_82108A34
@@ -366,11 +366,11 @@ UIScene* IngameView_ShowChallengeScoreTime(IngameView* view, Profile* player, co
 // keeps them in the script's scoreTimeAward, recording them while the script records.
 void IngameView_ShowScoreTimeAward(Profile* player, uint32_t showsTime, uint32_t showsScore, uint32_t showsRanking, uint32_t scoreIsPosition,
                                    uint32_t showsHealth, const int32_t* scoreIcon, uint32_t rankMode, uint32_t score, float time,
-                                   uint32_t unk20, const uint32_t* barValues, uint32_t unk28, uint32_t online)
+                                   uint32_t timeUpKind, const uint32_t* barValues, uint32_t lowerIsBetter, uint32_t online)
 {
     constexpr int32_t kAwardSceneIndex = 53;
     constexpr uint32_t kNoColour = 232133;
-    const ChalScoreTimeParams params{showsTime, showsScore, showsRanking, scoreIsPosition, showsHealth, *scoreIcon, score, time, unk20, rankMode, unk28, barValues,
+    const ChalScoreTimeParams params{showsTime, showsScore, showsRanking, scoreIsPosition, showsHealth, *scoreIcon, score, time, timeUpKind, rankMode, lowerIsBetter, barValues,
                                 online};
     ViewportLayoutStack* const owner = g_app->layoutStack;
     ViewportLayoutEntry* top = TopEntry(owner);
@@ -401,8 +401,8 @@ void IngameView_ShowScoreTimeAward(Profile* player, uint32_t showsTime, uint32_t
     block.showsHealth = showsHealth;
     block.rankMode = rankMode;
     block.score = score;
-    block.unk10 = unk20;
-    block.unk3C = unk28;
+    block.timeUpKind = timeUpKind;
+    block.lowerIsBetter = lowerIsBetter;
     for (int i = 0; i < 4; ++i)
         block.barValues[i] = barValues[i];
     block.isShown = 1;
@@ -492,9 +492,9 @@ void IngameView_ShowDialog(ViewportLayoutStack* owner, Profile* player, bool fir
     const DialogSceneParams params{first ? 1 : 0, joinsSceneStack, showsContinue, growsToText};
     UIScene_LoadChildSceneIfNeeded(view, first ? u"Container_DialogTopRight" : u"Container_DialogBottomLeft",
                                    kDialogSceneIndex, &view->sceneIds[index], player, view->dialogHideCount, &params, 0, 0);
-    if (++view->mpTimerHideCount == 1 && view->sceneIds[kDialogHolder] != kNoScene)
+    if (++view->mpTimerHideCount == 1 && view->sceneIds[kDialogHeld] != kNoScene)
     {
-        if (void* const object = App_FindScene(view->app, view->sceneIds[kDialogHolder]))
+        if (void* const object = App_FindScene(view->app, view->sceneIds[kDialogHeld]))
             ++UIScene_FromObject(object)->hideCount;
     }
 }
@@ -509,9 +509,9 @@ void IngameView_HideDialog(ViewportLayoutStack* owner, Profile* player, bool fir
     if (!view)
         return;
     const int index = first ? kDialogFirst : kDialogSecond;
-    if (SceneOf(view, index) && --view->mpTimerHideCount == 0 && view->sceneIds[kDialogHolder] != kNoScene)
+    if (SceneOf(view, index) && --view->mpTimerHideCount == 0 && view->sceneIds[kDialogHeld] != kNoScene)
     {
-        if (void* const object = App_FindScene(view->app, view->sceneIds[kDialogHolder]))
+        if (void* const object = App_FindScene(view->app, view->sceneIds[kDialogHeld]))
             --UIScene_FromObject(object)->hideCount;
     }
     UIScene_CloseSceneHandle(view, &view->sceneIds[index], 0);
@@ -754,7 +754,7 @@ int32_t DialogScene::OnInit(const void* data)
 }
 
 // 0x825B33E8. Follows the timelines, types the text, fades the model and eases the box toward its measured size.
-void DialogScene::vf6(float frameTime)
+void DialogScene::Update(float frameTime)
 {
     XuiTimeline* timeline = nullptr;
     if (XuiElementGetTimeline(object, &timeline) >= 0 && timeline->reachedFrame >= 0)
@@ -883,7 +883,7 @@ int32_t VehicleDials::OnInit(const void*)
 }
 
 // 0x825D75F0
-void* VehicleDials::vf21()
+void* VehicleDials::SaveState()
 {
     auto* const state = static_cast<VehicleDialsState*>(Mem_Alloc(sizeof(VehicleDialsState)));
     state->sceneIndex = sceneIndex;
@@ -893,7 +893,7 @@ void* VehicleDials::vf21()
 }
 
 // 0x825D7640
-void VehicleDials::vf22(const void* state)
+void VehicleDials::RestoreState(const void* state)
 {
     const auto* const saved = static_cast<const VehicleDialsState*>(state);
     VehicleDials_SetFuelVisible(this, saved->showsFuel);
@@ -1067,9 +1067,9 @@ void IngameView_HideCountdown(ViewportLayoutStack* owner, Profile* player, int32
     if (!view)
         return;
     if (IngameView_GetCountdownScene(owner, player) && --view->crossHairHideCount == 0 &&
-        view->sceneIds[kCountdownHolder] != kNoScene)
+        view->sceneIds[kCountdownHeld] != kNoScene)
     {
-        if (void* const object = App_FindScene(view->app, view->sceneIds[kCountdownHolder]))
+        if (void* const object = App_FindScene(view->app, view->sceneIds[kCountdownHeld]))
             --UIScene_FromObject(object)->hideCount;
     }
     UIScene_CloseSceneHandle(view, &view->sceneIds[kCountdown], destroy);
@@ -1101,17 +1101,17 @@ void IngameView_ShowCountdown(ViewportLayoutStack* owner, Profile* player, const
 void IngameView_HoldCrossHairHidden(IngameView* view, bool raise)
 {
     view->crossHairHideCount += raise ? 1 : -1;
-    if (view->crossHairHideCount != (raise ? 1 : 0) || view->sceneIds[kCountdownHolder] == kNoScene)
+    if (view->crossHairHideCount != (raise ? 1 : 0) || view->sceneIds[kCountdownHeld] == kNoScene)
         return;
-    if (void* const object = App_FindScene(view->app, view->sceneIds[kCountdownHolder]))
+    if (void* const object = App_FindScene(view->app, view->sceneIds[kCountdownHeld]))
         UIScene_FromObject(object)->hideCount += raise ? 1 : -1;
 }
 
 namespace
 {
 constexpr int kLoadVehicle = 5;       // IngameView::sceneIds index, 0xD4
-constexpr int kLoadVehicleHolder = 6; // 0xD8
-constexpr int kComponentInfoHolder = 18; // 0x108
+constexpr int kLoadVehicleHeld = 6; // 0xD8
+constexpr int kComponentInfoHeld = 18; // 0x108
 constexpr int kComponentInfo = 21;      // 0x114
 constexpr int kScoreTimeAward = 17;     // 0x104
 constexpr int kGarageScene = 0; // 0xC0
@@ -1160,7 +1160,7 @@ void IngameView_ShowComponentInfo(ViewportLayoutStack* owner, Profile* player, c
     UIScene_LoadChildSceneIfNeeded(view, u"Container_ComponentInfo", kComponentInfoSceneIndex,
                                    &view->sceneIds[kComponentInfo], player, view->componentInfoHideCount, params, style, style);
     IngameView_HoldGarageHidden(view, true);
-    HoldScene(view, view->editorDisplayHideCount, view->sceneIds[kComponentInfoHolder], true);
+    HoldScene(view, view->editorDisplayHideCount, view->sceneIds[kComponentInfoHeld], true);
     IngameView_HoldFullViewportHidden(view, true);
     HoldScene(view, view->previewerHideCount, view->previewerSceneId, true);
 }
@@ -1177,7 +1177,7 @@ void IngameView_HideComponentInfo(ViewportLayoutStack* owner, Profile* player)
     if (IngameView_GetComponentInfoScene(owner, player))
     {
         IngameView_HoldGarageHidden(view, false);
-        HoldScene(view, view->editorDisplayHideCount, view->sceneIds[kComponentInfoHolder], false);
+        HoldScene(view, view->editorDisplayHideCount, view->sceneIds[kComponentInfoHeld], false);
         IngameView_HoldFullViewportHidden(view, false);
         HoldScene(view, view->previewerHideCount, view->previewerSceneId, false);
     }
@@ -1272,7 +1272,7 @@ int32_t ScoreTimeAwardScene::OnInit(const void*)
 }
 
 // 0x825CBB20. Finds the named frames once; a timeline reaching its done frame clears what it showed.
-void ScoreTimeAwardScene::vf6(float)
+void ScoreTimeAwardScene::Update(float)
 {
     if (!framesFound)
     {
@@ -1319,7 +1319,7 @@ UIScene* IngameView_GetFullViewportScene(ViewportLayoutStack* owner, Profile* pl
 namespace
 {
 constexpr int kFullViewportHeld = 2;   // IngameView::sceneIds index, 0xC8
-constexpr int kFullViewportHeld2 = 23; // 0x11C
+constexpr int kFullViewportHeldHealth = 23; // 0x11C
 constexpr int32_t kFullViewportSceneIndices[19] = {0x21, 0x23, 0x22, 0x24, 0x25, 0x32, 0x4B, 0x26, 0x27, 0x28,
                                                    0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31};
 constexpr int32_t kFullViewportDefaultSceneIndex = 0x6B;
@@ -1340,7 +1340,7 @@ void IngameView_ShowFullViewport(ViewportLayoutStack* owner, const void* sceneDa
     HoldScene(view, view->vehicleDialsHideCount, view->sceneIds[kFullViewportHeld], true);
     IngameView_HoldCrossHairHidden(view, true);
     HoldScene(view, view->hudIndicatorsHideCount, view->sceneIds[kHudIndicators], true);
-    HoldScene(view, view->healthIndicatorHideCount, view->sceneIds[kFullViewportHeld2], true);
+    HoldScene(view, view->healthIndicatorHideCount, view->sceneIds[kFullViewportHeldHealth], true);
 }
 
 // 0x823B8F38. Lets the held scenes go and closes the player's full viewport scene.
@@ -1355,7 +1355,7 @@ void IngameView_HideFullViewport(ViewportLayoutStack* owner, Profile* player)
     HoldScene(view, view->vehicleDialsHideCount, view->sceneIds[kFullViewportHeld], false);
     IngameView_HoldCrossHairHidden(view, false);
     HoldScene(view, view->hudIndicatorsHideCount, view->sceneIds[kHudIndicators], false);
-    HoldScene(view, view->healthIndicatorHideCount, view->sceneIds[kFullViewportHeld2], false);
+    HoldScene(view, view->healthIndicatorHideCount, view->sceneIds[kFullViewportHeldHealth], false);
     UIScene_CloseSceneHandle(view, &view->sceneIds[kFullViewport], 0);
 }
 
@@ -1457,7 +1457,7 @@ void IngameView_ShowLoadVehicle(Profile* player, LoadVehicleCallback callback, v
             UIScene_LoadChildSceneIfNeeded(view, u"Container_LoadVehicle", kLoadVehicleSceneIndex,
                                            &view->sceneIds[kLoadVehicle], player, view->loadVehicleHideCount, nullptr, 0, 0);
             IngameView_HoldGarageHidden(view, true);
-            HoldScene(view, view->challengeStartHideCount, view->sceneIds[kLoadVehicleHolder], true);
+            HoldScene(view, view->challengeStartHideCount, view->sceneIds[kLoadVehicleHeld], true);
             IngameView_HoldFullViewportHidden(view, true);
         }
     }
@@ -1484,7 +1484,7 @@ void IngameView_HideLoadVehicle(ViewportLayoutStack* owner, Profile* player)
     if (IngameView_GetLoadVehicleScene(owner, player))
     {
         IngameView_HoldGarageHidden(view, false);
-        HoldScene(view, view->challengeStartHideCount, view->sceneIds[kLoadVehicleHolder], false);
+        HoldScene(view, view->challengeStartHideCount, view->sceneIds[kLoadVehicleHeld], false);
         IngameView_HoldFullViewportHidden(view, false);
     }
     UIScene_CloseSceneHandle(view, &view->sceneIds[kLoadVehicle], 0);
@@ -1546,7 +1546,7 @@ void IngameView_HideFinishPositions(Profile* player)
     UIScene_CloseSceneHandle(view, &view->sceneIds[kFinishPositions], 0);
 }
 
-// 0x82553E88. Closes the player's pause holder and score time award; for the first local player of a recording level
+// 0x82553E88. Closes the player's score and time and their award; for the first local player of a recording level
 // it also stops the keyframes' extra records.
 void IngameView_HideScoreTimeAward(Profile* player)
 {
@@ -2305,10 +2305,10 @@ constexpr int kRewindDialScene = 4;     // 0xD0
 constexpr int kTimedScene = 7;         // 0xDC, closed once the entry's sceneCloseTimers run out
 constexpr int kListMsgBox = 9;         // 0xE4
 constexpr int kGarageModeDisplay = 20; // 0x110
-constexpr int kAudioListener823B9FD0 = 22; // 0x118
-constexpr int kBanjoHealthIndicator = 23;  // 0x11C; kFullViewportHeld2's
+constexpr int kScene22 = 22; // 0x118
+constexpr int kBanjoHealthIndicator = 23;  // 0x11C; kFullViewportHeldHealth's
 constexpr int kInfoPointDisplay = 25; // 0x124
-constexpr int kMPTimer = 27;          // 0x12C; kDialogHolder's
+constexpr int kMPTimer = 27;          // 0x12C; kDialogHeld's
 constexpr int kPreviewer = 30;        // 0x138
 constexpr int kDialogBoxOpen = 2;     // DialogScene::boxState
 } // namespace
@@ -2356,9 +2356,9 @@ UIScene* IngameView_GetGarageModeDisplayScene(ViewportLayoutStack* owner, Profil
 }
 
 // 0x823B9FD0
-UIScene* AudioListener_Update_helper_823B9FD0(ViewportLayoutStack* owner, Profile* player)
+UIScene* IngameView_GetScene22(ViewportLayoutStack* owner, Profile* player)
 {
-    return ButtonMenuScene(owner, player, kAudioListener823B9FD0);
+    return ButtonMenuScene(owner, player, kScene22);
 }
 
 // 0x823BA080
@@ -2580,7 +2580,7 @@ void IngameView_UnfocusGarage(Profile* player, int32_t page, int32_t raise)
     if (!scene)
         return;
     auto* const display = static_cast<GaragePartsDisplay*>(scene);
-    if (display->pageState != 3 && display->pageState != 0)
+    if (display->pageHideState != 3 && display->pageHideState != 0)
         return;
     switch (display->page)
     {
@@ -2599,7 +2599,7 @@ void IngameView_UnfocusGarage(Profile* player, int32_t page, int32_t raise)
     default:
         break;
     }
-    display->pageGoesOut = 0;
+    display->pageComesBack = 0;
 }
 
 // 0x82555FC8. The Xbox doesn't check for an empty stack.
@@ -2771,7 +2771,7 @@ uint32_t StartMenu_AskOverwriteGame(Profile* player, const char16_t* text, void*
 }
 
 // 0x8225DBB8. Once the top entry's wanted hold changes, every viewport's scenes are raised or lowered by it. Then per
-// viewport it counts scene 7 down, closes the flagged message boxes, and holds the pause and face button scenes up.
+// viewport it counts scene 7 down, closes the flagged message boxes, and hides the score and face button scenes.
 void ViewportLayoutStack_Update(ViewportLayoutStack* owner, float frameTime)
 {
     ViewportLayoutEntry* const top = TopEntry(owner);
@@ -2802,7 +2802,7 @@ void ViewportLayoutStack_Update(ViewportLayoutStack* owner, float frameTime)
                 IngameView_GetMapScene(owner, player),
                 IngameView_GetGarageModeDisplayScene(owner, player),
                 IngameView_GetComponentInfoScene(owner, player),
-                AudioListener_Update_helper_823B9FD0(owner, player),
+                IngameView_GetScene22(owner, player),
                 IngameView_GetBanjoHealthIndicatorScene(owner, player),
                 IngameView_GetFullViewportScene(owner, player),
                 IngameView_GetChallengeScoreTimeScene(owner, player),
@@ -2864,13 +2864,13 @@ void ViewportLayoutStack_Update(ViewportLayoutStack* owner, float frameTime)
         UIScene* const dialog = IngameView_GetDialogScene(owner, player, true);
         UIScene* const countdown = IngameView_GetCountdownScene(owner, player);
         const bool dialogOpen = dialog && static_cast<DialogScene*>(dialog)->boxState == kDialogBoxOpen;
-        const uint32_t pauseHeld = IngameView_GetChallengeScoreTimeScene(owner, player) && (dialogOpen || countdown);
+        const uint32_t scoreHeld = IngameView_GetChallengeScoreTimeScene(owner, player) && (dialogOpen || countdown);
         const uint32_t faceHeld = IngameView_GetFaceButtonMenuScene(owner, player) && dialogOpen;
-        if (pauseHeld != top->heldMenus[slot])
+        if (scoreHeld != top->heldMenus[slot])
         {
             if (UIScene* const scene = IngameView_GetChallengeScoreTimeScene(owner, player))
-                scene->hideCount += pauseHeld ? 1 : -1;
-            top->heldMenus[slot] = pauseHeld;
+                scene->hideCount += scoreHeld ? 1 : -1;
+            top->heldMenus[slot] = scoreHeld;
         }
         if (faceHeld != top->heldMenus[2 + slot])
         {

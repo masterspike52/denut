@@ -56,20 +56,20 @@ PassengerStrategy* Self(Object* object)
 // The vehicle's driver when it's one a passenger rides with.
 const Entity* RideDriver(const Entity* vehicle)
 {
-    constexpr uint8_t kEntityKind2 = 2;
+    constexpr uint8_t kPlayerEntity = 2;
     const Entity* const driver = Vehicle_GetDriver(vehicle);
-    return driver && (driver->entityKind == kEntityKind2 || Entity_IsLocalHumanPlayer(driver)) ? driver : nullptr;
+    return driver && (driver->entityKind == kPlayerEntity || Entity_IsLocalHumanPlayer(driver)) ? driver : nullptr;
 }
 
 // Whether the seat by it is free on a slow vehicle, upright as its driver's.
 bool SeatWaits(const PassengerStrategy* self, const Entity* entity)
 {
-    constexpr uint32_t kBlockFlag1 = 1;
+    constexpr uint32_t kSeatIsWeapon = 1;
     constexpr float kMostSpeed = 10.0f;
     constexpr float kLeastUpDot = 0.95f;
     const Entity* const vehicle = entity->boardingVehicle;
     const VehicleSeat* const seat = entity->boardingSeat;
-    if (!vehicle || !seat || !seat->firstPoint || seat->isDriverSeat || (seat->flags & kBlockFlag1) || self->reboardDelay != 0.0f)
+    if (!vehicle || !seat || !seat->firstPoint || seat->isDriverSeat || (seat->flags & kSeatIsWeapon) || self->reboardDelay != 0.0f)
         return false;
     const Entity* const driver = RideDriver(vehicle);
     if (!driver || actor_state::Length3(vehicle->velocity) > kMostSpeed)
@@ -97,7 +97,7 @@ static void entityStrategyPassenger_GetSize(ObjectSizes* sizes)
 // 0x8248D008
 static int32_t entityStrategyPassenger_Init(Object* object, const ObjCreateParams* params)
 {
-    constexpr uint32_t kObjectFlag1 = 1;
+    constexpr uint32_t kCountsAsCollected = 1;
     PassengerStrategy* const self = Self(object);
     const auto* const own = static_cast<const PassengerParams*>(params);
     Entity* const entity = self->entity;
@@ -108,7 +108,7 @@ static int32_t entityStrategyPassenger_Init(Object* object, const ObjCreateParam
     self->waitingGoals = own->waitingGoals;
     self->homeGoals = own->homeGoals;
     self->setupReturn = StrategySetupReturn{};
-    entity->typeBits |= kObjectFlag1;
+    entity->typeBits |= kCountsAsCollected;
     if (own->vehicleRulesAsset)
         entity->driveRulesId = own->vehicleRulesAsset;
     return 1;
@@ -247,7 +247,7 @@ static void entityStrategyPassenger_HandleMessage(Object* object, void* message)
     constexpr int32_t kGoalFlag = 5;
     constexpr uint32_t kMostReturns = 3;
     constexpr float kReturnTime = 5.0f;
-    constexpr int32_t kPassengerScene = 8;
+    constexpr int32_t kPassengerRider = 8;
     PassengerStrategy* const self = Self(object);
     Entity* const entity = self->entity;
     banjoactorStrategy_HandleMessage(object, message);
@@ -271,7 +271,7 @@ static void entityStrategyPassenger_HandleMessage(Object* object, void* message)
             actorStrategy_SetState(self, kActorStrategyKnockedDown);
         break;
     case kObjMsgSceneBegin:
-        entity->unkC9C_actor = kPassengerScene;
+        entity->wantedRiderKind = kPassengerRider;
         break;
     case kMsgBanjoActorKnockedOutOfVehicle:
         self->boardsAtOnce = 0;

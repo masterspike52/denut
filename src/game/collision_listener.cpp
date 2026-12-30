@@ -23,8 +23,8 @@ constexpr uint8_t kMotionKeyframed = 6;
 constexpr uint8_t kMotionFixed = 7;
 constexpr uint32_t kLayerMask = 0x3F;
 constexpr uint32_t kPropertyShapeTable = 0x2009;
-constexpr uint32_t kProperty2017 = 0x2017;
-constexpr uint32_t kProperty201F = 0x201F;
+constexpr uint32_t kPropertyDrivenFast = 0x2017;
+constexpr uint32_t kPropertyHinged = 0x201F;
 constexpr uint32_t kNoShapeKey = 0xFFFFFFFFu;
 constexpr uint16_t kMaxContacts = 32;
 constexpr uint16_t kMaxRecords = 16;
@@ -193,7 +193,7 @@ void FinishContact(CollisionInfo* info, CollisionContact* contact, uint32_t cont
             hkMap_getWithDefault(&parts->breakables[index].partOfShapeKey, static_cast<uint32_t>(contact->otherShapeKey), -1) != -1)
             contactFlags |= 0x100;
     }
-    if ((other->bodyFlags & 0x800) && (flags & 0x40) && HavokEntity_HasProperty(contact->otherBody, kProperty201F))
+    if ((other->bodyFlags & 0x800) && (flags & 0x40) && HavokEntity_HasProperty(contact->otherBody, kPropertyHinged))
         contactFlags |= 0x80000;
     contact->flags = contactFlags;
 
@@ -232,7 +232,7 @@ CollisionInfoListener::~CollisionInfoListener()
 }
 
 // 0x822A55F8
-void CollisionInfoListener::vf4(int32_t flags)
+void CollisionInfoListener::Destroy(int32_t flags)
 {
     if (flags & 1)
         delete this;
@@ -241,8 +241,8 @@ void CollisionInfoListener::vf4(int32_t flags)
 }
 
 // 0x822A56C8. Counts the point, rejects it when its body is one to ignore, has the solver treat the bodies as lighter
-// or heavier, and keeps it for vf1 to confirm while there's room.
-void CollisionInfoListener::vf0(HavokContactPointAddedEvent* event)
+// or heavier, and keeps it for contactPointConfirmedCallback to confirm while there's room.
+void CollisionInfoListener::contactPointAddedCallback(HavokContactPointAddedEvent* event)
 {
     void* const bodyA = RootEntity(event->bodyA);
     const bool isA = event->callbackBody == bodyA;
@@ -266,8 +266,8 @@ void CollisionInfoListener::vf0(HavokContactPointAddedEvent* event)
 
     if (scalesMass)
     {
-        constexpr uint32_t kLayer20 = 20;
-        if (Layer(other) == kLayer20 || HavokEntity_HasProperty(other, kPropertyShapeTable))
+        constexpr uint32_t kLayerRidden = 20;
+        if (Layer(other) == kLayerRidden || HavokEntity_HasProperty(other, kPropertyShapeTable))
             ConstraintModifier_SetMassChange(event->constraint, own, other, event->collisionOutput, inverseMassScale, otherInverseMassScale);
     }
     else if (hasPushedEntity && (other == pushedEntity || HavokEntity_UserData(other) == pushedEntity))
@@ -292,8 +292,8 @@ void CollisionInfoListener::vf0(HavokContactPointAddedEvent* event)
     record.velocity = VelocityAt(own, record.point);
 }
 
-// 0x822A5D20. Records a point whose bodies meet faster than minSpeed, or marks the one vf0 kept as confirmed.
-void CollisionInfoListener::vf1(void* message)
+// 0x822A5D20. Records a point whose bodies meet faster than minSpeed, or marks the one kept above as confirmed.
+void CollisionInfoListener::contactPointConfirmedCallback(void* message)
 {
     const auto* const event = static_cast<const HavokContactPointConfirmedEvent*>(message);
     if (!(event->separatingSpeed < -minSpeed))
@@ -348,7 +348,7 @@ void CollisionInfoListener::vf1(void* message)
 }
 
 // 0x822A5C58. Counts a removed point down.
-void CollisionInfoListener::vf2(void* message)
+void CollisionInfoListener::contactPointRemovedCallback(void* message)
 {
     constexpr uint16_t kNoPoint = 0xFFFF;
     const auto* const event = static_cast<const HavokContactPointRemovedEvent*>(message);
@@ -361,7 +361,7 @@ void CollisionInfoListener::vf2(void* message)
 }
 
 // 0x822A6108. Records up to four of the step's points with a body, one once its own body is slow.
-void CollisionInfoListener::vf3(void* message)
+void CollisionInfoListener::contactProcessCallback(void* message)
 {
     const auto* const event = static_cast<const HavokContactProcessEvent*>(message);
     void* const own = event->callbackBody;
@@ -546,9 +546,9 @@ void CollisionInfo_CollectContacts(CollisionInfo* info, void* body, CollisionInf
 void CollisionInfo_AddNewContact(CollisionInfo* info, InlineArray* contacts, void* body, const ListenerImpactRecord* record,
                           uint32_t flags)
 {
-    constexpr uint32_t kLayer5 = 5;
-    constexpr uint32_t kLayer7 = 7;
-    constexpr uint32_t kLayer12 = 12;
+    constexpr uint32_t kLayerCharacter = 5;
+    constexpr uint32_t kLayerVehicle = 7;
+    constexpr uint32_t kLayerProjectile = 12;
     void* const other = record->otherBody;
     auto* const entity = static_cast<Entity*>(HavokEntity_UserData(other));
     if (contacts->count >= kMaxContacts)
@@ -573,11 +573,11 @@ void CollisionInfo_AddNewContact(CollisionInfo* info, InlineArray* contacts, voi
         contactFlags |= 0x20;
     contactFlags |= MotionFlags(info, other);
     const uint32_t layer = Layer(other);
-    if (layer == kLayer12)
+    if (layer == kLayerProjectile)
         contactFlags |= 0x10;
-    else if (layer == kLayer5)
+    else if (layer == kLayerCharacter)
         contactFlags |= 8;
-    else if (layer == kLayer7 && HavokEntity_HasProperty(other, kProperty2017))
+    else if (layer == kLayerVehicle && HavokEntity_HasProperty(other, kPropertyDrivenFast))
         contactFlags |= 0x80;
     FinishContact(info, contact, contactFlags, flags);
 }
@@ -586,7 +586,7 @@ void CollisionInfo_AddNewContact(CollisionInfo* info, InlineArray* contacts, voi
 void CollisionInfo_AddLastingContact(CollisionInfo* info, InlineArray* contacts, void* body,
                                    const ListenerContactRecord* record, uint32_t flags)
 {
-    constexpr uint32_t kLayer5 = 5;
+    constexpr uint32_t kLayerCharacter = 5;
     void* const other = record->otherBody;
     auto* const entity = static_cast<Entity*>(HavokEntity_UserData(other));
     if (contacts->count >= kMaxContacts || !HavokEntity_World(other))
@@ -606,7 +606,7 @@ void CollisionInfo_AddLastingContact(CollisionInfo* info, InlineArray* contacts,
     if ((flags & 0x80) && HavokRigidBody_GetMeshTriangle(other, record->otherShapeKey, contact->triangle))
         contactFlags |= 0x20;
     contactFlags |= MotionFlags(info, other);
-    if (Layer(other) == kLayer5)
+    if (Layer(other) == kLayerCharacter)
         contactFlags |= 8;
     FinishContact(info, contact, contactFlags, flags);
 }

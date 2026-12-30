@@ -77,7 +77,8 @@ int32_t Axis_GetSignedIndex(const Vec4& axis); // 0x82367EF0
 // Whether a body other than its vehicle's is in the way of the block's shapes unfolding, while usesFoldedPhantom is
 // set.
 bool vehicleBlock_IsUnfoldingBlocked(const VehicleBlock* block); // 0x8260F288
-// Has the block's shapes in the vehicle's list collide as its model's values now have them; several classes' slot 8.
+// Several classes' SecondUpdate: has the block's shapes in the vehicle's list collide as its model's values now have
+// them.
 void vehicleBlock_UpdateShapeCollision(VehicleBlock* block, Entity* vehicle, float dt); // 0x8260F5C8
 void vehicleBlock_UpdateWorldTransform(const Entity* vehicle, VehicleBlock* block); // 0x8260E3C0, places it in the world
 

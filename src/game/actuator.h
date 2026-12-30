@@ -17,7 +17,7 @@ public:
     static void operator delete(void* p, std::size_t size);
     void ApplyAction(const HavokStepInfo* step) override; // 0x82334888
 
-    void Activate();      // 0x823346B0, UsesStr_Actuator_active
+    void Activate();      // 0x823346B0
     bool UpdatePhantom(); // 0x82335348
     void ApplyLinear(const HavokStepInfo* step);  // 0x82334B40
     void ApplyAngular(const HavokStepInfo* step); // 0x82334D78
@@ -32,7 +32,7 @@ public:
     Vec4 velocity;                    // 0x60, the body's linear velocity, that step
     Vec4 forceScale;                  // 0x70, scales the force by axis; all 1 to start
     float linearDamping;              // 0x80, scales the linear damping
-    float unk84;                      // 0x84
+    float linearSmoothing;                      // 0x84
     float linearPeriod;               // 0x88, the linear period, at least two steps
     float inverseLinearPeriodSquared; // 0x8C, one over its square
     float inverseLinearPeriod;        // 0x90, one over it
@@ -79,11 +79,11 @@ public:
     RigidBodyProbe* probe; // 0x1C, the probe
     int32_t unk20;         // 0x20
     int32_t isRunning;     // 0x24, set while it runs
-    int32_t probeFlags;    // 0x28, the flags the probe's vf1 gets; -1, all of them
+    int32_t probeFlags;    // 0x28, the flags the probe's GatherForces gets; -1, all of them
 };
 
 // The applyForce, applyTorque and applyAngularImpulse the game's actions share: the body is activated, then its
-// motion's vf22, vf23 or vf20.
+// motion takes the force, torque or impulse.
 void HavokRigidBody_ApplyForce(void* body, float deltaTime, const Vec4* force);  // 0x82256130
 void HavokRigidBody_ApplyTorque(void* body, float deltaTime, const Vec4* torque); // 0x82257300
 void HavokRigidBody_ApplyAngularImpulse(void* body, const Vec4* impulse);                 // 0x82335580
@@ -95,7 +95,7 @@ void Entity_MakeProbe(Entity* entity, void* body, bool unk, uint32_t unk2); // 0
 void Entity_MakeProbe(struct MovingPart* entry, void* body, bool unk, uint32_t dragLevel); // likewise its probe
 // The body's shape's box with no transform, w 0 in both corners.
 void HavokRigidBody_GetShapeBox(void* body, Vec4* min, Vec4* max); // 0x821C1CC8
-// Sets its probe's unk104 to its totalVolume times scale (0 to 0.9), and unk61C and unk620 from it.
+// Sets its probe's unk104 to its totalVolume times scale (0 to 0.9), then probeShareVolume and probeVolumeShare.
 void Entity_SetProbeVolumeShare(Entity* entity, float scale); // 0x822ACEB0
 
 // The x, y and z axes, set by static initializers.

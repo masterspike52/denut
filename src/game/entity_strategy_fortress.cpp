@@ -10,7 +10,7 @@ using namespace entity_strategy;
 
 namespace
 {
-constexpr int32_t kBlockKind26 = 26;
+constexpr int32_t kSpringKind = 26;
 constexpr uint32_t kVehicleOnGround = 0x20; // in a vehicle's vehicleState
 constexpr float kHalfPi = 1.5707964f;
 constexpr float kQuarterPi = 0.7853982f;
@@ -230,13 +230,13 @@ static void entityStrategyFortress_StepAttack(const ActorMind* mind, FortressStr
     if (self->springTimeLeft != 0.0f)
     {
         if (CountDown(&self->springTimeLeft, entity->frameTime))
-            Vehicle_StopBlocks(vehicle, kBlockKind26);
+            Vehicle_StopBlocks(vehicle, kSpringKind);
         return;
     }
     if (self->springDelay != 0.0f || !(vehicle->vehicleState & kVehicleOnGround))
         return;
     self->springDelay = self->springInterval;
-    FireBlocks(vehicle, kBlockKind26);
+    FireBlocks(vehicle, kSpringKind);
     self->springTimeLeft = self->springTime;
     float yaw = avatar_YawDeltaToPoint(entity, &aim);
     while (yaw < -kQuarterPi)
@@ -461,13 +461,13 @@ static void entityStrategySpringBreak_StepAttack(const ActorMind* mind, SpringBr
     if (self->springTimeLeft != 0.0f)
     {
         if (CountDown(&self->springTimeLeft, entity->frameTime))
-            Vehicle_StopBlocks(vehicle, kBlockKind26);
+            Vehicle_StopBlocks(vehicle, kSpringKind);
         return;
     }
     if (self->springDelay != 0.0f || !(vehicle->vehicleState & kVehicleOnGround))
         return;
     self->springDelay = self->springInterval;
-    FireBlocks(vehicle, kBlockKind26);
+    FireBlocks(vehicle, kSpringKind);
     self->phase = kPhaseSprung;
     self->staysPut = 0;
     if (++self->springCount <= self->cycleSpringCount)

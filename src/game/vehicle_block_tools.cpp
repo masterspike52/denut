@@ -160,7 +160,7 @@ class ReplenisherBoneHook final : public AnimBoneHook
 {
 public:
     // 0x82619578. Turns the bone about its axis where it is, its own rotation left out.
-    void vf0(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
+    void PlaceBone(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
              Matrix44* out) const override
     {
         const auto* const turn = static_cast<const VehicleBlockReplenisherBone*>(context);
@@ -237,7 +237,7 @@ void vehicleBlockDetacher_InitClass(VehicleBlockTable* table)
     table->detachFromVehicle = vehicleBlockDetacher_DetachFromVehicle;
     table->update = vehicleBlockDetacher_Update;
     table->secondUpdate = vehicleBlockDetacher_SecondUpdate;
-    table->onSplit = vehicleBlock_OnDriverLeft;
+    table->onDriverLeft = vehicleBlock_OnDriverLeft;
     table->fire = vehicleBlockDetacher_Fire;
     table->canFire = vehicleBlockDetacher_CanFire;
 }
@@ -418,7 +418,7 @@ void vehicleBlockChameleon_InitClass(VehicleBlockTable* table)
     table->attachToVehicle = vehicleBlockChameleon_AttachToVehicle;
     table->detachFromVehicle = vehicleBlockChameleon_DetachFromVehicle;
     table->update = vehicleBlockChameleon_Update;
-    table->onSplit = vehicleBlock_OnDriverLeft;
+    table->onDriverLeft = vehicleBlock_OnDriverLeft;
     table->refill = vehicleBlockChameleon_Refill;
     table->fire = vehicleBlockChameleon_Fire;
     table->stopFire = ObjectClass_DoNothing;
@@ -897,7 +897,7 @@ void vehicleBlockSmokeSphere_SpawnSmoke(VehicleBlock* block, GameWorld* world)
     if (!world->effectManager || !self->model)
         return;
     const uint32_t now = std::bit_cast<uint32_t>(world->clock.time);
-    ForSmokeLocators(self, [now](EffectInstance* locator) { locator->vf1(kStartTime, now); });
+    ForSmokeLocators(self, [now](EffectInstance* locator) { locator->SetParameter(kStartTime, now); });
 }
 
 // 0x8261D770
@@ -1366,7 +1366,7 @@ void vehicleBlockLiquidSquirter_UpdateTank(Entity* vehicle, VehicleBlock* block)
     self->tankEffect->firstViewportAlpha = vehicle->firstChameleonOpacity;
     self->tankEffect->secondViewportAlpha = vehicle->secondChameleonOpacity;
     if (!Block_IsReplaying())
-        self->tankInstance->vf1(kFillLevel, std::bit_cast<uint32_t>(self->shownLiquid));
+        self->tankInstance->SetParameter(kFillLevel, std::bit_cast<uint32_t>(self->shownLiquid));
 }
 
 // 0x82615290

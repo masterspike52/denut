@@ -80,7 +80,7 @@ bool BlueprintLocked(const Entity* vehicle)
         for (const auto& [key, player] : g_partyParty->netObjects->localObjectsByClass.at(1))
         {
             if (NetPlayer_GetXuid(player) == xuid)
-                return static_cast<uint8_t>(static_cast<PartyPlayerFieldBlock*>(player->fields)->isBlueprintLocked.vf14()) != 0;
+                return static_cast<uint8_t>(static_cast<PartyPlayerFieldBlock*>(player->fields)->isBlueprintLocked.GetLocalValue()) != 0;
         }
         break;
     }
@@ -106,7 +106,7 @@ void SendVehicle(MultiplayerObject* net, Entity* vehicle)
         NetField_WriteVec3Mag7(&fields->linearVelocity, &velocity.x);
         const uint32_t packed = NetVec3Mag6_Pack(&turnRate.x);
         uint8_t bytes[kTurnRateBytes];
-        fields->angularVelocity.vf15(bytes);
+        fields->angularVelocity.CopyLocalBytes(bytes);
         BitStream stream{0, 0, bytes, kTurnRateBytes, bytes, kTurnRateBytes};
         BitStream_WriteBits(&stream, packed, kTurnRateBits);
         NetField_SetBytes3(&fields->angularVelocity, bytes);
@@ -158,9 +158,9 @@ void TakeVehicle(MultiplayerObject* net, Entity* vehicle)
 
     const float most[kResources] = {vehicle->fuelCapacity, vehicle->ammoCapacity, vehicle->thirdCapacity};
     for (int32_t i = 0; i < kResources; ++i)
-        vehicle->resourcesLeft[i] = most[i] * (static_cast<float>(static_cast<uint8_t>(fields->resources[i].vf14())) * kResourceStep);
+        vehicle->resourcesLeft[i] = most[i] * (static_cast<float>(static_cast<uint8_t>(fields->resources[i].GetLocalValue())) * kResourceStep);
 
-    const float health = static_cast<float>(static_cast<uint8_t>(fields->damageLevel.vf14())) * kHealthStep;
+    const float health = static_cast<float>(static_cast<uint8_t>(fields->damageLevel.GetLocalValue())) * kHealthStep;
     if (health > vehicle->healthShare)
         Vehicle_SetHealth(vehicle, vehicle->maxHealth * health);
     else
@@ -288,7 +288,7 @@ void VehicleNetObj_WreckWhenDestroyed(MultiplayerObject* net)
         NetField_SetBool(&fields->damagedEffect, true);
         net->isOutOrWrecked = 1;
     }
-    if (static_cast<uint8_t>(fields->damagedEffect.vf14()) != 1)
+    if (static_cast<uint8_t>(fields->damagedEffect.GetLocalValue()) != 1)
         return;
     Vehicle_SpawnDestructionDerbyDestroyedEffect(vehicle);
     if (vehicle->disabledCount <= 0)

@@ -114,7 +114,7 @@ void vehicleBlockSpecospy_InitClass(VehicleBlockTable* table)
     table->detachFromVehicle = vehicleBlockSpecospy_DetachFromVehicle;
     table->update = vehicleBlockSpecospy_Update;
     table->secondUpdate = vehicleBlockSpecospy_SecondUpdate;
-    table->onSplit = vehicleBlockSpecospy_OnDriverLeft;
+    table->onDriverLeft = vehicleBlockSpecospy_OnDriverLeft;
     table->fire = vehicleBlockSpecospy_Fire;
     table->stopFire = vehicleBlockSpecospy_StopFire;
     table->canFire = vehicleBlock_CanFireUnlessEmp;

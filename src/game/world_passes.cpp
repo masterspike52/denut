@@ -216,7 +216,7 @@ void World_DrawPass(GameWorld* world, int32_t pass, int32_t viewport)
     }
 }
 
-// 0x821D4008. Hands each object on the list the message through vf7; the next is read first.
+// 0x821D4008. Hands each object on the list the message through RenderFrame; the next is read first.
 void World_DrawSceneObjects(WorldLink* list, const RenderFrameMessage* message)
 {
     WorldLink* link = list->next;
@@ -224,7 +224,7 @@ void World_DrawSceneObjects(WorldLink* list, const RenderFrameMessage* message)
     {
         SceneListObject* const object = SceneListObject::FromLink(link);
         link = link->next;
-        object->vf7(message);
+        object->RenderFrame(message);
     }
 }
 
@@ -242,7 +242,7 @@ void World_DrawParticleBuffers(GameWorld* world, int32_t viewport)
 }
 
 // 0x8238AF50. Draws bucket 34's objects shown in the viewport and stepped for the index; the first drawn also gets
-// vf3. The game also hands vf3 the viewport, which none reads.
+// BeginDraw. The game also hands BeginDraw the viewport, which none reads.
 void WorldObjectHolder_DrawLastBucket(WorldObjectHolder* holder, const RenderFrameMessage* message, int32_t index,
                                       const D3DViewport*)
 {
@@ -255,18 +255,18 @@ void WorldObjectHolder_DrawLastBucket(WorldObjectHolder* holder, const RenderFra
             continue;
         if (!begun)
         {
-            object->vf3(message);
+            object->BeginDraw(message);
             begun = true;
         }
-        object->vf4(message, index);
+        object->Draw(message, index);
     }
 }
 
 // kWorldObjectBucketRanges: the world object buckets of each draw group, as {first, end, next group}.
 const WorldObjectBucketRange kWorldObjectBucketRanges[5] = {{0, 9, 1}, {9, 23, 2}, {23, 26, 3}, {26, 31, 4}, {31, 35, 0}};
 
-// 0x8238AE50. Draws the group's buckets as 8238AF50 draws bucket 34: each bucket's first object drawn also gets vf3,
-// handed the viewport too.
+// 0x8238AE50. Draws the group's buckets as 8238AF50 draws bucket 34: each bucket's first object drawn also gets
+// BeginDraw, handed the viewport too.
 void WorldObjectHolder_DrawGroup(WorldObjectHolder* holder, int32_t group, const RenderFrameMessage* message, int32_t index,
                    const D3DViewport*)
 {
@@ -282,10 +282,10 @@ void WorldObjectHolder_DrawGroup(WorldObjectHolder* holder, int32_t group, const
                 continue;
             if (!begun)
             {
-                object->vf3(message);
+                object->BeginDraw(message);
                 begun = true;
             }
-            object->vf4(message, index);
+            object->Draw(message, index);
         }
     }
 }
@@ -337,10 +337,10 @@ void World_DrawInstancedBodies(GameWorld* world, int32_t viewport)
     const Matrix44 transposed = Matrix44_Transpose(both);
     D3DDevice_SetVertexShaderConstantF(g_device, 192, &transposed.r[0].x, 4, 0x8000);
     D3DDevice* device = g_device;
-    const uint32_t saved2948 = device->rasterMode & 7;
+    const uint32_t savedCullMode = device->rasterMode & 7;
     const uint32_t savedBit31 = device->blendEnable >> 31;
-    const uint32_t savedBit293C = (device->alphaTest >> 3) & 1;
-    const uint32_t saved2E5C = device->colourWriteMask;
+    const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
     device->alphaTest |= 8;
     device->dirtyStates |= 0x40200;
     D3DDevice_SetAlphaBlendEnable(g_device, 1);
@@ -355,13 +355,13 @@ void World_DrawInstancedBodies(GameWorld* world, int32_t viewport)
     D3DDevice_SetPixelShader(g_device, world->instancedBodyPixelShader);
     for (InstancedBodySet* set = world->instancedBodies; set; set = set->next)
         InstancedBodySet_Draw(set);
-    SetColourWriteEnable(g_device, saved2E5C);
+    SetColourWriteEnable(g_device, savedColourWriteMask);
     device = g_device;
-    device->rasterMode = (device->rasterMode & ~7u) | saved2948;
+    device->rasterMode = (device->rasterMode & ~7u) | savedCullMode;
     device->dirtyStates |= 0x40;
     D3DDevice_SetAlphaBlendEnable(g_device, savedBit31);
     device = g_device;
-    device->alphaTest = (device->alphaTest & ~8u) | (savedBit293C << 3);
+    device->alphaTest = (device->alphaTest & ~8u) | (savedAlphaTest << 3);
     device->dirtyStates |= 0x40200;
 }
 
@@ -457,8 +457,8 @@ void WorldWind_StepAndDraw(GameWorld* world, int32_t viewport)
     wind.lastTime = now;
 
     D3DDevice* device = g_device;
-    const uint32_t savedBit293C = (device->alphaTest >> 3) & 1;
-    const uint32_t saved2E5C = device->colourWriteMask;
+    const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
     const uint32_t savedAlphaRef = static_cast<uint32_t>(static_cast<int64_t>(device->alphaReference * 255.0f + 0.5f));
     device->alphaReference = kAlphaRef;
     device->dirtyStates |= 0x8000000;
@@ -575,9 +575,9 @@ void WorldWind_StepAndDraw(GameWorld* world, int32_t viewport)
     device->alphaReference = static_cast<float>(savedAlphaRef) * 0.0039215689f; // flt_82109874, 1 / 255
     device->dirtyStates |= 0x8000000;
     device = g_device;
-    device->alphaTest = (device->alphaTest & ~8u) | (savedBit293C << 3);
+    device->alphaTest = (device->alphaTest & ~8u) | (savedAlphaTest << 3);
     device->dirtyStates |= 0x40200;
-    SetColourWriteEnable(g_device, saved2E5C);
+    SetColourWriteEnable(g_device, savedColourWriteMask);
 }
 
 // 0x821FE748. Draws the world's quad lists over the scene, unless the environment hides them in the viewport, with
@@ -621,12 +621,12 @@ void World_DrawDecalBatches(GameWorld* world, int32_t viewport)
     D3DDevice_SetPixelShaderConstantF(g_device, 192, &pixelConstants[0].x, 12, 0xE000);
 
     D3DDevice* device = g_device;
-    const uint32_t savedBit2934 = (device->depthStencil >> 2) & 1;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
     const uint32_t savedBit31 = device->blendEnable >> 31;
     const uint32_t savedBits0 = device->blendModes & 0x1F;
     const uint32_t savedBits8 = (device->blendModes >> 8) & 0x1F;
-    const uint32_t saved2948 = device->rasterMode & 7;
-    const uint32_t saved2E5C = device->colourWriteMask;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
     device->depthStencil &= ~4u;
     device->dirtyStates |= 0x800;
     SetColourWriteEnable(g_device, 7);
@@ -664,7 +664,7 @@ void World_DrawDecalBatches(GameWorld* world, int32_t viewport)
             continue;
         D3DDevice_SetVertexShader(g_device, list->vertexShader);
         D3DDevice_SetPixelShader(g_device, list->pixelShader);
-        const float sizes[8] = {1.0f / list->quadLength, 1.0f / list->quadWidth, 1.0f / list->unk40, 10.0f,
+        const float sizes[8] = {1.0f / list->quadLength, 1.0f / list->quadWidth, 1.0f / list->quadDepth, 10.0f,
                                 0.0f,               list->quadLength,        list->quadWidth,        0.0f};
         D3DDevice_SetPixelShaderConstantF(g_device, 204, sizes, 2, 0x1000);
         if (list->texture)
@@ -696,12 +696,12 @@ void World_DrawDecalBatches(GameWorld* world, int32_t viewport)
     D3DDevice_SetDestBlend(g_device, savedBits8);
     D3DDevice_SetSrcBlend(g_device, savedBits0);
     D3DDevice_SetAlphaBlendEnable(g_device, savedBit31);
-    SetColourWriteEnable(g_device, saved2E5C);
+    SetColourWriteEnable(g_device, savedColourWriteMask);
     device = g_device;
-    device->depthStencil = (device->depthStencil & ~4u) | (savedBit2934 << 2);
+    device->depthStencil = (device->depthStencil & ~4u) | (savedDepthWrite << 2);
     device->dirtyStates |= 0x800;
     device = g_device;
-    device->rasterMode = (device->rasterMode & ~7u) | saved2948;
+    device->rasterMode = (device->rasterMode & ~7u) | savedCullMode;
     device->dirtyStates |= 0x40;
     D3DDevice_SetDepthBias(g_device, 0.0f);
     D3DDevice_SetShaderGPRAllocation(g_device, 0, 32, 96);
@@ -860,12 +860,12 @@ void World_DrawRain(GameWorld* world, int32_t viewport, float time)
     };
 
     D3DDevice* device = g_device;
-    const uint32_t saved2948 = device->rasterMode & 7;
+    const uint32_t savedCullMode = device->rasterMode & 7;
     const uint32_t savedFetch10 = (device->fetchConstants[0][0] >> 10) & 7;
     const uint32_t savedFetch13 = (device->fetchConstants[0][0] >> 13) & 7;
     const uint32_t savedBit31 = device->blendEnable >> 31;
-    const uint32_t savedBit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t saved2E5C = device->colourWriteMask;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
     device->rasterMode &= ~7u;
     device->dirtyStates |= 0x40;
     D3DDevice_SetAlphaBlendEnable(g_device, 1);
@@ -891,12 +891,12 @@ void World_DrawRain(GameWorld* world, int32_t viewport, float time)
 
     SetDepthTest(g_device, 1);
     device = g_device;
-    device->rasterMode = (device->rasterMode & ~7u) | saved2948;
+    device->rasterMode = (device->rasterMode & ~7u) | savedCullMode;
     device->dirtyStates |= 0x40;
     D3DDevice_SetAlphaBlendEnable(g_device, savedBit31);
-    SetColourWriteEnable(g_device, saved2E5C);
+    SetColourWriteEnable(g_device, savedColourWriteMask);
     device = g_device;
-    device->depthStencil = (device->depthStencil & ~4u) | (savedBit2934 << 2);
+    device->depthStencil = (device->depthStencil & ~4u) | (savedDepthWrite << 2);
     device->dirtyStates |= 0x800;
     SetSamplerAddressModes(g_device, 0, savedFetch10, savedFetch13);
 }
@@ -1370,7 +1370,7 @@ void World_RenderFogAndDepthOfField(GameWorld* world)
 }
 
 // 0x823912A8. While drawsDepthQuad is set, outside split screen and with viewport 0's isUnderwater clear, draws the
-// quad at 0x82DA2960 with no pixel shader; unk40 and drawsDepthQuad are then cleared either way.
+// quad at 0x82DA2960 with no pixel shader; isMapShown and drawsDepthQuad are then cleared either way.
 void World_DrawDepthQuad(GameWorld* world)
 {
     constexpr uint32_t kQuadList = 13;
@@ -1394,7 +1394,7 @@ void World_DrawDepthQuad(GameWorld* world)
             }
         }
     }
-    world->unk40 = 0;
+    world->isMapShown = 0;
     world->drawsDepthQuad = 0;
 }
 
@@ -1536,9 +1536,9 @@ void PhotoMode_DrawPhoto(PhotoMode* photo)
     const uint32_t savedBits0 = device->blendModes & 0x1F;
     const uint32_t savedBit31 = device->blendEnable >> 31;
     const uint32_t savedBits8 = (device->blendModes >> 8) & 0x1F;
-    const uint32_t saved2948 = device->rasterMode & 7;
-    const uint32_t savedBit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t saved2E5C = device->colourWriteMask;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
     SetSamplerAddressModes(device, 0, 2, 2);
     const D3DViewport full{0, 0, g_displaySettings.width, g_displaySettings.height, 0.0f, 1.0f};
     D3DDevice_SetSamplerMagFilter(g_device, 0, 1);
@@ -1569,10 +1569,10 @@ void PhotoMode_DrawPhoto(PhotoMode* photo)
     D3DDevice_SetTexture(g_device, 0, &g_photoTexture, kSampler0);
     D3DDevice_DrawVerticesUP(g_device, kQuadList, 4, g_photoQuad, sizeof(g_photoQuad[0]));
     device = g_device;
-    device->depthStencil = (device->depthStencil & ~4u) | (savedBit2934 << 2);
+    device->depthStencil = (device->depthStencil & ~4u) | (savedDepthWrite << 2);
     device->dirtyStates |= 0x800;
-    SetColourWriteEnable(device, saved2E5C);
-    device->rasterMode = (device->rasterMode & ~7u) | saved2948;
+    SetColourWriteEnable(device, savedColourWriteMask);
+    device->rasterMode = (device->rasterMode & ~7u) | savedCullMode;
     device->dirtyStates |= 0x40;
     D3DDevice_SetDestBlend(g_device, savedBits8);
     D3DDevice_SetSrcBlend(g_device, savedBits0);
@@ -1617,7 +1617,7 @@ void ChameleonEffect_Init(ChameleonEffect* part)
         part->isRequested[i] = 0;
         part->isDrawn[i] = 0;
     }
-    part->unk1C = 0.0f;
+    part->addedBrightness = 0.0f;
     part->strength = 0.0f;
 }
 
@@ -1638,7 +1638,7 @@ void World_DrawChameleonEffect(GameWorld* world, int32_t viewport)
     const float height = ViewportEdge(device->viewport[3]);
     const auto screenWidth = static_cast<float>(g_displaySettings.width);
     const auto screenHeight = static_cast<float>(g_displaySettings.height);
-    const float constants[8] = {part.strength * 1.5f,      world->clock.time,      part.unk1C * 0.4f, 0.0f,
+    const float constants[8] = {part.strength * 1.5f,      world->clock.time,      part.addedBrightness * 0.4f, 0.0f,
                                 width / screenWidth,     height / screenHeight,    x / screenWidth,   y / screenHeight};
     D3DDevice_SetPixelShaderConstantF(device, 192, constants, 2, 0x8000);
     D3DDevice_SetTexture(device, 0, PostProcess_GetCurrentViewportCopy(viewport), kSampler0);

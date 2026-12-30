@@ -41,7 +41,7 @@ bool Job_Execute(JobMessage* message)
         return true;
 
     case kJobHavokThreadBegin:
-        t_threadContext.threadMemory->vf3();
+        t_threadContext.threadMemory->ReleaseCachedMemory();
         t_threadContext.threadMemory->sharedMemory = reinterpret_cast<void*>(message->args[0]);
         Job_Post(kJobReply, 0);
         return true;
@@ -51,12 +51,12 @@ bool Job_Execute(JobMessage* message)
         return true;
 
     case kJobHavokThreadQuit:
-        t_threadContext.threadMemory->vf2(nullptr, 0);
+        t_threadContext.threadMemory->SetStackArea(nullptr, 0);
         hkThreadMemory_deallocateStack(t_havokThreadMemory, t_threadContext.stack);
         t_threadContext.stack = nullptr;
         hkBaseSystem_quitThread();
         if (t_threadContext.threadMemory)
-            t_threadContext.threadMemory->vf4(1);
+            t_threadContext.threadMemory->Destroy(1);
         t_threadContext.threadMemory = nullptr;
         Job_Post(kJobReply, 0);
         return true;
@@ -104,7 +104,7 @@ bool Job_Execute(JobMessage* message)
         reinterpret_cast<WorldNavigation*>(message->args[0])->stopRequested = 1;
         return true;
 
-    case kJobAsyncLoadDone:
+    case kJobReplayChunkCompressed:
         ReplayChunk_HandleJob(message);
         return true;
 
@@ -204,13 +204,13 @@ void WorldNavigation_RunQueries(WorldNavigation* job, PathStepQuery* items, uint
 // 0x8236DB20, the deleting destructor.
 PathQueryCallback::~PathQueryCallback() = default;
 
-int32_t PathTimeLimitCallback::vf1()
+int32_t PathTimeLimitCallback::DesiredCallBackFrequency()
 {
     return callbackFrequency;
 }
 
 // 0x8236EF48
-bool PathTimeLimitCallback::vf2()
+bool PathTimeLimitCallback::Abort()
 {
     int64_t counter;
     QueryPerformanceCounter(&counter);
@@ -227,8 +227,8 @@ struct RemovedFromContext
     PathEngineObstacleSet* set;
 };
 
-// Hands the context vf16(connectionIndex, value) for each links entry whose bit is in enabledLinkKinds.
-void SetEntryValues(const PathQueryBase* item, const NavigationLinkList* owner, int32_t value)
+// Sets the context's penalty for the connection of each links entry whose bit is in enabledLinkKinds.
+void SetLinkPenalties(const PathQueryBase* item, const NavigationLinkList* owner, int32_t value)
 {
     PathEngineContext* const context = item->context;
     if (!context || !item->enabledLinkKinds)
@@ -266,7 +266,7 @@ void PathQuery_Run(PathQueryBase* item)
     const NavigationLinkList* const owner = item->links;
     if (item->context && (item->ignoredSets || item->ignoredCount))
         removed = PathEngineContext_TakeOutIgnored(item->context, item->obstacleSets, item->ignoredSets, item->ignoredNavigations, item->ignoredCount);
-    SetEntryValues(item, owner, 0);
+    SetLinkPenalties(item, owner, 0);
 
     bool ran = true;
     switch (item->kind)
@@ -293,7 +293,7 @@ void PathQuery_Run(PathQueryBase* item)
 
     if (removed)
         PathEngineContext_PutBackIgnored(item->context, &removed);
-    SetEntryValues(item, owner, -1);
+    SetLinkPenalties(item, owner, -1);
 }
 
 // 0x8236DCE8. Finds the agent's shortest path to target, curving it when curveLength is above 0.

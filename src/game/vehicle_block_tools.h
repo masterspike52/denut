@@ -202,11 +202,11 @@ void vehicleBlockDetacher_DetachFromVehicle(VehicleBlock* block, Entity* vehicle
                                             GameWorld* world);                    // 0x8260A508
 void vehicleBlockDetacher_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x8260A578
 void vehicleBlockDetacher_SecondUpdate(VehicleBlock* block, Entity* vehicle,
-                                                      float dt); // 0x8260A900, slot 8
+                                                      float dt); // 0x8260A900
 void vehicleBlockDetacher_Fire(VehicleBlock* block, Entity* vehicle,
-                                                      int32_t index); // 0x8260AAB8, slot 18
+                                                      int32_t index); // 0x8260AAB8
 int32_t vehicleBlockDetacher_CanFire(VehicleBlock* block,
-                                                         Entity* vehicle); // 0x8260AB68, slot 24
+                                                         Entity* vehicle); // 0x8260AB68
 
 const ObjectClass* VehicleBlockChameleon_GetClass();                               // 0x826069A8
 void vehicleBlockChameleon_InitClass(VehicleBlockTable* table);                    // 0x826069F0
@@ -219,15 +219,15 @@ void vehicleBlockChameleon_DetachFromVehicle(VehicleBlock* block, Entity* vehicl
                                              GameWorld* world);                    // 0x82606D98
 void vehicleBlockChameleon_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x82606E78
 void vehicleBlockChameleon_Refill(VehicleBlock* block,
-                                                       Entity* vehicle); // 0x82607140, slot 17
+                                                       Entity* vehicle); // 0x82607140
 void vehicleBlockChameleon_Fire(VehicleBlock* block, Entity* vehicle,
-                                                       int32_t index); // 0x826071A8, slot 18
+                                                       int32_t index); // 0x826071A8
 void vehicleBlockChameleon_TakeNetPair(VehicleBlock* block, Entity* vehicle,
-                                                       int32_t* pair); // 0x826071F0, slot 20
+                                                       int32_t* pair); // 0x826071F0
 void vehicleBlockChameleon_FillNetPair(VehicleBlock* block, Entity* vehicle,
-                                                       int32_t* pair); // 0x826073A8, slot 21
+                                                       int32_t* pair); // 0x826073A8
 int32_t vehicleBlockChameleon_CanFire(VehicleBlock* block,
-                                                          Entity* vehicle); // 0x826071B0, slot 24
+                                                          Entity* vehicle); // 0x826071B0
 void vehicleBlockChameleon_TurnOn(VehicleBlock* block, Entity* vehicle); // 0x826073C0, puts it on when full
 void vehicleBlockChameleon_SetRechargeSliders(BlockSoundHandle* handle, int32_t index, VehicleBlock* block,
                                               Vec4* position); // 0x82607560

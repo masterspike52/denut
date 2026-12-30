@@ -101,7 +101,7 @@ int32_t MultiPlayerDuringChallenge::ProcessMessage(XuiMessage* message)
 }
 
 // 0x825677D8. Pops its music, lets the records and loctext go, and forgets the pause menu.
-void MultiPlayerDuringChallenge::vf5()
+void MultiPlayerDuringChallenge::OnDestroy()
 {
     if (g_uiWorld)
     {
@@ -160,7 +160,7 @@ int32_t MultiPlayerDuringChallenge::OnInit(const void* data)
 }
 
 // 0x82567A70. After a leave box's yes: closes the pause menu and leaves.
-void MultiPlayerDuringChallenge::vf6(float)
+void MultiPlayerDuringChallenge::Update(float)
 {
     if (!isLeaving)
         return;
@@ -192,7 +192,7 @@ void MultiPlayerDuringChallenge::OnTransitionIn()
 }
 
 // 0x82567C00. Lets the multiplayer timer go again.
-void MultiPlayerDuringChallenge::vf9()
+void MultiPlayerDuringChallenge::OnTransitionedOut()
 {
     if (!holdsTimer)
         return;
@@ -204,7 +204,7 @@ void MultiPlayerDuringChallenge::vf9()
 
 // 0x82567C68. While connected: back closes the pause menu, the component button opens ComponentSelection and quit
 // asks whether to leave the game, or the series.
-int32_t MultiPlayerDuringChallenge::vf12(void* source, int32_t, uint8_t)
+int32_t MultiPlayerDuringChallenge::OnPress(void* source, int32_t, uint8_t)
 {
     if (g_slaveParty->state != kConnected)
         return 1;

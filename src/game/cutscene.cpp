@@ -264,14 +264,14 @@ void ApplyKey(Camera* camera, const CutCamKey* key)
     camera->roll = key->angles[2];
     if (key->usesDepthOfField)
     {
-        camera->flags |= kCameraFlag10;
+        camera->flags |= kCameraFlagDepthOfField;
         for (int i = 0; i < 4; ++i)
             camera->depthOfField[i] = key->depthOfField[i];
         camera->depthOfField[4] = kCutCamLastDepthOfField;
     }
     else
     {
-        camera->flags &= ~kCameraFlag10;
+        camera->flags &= ~kCameraFlagDepthOfField;
     }
 }
 
@@ -693,7 +693,7 @@ void SendToEventObjects(Cutscene* cutscene, const CutsceneEvent* event, WorldMes
     if (!id)
         World_SendToObjectsOfType(world, message, ObjType_FindByName(EventString(event, 0x10)));
     else if (WorldEntityObject* const object = FindObjectById(world, static_cast<uint16_t>(id)))
-        object->vf3(message);
+        object->HandleMessage(message);
 }
 } // namespace
 
@@ -802,7 +802,7 @@ void CutsceneEvent_PlayCustomStateAnim(Cutscene* cutscene, CutsceneEventState*, 
     WorldMessageCustomStateAnim message;
     WorldMessage_Init(&message, kObjMsgActorPlayCustomStateAnimation);
     message.animationId = EventValue<uint32_t>(event, 0x50);
-    message.unk0C = EventValue<uint32_t>(event, 0x54);
+    message.animationEventsId = EventValue<uint32_t>(event, 0x54);
     World_SendToObjectsOfType(CutsceneWorld(cutscene), &message, type);
 }
 
@@ -830,7 +830,7 @@ void CutsceneEvent_PlayAvatarCustomAnim(Cutscene* cutscene, CutsceneEventState*,
     WorldMessageCustomAnim message;
     WorldMessage_Init(&message, kObjMsgAvatarPlayCustomAnim);
     for (int i = 0; i < 4; ++i)
-        message.unk04[i] = EventValue<uint32_t>(event, 0x10 + i * 4);
+        message.blockAnimIds[i] = EventValue<uint32_t>(event, 0x10 + i * 4);
     World_SendToObjects(CutsceneWorld(cutscene), &message);
 }
 
@@ -868,15 +868,15 @@ void CutsceneEvent_ActivateAvatarChild(Cutscene* cutscene, CutsceneEventState*, 
 
 namespace
 {
-// The entity events 39 and 40 work on: the cutscene's avatar when 0x10 is set and there is one, else the actor (0x14).
+// The entity events 39 and 40 work on: the level's scenery when 0x10 is set and there is one, else the actor (0x14).
 Entity* EffectEventEntity(const Cutscene* cutscene, const CutsceneEvent* event)
 {
-    if (EventValue<uint32_t>(event, 0x10) && cutscene->avatar)
-        return cutscene->avatar;
+    if (EventValue<uint32_t>(event, 0x10) && cutscene->scenery)
+        return cutscene->scenery;
     return ActorEntity(cutscene, EventValue<uint8_t>(event, 0x14));
 }
 
-// Calls vf1 with the parameter and value on each of the entity's effects with the event's name (0x15), when the
+// Sets the parameter, then the scale when asked, on each of the entity's effects with the event's name (0x15), when the
 // chance at 0x58 comes up.
 void SetEventEffects(const Cutscene* cutscene, const CutsceneEvent* event, int32_t param, bool scale)
 {
@@ -893,10 +893,10 @@ void SetEventEffects(const Cutscene* cutscene, const CutsceneEvent* event, int32
          effect = LocatorList_FindNextByName(&instance->effects, name, effect))
     {
         EffectInstance* const target = effect->instance;
-        target->vf1(param, 0);
+        target->SetParameter(param, 0);
         const float value = EventValue<float>(event, 0x5C);
         if (scale && value != 1.0f)
-            target->vf1(20, EventValue<uint32_t>(event, 0x5C));
+            target->SetParameter(20, EventValue<uint32_t>(event, 0x5C));
     }
 }
 } // namespace
@@ -1012,7 +1012,7 @@ void CutsceneEvent_ShakeCameraOnCurve(Cutscene* cutscene, CutsceneEventState*, C
     }
 }
 
-// 0x822D3268. Zeroes the actor's unk2F8 as it starts and runs Entity_SpawnMotionBlur at the event's rate while it runs;
+// 0x822D3268. Zeroes the actor's motionBlurTime as it starts and spawns motion blur at the event's rate while it runs;
 // with 0x18 set a 4-bit model value (0x1C) is set to 0x1D around the call, then put back.
 void CutsceneEvent_SpawnActorMotionBlur(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t phase)
 {
@@ -1021,7 +1021,7 @@ void CutsceneEvent_SpawnActorMotionBlur(Cutscene* cutscene, CutsceneEventState*,
         return;
     if (phase == kAnimEventStart)
     {
-        entity->unk2F8 = 0.0f;
+        entity->motionBlurTime = 0.0f;
         return;
     }
     if (phase != kAnimEventRun)
@@ -1034,7 +1034,7 @@ void CutsceneEvent_SpawnActorMotionBlur(Cutscene* cutscene, CutsceneEventState*,
         saved = Entity_GetModelValue(entity, index);
         Entity_SetModelValue(entity, index, EventValue<uint8_t>(event, 0x1D), false);
     }
-    Entity_SpawnMotionBlur(entity, EventValue<float>(event, 0x14), &entity->unk2F8);
+    Entity_SpawnMotionBlur(entity, EventValue<float>(event, 0x14), &entity->motionBlurTime);
     if (swap)
         Entity_SetModelValue(entity, index, saved, false);
 }
@@ -1464,29 +1464,29 @@ void CutsceneEvent_SetSoundDistanceScale(Cutscene* cutscene, CutsceneEventState*
     g_audioWorkspaceManager->SetDistanceScalar(CutsceneWorld(cutscene)->audioWorkspace, scale);
 }
 
-// 0x822D45B0. Sets flag 0x4000000 on the attachment of the world's avatar with the event's name, every phase.
+// 0x822D45B0. Sets flag 0x4000000, full detail, on the scenery's attachment with the event's name, every phase.
 void CutsceneEvent_ForceSceneryDetail(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
-    const auto* const avatar = static_cast<const Entity*>(CutsceneWorld(cutscene)->background);
-    if (!avatar || !Instance(avatar))
+    const auto* const scenery = static_cast<const Entity*>(CutsceneWorld(cutscene)->background);
+    if (!scenery || !Instance(scenery))
         return;
-    if (ModelInstanceAttachment* const attachment = ModelAttachments_FindByName(Instance(avatar),
+    if (ModelInstanceAttachment* const attachment = ModelAttachments_FindByName(Instance(scenery),
                                                                                 EventString(event, 0x10)))
         attachment->flags |= 0x4000000;
 }
 
-// 0x822D4610. Clears flag 0x4000000 on all the attachments of the world's avatar, every phase.
+// 0x822D4610. Clears flag 0x4000000, full detail, on all the scenery's attachments, every phase.
 void CutsceneEvent_RestoreSceneryDetail(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent*, Entity*, int32_t)
 {
-    const auto* const avatar = static_cast<const Entity*>(CutsceneWorld(cutscene)->background);
-    if (avatar && Instance(avatar))
-        ModelAttachments_SetFullDetail(Instance(avatar), 0);
+    const auto* const scenery = static_cast<const Entity*>(CutsceneWorld(cutscene)->background);
+    if (scenery && Instance(scenery))
+        ModelAttachments_SetFullDetail(Instance(scenery), 0);
 }
 
-// 0x822D3CE0. Sets the cutscene's unkF0 to the event's value, every phase.
+// 0x822D3CE0. Sets the cutscene's usesUnderwaterView to the event's value, every phase.
 void CutsceneEvent_SetUnderwaterView(Cutscene* cutscene, CutsceneEventState*, CutsceneEvent* event, Entity*, int32_t)
 {
-    cutscene->unkF0 = EventValue<int32_t>(event, 0x10);
+    cutscene->usesUnderwaterView = EventValue<int32_t>(event, 0x10);
 }
 
 // 0x822D4640. The actors follow the cutscene in the same allocation.
@@ -1505,7 +1505,7 @@ Cutscene* Cutscene_Create(CutscenePlayer* player, int32_t actors, CutsceneAsset*
     cutscene->actorCount = actors;
     cutscene->actors = reinterpret_cast<CutsceneActor*>(block + sizeof(Cutscene));
     cutscene->cameraIndex = asset->cameraCount - 1;
-    cutscene->avatar = player->world ? static_cast<Entity*>(player->world->background) : nullptr;
+    cutscene->scenery = player->world ? static_cast<Entity*>(player->world->background) : nullptr;
     cutscene->isHeldByDialog = 0;
     cutscene->seeksToEnd = 0;
     cutscene->flags = flags;
@@ -1554,7 +1554,7 @@ Cutscene* Cutscene_Begin(CutscenePlayer* player, const AssetId* id, uint32_t fla
     }
 
     PostCutsceneMessage(player->world, kObjMsgSceneCutsceneAlloc, cutscene);
-    cutscene->unkF0 = 0;
+    cutscene->usesUnderwaterView = 0;
     if (camera)
         camera->flags &= ~0x80u;
     if (cutscene->pad)
@@ -1596,9 +1596,9 @@ void Cutscene_End(Cutscene* cutscene, CutscenePlayer* player)
     for (int32_t i = 0; i < cutscene->actorCount; ++i)
         Cutscene_DestroyActor(cutscene, i);
 
-    if (const Entity* const avatar = static_cast<const Entity*>(cutscene->player->world->background))
+    if (const Entity* const scenery = static_cast<const Entity*>(cutscene->player->world->background))
     {
-        if (ModelInstance* const instance = Instance(avatar))
+        if (ModelInstance* const instance = Instance(scenery))
             ModelAttachments_SetFullDetail(instance, 0);
     }
 
@@ -1670,7 +1670,7 @@ void Cutscene_StartActorAnim(const CutsceneAsset* asset, Entity* entity, GameWor
         AnimPlayer_Step(entity->animPlayer, 0.0f);
     Entity_PoseModel(entity, world);
     Avatar_HoldAnimLayer(entity, 0);
-    AsObject(entity)->vf3(&message);
+    AsObject(entity)->HandleMessage(&message);
 }
 
 // 0x822D4DB0. Creates and starts each actor. With cutsceneUpdates set the actors leave the world's 0x8D4 list and the
@@ -1807,7 +1807,7 @@ void Cutscene_UpdateActors(Cutscene* cutscene, GameWorld* world, float time)
         if (!cutscene->actors[i].worldUpdates)
         {
             entity->frameTime = entity->timeScale * WorldFrameTime(world);
-            AsObject(entity)->vf5(world);
+            AsObject(entity)->Step(world);
         }
     }
 }
@@ -1959,8 +1959,8 @@ Cutscene* CutscenePlayer_Play(CutscenePlayer* player, const AssetId* id, int32_t
     if (canSkip)
         flags |= 0x40;
     Cutscene* const cutscene = Cutscene_Begin(player, id, flags, &player->camera);
-    entry->unk04 = blendsCameraKeys;
-    entry->unk08 = canSkip;
+    entry->blendsCameraKeys = blendsCameraKeys;
+    entry->canSkip = canSkip;
     entry->cutscene = cutscene;
     entry->endsWhenDone = endsWhenDone;
     player->current = cutscene;
@@ -2164,10 +2164,10 @@ int32_t Cutscene_Step(Cutscene* cutscene, Camera* camera, float step)
                           (cutscene->isCameraCut ? cutscene->cameraCutTime : cutscene->time) / cutscene->length);
     // The actors' events can move the time, so it's read again.
     const float time = (cutscene->isCameraCut ? cutscene->cameraCutTime : cutscene->time) / cutscene->length;
-    if (Entity* const avatar = cutscene->avatar)
+    if (Entity* const scenery = cutscene->scenery)
     {
-        Entity_SetScaleVector(avatar, &cutscene->cameraScale, 0);
-        Avatar_SetAnimLayerTime(avatar, 0, time);
+        Entity_SetScaleVector(scenery, &cutscene->cameraScale, 0);
+        Avatar_SetAnimLayerTime(scenery, 0, time);
     }
 
     if (camera)
@@ -2182,7 +2182,7 @@ int32_t Cutscene_Step(Cutscene* cutscene, Camera* camera, float step)
             else
                 camera->flags &= ~0x20u;
         }
-        if (cutscene->unkF0)
+        if (cutscene->usesUnderwaterView)
             camera->flags |= 0x80;
     }
 
@@ -2191,7 +2191,7 @@ int32_t Cutscene_Step(Cutscene* cutscene, Camera* camera, float step)
     if (camera)
     {
         camera->flags &= ~0x80u;
-        cutscene->unkF0 = 0;
+        cutscene->usesUnderwaterView = 0;
     }
     return 1;
 }
@@ -2386,13 +2386,13 @@ void Cutscene_UpdateCamera(Cutscene* cutscene, Camera* camera)
     Cutscene_GetCameraDepthOfField(cutscene, &values[0], &values[1], &values[2], &values[3], cutscene->time, blend);
     if (values[0] == 0.0f && values[1] == 0.0f && values[2] == 0.0f && values[3] == 0.0f)
     {
-        camera->flags &= ~kCameraFlag10;
+        camera->flags &= ~kCameraFlagDepthOfField;
     }
     else
     {
         std::copy(std::begin(values), std::end(values), camera->depthOfField);
         camera->depthOfField[4] = 0.8f;
-        camera->flags |= kCameraFlag10;
+        camera->flags |= kCameraFlagDepthOfField;
     }
 
     cutscene->lookAheadDistance = 6.0f;

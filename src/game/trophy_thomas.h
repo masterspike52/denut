@@ -18,8 +18,8 @@ struct TrophyThomas : UIScene
     ~TrophyThomas() override;                                       // 0x825D5400; 0x825D53B0 is the deleting form
     int32_t ProcessMessage(XuiMessage* message) override;           // 0x825D5160
     int32_t OnInit(const void* data) override;                      // 0x825D5468
-    void vf6(float frameTime) override;                             // 0x825D5A38
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825D5700
+    void Update(float frameTime) override;                             // 0x825D5A38
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825D5700
 
     uint8_t unkB1[0xC0 - 0xB1];
     void* titleText = nullptr;         // 0xC0, "titleText"
@@ -40,7 +40,7 @@ struct TrophyThomas : UIScene
     TrophyThomas_ListToolBar* toolBarListControl;      // 0x1FC, toolBarList's list
     int32_t view;                    // 0x200, the view: 0 the summary, 1 a world's challenges, 2 leaving, 3 left
     char16_t summaryTitle[80];       // 0x204, "trophythomas_summarytitle"'s text
-    int32_t refocusesChallenges = 0; // 0x2A4, set once the world changed, for vf6 to focus the challenges again
+    int32_t refocusesChallenges = 0; // 0x2A4, set once the world changed, for Update to focus the challenges again
     void* settings;                  // 0x2A8, the "showdowntownsettings_trophythomas" asset, or null
     uint8_t unk2AC[4];
 };
@@ -50,8 +50,8 @@ struct TrophyThomas_ListToolBar : XuiClassList
 {
     ~TrophyThomas_ListToolBar() override;                     // 0x825D68D8, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;      // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825D6938
-    int32_t vf12() override;                                  // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825D6938
+    int32_t GetItemCount() override;                                  // 0x82CC58A8
 
     int32_t itemCount = 0; // 0x1C, the item count
 };
@@ -74,8 +74,8 @@ struct TrophyThomas_ListChallenges : XuiClassList
     TrophyThomas_ListChallenges(); // 0x825D5F48
     ~TrophyThomas_ListChallenges() override; // 0x825D60D8, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825D6270
-    int32_t vf12() override;                                         // 0x825D68D0
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825D6270
+    int32_t GetItemCount() override;                                         // 0x825D68D0
 
     int32_t world;            // 0x1C, the world, 2 at first
     TrophyThomasRow rows[80]; // 0x20

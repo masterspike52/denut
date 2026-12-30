@@ -142,7 +142,7 @@ struct NetPeer
     uint8_t unk07 = 0;
     int32_t relayPeer = -1;     // 0x08, the peer whose packets carry this one's, or -1
     uint8_t announcesRelay = 0; // 0x0C, cleared once a relayed packet names it
-    std::map<uint32_t, uint64_t> relayAnswerTimes; // 0x10, by peer id: when each last answered a relay
+    std::map<uint32_t, uint64_t> relayedToTimes; // 0x10, by target peer: when a packet of this one last went on to it
     LoopbackPacketQueue* loopbackQueue = nullptr; // 0x30, a loopback peer's packets
     SockAddrIn socketAddress{};                   // 0x34, where its packets go
     XnAddr xnAddress{};                           // 0x44
@@ -217,7 +217,7 @@ void Network_AddOrUpdatePeer(const NetPeerAddress* address, uint32_t id); // 0x8
 void NetPeerAddress_Init(NetPeerAddress* address, int32_t kind);      // 0x8266ABA0
 int32_t Network_GetOrAddPeerByInAddr(const uint32_t* address);            // 0x8266AC38, -1 when it can't
 int32_t Network_CountPeersRelayedBy(int32_t peer); // 0x8266ADB8, how many peers it relays
-int32_t Network_CountPeersRelayedTo(int32_t peer); // 0x8266AEA8, how many peers it answered in the last 5 s
+int32_t Network_CountPeersRelayedTo(int32_t peer); // 0x8266AEA8, whose packets went on to it in the last 5 s
 int32_t Network_GetOrAddBroadcastPeer(); // 0x8266B0E0, the system link broadcast peer, made on first use
 int32_t Network_AddLoopbackPeer();         // 0x8266B210, a new loopback peer
 bool Network_HasPeer(uint32_t id);   // 0x8266B280

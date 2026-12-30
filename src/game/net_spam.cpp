@@ -50,7 +50,7 @@ NetField* FieldAt(const NetFieldBlock* block, uint32_t index)
 
 NetFieldPeers* PeersOf(const NetField* field)
 {
-    return field->owner ? field->owner->vf1() : nullptr;
+    return field->owner ? field->owner->AsPeers() : nullptr;
 }
 
 uint32_t BitPosition(const BitStream* stream)
@@ -100,13 +100,13 @@ FWNetObjSpamMessage_c::FWNetObjSpamMessage_c(NetMachine* link)
 FWNetObjSpamMessage_c::~FWNetObjSpamMessage_c() = default;
 
 // 0x823FDB68
-int32_t FWNetObjSpamMessage_c::vf1()
+int32_t FWNetObjSpamMessage_c::GetType()
 {
     return 14;
 }
 
 // 0x8267E860. The byte count in 11 bits, then the bytes.
-void FWNetObjSpamMessage_c::vf20(BitStream* stream)
+void FWNetObjSpamMessage_c::WriteFields(BitStream* stream)
 {
     byteCount = (this->stream.bitOffset != 0) + this->stream.byteOffset;
     BitStream_WriteBits(stream, byteCount, 11);
@@ -115,7 +115,7 @@ void FWNetObjSpamMessage_c::vf20(BitStream* stream)
 }
 
 // 0x8267EBB0
-void FWNetObjSpamMessage_c::vf21(BitStream* stream)
+void FWNetObjSpamMessage_c::ReadFields(BitStream* stream)
 {
     byteCount = BitStream_ReadBitsOrZero(stream, 11);
     for (uint32_t i = 0; i < byteCount; ++i)
@@ -125,7 +125,7 @@ void FWNetObjSpamMessage_c::vf21(BitStream* stream)
 }
 
 // 0x8267E8D8
-std::string FWNetObjSpamMessage_c::vf24(int32_t asHtml)
+std::string FWNetObjSpamMessage_c::FormatMessageText(int32_t asHtml)
 {
     std::ostringstream text;
     std::vector<FWNetObjSpamMessage_Var> vars;
@@ -137,7 +137,7 @@ std::string FWNetObjSpamMessage_c::vf24(int32_t asHtml)
     {
         const NetFieldBlockDesc* const descs = objects->classes.at(var.key.classId).fieldDescs;
         NetFieldDesc* const desc = var.fieldIndex < descs->fieldCount ? descs->fields[var.fieldIndex] : nullptr;
-        const std::string value = desc->vf3(asHtml, &var.fieldValue);
+        const std::string value = desc->FormatValue(asHtml, &var.fieldValue);
         const std::string key = NetObjID_ToStringWithMachineName(&var.key, (asHtml & 0xFF) != 0, party);
         text << "\n var - NetObj {" << key << "}, def id {\"" << desc->name << "\", "
              << static_cast<unsigned long>(var.fieldIndex) << "}, value bits {" << static_cast<unsigned long>(var.bitCount)
@@ -147,7 +147,7 @@ std::string FWNetObjSpamMessage_c::vf24(int32_t asHtml)
 }
 
 // 0x8267EC80
-bool FWNetObjSpamMessage_c::vf27()
+bool FWNetObjSpamMessage_c::HandleForParty()
 {
     std::vector<FWNetObjSpamMessage_Var> vars;
     if (NetMachine* const machine = MultiplayerSession_FindMachineByPeer(party, peer))
@@ -193,7 +193,7 @@ void FWNetObjSpamMessage_ReadVars(FWNetObjSpamMessage_c* message, std::vector<FW
             {
                 NetFieldValue value{0, 9, 0, 0};
                 const uint32_t start = BitPosition(stream);
-                desc->vf2(party, stream, &value);
+                desc->ReadValue(party, stream, &value);
                 out->emplace_back(key, desc->index, &value, BitPosition(stream) - start);
                 NetFieldValue_Destroy(&value);
             }
@@ -212,7 +212,7 @@ void FWNetObjSpamMessage_ApplyVars(const std::vector<FWNetObjSpamMessage_Var>* v
         MultiplayerObject* const object = PartyNetObjects_Find(machine->party->netObjects, &var.key);
         if (!object)
             continue;
-        const auto* const block = reinterpret_cast<NetFieldBlock*>(object->vf2());
+        const auto* const block = reinterpret_cast<NetFieldBlock*>(object->GetFields());
         if (block)
             NetField_ReceiveValue(FieldAt(block, var.fieldIndex), machine, false, 0, &var.fieldValue);
     }
@@ -224,7 +224,7 @@ bool NetObj_CanSendFieldToLink(MultiplayerObject* object, NetField* field, NetMa
     if (!NetObj_IsLocal(object))
     {
         NetFieldOwner* const owner = field->owner;
-        if (!owner || !owner->vf3())
+        if (!owner || !owner->AsDirect())
             return false;
     }
     return object->createAcked[link->peerSlot];
@@ -234,7 +234,7 @@ bool NetObj_CanSendFieldToLink(MultiplayerObject* object, NetField* field, NetMa
 // number or a multiple of its period; the peer then skips updates until the nearest next one.
 bool FWNetObjSpamMessage_WriteObject(FWNetObjSpamMessage_c* message, MultiplayerSession* party, MultiplayerObject* object)
 {
-    auto* const block = reinterpret_cast<NetFieldBlock*>(object->vf2());
+    auto* const block = reinterpret_cast<NetFieldBlock*>(object->GetFields());
     const NetFieldBlockDesc* const descs = block->descs;
     const uint32_t peer = message->link->peerSlot;
     if (!block->peersGetUpdates[peer])
@@ -310,8 +310,8 @@ bool FWNetObjSpamMessage_WriteObject(FWNetObjSpamMessage_c* message, Multiplayer
             }
             if (send)
             {
-                desc->vf1(party, stream, &field->current);
-                PeersOf(field)->vf10(peer, &field->current);
+                desc->WriteValue(party, stream, &field->current);
+                PeersOf(field)->SetPeerValue(peer, &field->current);
             }
         }
     }
@@ -353,13 +353,13 @@ void NetMachine_SendStateUpdates(NetMachine* link)
 {
     MultiplayerSession* const party = link->party;
     PartyNetObjects* const objects = party->netObjects;
-    NetMachine* const owner = link->vf3();
+    NetMachine* const owner = link->GetLink();
     if (objects->stateSenders.empty())
         return;
     auto* message = new FWNetObjSpamMessage_c(link);
     for (const auto& [key, object] : objects->stateSenders)
     {
-        if (!object->vf13(link) ||
+        if (!object->ShouldSendUpdateTo(link) ||
             !NetPriorityTable_IsChosenToSend(NetPriorityTable_GetInstance(), object, owner))
             continue;
         if (!message)

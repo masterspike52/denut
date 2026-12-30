@@ -20,7 +20,7 @@ MultiplayerObject* Watcher(void* watcher)
 LobbyNetFieldDescs::~LobbyNetFieldDescs() = default;
 
 // 0x823577C8
-void LobbyNetFieldDescs::vf1()
+void LobbyNetFieldDescs::AddFields()
 {
     for (NetDefNetObjID_c& user : userIds)
     {
@@ -43,14 +43,14 @@ LobbyUserIdField::LobbyUserIdField() = default;
 LobbyUserIdField::~LobbyUserIdField() = default;
 
 // 0x8235E6E0
-void LobbyUserIdField::vf3()
+void LobbyUserIdField::OnRemoteChanged()
 {
     if (watcher)
         LobbyNetObject_OnUserIdChanged(Watcher(watcher), watchedField);
 }
 
 // 0x8235E6E0
-void LobbyUserIdField::vf11()
+void LobbyUserIdField::OnLocalChanged()
 {
     if (watcher)
         LobbyNetObject_OnUserIdChanged(Watcher(watcher), watchedField);
@@ -75,7 +75,7 @@ void LobbyNetObject_OnUserIdChanged(MultiplayerObject* lobby, NetField* field)
         return;
     player->playerValue = index;
     Session_InsertPlayer(player->profile, static_cast<uint32_t>(index));
-    player->vf19();
+    static_cast<PlayerNetObject*>(player)->UpdateColourAndSide();
 }
 
 // 0x8235B470
@@ -86,7 +86,7 @@ LobbyNetFields::LobbyNetFields(MultiplayerObject* object) : NetObjectFields(obje
 LobbyNetFields::~LobbyNetFields() = default;
 
 // 0x82357938. The scalars start at their descriptions' defaults.
-void LobbyNetFields::vf2()
+void LobbyNetFields::InstallFields()
 {
     auto* const descs = static_cast<LobbyNetFieldDescs*>(this->descs);
     for (int i = 0; i < kLobbyPlayers; ++i)
@@ -104,9 +104,9 @@ void LobbyNetFields::vf2()
 MatchLobbyNetFieldDescs::~MatchLobbyNetFieldDescs() = default;
 
 // 0x824B1B28
-void MatchLobbyNetFieldDescs::vf1()
+void MatchLobbyNetFieldDescs::AddFields()
 {
-    LobbyNetFieldDescs::vf1();
+    LobbyNetFieldDescs::AddFields();
     NetDef_SetRange(&gameEntryUid, 0, 0, 0xFFFFFFFF);
     gameEntryUid.minByte = 1;
     NetDef_AddToBlock(&gameEntryUid, this, "Game Entry UID");
@@ -123,14 +123,14 @@ void MatchLobbyNetFieldDescs::vf1()
 GameEntryUidField::~GameEntryUidField() = default;
 
 // 0x824BEA00
-void GameEntryUidField::vf3()
+void GameEntryUidField::OnRemoteChanged()
 {
     if (watcher)
         MatchLobby_OnGameEntryChanged(Watcher(watcher), watchedField, false);
 }
 
 // 0x824BEA20
-void GameEntryUidField::vf11()
+void GameEntryUidField::OnLocalChanged()
 {
     if (watcher)
         MatchLobby_OnGameEntryChanged(Watcher(watcher), watchedField, true);
@@ -140,7 +140,7 @@ void GameEntryUidField::vf11()
 void MatchLobby_OnGameEntryChanged(MultiplayerObject* lobby, NetField* field, bool setLocally)
 {
     if (!setLocally && field == &static_cast<MatchLobbyNetFields*>(lobby->fields)->gameEntryUid)
-        g_liveChallenge = LiveChallenges_GetById(static_cast<uint32_t>(field->vf14()));
+        g_liveChallenge = LiveChallenges_GetById(static_cast<uint32_t>(field->GetLocalValue()));
 }
 
 // 0x824B8E48
@@ -151,9 +151,9 @@ MatchLobbyNetFields::MatchLobbyNetFields(MultiplayerObject* object) : LobbyNetFi
 MatchLobbyNetFields::~MatchLobbyNetFields() = default;
 
 // 0x824B1C98
-void MatchLobbyNetFields::vf2()
+void MatchLobbyNetFields::InstallFields()
 {
-    LobbyNetFields::vf2();
+    LobbyNetFields::InstallFields();
     auto* const descs = static_cast<MatchLobbyNetFieldDescs*>(this->descs);
     InstallField(this, &gameEntryUid, &descs->gameEntryUid);
     NetFieldValue_Assign(&gameEntryUid.current, &descs->gameEntryUid.defaultValue);
@@ -175,7 +175,7 @@ LevelGameNetFieldDescs::LevelGameNetFieldDescs() = default;
 LevelGameNetFieldDescs::~LevelGameNetFieldDescs() = default;
 
 // 0x823D77B0
-void LevelGameNetFieldDescs::vf1()
+void LevelGameNetFieldDescs::AddFields()
 {
     NetDef_SetRange(&targetLoadState, 0, 0, kLastLoadState);
     NetDef_AddToBlock(&targetLoadState, this, "Target load state");
@@ -197,17 +197,17 @@ void LevelGameNetFieldDescs::vf1()
 StartSyncTimeField::~StartSyncTimeField() = default;
 
 // 0x824BE948
-void StartSyncTimeField::vf3()
+void StartSyncTimeField::OnRemoteChanged()
 {
     if (watcher)
-        Watcher(watcher)->vf2();
+        Watcher(watcher)->GetFields();
 }
 
 // 0x824BE948
-void StartSyncTimeField::vf11()
+void StartSyncTimeField::OnLocalChanged()
 {
     if (watcher)
-        Watcher(watcher)->vf2();
+        Watcher(watcher)->GetFields();
 }
 
 // 0x824BFCF0, the deleting destructor
@@ -215,14 +215,14 @@ void StartSyncTimeField::vf11()
 TeamScorerField::~TeamScorerField() = default;
 
 // 0x824BE9D8
-void TeamScorerField::vf3()
+void TeamScorerField::OnRemoteChanged()
 {
     if (watcher)
         LevelGameObject_OnTeamScorerChanged(Watcher(watcher), watchedField);
 }
 
 // 0x824BE9D8
-void TeamScorerField::vf11()
+void TeamScorerField::OnLocalChanged()
 {
     if (watcher)
         LevelGameObject_OnTeamScorerChanged(Watcher(watcher), watchedField);
@@ -247,7 +247,7 @@ LevelGameNetFields::LevelGameNetFields(MultiplayerObject* object) : NetObjectFie
 LevelGameNetFields::~LevelGameNetFields() = default;
 
 // 0x823D7AA8. The scalars start at their descriptions' defaults.
-void LevelGameNetFields::vf2()
+void LevelGameNetFields::InstallFields()
 {
     auto* const descs = static_cast<LevelGameNetFieldDescs*>(this->descs);
     InstallField(this, &targetLoadState, &descs->targetLoadState);

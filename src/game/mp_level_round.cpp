@@ -47,7 +47,7 @@ constexpr int32_t kCueRoundOver = 16;
 constexpr int32_t kCueGameOver = 17; // also a group's time being up
 constexpr int32_t kCueTimeRunningOut = 18;
 constexpr int32_t kCountdownStyle = 6;
-constexpr int32_t kCountdownUnk = 4;
+constexpr int32_t kNoRating = 4;
 constexpr uint32_t kRefreshMs = 1000;
 constexpr uint32_t kPositionsShownMs = 5000;
 constexpr uint32_t kEndHoldMs = 1500;
@@ -141,11 +141,11 @@ void LevelGame_ShowEndCountdown(Profile* player, WorldLevel* level)
     params.context = reinterpret_cast<GameWorld*>(level);
     params.player = player;
     params.state = kCountdownStyle;
-    params.rating = kCountdownUnk;
+    params.rating = kNoRating;
     params.result = 0.0f;
     params.isScore = 0;
     params.nameKey = "";
-    params.unk20 = 0;
+    params.showsMedals = 0;
     params.endsByItself = 1;
     IngameView_ShowCountdown(g_app->layoutStack, player, &params);
 }
@@ -302,13 +302,13 @@ bool LevelGame_IsSideAhead(WorldLevel* level, uint32_t a, uint32_t b)
     return sideA.score > sideB.score;
 }
 
-// 0x82507E20. Unless the player has left, plays the round's end cue, hides the score and time scene and shows the
-// end countdown once; after the last round its award and finish positions go too.
+// 0x82507E20. Unless the player has left or is an AI, plays the round's end cue, hides the score and time scene and
+// shows the end countdown once; after the last round its award and finish positions go too.
 void LevelGame_EndPlayersRound(WorldLevel* level, Profile* player, bool last)
 {
     const uint32_t value = Session_LookupPlayerValue(player);
     MultiplayerObject* const net = NetPlayer_FindBySlot(static_cast<int32_t>(value));
-    if (!net || static_cast<uint8_t>(PlayerFields(net)->isAi()->vf14()))
+    if (!net || static_cast<uint8_t>(PlayerFields(net)->isAi()->GetLocalValue()))
         return;
     ChallengePlayer& placed = level->players[value];
     if (placed.endCountdownShown)
@@ -456,7 +456,7 @@ void LevelGame_UpdateScoreScenes(WorldLevel* level, ObjectiveGroup* group,
             placed.scoreTimeShown = 1;
         }
         uint32_t colour = kTimeColour;
-        const bool award = StartRecord(level)->isTimeLimited && level->unk20A0;
+        const bool award = StartRecord(level)->isTimeLimited && level->showsGameTime;
         const int32_t mode = StartRecord(level)->rankMode;
         const float left = limit <= 0.0f ? 0.0f : limit - level->gameTime;
         const bool counting = limit > 0.0f && left <= kCountdownFrom;
@@ -906,8 +906,8 @@ void LevelGame_StepPlayingOnline(WorldLevel* level)
         if (end)
         {
             // With no player this reads past the table, into side 0's place.
-            const int32_t loser = level->isTeamGame ? level->players[last].side : static_cast<int32_t>(last);
-            LevelGameObject_WriteAwardPoints(game, loser);
+            const int32_t winner = level->isTeamGame ? level->players[last].side : static_cast<int32_t>(last);
+            LevelGameObject_WriteAwardPoints(game, winner);
         }
     }
 
@@ -923,7 +923,7 @@ void LevelGame_StepPlayingOnline(WorldLevel* level)
             {
                 if (!groupOver)
                     break;
-                groupOver = static_cast<uint8_t>(SlavePlayerFields(cursor.current->second)->canGroupExpire.vf14()) != 0;
+                groupOver = static_cast<uint8_t>(SlavePlayerFields(cursor.current->second)->canGroupExpire.GetLocalValue()) != 0;
             }
         }
     }
@@ -964,7 +964,7 @@ void LevelGame_StepPlayingOnline(WorldLevel* level)
         MultiplayerObjectCursor cursor;
         for (NetPlayers_Begin(&cursor); !NetPlayers_IsAtEnd(&cursor); ++cursor.current)
         {
-            if (level->roundIndex != static_cast<uint8_t>(SlavePlayerFields(cursor.current->second)->challengeGroup.vf14()))
+            if (level->roundIndex != static_cast<uint8_t>(SlavePlayerFields(cursor.current->second)->challengeGroup.GetLocalValue()))
                 caughtUp = false;
         }
         if (caughtUp)

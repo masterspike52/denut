@@ -36,8 +36,8 @@ void NetObj_Destroy(MultiplayerObject* object)
     if (object->linkedObject)
         object->linkedObject->netObject = nullptr;
     if (!NetObj_IsLocal(object))
-        object->vf18();
-    object->vf0(1);
+        static_cast<ObjNetObj*>(object)->DestroyLinkedObject();
+    object->Destroy(1);
 }
 
 // 0x8235F4E0

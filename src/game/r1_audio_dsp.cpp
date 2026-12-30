@@ -216,7 +216,7 @@ bool R1_Audio_AudioDSPEffect_c_IsEnabled(const AudioDSPEffect_c* effect, IXAudio
 // 0x821B5AD0. The Xbox warns when XAudio refuses.
 void R1_Audio_AudioDSPEffect_c_SetEnabled(const AudioDSPEffect_c* effect, IXAudioSubmixVoice* voice, bool enable)
 {
-    AudioDSP_SetLocked(voice, effect->chainIndex & 0xFF, enable);
+    AudioDSP_SetEffectState(voice, effect->chainIndex & 0xFF, enable);
 }
 
 // 0x82B6BBA8
@@ -266,19 +266,19 @@ AudioVariableFilter::AudioVariableFilter(void* owner) : context(owner)
 }
 
 // 0x82B6B4A8
-int32_t AudioVariableFilter::vf0()
+int32_t AudioVariableFilter::AddRef()
 {
     return ++refCount;
 }
 
 // 0x821BD578
-int32_t AudioVariableFilter::vf1()
+int32_t AudioVariableFilter::Release()
 {
     return --refCount;
 }
 
 // 0x821B4AB0
-int32_t AudioVariableFilter::vf2(XAudioEffectInfo* info)
+int32_t AudioVariableFilter::GetInfo(XAudioEffectInfo* info)
 {
     info->flags = 1;
     info->tailFrames = 0;
@@ -286,7 +286,7 @@ int32_t AudioVariableFilter::vf2(XAudioEffectInfo* info)
 }
 
 // 0x821F3B18. Parameters 0, 1 and 2 are the cutoff, the resonance and the mode.
-int32_t AudioVariableFilter::vf3(uint8_t index, uint32_t, XAudioEffectParam* value)
+int32_t AudioVariableFilter::GetParam(uint8_t index, uint32_t, XAudioEffectParam* value)
 {
     int32_t result = 0;
     float out = 0.0f;
@@ -347,7 +347,7 @@ int32_t AudioVariableFilter::SetFilterParameter(uint8_t index, uint32_t, const f
 }
 
 // 0x82B6A658
-int32_t AudioVariableFilter::vf5(void** out)
+int32_t AudioVariableFilter::GetContext(void** out)
 {
     *out = context;
     return 0;
@@ -394,19 +394,19 @@ AudioBitQuantiser::AudioBitQuantiser(void* owner) : context(owner)
 }
 
 // 0x82B6B4A8
-int32_t AudioBitQuantiser::vf0()
+int32_t AudioBitQuantiser::AddRef()
 {
     return ++refCount;
 }
 
 // 0x821BD578
-int32_t AudioBitQuantiser::vf1()
+int32_t AudioBitQuantiser::Release()
 {
     return --refCount;
 }
 
 // 0x82B6B350
-int32_t AudioBitQuantiser::vf2(XAudioEffectInfo* info)
+int32_t AudioBitQuantiser::GetInfo(XAudioEffectInfo* info)
 {
     info->flags = 1;
     info->tailFrames = 1;
@@ -459,7 +459,7 @@ int32_t AudioBitQuantiser::SetParam(uint8_t index, uint32_t, const float* value)
 }
 
 // 0x82B6A658
-int32_t AudioBitQuantiser::vf5(void** out)
+int32_t AudioBitQuantiser::GetContext(void** out)
 {
     *out = context;
     return 0;
@@ -526,7 +526,7 @@ int32_t AudioVariableFilter_GetSize(void*, uint32_t* size)
 // 0x821C0FB0
 int32_t AudioVariableFilter_Create(const XAudioEffectCreateInfo* info, XAudioEffectAllocator* allocator, void** effect)
 {
-    void* memory = allocator->vf5(sizeof(AudioVariableFilter)); // 84 bytes in the game
+    void* memory = allocator->Allocate(sizeof(AudioVariableFilter)); // 84 bytes in the game
     *effect = memory ? new (memory) AudioVariableFilter(info->context) : nullptr;
     return 0;
 }
@@ -541,7 +541,7 @@ int32_t AudioBitQuantiser_GetSize(void*, uint32_t* size)
 // 0x82B6B600
 int32_t AudioBitQuantiser_Create(const XAudioEffectCreateInfo* info, XAudioEffectAllocator* allocator, void** effect)
 {
-    void* memory = allocator->vf5(sizeof(AudioBitQuantiser)); // 20 bytes in the game
+    void* memory = allocator->Allocate(sizeof(AudioBitQuantiser)); // 20 bytes in the game
     *effect = memory ? new (memory) AudioBitQuantiser(info->context) : nullptr;
     return 0;
 }
@@ -565,19 +565,19 @@ AudioCompressor::AudioCompressor(void* owner) : context(owner), linearThreshold(
 }
 
 // 0x82B6B4A8
-int32_t AudioCompressor::vf0()
+int32_t AudioCompressor::AddRef()
 {
     return ++refCount;
 }
 
 // 0x821BD578
-int32_t AudioCompressor::vf1()
+int32_t AudioCompressor::Release()
 {
     return --refCount;
 }
 
 // 0x82B6B350
-int32_t AudioCompressor::vf2(XAudioEffectInfo* info)
+int32_t AudioCompressor::GetInfo(XAudioEffectInfo* info)
 {
     info->flags = 1;
     info->tailFrames = 1;
@@ -718,7 +718,7 @@ int32_t AudioCompressor::SetParam(uint8_t index, uint32_t, const float* value)
 }
 
 // 0x82B6A658
-int32_t AudioCompressor::vf5(void** out)
+int32_t AudioCompressor::GetContext(void** out)
 {
     *out = context;
     return 0;
@@ -768,19 +768,19 @@ int32_t AudioCompressor_GetSize(void*, uint32_t* size)
 // 0x82B6ACE8
 int32_t AudioCompressor_Create(const XAudioEffectCreateInfo* info, XAudioEffectAllocator* allocator, void** effect)
 {
-    void* memory = allocator->vf5(sizeof(AudioCompressor)); // 80 bytes in the game
+    void* memory = allocator->Allocate(sizeof(AudioCompressor)); // 80 bytes in the game
     *effect = memory ? new (memory) AudioCompressor(info->context) : nullptr;
     return 0;
 }
 
 // 0x82702EF8
-int32_t AudioPeakMeter::vf0()
+int32_t AudioPeakMeter::AddRef()
 {
     return ++refCount;
 }
 
 // 0x82B6AEC0. The last reference drops the clipping and peak buffers without freeing them.
-int32_t AudioPeakMeter::vf1()
+int32_t AudioPeakMeter::Release()
 {
     if (--refCount == 0)
     {
@@ -791,7 +791,7 @@ int32_t AudioPeakMeter::vf1()
 }
 
 // 0x82B6B350
-int32_t AudioPeakMeter::vf2(XAudioEffectInfo* info)
+int32_t AudioPeakMeter::GetInfo(XAudioEffectInfo* info)
 {
     info->flags = 1;
     info->tailFrames = 1;
@@ -854,7 +854,7 @@ int32_t AudioPeakMeter::SetParam(uint8_t index, uint32_t, const float*)
 }
 
 // 0x82656BD8
-int32_t AudioPeakMeter::vf5(void** out)
+int32_t AudioPeakMeter::GetContext(void** out)
 {
     *out = context;
     return 0;
@@ -901,17 +901,17 @@ int32_t AudioPeakMeter::Process(void* context)
 // 0x82B6AEE8. Takes the channels and history from the create info and allocates the three histories.
 int32_t AudioPeakMeter::Init(const XAudioEffectCreateInfo* info, XAudioEffectAllocator* allocator)
 {
-    unk08 = info->unk00;
+    effectId = info->effectId;
     context = info->context;
     channelCount = info->channelCount;
     historyLength = info->historyLength;
     effectAllocator = allocator;
     const size_t size = sizeof(float) * historyLength * channelCount;
-    clippedSamples = static_cast<float*>(allocator->vf5(static_cast<uint32_t>(size)));
+    clippedSamples = static_cast<float*>(allocator->Allocate(static_cast<uint32_t>(size)));
     std::memset(clippedSamples, 0, size);
-    peaks = static_cast<float*>(allocator->vf5(static_cast<uint32_t>(size)));
+    peaks = static_cast<float*>(allocator->Allocate(static_cast<uint32_t>(size)));
     std::memset(peaks, 0, size);
-    rmsLevels = static_cast<float*>(allocator->vf5(static_cast<uint32_t>(size)));
+    rmsLevels = static_cast<float*>(allocator->Allocate(static_cast<uint32_t>(size)));
     std::memset(rmsLevels, 0, size);
     return 0;
 }
@@ -927,7 +927,7 @@ int32_t AudioPeakMeter_GetSize(void* info, uint32_t* size)
 // 0x82B6B1A8. The Xbox calls Init through a null meter when the allocation fails.
 int32_t AudioPeakMeter_Create(const XAudioEffectCreateInfo* info, XAudioEffectAllocator* allocator, void** effect)
 {
-    void* memory = allocator->vf5(sizeof(AudioPeakMeter)); // 48 bytes in the game
+    void* memory = allocator->Allocate(sizeof(AudioPeakMeter)); // 48 bytes in the game
     if (!memory)
         std::abort();
     auto* meter = new (memory) AudioPeakMeter();
@@ -1026,7 +1026,7 @@ AudioDSPManager_c::~AudioDSPManager_c()
 }
 
 // 0x82B5EFD0
-void AudioDSPManager_c::vf0()
+void AudioDSPManager_c::ResetReverbParamsTable()
 {
     reverbPresets = kReverbPresets;
 }
@@ -1093,7 +1093,7 @@ void AudioDSPManager_c::GetReverbParamsTable(AudioReverbSettings* out)
         std::memcpy(out, reverbPresets, sizeof(AudioReverbSettings) * kReverbPresetCount);
 }
 
-// 0x82B5FCA0. Voices whose vf9 gives the type get a call that does nothing; the Xbox warns on a null voice.
+// 0x82B5FCA0. Voices whose GetReverb gives the type get a call that does nothing; the Xbox warns on a null voice.
 void AudioDSPManager_c::RefreshReverbVoicesWithType(int32_t)
 {
 }
@@ -1115,7 +1115,7 @@ void R1_Audio_AudioDSPManager_c_Init(AudioDSPManager_c* manager, uint8_t stage)
         }
         std::vector<AudioSubmixVoice_c*> outputs = {nullptr};
         voice->Create(&outputs, stage);
-        voice->vf13(0);
+        voice->SetReverb(0);
         manager->reverbVoices.push_back(voice);
     }
 }
@@ -1139,7 +1139,7 @@ void R1_Audio_AudioDSPManager_c_Update(AudioDSPManager_c* manager, float frameTi
     for (AudioSubmixVoiceReverb_c* voice : manager->reverbVoices)
     {
         if (voice)
-            voice->vf2(frameTime);
+            voice->Update(frameTime);
     }
 }
 
@@ -1183,8 +1183,8 @@ void R1_Audio_AudioDSPManager_c_UpdateReverbVoice(AudioDSPManager_c* manager, in
     AudioSubmixVoiceReverb_c* voice = R1_Audio_AudioDSPManager_c_GetOwnedReverbVoice(manager, owner);
     if (!voice)
         return;
-    voice->vf13(reverb);
-    voice->vf18(reverbLevel);
+    voice->SetReverb(reverb);
+    voice->SetVolume(reverbLevel);
 }
 
 // 0x82B60028. The Xbox warns on a null voice.
@@ -1257,10 +1257,10 @@ void R1_Audio_AudioDSPManager_c_FormatReverbDebugText(AudioDSPManager_c* manager
             continue;
         ++active;
         const size_t length = std::strlen(details);
-        const float level = voice->vf3();
-        const int32_t reverb = voice->vf9();
+        const float level = voice->GetVolume();
+        const int32_t reverb = voice->GetReverb();
         std::snprintf(details + length, sizeof(details) - length, "%s (%d) - %f\n",
-                      R1_Audio_AudioDSPManager_c_GetReverbName(manager, voice->vf9()), reverb,
+                      R1_Audio_AudioDSPManager_c_GetReverbName(manager, voice->GetReverb()), reverb,
                       static_cast<double>(level));
     }
     std::snprintf(text, size, "Reverb model: %s\nActive reverbs: %d\n", simple ? "Simple" : "Complex", active);

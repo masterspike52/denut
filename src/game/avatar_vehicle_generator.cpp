@@ -53,16 +53,16 @@ int32_t EntityAvatarVehicleGenerator_Init(Object* object, const ObjCreateParams*
 {
     Entity* const entity = AsEntity(object);
     EntityAvatarVehicleGeneratorState& own = Fields(entity);
-    const auto& own1C0 = *static_cast<const EntityAvatarVehicleGeneratorParams*>(params);
-    own.maxVehicles = std::min(own1C0.maxVehicles, kMostVehicles);
-    own.spawnsObject = own1C0.spawnsObject != 0;
-    own.vehicleAsset = own1C0.vehicleAsset;
-    own.driverAsset = own1C0.driverAsset;
-    own.driverStrategy = own1C0.driverStrategy;
-    own.spawnInterval = own1C0.spawnInterval;
-    own.timeToNext = own1C0.firstDelay;
-    own.spawnSpeed = own1C0.spawnSpeed;
-    std::memcpy(own.unkA8, own1C0.unk1E0, sizeof(own.unkA8));
+    const auto& ownParams = *static_cast<const EntityAvatarVehicleGeneratorParams*>(params);
+    own.maxVehicles = std::min(ownParams.maxVehicles, kMostVehicles);
+    own.spawnsObject = ownParams.spawnsObject != 0;
+    own.vehicleAsset = ownParams.vehicleAsset;
+    own.driverAsset = ownParams.driverAsset;
+    own.driverStrategy = ownParams.driverStrategy;
+    own.spawnInterval = ownParams.spawnInterval;
+    own.timeToNext = ownParams.firstDelay;
+    own.spawnSpeed = ownParams.spawnSpeed;
+    std::memcpy(own.unkA8, ownParams.unk1E0, sizeof(own.unkA8));
     entity->keepsGridBox = 1;
     entity->gridEntry.skipsAutoUpdate = 1;
     return 1;

@@ -15,8 +15,8 @@ namespace
 constexpr float kSearchTime = 10.0f;  // flt_821089C0
 constexpr float kSteepest = 0.8f;     // the pitch and roll it aims for
 constexpr uint32_t kShapeAttack = 0x400;
-constexpr uint16_t kElementPathPoint = 22;
-constexpr int32_t kBlockKind9 = 9;
+constexpr uint16_t kElementCheckpoint = 22;
+constexpr int32_t kFoldingWing = 9;
 float s_courseRollScale = 0.0f; // 0x82E295D0, nothing sets it
 
 struct BroomstickStrategy : BanjoActorStrategy // 480 bytes on the Xbox
@@ -268,7 +268,7 @@ static void entityStrategyBroomstick_HandleMessage(Object* object, void* message
             Vehicle_SetUpForStrategy(vehicle, 1);
             if (self->takesControls)
                 entity_strategy_TakeControls(vehicle, self->actionParams);
-            Vehicle_SwitchPairedBlocks(vehicle, kBlockKind9, 1);
+            Vehicle_SwitchPairedBlocks(vehicle, kFoldingWing, 1);
         }
         break;
     case kObjMsgSceneTargetRemoved:
@@ -346,7 +346,7 @@ void entity_strategy::JoinElementPath(ActorMind* mind, const Entity* owner)
         return;
     const GameWorld* const world = owner->world;
     const LevelElement* const element = LevelElements_FindById(world->elementLists, owner->linkedElementId);
-    if (!element || element->type != kElementPathPoint)
+    if (!element || element->type != kElementCheckpoint)
         return;
     const auto* const point = static_cast<const LevelElementCheckpoint*>(element);
     WorldPath* path = world->paths;

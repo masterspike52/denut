@@ -52,9 +52,9 @@ void Network_InitSessions()
     PartyNetParty& party = PartyParty();
     SlaveNetParty& slave = SlaveParty();
     StatsNetParty& stats = StatsParty();
-    party.vf0();
-    slave.vf0();
-    stats.vf0();
+    party.Initialise();
+    slave.Initialise();
+    stats.Initialise();
     g_networkStatsEnabled = 0;
     Live_Init();
     LiveChallenges_Load();

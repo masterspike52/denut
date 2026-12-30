@@ -28,8 +28,8 @@ constexpr int32_t kSelectBucket = 25;
 constexpr uint32_t kBigSize = 512;
 constexpr uint32_t kSmallSize = 352;
 constexpr uint32_t kVehicleSize = 288;
-constexpr uint32_t kFormat28000102 = 0x28000102;
-constexpr uint32_t kFormat1A220197 = 0x1A220197;
+constexpr uint32_t kFormatL8 = 0x28000102;
+constexpr uint32_t kDepthFormat = 0x1A220197;
 constexpr uint32_t kFormatA8R8G8B8 = 0x18280186;
 constexpr uint32_t kNoMipOffset = 0xFFFFFFFF;
 constexpr uint32_t kOutlineMemory = 0x100000;
@@ -127,7 +127,7 @@ void FillEntry(ModelDrawEntry* entry, ModelInstance* model, const Matrix44& tran
     entry->transform = transform;
     entry->model = model;
     entry->bone = -1;
-    entry->unk48 = 0.0f;
+    entry->tintPulse = 0.0f;
     entry->valueIndex = -1;
     entry->indexValue = -1;
 }
@@ -300,7 +300,7 @@ void ScreenPlace(const Matrix44& viewProjection, const Vec4& position, float* u,
 // 0x8249BC38
 SelectEffect::SelectEffect(GameWorld* world)
     : LinkedWorldObject(world, kSelectBucket), bodyModel(nullptr), modelBody(nullptr), outlinesBlocks(0), outlinedEntity(nullptr),
-      outlinedVehicle(nullptr), secondVehicle(nullptr), outlinedAttachment(nullptr), unk130(0), radialAngle(0.0f), outlineViewport(0), isFinished(0),
+      outlinedVehicle(nullptr), secondVehicle(nullptr), outlinedAttachment(nullptr), drawsInColour(0), radialAngle(0.0f), outlineViewport(0), isFinished(0),
       shownVehicle(nullptr)
 {
     outlineMemory = static_cast<uint8_t*>(XMem_AllocPhysical(kOutlineMemory, 0x1000, 0x404));
@@ -309,7 +309,7 @@ SelectEffect::SelectEffect(GameWorld* world)
     XGSetTextureHeader(kSmallSize, kSmallSize, 1, 0, kFormatA8R8G8B8, 0, 0, kNoMipOffset, 0, &outlineTexture, nullptr,
                        nullptr);
     XGOffsetResourceAddress(&outlineTexture, outlineMemory);
-    silhouetteTexture = D3DDevice_CreateTexture(kBigSize, kBigSize, 1, 1, 0, kFormat28000102, 0, 3);
+    silhouetteTexture = D3DDevice_CreateTexture(kBigSize, kBigSize, 1, 1, 0, kFormatL8, 0, 3);
 
     AssetId id = 0;
     NamedAssets_Find("selectradial", &id);
@@ -329,7 +329,7 @@ SelectEffect::SelectEffect(GameWorld* world)
     isShownSecond = 0;
 
     D3DSurfaceParameters parameters{0x600, 0xD6E, 0};
-    shownDepth = D3DDevice_CreateSurface(kVehicleSize, kVehicleSize, kFormat1A220197, 0, &parameters);
+    shownDepth = D3DDevice_CreateSurface(kVehicleSize, kVehicleSize, kDepthFormat, 0, &parameters);
     parameters.base = 0x648;
     shownTarget = D3DDevice_CreateSurface(kVehicleSize, kVehicleSize, kFormatA8R8G8B8, 0, &parameters);
 }
@@ -367,14 +367,14 @@ SelectEffect::~SelectEffect()
 
 // 0x82270CE0. Gathers the models of what it's on and the sphere around them, then forgets what that was, so its owner
 // names it again each step.
-int32_t SelectEffect::vf1(float frameTime, int32_t index)
+int32_t SelectEffect::Update(float frameTime, int32_t index)
 {
     Values& values = slotValues[index];
     values.outlinesBlocks = outlinesBlocks;
     values.shownPosition = shownPosition;
     values.shownRotation = shownRotation;
     values.shownFits = shownFits;
-    values.unkF170 = unk130;
+    values.drawsInColour = drawsInColour;
     if (outlinedEntity)
     {
         values.modelCount = outlinedEntity->world && ModelDrawEntry_FillFromEntity(values.models, outlinedEntity, 0.0f) ? 1 : 0;
@@ -467,7 +467,7 @@ int32_t SelectEffect::vf1(float frameTime, int32_t index)
             outlinedAttachment = nullptr;
             bodyModel = nullptr;
             modelBody = nullptr;
-            unk130 = 0;
+            drawsInColour = 0;
         }
         values.hasOutline = 1;
     }
@@ -487,7 +487,7 @@ int32_t SelectEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x8249C028. Makes the silhouette and its outline; with secondModels's too, those are made apart and combined.
-void SelectEffect::vf2(const RenderFrameMessage* message, int32_t slot)
+void SelectEffect::PrepareDraw(const RenderFrameMessage* message, int32_t slot)
 {
     if (static_cast<int32_t>(message->viewport) != outlineViewport || !silhouetteTexture)
         return;
@@ -505,12 +505,12 @@ void SelectEffect::vf2(const RenderFrameMessage* message, int32_t slot)
         return;
     }
 
-    const uint32_t flags = (values.unkF170 == 0 ? 1u : 0u) | 4u;
+    const uint32_t flags = (values.drawsInColour == 0 ? 1u : 0u) | 4u;
     uint32_t baseSize = 0;
     D3DTexture silhouette;
     D3DTexture depth;
-    PostProcess_LargeBufferTexture(&silhouette, kBigSize, kBigSize, kFormat28000102, 0, &baseSize);
-    PostProcess_LargeBufferTexture(&depth, kBigSize, kBigSize, kFormat1A220197, baseSize, nullptr);
+    PostProcess_LargeBufferTexture(&silhouette, kBigSize, kBigSize, kFormatL8, 0, &baseSize);
+    PostProcess_LargeBufferTexture(&depth, kBigSize, kBigSize, kDepthFormat, baseSize, nullptr);
     const bool both = values.modelCount > 0 && values.secondModelCount > 0;
     DrawContext_GetSphereFrame(values.radius, 2.5f, message->drawContext, values.screenFrame, values.middle);
     if (values.modelCount)
@@ -525,7 +525,7 @@ void SelectEffect::vf2(const RenderFrameMessage* message, int32_t slot)
     if (both)
     {
         D3DTexture outline;
-        PostProcess_LargeBufferTexture(&outline, kSmallSize, kSmallSize, kFormat28000102, 2 * baseSize, nullptr);
+        PostProcess_LargeBufferTexture(&outline, kSmallSize, kSmallSize, kFormatL8, 2 * baseSize, nullptr);
         ModelDrawEntries_DrawToTexture(values.secondModels, values.secondModelCount, values.screenFrame, message, &depth, flags, 0, boneBuffers[slot],
                            boneBufferSize);
         SelectEffect_MakeSilhouette(device, &depth, &silhouette);
@@ -546,17 +546,17 @@ void SelectEffect_DrawBlockOutlines(SelectEffect* effect, const RenderFrameMessa
     D3DTexture outline;
     D3DTexture silhouette;
     D3DTexture depth;
-    PostProcess_LargeBufferTexture(&outline, kBigSize, kBigSize, kFormat28000102, 0, &baseSize);
-    PostProcess_LargeBufferTexture(&silhouette, kBigSize, kBigSize, kFormat28000102, baseSize, nullptr);
+    PostProcess_LargeBufferTexture(&outline, kBigSize, kBigSize, kFormatL8, 0, &baseSize);
+    PostProcess_LargeBufferTexture(&silhouette, kBigSize, kBigSize, kFormatL8, baseSize, nullptr);
     const uint32_t offset = 2 * baseSize;
-    PostProcess_LargeBufferTexture(&depth, kBigSize, kBigSize, kFormat1A220197, offset, nullptr);
+    PostProcess_LargeBufferTexture(&depth, kBigSize, kBigSize, kDepthFormat, offset, nullptr);
     SetHalfPixelOffset(device, true);
     for (int32_t i = 0; i < kSelectGroups && values.groupCounts[i] > 0; ++i)
     {
         const bool first = i == 0;
         D3DTexture* const target = first ? effect->silhouetteTexture : &silhouette;
         ModelDrawEntries_DrawToTexture(&values.models[values.groupStarts[i]], values.groupCounts[i], values.screenFrame, message, &depth,
-                           (values.unkF170 == 0 ? 1u : 0u) | 4u, 0, effect->boneBuffers[slot], effect->boneBufferSize);
+                           (values.drawsInColour == 0 ? 1u : 0u) | 4u, 0, effect->boneBuffers[slot], effect->boneBufferSize);
         SelectEffect_MakeSilhouette(device, &depth, target);
         Vec4 colour = UnpackColour(values.groupColours[i]);
         if (values.groupFlashes[i])
@@ -617,7 +617,7 @@ void SelectEffect_MakeOutline(D3DDevice* device, D3DTexture* source, D3DTexture*
         for (D3DTexture& level : levels)
         {
             uint32_t baseSize = 0;
-            PostProcess_LargeBufferTexture(&level, levelSize, levelSize, kFormat28000102, offset, &baseSize);
+            PostProcess_LargeBufferTexture(&level, levelSize, levelSize, kFormatL8, offset, &baseSize);
             levelSize /= 2;
             offset += baseSize;
         }
@@ -692,7 +692,7 @@ void SelectEffect_AddOutline(SelectEffect* effect, D3DDevice* device, D3DTexture
 }
 
 // 0x8249C680. Darkens the frame behind the outline, then draws that over it; both ripple while under water.
-void SelectEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void SelectEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr float kRipple = 0.045f;
     constexpr uint32_t kFetch3Mask = 0x01800000;
@@ -1061,7 +1061,7 @@ int32_t SelectEffect_GatherBlockModels(ModelDrawEntry* entries, InlineArray* blo
                 out.transform = Matrix44_Multiply(Matrix44_Scaling(scale, scale, scale), block->transform);
                 out.model = block->model;
                 out.bone = -1;
-                out.unk48 = 0.0f;
+                out.tintPulse = 0.0f;
                 out.valueIndex = message.modelValueIndex;
                 out.indexValue = message.modelValue;
                 ++total;
@@ -1079,7 +1079,7 @@ int32_t SelectEffect_GatherBlockModels(ModelDrawEntry* entries, InlineArray* blo
 }
 
 // 0x82272888
-void SelectEffect::vf5()
+void SelectEffect::QueryWorld()
 {
     void* body = nullptr;
     if (outlinedBody.bodyEntry && HavokEntity_World(outlinedBody.bodyEntry->body))
@@ -1099,7 +1099,7 @@ void SelectEffect::vf5()
 }
 
 // 0x8249E1E0. Lets go of what's removed from the world.
-void SelectEffect::vf6(void* message)
+void SelectEffect::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type == kObjMsgSceneAvatarRemoved)

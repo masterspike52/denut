@@ -19,8 +19,8 @@ public:
     static void operator delete(void* block) { Mem_Free(block); }
 
     virtual ~VehicleEngineListener() = default;
-    void vf0(void* body, const Matrix44* transform, RigidBodyProbe* probe, float deltaTime) override; // 0x825E6E68
-    void vf1(void*, RigidBodyProbe*, float) override {} // 0x824E3AD0, does nothing
+    void AdjustForces(void* body, const Matrix44* transform, RigidBodyProbe* probe, float deltaTime) override; // 0x825E6E68
+    void OnForcesApplied(void*, RigidBodyProbe*, float) override {} // 0x824E3AD0, does nothing
 
     float sinceAirSteer = 0.0f; // 0x04, how long since steeredInAir was last set
     float dragScale = 1.0f;     // 0x08, what list 1's impulses are scaled by, CountScale_Get's
@@ -52,14 +52,14 @@ public:
 
     explicit VehicleEngine(Entity* vehicle) { this->vehicle = vehicle; } // inlined in 0x825DC068
     ~VehicleEngine() override = default;                                 // 0x825E6628
-    void vf1() override;                                                     // 0x825E6670
-    void vf2(bool on) override;                                              // 0x825E6720
-    void vf3() override;                                                     // 0x825E6738
-    void vf5(float deltaTime) override;                                      // 0x8224D630
-    void vf6(float deltaTime) override;                                      // 0x821DCA28
-    void vf7(float deltaTime) override;                                      // 0x821DCAE0
-    void vf8(float deltaTime) override;                                      // 0x821D65A8
-    float vf9(int32_t id, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e, int32_t f, int32_t g,
+    void Start() override;                                                     // 0x825E6670
+    void SetEnabled(bool on) override;                                              // 0x825E6720
+    void Stop() override;                                                     // 0x825E6738
+    void Step(float deltaTime) override;                                      // 0x8224D630
+    void UpdateControls(float deltaTime) override;                                      // 0x821DCA28
+    void StepAfterPhysicsWhileActive(float deltaTime) override;                                      // 0x821DCAE0
+    void StepAfterPhysics(float deltaTime) override;                                      // 0x821D65A8
+    float GetBlockForce(int32_t id, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e, int32_t f, int32_t g,
               float h, Vec4* out, Vec4* out2, Vec4* out3, Vec4* out4) override; // 0x825E6790
 
     float throttle = 0.0f;    // 0x0C, the throttle, from its driver's triggers
@@ -70,7 +70,7 @@ public:
     float steerY = 0.0f;       // 0x54
     float cameraSteerX = 0.0f; // 0x58, the same as its driver's camera sees it
     float cameraSteerZ = 0.0f; // 0x5C
-    VehicleEngineListener* listener = nullptr; // 0x60, its listener, which vf1 makes
+    VehicleEngineListener* listener = nullptr; // 0x60, its listener, which Start makes
 };
 // Takes the steering of its driver, null for none.
 void VehicleEngine_UpdateSteering(VehicleEngine* engine, const VehicleDriverPad* driver); // 0x821DB9D0

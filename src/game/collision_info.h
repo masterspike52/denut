@@ -92,7 +92,7 @@ struct CollisionSounds
     AudioEmitterHandle objectSlideEmitter; // 0x3C, the sound the object plays while it slides
     int32_t scrapeCount;                   // 0x48, how many scrapes play
     int32_t silenceCount;                  // 0x4C, a count replay event 59 raises
-    int32_t unk50;             // 0x50, set: only impacts not flagged 1 sound
+    int32_t holdCount;             // 0x50, set: only impacts not flagged 1 sound
     int32_t playsWithoutSlots; // 0x54, set: impacts play without a slot
     float silentTime;          // 0x58, 0.8 once attached: silent until it runs out
     float unk5C;               // 0x5C
@@ -164,9 +164,9 @@ struct CollisionEffects
     CollisionRollEffect* roll;      // 0x08
     int32_t impactSlotCount; // 0x0C, the impact slots in use, 1 to 10 by the body's size
     int32_t scrapeSlotCount; // 0x10, the scrape slots in use, 2 to 5
-    int32_t holdCount;       // 0x14, a count replay event 59 raises
+    int32_t holdCount;       // 0x14, a count replay event 59 and some of the body's states raise
     float settleTime;        // 0x18, Entity_AreCollisionEffectsHeld holds the entity still while it's above 0
-    int32_t mayPlay;         // 0x1C, LevelPusher_SplashWater only pushes the entity while set
+    int32_t mayPlay;         // 0x1C, LevelPusher_SplashWater only makes a splash while set
     CollisionSplashState splashes; // 0x20
 };
 
@@ -238,10 +238,10 @@ struct HavokContactPointAddedEvent;
 class HavokCollisionListener // hkpCollisionListener, what an entity's or a world's collision listeners implement
 {
 public:
-    virtual void vf0(HavokContactPointAddedEvent* event) = 0;
-    virtual void vf1(void* event) = 0; // a HavokContactPointConfirmedEvent
-    virtual void vf2(void* event) = 0; // a HavokContactPointRemovedEvent
-    virtual void vf3(void* event) = 0; // a HavokContactProcessEvent
+    virtual void contactPointAddedCallback(HavokContactPointAddedEvent* event) = 0;
+    virtual void contactPointConfirmedCallback(void* event) = 0; // a HavokContactPointConfirmedEvent
+    virtual void contactPointRemovedCallback(void* event) = 0; // a HavokContactPointRemovedEvent
+    virtual void contactProcessCallback(void* event) = 0; // a HavokContactProcessEvent
 };
 
 // The Havok collision listener a collision info adds to its body; 400 bytes on the Xbox. The main thread writes
@@ -251,11 +251,11 @@ class CollisionInfoListener final : public HavokCollisionListener // 0x82110924
 public:
     CollisionInfoListener(int32_t takesEveryContact, Entity* pushedEntity); // 0x822A54C8, CollisionInfoListener_Ctor
     ~CollisionInfoListener();
-    void vf0(HavokContactPointAddedEvent* event) override; // 0x822A56C8, CollisionInfoListener_vf0
-    void vf1(void* event) override;                        // 0x822A5D20, CollisionInfoListener_vf1
-    void vf2(void* event) override;                        // 0x822A5C58, CollisionInfoListener_vf2
-    void vf3(void* event) override;                        // 0x822A6108, CollisionInfoListener_vf3
-    void vf4(int32_t flags); // 0x822A55F8, deletes it with flag 1
+    void contactPointAddedCallback(HavokContactPointAddedEvent* event) override; // 0x822A56C8
+    void contactPointConfirmedCallback(void* event) override;                        // 0x822A5D20
+    void contactPointRemovedCallback(void* event) override;                        // 0x822A5C58
+    void contactProcessCallback(void* event) override;                        // 0x822A6108
+    void Destroy(int32_t flags); // 0x822A55F8, deletes it with flag 1
 
     InlineArray workerImpacts;  // 0x04, ListenerRecord96s
     InlineArray mainImpacts;    // 0x18, likewise
@@ -273,10 +273,10 @@ public:
     uint8_t hasPushedEntity;     // 0x15C, set when pushedEntity is
     Entity* pushedEntity;        // 0x160, an entity the body pushes as if it weighed a hundredth as much
     RecursiveLock lock; // 0x164
-    float minSpeed;            // 0x174, 0.2: how fast bodies must meet for vf1 to take the point
+    float minSpeed;            // 0x174, 0.2: how fast bodies must meet for a confirmed point to be taken
     int32_t pointCount;        // 0x178, how many points it has
     int32_t fixedPointCount;   // 0x17C, how many of them with bodies that can't move
-    int32_t takesEveryContact; // 0x180, set, vf3 takes every contact each time
+    int32_t takesEveryContact; // 0x180, set, contactProcessCallback takes every contact each time
 };
 
 // An entity's collision sounds and effects, at its 0x380; 0x10C bytes on the Xbox.
@@ -294,7 +294,7 @@ struct CollisionInfo
     Vec4 rotation;        // 0xF0, and rotation
     uint8_t surface; // 0x100, its g_physicsSounds entry's surfaceType
     uint8_t unk101[3];
-    uint32_t surfaceFlags; // 0x104, and its unkC0
+    uint32_t surfaceFlags; // 0x104, and its surfaceFlags
     uint32_t flags;        // 0x108, flags: 1 sounds, 2 effects, 0x10 the sound has a second entry
 };
 

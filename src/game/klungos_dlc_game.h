@@ -50,8 +50,8 @@ struct KlungosDLCBase
 {
     KlungosDLCBase();
     virtual void Update(float frameTime) = 0;
-    virtual void vf1() = 0;
-    virtual bool vf2() = 0;
+    virtual void Draw() = 0;
+    virtual bool HasQuit() = 0;
     virtual ~KlungosDLCBase(); // 0x823C0EB8, its deleting form 0x823C0E00
 
     KlungosDLCPad* pads[4]; // 0x04
@@ -68,7 +68,7 @@ struct KlungosDLCSpriteVertex
 struct KlungosDLCSprite
 {
     KlungosDLCSprite(D3DTexture* texture, D3DRect rect, KlungosDLCSprite* parent); // 0x823C0F70
-    virtual const char* vf0();    // 0x823C1458, "Sprite"
+    virtual const char* GetTypeName();    // 0x823C1458, "Sprite"
     virtual void Update(float) {} // 0x824E3AD0, does nothing
     virtual ~KlungosDLCSprite();  // 0x823C1468, its deleting form 0x823C0F18
 
@@ -78,7 +78,7 @@ struct KlungosDLCSprite
     KlungosDLCSpriteVertex vertices[4]; // 0x4C, the quad, around the pivot
     D3DRect textureRect;      // 0xAC, the texture rect
     uint8_t isVisible;        // 0xBC, set while drawn
-    uint8_t unkBD;            // 0xBD
+    uint8_t isActive;            // 0xBD
     float rotationAngle;      // 0xC0, the rotation
     float scaleX;             // 0xC4, the x scale
     float scaleY;             // 0xC8, the y scale
@@ -365,8 +365,8 @@ struct KlungosDLC : KlungosDLCBase
     KlungosDLC(D3DTexture* sheet, const AssetId* const* levels, const uint32_t* dialog0, const uint32_t* dialog1,
                const uint32_t* dialog2, const uint32_t* dialog3, const uint32_t* cues); // 0x823C47E0
     void Update(float frameTime) override; // 0x823C65C8
-    void vf1() override;                   // 0x823C5740, draws the game
-    bool vf2() override;                   // 0x823C4610
+    void Draw() override;                   // 0x823C5740, draws the game
+    bool HasQuit() override;                   // 0x823C4610
     ~KlungosDLC() override;                // 0x823C68A8, its deleting form 0x823C51A0
 
     uint32_t menuMusic;        // 0x14, the menus' music
@@ -436,7 +436,7 @@ struct KlungosDLC : KlungosDLCBase
     uint32_t gameWonDialog;                // 0x3F8, the dialog winning the last level queues
     uint32_t levelWonDialog;               // 0x3FC, the one winning any other queues
     uint32_t creditsDialog;                // 0x400, the dialog the credits queue
-    uint32_t unk404;                       // 0x404
+    uint32_t unusedDialog;                       // 0x404
     AssetId levelAssets[8];                // 0x408, the levels
 };
 

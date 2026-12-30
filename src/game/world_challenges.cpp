@@ -106,7 +106,7 @@ int32_t WorldChallenges_FindSkipIntroFlag(const ChallengeGameRecord* records)
 // 0x823E9520. Likewise for the name at 0x118.
 int32_t WorldChallenges_FindVehicleDialogFlag(const ChallengeGameRecord* records)
 {
-    return FindFlag(ChallengeRecord(records)->unk118);
+    return FindFlag(ChallengeRecord(records)->vehicleDialogFlagName);
 }
 
 // 0x824A18C8. Reads the world's "acts_" asset into its acts, challenges and type 3 entries with their names.

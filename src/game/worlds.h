@@ -39,8 +39,8 @@ class WorldEntityObject;
 
 struct UIScene;
 
-// What a level's 0x1B4C array points to: a point LevelPusher_SplashWater pushes its entity up at from water.
-// LevelPusher_Create makes them, 0x1E0 bytes.
+// What a level's 0x1B4C array points to, 0x1E0 bytes: a cone that pushes the bodies in it along its axis, or pulls them
+// with a negative strength. LevelPusher_SplashWater makes its splashes where it meets water.
 struct LevelPusher
 {
     int32_t nextIsActive; // 0x00, what LevelPushers_Update copies to isActive each step
@@ -55,7 +55,7 @@ struct LevelPusher
     int32_t unk3C;            // 0x3C
     int32_t castsHitBody;     // 0x40, while clear its casts skip body
     class LevelPusherPhantom* phantom; // 0x44, its phantom
-    struct Entity* entity;             // 0x48, the entity pushed
+    struct Entity* entity;             // 0x48, the entity that pushes, whose splashes play, or null
     void* body;                        // 0x4C, a body
     int32_t unk50;                     // 0x50
     uint8_t unk54[0xC];
@@ -153,8 +153,8 @@ struct ObjectiveGroupLink
     uint8_t unk1D[3];
 };
 
-// LevelElementFillerRegion_Run's entries, 0x100 bytes on the Xbox; LevelFillers_ApplyTimeOfDaySettings scales maxCount and fills in the
-// grid entry.
+// LevelElementFillerRegion_Run's entries (element type 47), 0x100 bytes on the Xbox;
+// LevelFillers_ApplyTimeOfDaySettings scales maxCount and fills in the grid entry.
 struct LevelElementFillerRegionEntry
 {
     uint32_t dialogIndex; // 0x00
@@ -176,8 +176,8 @@ struct LevelElementFillerRegionEntry
 };
 static_assert(offsetof(LevelElementFillerRegionEntry, gridEntry) == 0x60);
 
-// LevelElementDialogEvent_Run's entries, 64 bytes on the Xbox: WorldLevel_OnWorldStep posts the asset's event 265 each time nextEventTimer
-// runs out, then waits waitTimer out before starting nextEventTimer again from interval.
+// LevelElementDialogEvent_Run's entries (element type 38), 64 bytes on the Xbox: WorldLevel_OnWorldStep posts event 265
+// each time nextEventTimer runs out, then waits waitTimer out before starting it again from interval.
 struct LevelElementDialogEventEntry
 {
     AssetId dialogId; // 0x00
@@ -268,7 +268,7 @@ struct LevelFillers
     InlineArray queuedFillers; // 0x2C, FillerPlacement entries
     int32_t isInGrid;           // 0x40
     int32_t usesPlayerPosition; // 0x44, LevelFillers_FillRegionsAround takes the local entity's own position while set
-    int32_t unk48;              // 0x48, LevelFillers_QueueRandomFiller clears it
+    int32_t stepsSinceQueued;              // 0x48, LevelFillers_QueueRandomFiller clears it
     int32_t maxFillers;         // 0x4C, from the "timeofdaysettings" record
     float countScale;           // 0x50, likewise
 };
@@ -279,7 +279,7 @@ struct DialogQueueTimer
     uint32_t dialogId; // 0x00, the dialog to queue once timeLeft runs out, or 0
     float timeLeft;    // 0x04
     uint32_t priority; // 0x08, the priority of the dialog that set it
-    uint8_t unk0C;     // 0x0C, likewise its opensOwnBox
+    uint8_t opensOwnBox;     // 0x0C, likewise its opensOwnBox
     uint8_t unk0D[3];
 };
 
@@ -312,7 +312,7 @@ class LevelGameObject; // in game/multiplayer.h
 // An entry of LooseBlocks's list, 12 bytes on the Xbox.
 struct LooseBlockEntry
 {
-    uint32_t unk00;
+    uint32_t looseId;
     uint32_t gameRef; // 0x04, the bits World_RemoveMatchingObjects matches
     struct VehicleBlock* block; // 0x08
 };
@@ -389,7 +389,7 @@ struct ChallengeGameRecord
     AssetId introDialogId;      // 0xD0, in a type 1 record: the dialog ChallengeStartDisplay_c_QueueIntroDialog queues before step 2
     AssetId endDialogId;        // 0xD4, in a type 1 record: the dialog the teardown queues while queuesEndDialog is set
     char skipIntroFlagName[0x40];     // 0xD8, in a type 1 record: a game flag's name; set, objectives skip the intro
-    char unk118[0x40];                // 0x118, likewise; set, step 2 follows the intro rather than step 1
+    char vehicleDialogFlagName[0x40];                // 0x118, likewise; set, step 2 follows the intro rather than step 1
     char notesFlagName[0x40];         // 0x158, in a type 1 record: a game flag's name
     char jiggyFlagName[0x40];         // 0x198, likewise
     char trophyFlagName[0x40];        // 0x1D8, likewise
@@ -403,16 +403,16 @@ struct ChallengeGameRecord
     int32_t lowerIsBetter;   // 0x2AC, likewise: 0 puts the higher first, 1 the lower
     uint32_t sideScoreRule; // 0x2B0, in a type 1 record: the game's results take it
     uint32_t sidePlaceRule; // 0x2B4, likewise
-    int32_t unk2B8;         // 0x2B8, likewise, as a flag
-    int32_t unk2BC; // 0x2BC, in a type 1 record: state 11 hands it to the score and time scene
-    int32_t unk2C0; // 0x2C0, likewise
-    int32_t unk2C4; // 0x2C4, likewise
+    int32_t showsDnf;         // 0x2B8, likewise, as a flag
+    int32_t scoreIsPosition; // 0x2BC, in a type 1 record: state 11 hands it to the score and time scene
+    int32_t showsHealth; // 0x2C0, likewise
+    int32_t scoreIcon; // 0x2C4, likewise
     float medalMarks[4]; // 0x2C8, in a type 1 record
     int32_t isTimeLimited;   // 0x2D8, likewise: set, state 11 hands the score and time scene showsTime set
-    int32_t unk2DC;          // 0x2DC, likewise
+    int32_t showsScore;          // 0x2DC, likewise
     int32_t hasNoMedals;     // 0x2E0, likewise
-    int32_t passScore;       // 0x2E4, likewise: what state 11 shows when unk2E8 is clear
-    int32_t unk2E8;          // 0x2E8, likewise
+    int32_t passScore;       // 0x2E4, likewise: what state 11 shows when shownPassScore is 0
+    int32_t shownPassScore;          // 0x2E8, likewise
     float timeLimit;         // 0x2EC, likewise
     int32_t targetScoreRule; // 0x2F0, likewise: 0 or 1, how a side's targetScore comes from this one's
     int32_t targetScore;     // 0x2F4, likewise
@@ -501,9 +501,9 @@ struct LevelPole
     Vec4 highCorner;       // 0x10, their high corner, plus radius
     Vec4 nextPosition;     // 0x20, the position of the element after the last, when continues is set
     float radius;          // 0x30, the first element's radius
-    float unk34;           // 0x34, its unk3C's size
+    float maxRoundAngle;           // 0x34, the size of its maxRoundAngle
     uint32_t kind;         // 0x38, its byte at 0x34
-    uint32_t unk3C;        // 0x3C, set while its byte at 0x35 is clear
+    uint32_t hasTopState;        // 0x3C, set while its byte at 0x35 is clear
     int32_t pointCount;    // 0x40, the points set
     int32_t pointCapacity; // 0x44, how many there's room for
     LevelPolePoint* points; // 0x48, the Mem_AllocZeroed points
@@ -522,7 +522,7 @@ struct LevelTube
     uint8_t unk28[8];
 };
 
-// A level's 0x4700 entry, 48 bytes on the Xbox; only its avatar and what picks it are known.
+// A level's 0x4700 entry, 48 bytes on the Xbox: a place a carried thing with its tag can go to.
 struct LevelPlace
 {
     Vec4 position;    // 0x00, a position
@@ -571,7 +571,7 @@ struct VehicleWheelEntry
     float relaxationDamping;  // 0xAC, and in relaxation
     float steerAngles[5]; // 0xB0, its steering samples' second values
     float steerSpeeds[5]; // 0xC4, and first
-    float unkD8[5];       // 0xD8, and third
+    float steerRates[5];       // 0xD8, and third
     float mass;        // 0xEC, its mass
     float friction;    // 0xF0, baseFriction moved toward its group's by the fixed params' frictionSharing
     float forwardSide; // 0xF4, offsetFromCenter's direction along its group's forward
@@ -594,15 +594,16 @@ struct VehicleEngineEntry
     int32_t gearCount; // 0x3C, the gears
 };
 
-// A wing a block adds, 76 bytes on the Xbox; VehiclePhysicsLists_AddThrustSurfaces makes a surface for each.
-struct VehicleWingEntry
+// The thrust a jet, lift or sail block adds, 76 bytes on the Xbox;
+// VehiclePhysicsLists_AddThrustSurfaces makes a surface for each.
+struct VehicleThrusterEntry
 {
-    int32_t unk00;
-    float surfaceValues[5]; // 0x04, its surface's vf1 takes them
+    int32_t canSteer;
+    float surfaceValues[5]; // 0x04, its surface's SetTurnStrengths takes them
     float topSpeed;         // 0x18
     float forceShares[3];   // 0x1C
     float thrustShare;      // 0x28
-    float unk2C;            // 0x2C
+    float strength;            // 0x2C
     float position[3];      // 0x30, its position
     float direction[3];     // 0x3C, its direction; a y of 1 counts for the helicopter
     VehicleBlock* block; // 0x48
@@ -611,9 +612,9 @@ struct VehicleWingEntry
 // A surface a block adds, 68 bytes on the Xbox; VehiclePhysicsLists_AddWingSurfaces makes one for each.
 struct VehicleSurfaceEntry
 {
-    uint32_t flags;         // 0x00, flags: 2 and 1 become the surface's hasFlaps and unkC4
-    float surfaceValues[5]; // 0x04, its surface's vf1 takes them
-    float unk18;            // 0x18
+    uint32_t flags;         // 0x00, flags: 2 and 1 become the surface's hasFlaps and canBeUsed
+    float surfaceValues[5]; // 0x04, its surface's SetTurnStrengths takes them
+    float liftArea;            // 0x18
     float position[3];      // 0x1C, its position
     float along[3];         // 0x28
     float across[3];        // 0x34
@@ -665,16 +666,16 @@ struct VehicleSpringEntry
     float strength;           // 0x34
     float compressionDamping; // 0x38
     float relaxationDamping;  // 0x3C
-    int32_t unk40; // 0x40
-    int32_t unk44; // 0x44
-    float unk48;   // 0x48
+    int32_t actsWhenShorter; // 0x40
+    int32_t actsWhenLonger; // 0x44
+    float friction;   // 0x48
     uint8_t unk4C[4];
 };
 
 // What a vehicle keeps of its lists, 64 bytes at the lists' 0xA0 and the vehicle's 0x18F0.
 struct VehicleDriveSummary
 {
-    int32_t flightKind;    // 0x00, 1 with surface entries; else 2 when a wing's direction y is about 1
+    int32_t flightKind;    // 0x00, 1 with surface entries; else 2 when a thruster's direction y is about 1
     int32_t wheelsAligned; // 0x04, cleared by a single-wheel group or a wheel off its group's centre in x or y
     float minRpm;          // 0x08, the engines' blended engineValues[2]
     float maxRpm;          // 0x0C, and engineValues[0]
@@ -682,8 +683,8 @@ struct VehicleDriveSummary
     float topSpeed;        // 0x14, and topSpeed
     uint8_t unk18[8];
     Vec4 wheelCenter;      // 0x20, the centre of the wheel groups
-    float wingTopSpeed;    // 0x30, the wings' blended topSpeed
-    float wingForceShare;  // 0x34, their forceShares[0], at most 1
+    float thrusterTopSpeed;    // 0x30, the thrusters' blended topSpeed
+    float thrusterForceShare;  // 0x34, their forceShares[0], at most 1
     float thrustShareSum;  // 0x38, their thrustShare added up
     float topAngularSpeed; // 0x3C, the fixed params' maxSpinSpeed
 };
@@ -706,7 +707,7 @@ struct VehiclePhysicsLists
     VehicleDriveSummary driveSummary; // 0xA0
     InlineArray wheels;        // 0xE0, VehicleWheelEntry
     InlineArray engines;       // 0xF4, VehicleEngineEntry
-    InlineArray wings;         // 0x108, VehicleWingEntry
+    InlineArray thrusters;         // 0x108, VehicleThrusterEntry
     InlineArray surfaces;      // 0x11C, VehicleSurfaceEntry
     InlineArray boatEntries;   // 0x130, VehicleBoatEntry
     InlineArray aircushionIds; // 0x144, 4-byte entries
@@ -790,7 +791,7 @@ struct WorldLevel
     LevelTubes vehicleParams; // 0x1AE8
     GameWorld* pusherWorld;  // 0x1B34, the world LevelPushers_Update removes phantoms from
     InlineArray keptPushers; // 0x1B38, what LevelPushers_Update steps first
-    InlineArray pushers;    // 0x1B4C, LevelPusher pointers WorldLevel_OnWorldStep pushes each frame
+    InlineArray pushers;    // 0x1B4C, LevelPusher pointers; WorldLevel_OnWorldStep makes their splashes
     // From 0x1B60 to past 0x2418 runs the multiplayer game LevelGame_Step steps.
     GameWorld* world; // 0x1B60, the world; LevelElementIndicator_Run hands it to HudIndicators_Add
     const ChallengeGameRecord* gameRecords; // 0x1B64, the game's records
@@ -800,8 +801,8 @@ struct WorldLevel
     int32_t gameState;            // 0x1B74, the game's state, 1 to 23
     int32_t gameRef;              // 0x1B78, the type 1 record's at the start
     int32_t gameEndlessResources; // 0x1B7C, its endlessResources, from state 1
-    uint8_t playerEndlessResources[8]; // 0x1B80, per player value: what LevelGame_LockPlayerControls set
-    uint8_t endlessResources;          // 0x1B88, the last value it set
+    uint8_t playerControlsLocked[8]; // 0x1B80, per player value: what LevelGame_LockPlayerControls set
+    uint8_t controlsLocked;          // 0x1B88, the last value it set
     uint8_t playerFlightBlocked[8];    // 0x1B89, likewise for LevelGame_SetFlightBlocked
     uint8_t flightBlocked;             // 0x1B91
     uint8_t unk1B92[2];
@@ -826,7 +827,7 @@ struct WorldLevel
     int32_t currentGroupId;          // 0x1DD8, the group started last
     int32_t defaultResult;           // 0x1DDC, the result state 14 gives players without one
     int32_t showsMedals;       // 0x1DE0, set by state 1 offline when the type 1 record's hasNoMedals is clear
-    int32_t unk1DE4;           // 0x1DE4, offline: while set state 15 sets each player's camera->requestedMode to 14
+    int32_t showsEndCountdown;           // 0x1DE4, offline: while set state 15 sets each player's camera->requestedMode to 14
     int32_t showsStartDisplay; // 0x1DE8, the start's unk
     int32_t isRestarting;      // 0x1DEC, cleared when the game reaches state 10; state 21 ends the game while it's set
     float medalMarks[4]; // 0x1DF0, the type 1 record's floats at 0x2C8, from state 1
@@ -877,7 +878,7 @@ struct WorldLevel
     uint64_t roundEndTime;      // 0x2090, likewise: when state 18 first saw the round end
     uint32_t onlinePlayerCount; // 0x2098, state 1 keeps the size of the party's netObjects->objectsByClass[1]
     int32_t fastestPlayer;      // 0x209C, cleared by state 1; state 18 keeps the fastest finisher's player value here
-    uint8_t unk20A0; // 0x20A0, objective kind 32 clears it at its start and sets it at its end; state 1 sets it
+    uint8_t showsGameTime; // 0x20A0, objective kind 32 clears it at its start and sets it at its end; state 1 sets it
     uint8_t playedTimeRunningOutCue; // 0x20A1
     uint8_t queuedTimeRunningOutDialog; // 0x20A2, cleared by state 1
     uint8_t queuedFinishDialog; // 0x20A3, likewise
@@ -937,7 +938,7 @@ struct WorldLevel
     uint32_t dialogAnswer;       // 0x4A6C, ScriptCommand_FrontendC tests it (0x1000 up) with g_levelFlagsOverride clear
     int32_t frontendStartedGame; // 0x4A70, set once ScriptCommand_FrontendB's 96 has started the game
     int32_t viewportSceneShown;  // 0x4A74, set while its 120 shows a full viewport scene
-    int32_t unk4A78;             // 0x4A78, likewise for 147
+    int32_t isShopShown;             // 0x4A78, likewise for 147
     GameWorld* unk4A7C; // 0x4A7C, the world
     AssetId statSheetId; // 0x4A80, "stat_sheet"
     uint8_t unk4A84[4];
@@ -946,7 +947,7 @@ struct WorldLevel
     int32_t unk4A90;        // 0x4A90, WorldLevel_OnWorldUnloaded clears it
     TimeOfDay timeOfDay; // 0x4A94
     DialogManager* dialogQueue; // 0x4AB8, the dialog queue
-    PitStopGarage* challenges;      // 0x4ABC, what Session_UpdatePresence hands Garage_IncludesPlayer
+    PitStopGarage* garage;      // 0x4ABC, what Session_UpdatePresence hands Garage_IncludesPlayer
     LevelDisplay* display;                // 0x4AC0
     LooseBlocks* looseBlocks;             // 0x4AC4
     CollectableQueue* queuedCollectables; // 0x4AC8
@@ -1012,12 +1013,12 @@ class WorldObject
 {
 public:
     virtual ~WorldObject() = default; // vf0, the deleting destructor
-    virtual int32_t vf1(float frameTime, int32_t index) = 0; // nonzero moves it to the retired list
-    virtual void vf2(const RenderFrameMessage* message, int32_t slot) = 0; // before the slot's drawing
-    virtual void vf3(const RenderFrameMessage* message) = 0;
-    virtual void vf4(const RenderFrameMessage* message, int32_t slot) = 0; // draws it for the viewport slot
-    virtual void vf5() = 0; // WorldObjectHolder_QueryWorld's, for the buckets kBucketQueriesWorld flags
-    virtual void vf6(void* message) = 0; // WorldObjectHolder_SendMessage sends messages through it
+    virtual int32_t Update(float frameTime, int32_t index) = 0; // nonzero moves it to the retired list
+    virtual void PrepareDraw(const RenderFrameMessage* message, int32_t slot) = 0; // before the slot's drawing
+    virtual void BeginDraw(const RenderFrameMessage* message) = 0;
+    virtual void Draw(const RenderFrameMessage* message, int32_t slot) = 0; // draws it for the viewport slot
+    virtual void QueryWorld() = 0; // WorldObjectHolder_QueryWorld's, for the buckets kBucketQueriesWorld flags
+    virtual void HandleMessage(void* message) = 0; // WorldObjectHolder_SendMessage sends messages through it
 
     uint8_t unk04[0xC];
     WorldLink link;        // 0x10
@@ -1041,9 +1042,9 @@ class LinkedWorldObject : public WorldObject
 public:
     LinkedWorldObject(GameWorld* world, int32_t bucket); // 0x82301340
     ~LinkedWorldObject() override; // 0x823013D8, the deleting form of 0x82301430
-    void vf2(const RenderFrameMessage*, int32_t) override {}
-    void vf5() override {}
-    void vf6(void*) override {}
+    void PrepareDraw(const RenderFrameMessage*, int32_t) override {}
+    void QueryWorld() override {}
+    void HandleMessage(void*) override {}
 
     static void* operator new(size_t size) noexcept; // Mem_Alloc, null when it fails
     static void operator delete(void* block);       // Mem_Free
@@ -1059,11 +1060,11 @@ struct WorldObjects
     WorldLink retired;                      // 0x120, retired
 };
 
-// An object a 0x540 entry owns; WorldPath_Destroy calls vf0 with 0 before freeing it.
+// An object a 0x540 entry owns; WorldPath_Destroy calls Destroy with 0 before freeing it.
 class WorldPathPart
 {
 public:
-    virtual void vf0(int32_t flags) = 0;
+    virtual void Destroy(int32_t flags) = 0;
 };
 
 // An entry of the list at 0x540 in a world; objective kind 1 takes the first with its group and mask.
@@ -1092,7 +1093,7 @@ struct WorldObjectHolder
     // 0x1C: the "effect_sfx" asset's cues by index start here.
     uint32_t boltCue;            // 0x1C, the cue FxElectricBolt's bolts play
     uint32_t prizeCue;           // 0x20, the cue a Jinjo Bingo line's prize plays
-    uint32_t unk24;              // 0x24
+    uint32_t rewardCue;              // 0x24
     int32_t hidesAmbientEffects; // 0x28, a cutscene event sets it while it runs
     void* iceOverlay;            // 0x2C, the "iceoverlay" asset
     void* iceNormalMap;          // 0x30, "icenormalmap"
@@ -1100,7 +1101,7 @@ struct WorldObjectHolder
     void* rustNormalMap;         // 0x38, "rustnormalmap"
     void* empBolt;               // 0x3C, "empbolt"
     ModelInstance* digitModels[10]; // 0x40, WorldObjectHolder_CreateDigitModels makes them from ten ids
-    AssetId unk68[6];               // 0x68, script command 128's ids, handed to Render_DrawSharedEnvMapFaces
+    AssetId sharedEnvMapFaceIds[6];               // 0x68, script command 128's ids, handed to Render_DrawSharedEnvMapFaces
 };
 struct WorldAssetHold
 {
@@ -1128,11 +1129,11 @@ struct RenderFrameMessage
     uint32_t viewport;        // 0x0C
     Vec4 color;               // 0x10, (1, 1, 1, 1)
     int32_t skipsAttachments; // 0x20
-    float unk24;
+    float tintPulse;
     int32_t drawFlags; // 0x28
 };
 
-// What the scene passes hand each object on a world's 0x50C list through vf9.
+// What the scene passes hand each object on a world's 0x50C list through RenderScenePass.
 struct ScenePassMessage
 {
     int32_t unk00;     // 0
@@ -1147,16 +1148,16 @@ class SceneListObject
 public:
     using Link = WorldLink;
 
-    virtual void vf0() = 0;
-    virtual void vf1() = 0;
-    virtual void vf2() = 0;
-    virtual void vf3(void* message) = 0; // what WorldMessages_Post hands each object
-    virtual void vf4() = 0;
-    virtual void vf5(GameWorld* world, float frameTime) = 0; // UpdateSceneObjects' for the 0x520 list
-    virtual void vf6(GameWorld* world) = 0; // called by World_Update in state 1
-    virtual void vf7(const RenderFrameMessage* message) = 0; // pass 0, with the viewport's message
-    virtual void vf8(const RenderFrameMessage* message) = 0; // called each frame by Game_RenderFrame
-    virtual void vf9(const ScenePassMessage* message) = 0; // the scene passes, after the particles
+    virtual void GetSize() = 0;
+    virtual void Init() = 0;
+    virtual void Destroy() = 0;
+    virtual void HandleMessage(void* message) = 0; // what WorldMessages_Post hands each object
+    virtual void CreateNetObject() = 0;
+    virtual void Step(GameWorld* world, float frameTime) = 0; // UpdateSceneObjects' for the 0x520 list
+    virtual void LateStep(GameWorld* world) = 0; // called by World_Update in state 1
+    virtual void RenderFrame(const RenderFrameMessage* message) = 0; // pass 0, with the viewport's message
+    virtual void RenderOncePerFrame(const RenderFrameMessage* message) = 0; // called each frame by Game_RenderFrame
+    virtual void RenderScenePass(const ScenePassMessage* message) = 0; // the scene passes, after the particles
 
     int32_t type;  // 0x04 to 0x2F are Object's fields; its class table stands for the vtable
     int32_t unk08;
@@ -1189,7 +1190,7 @@ struct SceneControlObj : Object
     WorldLink unk40;
     WorldLink remoteLink;  // 0x48
     WorldLink destroyLink; // 0x50
-    uint32_t unk58;        // 0x58, its params' blocksPause
+    uint32_t wantsPauseBlocked;        // 0x58, its params' blocksPause
     uint32_t unk5C;        // 0x5C, their unk9C
     uint32_t unk60;        // 0x60, and unkA0
     uint8_t unk64[0xC];
@@ -1245,9 +1246,9 @@ struct ScatterPatch
     void* heightAsset;           // 0x94, an asset
     D3DTexture* heightTexture;   // 0x98, sampler 17's
     const uint8_t* coverageBlocks; // 0x9C, coverageTexture's blocks
-    float unkA0;       // 0xA0, the draw context's unkA864
-    float unkA4;       // 0xA4, its animationSpeed
-    float unkA8;       // 0xA8, its unkA868
+    float waveAmplitude;       // 0xA0, the draw context's swayAmount
+    float animationSpeed;       // 0xA4, its animationSpeed
+    float waveFrequency;       // 0xA8, its waveScale
     int32_t itemCount; // 0xAC, the item count
     float levelDistances[8]; // 0xB0, the distance each level starts at
     int32_t levelCount;      // 0xD0, the level count
@@ -1282,7 +1283,7 @@ struct WorldDrawEntry
     uint8_t unk24[0xC];
     float color[4]; // 0x30, 1.0 each when made; the last is its opacity
     float tint[3];  // 0x40, the graph's tint, set when flag 0x1000 is
-    float unk4C;    // 0x4C, a vehicle block's unpackedColour[3]
+    float tintAlpha;    // 0x4C, a vehicle block's unpackedColour[3]
     int32_t boxIndex;  // 0x50, the model box it draws, or -1
     uint32_t flags[2]; // 0x54, per viewport: flags
     uint8_t unk5C[4];
@@ -1338,7 +1339,7 @@ struct WorldBackground
     uint32_t animationId;       // 0x08
     uint32_t animationEventsId; // 0x0C
     AssetId paramsId;           // 0x10, background_params until set
-    float unk14[5];             // 0x14
+    float boundsAndTint[5];             // 0x14
 };
 
 // What a world's 0x7D0 points at: object assets script commands 2 and 76 queue until the world loads.
@@ -1424,7 +1425,7 @@ struct ChameleonEffect
     const struct TextureAsset* perturbationTexture; // 0x08, fxChameleonPerturbationTexture
     int32_t isRequested[2]; // 0x0C, per viewport; replay event 118 sets both, and pass 2 draws the effect once then
     int32_t isDrawn[2];     // 0x14, per viewport, set once drawn; pass 2 clears both
-    float unk1C;            // 0x1C
+    float addedBrightness;            // 0x1C
     float strength;         // 0x20
 };
 
@@ -1515,8 +1516,8 @@ void WorldTextureStreaming_Update(WorldTextureStreaming* block);            // 0
 struct QueuedCutscene
 {
     Cutscene* cutscene;    // 0x00
-    int32_t unk04;         // 0x04, what CutscenePlayer_Play was given with it
-    int32_t unk08;         // 0x08
+    int32_t blendsCameraKeys;         // 0x04, what CutscenePlayer_Play was given with it
+    int32_t canSkip;         // 0x08
     uint32_t endsWhenDone; // 0x0C
 };
 
@@ -1675,17 +1676,17 @@ struct WorldPlayer
     float groundSpeed;     // 0x04, the entity's ground speed, capped at 6 and eased towards
 };
 
-// An object in a world's 0x89C list; AudioListener_Attach hands it a message through vf3.
+// An object in a world's 0x89C list; ViewportLayoutStack_SetLayout hands it a message through HandleMessage.
 class WorldActorObject
 {
 public:
-    virtual void vf0() = 0;
-    virtual void vf1() = 0;
-    virtual void vf2() = 0;
-    virtual void vf3(void* message) = 0;
-    virtual void vf4() = 0;
-    virtual void vf5(GameWorld* world) = 0; // WorldLevel_OnWorldStep steps the avatar and the entity tree with it
-    virtual void vf6(GameWorld* world) = 0; // World_LateStepEntities and 82394418 call it each update
+    virtual void GetSize() = 0;
+    virtual void Init() = 0;
+    virtual void Destroy() = 0;
+    virtual void HandleMessage(void* message) = 0;
+    virtual void CreateNetObject() = 0;
+    virtual void Step(GameWorld* world) = 0; // WorldLevel_OnWorldStep steps the avatar and the entity tree with it
+    virtual void StepAfterPhysics(GameWorld* world) = 0; // World_LateStepEntities and 82394418 call it each update
 };
 
 // An entry of a world's 0x89C list, 12 bytes on the Xbox.
@@ -1940,7 +1941,7 @@ struct WorldMessageContactingFloor : WorldMessage // objMsgId_Object_GetIsContac
 };
 struct WorldMessageFreezeProperties : WorldMessage // objMsgId_Banjo_VehicleBlock_GetFreezeProperties, 12 bytes on the Xbox
 {
-    int32_t unk04;
+    int32_t hidesOverlay;
     int32_t hidesCrystal; // 0x08, nonzero keeps a frozen effect's crystal off the block
 };
 struct WorldMessageEditHelperSwitch : WorldMessage // objMsgId_Banjo_VehicleBlock_GetEditHelperSwitch, 12 bytes on the Xbox
@@ -1961,7 +1962,7 @@ struct WorldMessageCollectedObject : WorldMessage // objMsgId_Banjo_Challenge_Co
     class WorldEntityObject* object; // 0x04, the object
     struct Entity* collector;        // 0x08, who took it, or null
     const struct LevelShape* region; // 0x0C, the region it's in, or null
-    int32_t unk10;                   // 0x10
+    int32_t vanishes;                   // 0x10
     int32_t wasCounted;              // 0x14, set by the objective that counted it
 };
 struct WorldMessageDestroyedObject : WorldMessage // objMsgId_Banjo_Challenge_DestroyedObject, 48 bytes on the Xbox
@@ -1974,9 +1975,9 @@ struct WorldMessageDestroyedObject : WorldMessage // objMsgId_Banjo_Challenge_De
 struct WorldMessageContactedObject : WorldMessage // objMsgId_Banjo_Challenge_ContactedObject, 20 bytes on the Xbox
 {
     struct Entity* detector; // 0x04, the contact detector
-    int32_t unk08;           // 0x08
+    int32_t isForced;           // 0x08
     struct Entity* toucher;  // 0x0C, what touched it
-    int32_t unk10;           // 0x10, offline only
+    int32_t wasHitHard;           // 0x10, offline only
 };
 struct WorldMessageAwardKill : WorldMessage // objMsgId_Banjo_Challenge_MultiPlayerAwardKill, 12 bytes on the Xbox
 {
@@ -2020,7 +2021,7 @@ struct WorldMessageScriptedAction : WorldMessage // objMsgId_Actor_ScriptedActio
 {
     uint8_t actionName[0x40];  // 0x04
     const uint32_t* arguments; // 0x44, the script command's arguments from byte 0x48
-    uint32_t unk48;            // 0x48
+    uint32_t repeatsGoals;            // 0x48
 };
 struct WorldMessageNoAttackTimer : WorldMessage // objMsgId_Actor_SetNoAttackTimer
 {
@@ -2086,11 +2087,11 @@ struct WorldMessageAvatarInserted : WorldMessage // objMsgId_Scene_AvatarInserte
 struct WorldMessageTargetRemoved : WorldMessage // objMsgId_Scene_TargetRemoved
 {
     void* target;
-    int32_t unk08;
+    int32_t wasHidden;
 };
 struct WorldMessageTargetLost : WorldMessage // objMsgId_ActorMind_TargetLost, 8 bytes on the Xbox
 {
-    int32_t unk04;
+    int32_t wasHidden;
 };
 struct WorldMessageGoalFlagSet : WorldMessage // objMsgId_Actor_GoalFlagSet, 12 bytes on the Xbox
 {
@@ -2120,10 +2121,10 @@ struct WorldMessageActorHit : WorldMessage // objMsgId_Scene_ActorHit and _Actor
 {
     struct Entity* actor;    // 0x04, the actor
     struct Entity* attacker; // 0x08, who hit it, or null
-    int32_t unk0C;           // 0x0C, a player's mind reads it for the second
-    int32_t unk10;           // 0x10, and these two for the first
+    int32_t damage;           // 0x0C, a player's mind reads it for the second
+    int32_t isKnockDown;           // 0x10, and these two for the first
     uint8_t unk14[4];
-    int32_t unk18; // 0x18
+    int32_t tellsAttacker; // 0x18
 };
 struct WorldMessageGhoulyTriggered : WorldMessage // objMsgId_Director_GhoulyTriggered, 12 bytes on the Xbox
 {
@@ -2133,9 +2134,9 @@ struct WorldMessageGhoulyTriggered : WorldMessage // objMsgId_Director_GhoulyTri
 struct WorldMessageFlip : WorldMessage // objMsgId_Avatar_Flip, 72 bytes on the Xbox
 {
     void* body;           // 0x04, the body to flip
-    int32_t unk08;        // 0x08
-    int32_t unk0C;        // 0x0C
-    int32_t unk10;        // 0x10
+    int32_t isForced;        // 0x08
+    int32_t flipsUpright;        // 0x0C
+    int32_t ignoresUpVector;        // 0x10
     Vec4 flipperPosition; // 0x20, where who flips it stands
     Vec4 rotation;        // 0x30, the rotation wanted
     Entity* flipper;      // 0x40, who flips it
@@ -2150,7 +2151,7 @@ struct WorldMessageApplyVelocity : WorldMessage // objMsgId_Banjo_Actor_ApplyVel
 };
 struct WorldMessageCustomAnim : WorldMessage // objMsgId_Avatar_PlayCustomAnim
 {
-    uint32_t unk04[4];
+    uint32_t blockAnimIds[4];
 };
 struct WorldMessageActivateChild : WorldMessage // objMsgId_Avatar_ActivateChild
 {
@@ -2162,7 +2163,7 @@ struct WorldMessageCustomStateAnim : WorldMessage // objMsgId_Actor_PlayCustomSt
 {
     const struct EntityAnimEntry* animEntry; // 0x04
     AssetId animationId;                     // 0x08
-    AssetId unk0C;
+    AssetId animationEventsId;
 };
 
 struct ParticleEmitter;
@@ -2209,7 +2210,7 @@ struct Particle
     ParticleColorFade colorFade; // 0xA8
     float radiusSpeed;  // 0xEC, the speed radius moves towards targetRadius at, cleared on arrival
     float targetRadius; // 0xF0, 1 at spawn
-    float unkF4;        // 0xF4, the emitter's unk15C scaled by 1 +- its unk160 at random
+    float radiusScale;        // 0xF4, the emitter's particleRadiusScale times 1 +- its radiusScaleVariation at random
     float lifeLeft;     // 0xF8, its life left under flag 8 of runningFlags
     float waitRange[3]; // 0xFC, -1 at spawn
     uint8_t unk108[8];
@@ -2237,9 +2238,9 @@ class ParticleEmitterObject final : public LinkedWorldObject // 0x82113B60
 public:
     ParticleEmitterObject(GameWorld* world, ParticleEmitter* emitter);
     ~ParticleEmitterObject() override; // 0x8230E350, the deleting form of 0x8230E3A8
-    int32_t vf1(float frameTime, int32_t index) override; // 0x8230E408, isReleased
-    void vf3(const RenderFrameMessage* message) override; // 0x8230E410
-    void vf4(const RenderFrameMessage* message, int32_t slot) override; // 0x8230E420
+    int32_t Update(float frameTime, int32_t index) override; // 0x8230E408, isReleased
+    void BeginDraw(const RenderFrameMessage* message) override; // 0x8230E410
+    void Draw(const RenderFrameMessage* message, int32_t slot) override; // 0x8230E420
 
     ParticleEmitter* emitter; // 0x50
     int32_t isReleased;       // 0x54, set when the emitter goes; retires it
@@ -2283,15 +2284,15 @@ struct ParticleEmitter
     int32_t rotationChanged; // 0x150, set when rotation needs rebuilding
     int32_t awaitsDraw;      // 0x154, set after an update
     int32_t skippedUpdates;  // 0x158, the updates skipped since
-    float unk15C;            // 0x15C, its particles' unkF4
-    float unk160;            // 0x160, and how far that varies, as a fraction
+    float particleRadiusScale;            // 0x15C, its particles' radiusScale
+    float radiusScaleVariation;            // 0x160, and how far that varies, as a fraction
     float aspectRatio;       // 0x164, 1 at start
     uint32_t secondColor;    // 0x168
-    float unk16C;            // 0x16C
+    float displacementReach;            // 0x16C
     ParticleEmitterObject* drawObject; // 0x170
-    uint32_t tintColor; // 0x174
-    float unk178;       // 0x178
-    float unk17C;       // 0x17C
+    uint32_t highlightColour; // 0x174
+    float highlightPower;       // 0x178
+    float spatialSize;       // 0x17C
     float unk180;       // 0x180
     float scale;                     // 0x184, scales the spawn shape and velocity
     float nearScriptDistanceSquared; // 0x188, under flag 0x4000 a particle this squared distance away runs nearScript
@@ -2406,9 +2407,9 @@ public:
     virtual void vf0() = 0;
     virtual void vf1() = 0;
     virtual void vf2() = 0;
-    virtual void vf3(void* message) = 0;
+    virtual void HandleMessage(void* message) = 0;
     virtual void vf4() = 0;
-    virtual void vf5(GameWorld* world, float frameTime) = 0;
+    virtual void Step(GameWorld* world, float frameTime) = 0;
 
     uint8_t unk04[0x34];
     int32_t skipsUpdate; // 0x38, skipped by World_Update while set
@@ -2544,9 +2545,9 @@ struct SortedBoxes // 0x822EDF50
     int32_t usedCount; // 0x08, the slots in use
     SortedBox* boxes;  // 0x0C
     uint32_t* unk10;   // 0x10, one per slot
-    int32_t unk14;     // 0x14, 1024: unk1C's size
-    int32_t unk18; // 0x18, cleared when a slot is added or freed
-    uint64_t* unk1C;         // 0x1C, unk14 8-byte values
+    int32_t pairCapacity;     // 0x14, 1024: how many pairs has room for
+    int32_t pairCount; // 0x18, cleared when a slot is added or freed
+    uint64_t* pairs;         // 0x1C, pairCapacity 8-byte values
     SortedBoxEnd* ends[3];   // 0x20, per axis: the ends
     uint32_t* endIndices[3]; // 0x2C, per axis: each slot's two ends, min then max
     int32_t lowestFreeSlot; // 0x38, the lowest slot that may be free
@@ -2726,7 +2727,7 @@ struct CastHit
 {
     Vec4 position;         // 0x00, where
     Vec4 normal;           // 0x10, the normal
-    uint16_t unk20;        // 0x20
+    uint16_t bone;        // 0x20
     uint8_t isHit;         // 0x22, set once filled
     uint8_t surface;       // 0x23, the mesh material's byte 4; 0 off a mesh
     uint32_t surfaceFlags; // 0x24, the material's flags; 4 off a mesh
@@ -3088,10 +3089,10 @@ struct QueuedPartMotion
     float speed;     // 0x08
     union
     {
-        uint32_t unk0C;   // 0x0C, kind 1
+        uint32_t bone;   // 0x0C, kind 1
         float motorForce; // 0x0C, kind 0
     };
-    uint32_t unk10;             // 0x10
+    uint32_t axis;             // 0x10
     const char* constraintName; // 0x14, the name; the game keeps it in assetId
 };
 
@@ -3118,10 +3119,10 @@ struct VolumeCloudsFlatCloud;
 // 0xB8 bytes from XMemAlloc, six of them at 0xC0 in VolumeClouds; 0x98 is 128 KB of its own.
 struct VolumeCloudsCommandBuffer
 {
-    uint32_t unk00; // 0x500009
-    uint32_t unk04; // 1
+    uint32_t magic; // 0x500009
+    uint32_t references; // 1
     uint8_t unk08[0xC];
-    uint32_t unk14; // 0xFFFF0000
+    uint32_t baseFlush; // 0xFFFF0000
     uint8_t unk18[0x80];
     void* memory;        // 0x98
     uint32_t memorySize; // 0x9C, its size
@@ -3166,8 +3167,8 @@ struct VolumeClouds
     D3DViewport viewport;          // 0xE0, the device's when VolumeClouds_Init ran
     D3DSurface* blendSurface;      // 0xF8, g_tileColourTarget
     D3DSurface* blendDepthSurface; // 0xFC, g_tileDepthTarget
-    D3DSurface* unk100;            // 0x100, g_screenColourTarget
-    D3DSurface* unk104;            // g_screenDepthTarget
+    D3DSurface* screenSurface;            // 0x100, g_screenColourTarget
+    D3DSurface* screenDepthSurface;            // g_screenDepthTarget
     int32_t unk108;                // 0x108
     int32_t nextShadowBuffer;      // 0x10C, which of commandBuffers[3] to [5] VolumeClouds_Render records into next
     int32_t shadowFrames[3];       // 0x110, frameCount plus one when that buffer was recorded; -1 to start with
@@ -3182,9 +3183,9 @@ struct VolumeClouds
     VolumeCloudsTextureEntry* textureAssets;       // 0x134, texture assets
     TextureAsset* shapeNormalMap;          // 0x138, "fxVolumeCloudsCloudShapeNormalMap"
     float shadowRange;         // 0x13C, 600 to start with
-    int32_t hasShadowSettings; // 0x140, script command 131 sets it with unk144 and unk148
-    float unk144;              // 0x144
-    float unk148;              // 0x148
+    int32_t hasShadowSettings; // 0x140, script command 131 sets it with shadowStrength and darkestShadow
+    float shadowStrength;              // 0x144
+    float darkestShadow;              // 0x148
 };
 
 // A segment of a droplet's trail, 28 bytes from Mem_AllocZeroed, in screen space.
@@ -3420,7 +3421,7 @@ struct GameWorld
     int32_t hasLoaded;         // 0x34, set once state 2 has finished the load
     uint8_t unk38[4];
     int32_t releasesBundles; // 0x3C, the "Slave" lobby clears it for the two test tracks, sets it for any other level
-    int32_t unk40;           // 0x40, cleared with drawsDepthQuad
+    int32_t isMapShown;           // 0x40, cleared with drawsDepthQuad
     int32_t drawsDepthQuad;  // 0x44, pass 0 first draws a depth-only quad while set, then clears it
     int32_t unk48;           // 0x48, 4 on entering state 2
     int32_t bufferIndex;     // 0x4C, flips each rendered frame and picks the drawLists list
@@ -3461,7 +3462,7 @@ struct GameWorld
     int32_t gravityChanged; // 0x6C4
     uint8_t unk6C8[8];
     WorldPhysics physics; // 0x6D0
-    GameWorld* unk7C0;    // 0x7C0, the world itself
+    GameWorld* tearDownWorld;    // 0x7C0, the world itself
     uint32_t isTearingDown; // 0x7C4, the listener water checks are skipped while set
     WorldSetup setup; // 0x7C8
     LevelElementLists* elementLists; // 0x7D4, the level's elements
@@ -3505,7 +3506,7 @@ struct GameWorld
     uint8_t unk8E4[0x10];
     QueuedQuads* screenQuads; // 0x8F4
     int32_t drawsShadowTiles; // 0x8F8, set while the light's 16 shadow tiles are drawn, one a frame
-    uint32_t unk8FC;          // 0x8FC, script command 135 sets it with the two ranges after it
+    uint32_t drawsFarShadowTile;          // 0x8FC, script command 135 sets it with the two ranges after it
     float shadowDistanceLow;  // 0x900, the lower of the first range
     float shadowDistanceHigh; // 0x904, its higher
     float shadowScaleLow;     // 0x908, the lower of the second
@@ -3577,7 +3578,7 @@ struct GameWorld
     struct D3DVertexShader* decalCullShader; // 0xFEC, VolumetricDecals_Init's cull shader
     WorldWind wind;   // 0xFF0, the wind; 0x54 bytes and padding to 0x1050 on the Xbox
     TurningParts turningParts; // 0x1050, the block TurningParts_Update steps
-    GameWorld* unk107C; // 0x107C, the world
+    GameWorld* scatterWorld; // 0x107C, the world
     InlineArray scatterPatches; // 0x1080, ScatterPatch entries
     int32_t unk1094;            // 0x1094, 1 from World_Create
     uint32_t scatterVariant; // 0x1098, script command 148 sets it
@@ -3591,7 +3592,7 @@ struct GameWorld
     InlineArray enclosedAreaSurfaces; // 0x117C, EnclosedAreaSurface entries
     InlineArray enclosedAreaSegments; // 0x1190, 64-byte EnclosedAreaSegment entries
     BundleOwner bundles;              // 0x11A4, the bundles it loaded
-    GameWorld* unk15A8; // 0x15A8, the world itself
+    GameWorld* pendingTaskWorld; // 0x15A8, the world itself
     struct WorldPendingTask* pendingTask; // 0x15AC, the task for its levelNumber, taken at load
     WorldLevel* level; // 0x15B0
 };
@@ -3632,7 +3633,7 @@ struct EnvironmentConstants
     Vec4 scaledAmbientRed[2];   // 0x0D0, ambientRed's first four, scaled; both go to pixel constants 35 and 36
     Vec4 scaledAmbientGreen[2]; // 0x0F0, ambientGreen's; pixel constants 37 and 38
     Vec4 scaledAmbientBlue[2];  // 0x110, ambientBlue's; pixel constants 39 and 40
-    Vec4 unk130;                // 0x130, pixel constant 41
+    Vec4 ambientRest;                // 0x130, pixel constant 41
     Vec4 fogColor;              // 0x140
     Vec4 waterFogColor;         // 0x150
     Vec4 otherWaterFogColor; // 0x160, (1, 0, 0, 1) from SoundEffects_Init
@@ -3707,7 +3708,7 @@ void World_PauseMovie(GameWorld* world);                                        
 void World_ResumeMovie(GameWorld* world);                                         // 0x82393F98
 struct Object;
 Object* World_CreateObjectAt(GameWorld* world, const AssetId* id, const Vec4* position, const float* angles,
-                             float scale, uint32_t gameRef, uint32_t staysAfterGame, uint32_t unk10C); // 0x82384028
+                             float scale, uint32_t gameRef, uint32_t staysAfterGame, uint32_t bodyStartsActive); // 0x82384028
 Object* World_CreateObjectWithRotation(GameWorld* world, const AssetId* id, const Vec4* position,
                              const Vec4* rotation); // 0x82384248
 void World_RemoveMatchingObjects(GameWorld* world, uint32_t groups, uint32_t types, bool all); // 0x823ACBD0
@@ -3938,7 +3939,7 @@ struct TextureAsset;
 uint32_t ParticleEmitter_SetTextures(ParticleEmitter* emitter, TextureAsset* texture, void* texture2, float speed,
                                     float variance, uint32_t depthMode, int32_t mode, int32_t randomStart,
                                     int32_t facesCamera, int32_t flag100, int32_t flag200, int32_t flag400,
-                                    uint32_t normalMappedColour, float unk178, int32_t usesSpatialTexture, float spatialSize, float unk180,
+                                    uint32_t highlightColour, float highlightPower, int32_t usesSpatialTexture, float spatialSize, float unk180,
                                     int32_t flag20000); // 0x82325558, returns lastFrame
 void ParticleEmitter_CreateDrawObject(ParticleEmitter* emitter, GameWorld* world, void* texture, void* texture2,
                                 float unk16C, uint32_t secondColour, int32_t flag1000); // 0x82325758
@@ -3988,11 +3989,11 @@ bool LevelPusher_IsPointInCone(const Vec4* point, const Matrix44* matrix, float 
 int32_t LevelPushers_HasBodyInside(WorldLevel* level, void* body); // 0x82536230
 int32_t LevelPushers_GetPushAtPoint(WorldLevel* level, void* body, const Vec4* point, Vec4* out,
                                       float lead); // 0x82232750
-// Makes a point at the position and rotation and adds it to the level's keptPushers, or pushers without unk8.
+// Makes a point at the position and rotation and adds it to the level's keptPushers, or pushers without isKept.
 LevelPusher* LevelPusher_Create(WorldLevel* level, int32_t unk, float strength,
                                                      float length, float nearRadius, float farRadius, Entity* entity,
                                                      void* body, const Vec4& position, const Vec4& rotation,
-                                                     int32_t isActive, int32_t unk8, int32_t unk9); // 0x82536018
+                                                     int32_t isActive, int32_t isKept, int32_t unk9); // 0x82536018
 void WorldPlayers_UpdateGroundSpeeds(WorldPlayer* pads, GameWorld* world); // 0x821BE148
 void LevelGame_Step(WorldLevel* level); // 0x821BD590, handed the level's 0x1B60
 void LevelGame_StepBeginTransition(WorldLevel* level); // 0x82500648, state 2

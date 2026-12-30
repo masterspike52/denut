@@ -79,7 +79,7 @@ class JetEngineBoneHook final : public AnimBoneHook
 {
 public:
     // 0x826141C0
-    void vf0(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
+    void PlaceBone(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
              Matrix44* out) const override
     {
         Matrix44 move, rotation, own;
@@ -214,7 +214,7 @@ bool IsObstructed(const VehicleBlockJetEngine* self, const Entity* vehicle)
     {
     public:
         explicit Collector(const Entity* own) : vehicle(own) {}
-        void vf1(const HavokCdBody*, const HavokCdBody* other) override
+        void AddCdBodyPair(const HavokCdBody*, const HavokCdBody* other) override
         {
             while (const HavokCdBody* const parent = HavokCdBody_Parent(other))
                 other = parent;
@@ -291,13 +291,13 @@ float CoastUnfed(VehicleBlockJetEngine* self, const Entity* vehicle, float dt)
 // Has the throttle follow the vehicle's pitch while its flags ask for that; false leaves it to the driver's.
 bool FollowPitch(VehicleBlockJetEngine* self, const Entity* vehicle, float dt, float pitch, float throttle)
 {
-    constexpr uint32_t kFlag400 = 0x400; // of the vehicle's vehicleState
-    constexpr uint32_t kFlag2000 = 0x2000;
+    constexpr uint32_t kFlagInFlight = 0x400; // of the vehicle's vehicleState
+    constexpr uint32_t kFlagHelicopter = 0x2000;
     constexpr float kLeastPitch = 0.39269909f;
     constexpr float kMostPitch = 1.1780972f;
     constexpr float kStalled = -0.30000001f;
     constexpr float kMostThrottle = 1.5f;
-    if (!(vehicle->vehicleState & kFlag400) || (vehicle->vehicleState & kFlag2000) || !(throttle >= 0.0f))
+    if (!(vehicle->vehicleState & kFlagInFlight) || (vehicle->vehicleState & kFlagHelicopter) || !(throttle >= 0.0f))
         return false;
     const auto* const flight = static_cast<const VehicleFlight*>(vehicle->controllers[1]);
     const float share = flight ? flight->liftToWeight : 0.0f;
@@ -468,8 +468,8 @@ void vehicleBlockJetEngine_InitClass(VehicleBlockTable* table)
     table->enterWorld = vehicleBlockJetEngine_EnterWorld;
     table->leaveWorld = vehicleBlockJetEngine_LeaveWorld;
     table->addShapes = vehicleBlockJetEngine_AddShapes;
-    table->onMerged = vehicleBlockJetEngine_OnDriverEntered;
-    table->onSplit = vehicleBlockJetEngine_OnDriverLeft;
+    table->onDriverEntered = vehicleBlockJetEngine_OnDriverEntered;
+    table->onDriverLeft = vehicleBlockJetEngine_OnDriverLeft;
     table->addToPhysicsLists = vehicleBlockJetEngine_AddToPhysicsLists;
     table->readPhysicsLists = vehicleBlockJetEngine_ReadPhysicsLists;
     table->fire = vehicleBlockJetEngine_Fire;
@@ -507,7 +507,7 @@ int32_t vehicleBlockJetEngine_Init(Object* object, const ObjCreateParams* create
     self->switchDelay = kSwitchTime;
     self->hasSwitch = params->hasSwitch;
     self->fuel = params->fuel;
-    self->unk560 = kNowhere;
+    self->forceOffset = kNowhere;
     self->localDirection = kAxisZ;
     self->startSoundHandle = nullptr;
     self->startSound = params->startSound;
@@ -558,7 +558,7 @@ int32_t vehicleBlockJetEngine_Init(Object* object, const ObjCreateParams* create
     self->wasDriven = 0;
     self->isDriven = 0;
     self->restartsSounds = 0;
-    std::memcpy(&self->wingEntry, params->wingEntry, offsetof(VehicleWingEntry, block));
+    std::memcpy(&self->thrusterEntry, params->thrusterEntry, offsetof(VehicleThrusterEntry, block));
     self->unfoldedModelValue = params->unfoldedModelValue;
     if (self->unfoldedModelValue != kNoValue)
         vehicleBlock_SetModelValue(self, static_cast<uint8_t>(self->unfoldedModelValue), 0);
@@ -680,7 +680,7 @@ void vehicleBlockJetEngine_HandleMessage(Object* object, void* message)
         break;
     case kObjMsgBanjoVehicleBlockBeingEditedChange:
     {
-        const int32_t edited = static_cast<const VehicleMessageInt*>(message)->unk04;
+        const int32_t edited = static_cast<const VehicleMessageInt*>(message)->value;
         if (self->hasSwitch)
             self->onRequests += edited ? 1 : -1;
         if (!edited && self->showsPushDirection)
@@ -802,8 +802,8 @@ void vehicleBlockJetEngine_Update(VehicleBlock* block, Entity* vehicle, float dt
     self->worldDirection = Quat_Rotate(vehicle->rotation, Quat_Rotate(turn, Direction(direction)));
     const Vec4 push = Scale(direction, power);
     const bool enabled = !IsSwitchedOff(self) && self->canRunHere && fed;
-    self->thrustShare = Vehicle_RequestBlockForce(vehicle, self->id, &self->unk560, &push, &turn, &position, 0, 0,
-                                            self->pushesWithoutFlying ? 0.0f : self->wingEntry.thrustShare, enabled, &self->forcePoint,
+    self->thrustShare = Vehicle_RequestBlockForce(vehicle, self->id, &self->forceOffset, &push, &turn, &position, 0, 0,
+                                            self->pushesWithoutFlying ? 0.0f : self->thrusterEntry.thrustShare, enabled, &self->forcePoint,
                                             &self->pointForce, &self->bodyForce, &self->torque);
     self->currentThrust = self->thrustShare * power;
     self->pointForceLength = Length3(self->pointForce);
@@ -877,7 +877,7 @@ void vehicleBlockJetEngine_SecondUpdate(VehicleBlock* block, Entity* vehicle, fl
         (vehicle->netObject ? NetObj_IsLocal(vehicle->netObject) : vehicle->isLocal != 0))
     {
         const float speedLimit = vehicle->driveSummary.topSpeed;
-        const float wingLimit = vehicle->driveSummary.wingTopSpeed;
+        const float wingLimit = vehicle->driveSummary.thrusterTopSpeed;
         if (self->pointForceLength > 0.0f)
         {
             const Vec4 way = Scale(self->pointForce, 1.0f / self->pointForceLength);
@@ -993,10 +993,10 @@ void vehicleBlockJetEngine_AddShapes(VehicleBlock* block, Entity* vehicle)
 {
     auto* const self = Jet(block);
     vehicleBlock_AddShapes(self, vehicle);
-    Vector3_Store(self->wingEntry.position, self->localTransform.r[3]);
-    Vector3_Zero(self->wingEntry.direction);
-    self->wingEntry.block = self;
-    self->wingEntry.unk2C = 0.0f;
+    Vector3_Store(self->thrusterEntry.position, self->localTransform.r[3]);
+    Vector3_Zero(self->thrusterEntry.direction);
+    self->thrusterEntry.block = self;
+    self->thrusterEntry.strength = 0.0f;
 }
 
 // 0x826116B8
@@ -1041,8 +1041,8 @@ void vehicleBlockJetEngine_AddToPhysicsLists(VehicleBlock* block, VehiclePhysics
     auto* const self = Jet(block);
     Vec4 direction;
     vehicleBlockJetEngine_GetThrustDirection(self, &direction, static_cast<int32_t>(self->setting));
-    Vector3_Store(self->wingEntry.direction, Quat_Rotate(kBlockTurns[self->turn], Direction(direction)));
-    *static_cast<VehicleWingEntry*>(InlineArray_Push(&lists->wings)) = self->wingEntry;
+    Vector3_Store(self->thrusterEntry.direction, Quat_Rotate(kBlockTurns[self->turn], Direction(direction)));
+    *static_cast<VehicleThrusterEntry*>(InlineArray_Push(&lists->thrusters)) = self->thrusterEntry;
 }
 
 // 0x82611AE0
@@ -1203,15 +1203,15 @@ void vehicleBlockJetEngine_UpdateBlades(VehicleBlockJetEngine* self, Entity* veh
 void vehicleBlockJetEngine_SetPropellerBlurParams(const VehicleBlockJetEngine* self, const Entity* vehicle, float blur)
 {
     constexpr int32_t kParamBlur = 9;
-    constexpr int32_t kParam10 = 10;
+    constexpr int32_t kParamRadius = 10;
     constexpr char kName[] = "propellerBlur";
     if (!vehicle->world->effectManager)
         return;
     const ModelInstanceEffects* const effects = &self->model->effects;
     for (EffectInstance* effect = LocatorList_FindInstanceByName(effects, kName); effect;)
     {
-        effect->vf1(kParamBlur, std::bit_cast<uint32_t>(blur * 0.1f));
-        effect->vf1(kParam10, std::bit_cast<uint32_t>(self->propellerBlur));
+        effect->SetParameter(kParamBlur, std::bit_cast<uint32_t>(blur * 0.1f));
+        effect->SetParameter(kParamRadius, std::bit_cast<uint32_t>(self->propellerBlur));
         const Effect* const next = LocatorList_FindNextByName(effects, kName, effect->ownerEffect);
         effect = next ? next->instance : nullptr;
     }
@@ -1319,12 +1319,12 @@ void vehicleBlockJetEngine_UpdateThrustEffects(VehicleBlockJetEngine* self, cons
         for (EffectInstance* const flare : self->flareInstances)
         {
             if (flare && self->stepsSinceForward > kFlareSteps)
-                flare->vf1(kFlareStart, 0);
+                flare->SetParameter(kFlareStart, 0);
         }
         for (EffectInstance* const particles : self->firingInstances)
         {
             if (particles)
-                particles->vf1(kParticlesStart, 0);
+                particles->SetParameter(kParticlesStart, 0);
         }
         SwitchEffects(self->frontSmokes, false);
         self->stepsSinceForward = 0;
@@ -1438,7 +1438,7 @@ void Vehicle_SwitchOffJetEngines(Entity* vehicle)
             if (entry->block->kind != kJetEngineKind)
                 continue;
             int32_t pair[2] = {0, 0};
-            reinterpret_cast<VehicleBlockClass*>(entry->block)->vf20(owner, pair);
+            reinterpret_cast<VehicleBlockClass*>(entry->block)->TakeNetPair(owner, pair);
         }
     };
     switchOff(vehicle);

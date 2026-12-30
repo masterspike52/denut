@@ -36,7 +36,7 @@ void ChallengeStartDisplay_c_SetChallenge(ChallengeStartDisplay* display, const 
 void ChallengeStartDisplay_c_SetSelectedVehicle(ChallengeStartDisplay* display, const AssetId* id, int32_t updatesAvatar,
                                                 int32_t endsCover); // 0x825AD278
 void ChallengeStartDisplay_c_SetStep(ChallengeStartDisplay* display, int32_t step); // 0x825AE1E8
-// The scene's vtable slot 16: the element, or from without one. Focusing a button queues its instruction dialog.
+// The scene's OnNavigate: the element, or from without one. Focusing a button queues its instruction dialog.
 void* ChallengeStartDisplay_c_FilterNavigation(ChallengeStartDisplay* display, void* element, void* from); // 0x825AD0B0
 // Up raises the cover over the vehicle preview, else lowers it; uncovered, it makes a new preview.
 void ChallengeStartDisplay_c_SetPreviewCovered(ChallengeStartDisplay* display, int32_t up); // 0x825ADD90
@@ -45,7 +45,7 @@ void ChallengeStartDisplay_c_OnTimeUp(Profile* player, void* data); // 0x825AE91
 void ChallengeStartDisplay_c_QueueIntroDialog(ChallengeStartDisplay* display); // 0x822661D8
 struct GameWorld;
 struct ChallengeGameRecord;
-// The scene's vtable slot 13: a pressed button's action; 1 while a dialog or the timer holds it, else 0.
+// The scene's OnPressing: a pressed button's action; 1 while a dialog or the timer holds it, else 0.
 int32_t ChallengeStartDisplay_c_OnPressing(ChallengeStartDisplay* display, void* element, int32_t unk,
                                           uint8_t user); // 0x825ACCE0
 // The load vehicle scene's choice: a blueprint is copied to the player's reserved challenge slot and selected.
@@ -53,7 +53,7 @@ int32_t ChallengeStartDisplay_c_OnVehicleChosen(void* data, const uint32_t* blue
                                                 int32_t closed); // 0x825AE7C0
 // Shows the objectives dialog, or with alwaysShows clear skips to the next step once the player has the record's flag.
 void ChallengeStartDisplay_c_ShowObjectives(ChallengeStartDisplay* display, int32_t alwaysShows); // 0x825ADFC8
-// Step 2 in the demo or once the player has the record's unk118 flag, else step 1.
+// Step 2 in the demo or once the player has the record's vehicle dialog flag, else step 1.
 void ChallengeStartDisplay_c_StartIntroUnlessSeen(ChallengeStartDisplay* display); // 0x825AE158
 // Takes the player to the garage with the avatar's vehicle; 0 when it doesn't load a level.
 bool World_SendPlayerToGarage(GameWorld* world, Entity* entity, Profile* player); // 0x82547F10

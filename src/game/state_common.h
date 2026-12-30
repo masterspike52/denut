@@ -337,8 +337,8 @@ struct StateCalloutParams
 };
 static_assert(sizeof(StateCalloutParams) == 0x84);
 
-// A state to change to once it has nothing to stand on.
-struct StateOffFloor
+// A state to change to once it's on the floor and out of the water.
+struct StateOnFloor
 {
     int32_t state;          // 0x00
     int32_t ignoresMovable; // 0x04, set, a body it stands on with a mass counts as nothing
@@ -439,7 +439,7 @@ void Entity_OutlineBodyInReach(Entity* entity, void* body, Entity* other, bool v
 bool actorState_ChangeOnPressToLeaveWater(ActorState* state, const WorldPad* pad,
                           const StateButtons* record);                   // 0x82540040, off the water
 bool actorState_ChangeOnReachingClimbPole(ActorState* state, const int32_t* next);       // 0x82540100, a climb pole
-bool actorState_ChangeOnDryFloor(ActorState* state, const StateOffFloor* record);                     // 0x82540248
+bool actorState_ChangeOnDryFloor(ActorState* state, const StateOnFloor* record);                     // 0x82540248
 bool actorState_ChangeAtWaterTop(ActorState* state, const int32_t* next);                             // 0x82540360
 bool actorState_ChangeOnPressOrCeilingHit(ActorState* state, const WorldPad* pad, const StateButtons* record); // 0x825403D8
 bool actorState_ChangeOnReachingLedge(ActorState* state);                                                  // 0x825405F8, a ledge

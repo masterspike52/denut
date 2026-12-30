@@ -109,7 +109,7 @@ float DriverThrottle(const Entity* vehicle, const VehicleDriverPad* driver)
     return on - Vehicle_GetTriggerInput(vehicle, driver, 0);
 }
 
-// v by the body's inertia inverse, as its motion's vf6 gives it.
+// v by the body's inertia inverse, as HavokMotion_GetInertiaWorld gives it.
 Vec4 ByInertia(void* body, const Vec4& v)
 {
     Matrix44 inertia{};
@@ -169,14 +169,14 @@ VehicleBoat::VehicleBoat(Entity* vehicle)
     NamedAssets_Find("fxBlobsVehicleWake", &wakeEffect);
 }
 
-// 0x825DC698, whose deleting form also frees the boat. The listener is left to vf3.
+// 0x825DC698, whose deleting form also frees the boat. The listener is left to Stop.
 VehicleBoat::~VehicleBoat()
 {
     unk134 = 0;
 }
 
 // 0x825DC6E8. Makes the listener, then puts it on the vehicle's probe.
-void VehicleBoat::vf1()
+void VehicleBoat::Start()
 {
     if (!listener)
         listener = new VehicleBoatListener;
@@ -185,14 +185,14 @@ void VehicleBoat::vf1()
 }
 
 // 0x825DC808
-void VehicleBoat::vf2(bool on)
+void VehicleBoat::SetEnabled(bool on)
 {
     if (listener)
         listener->isEnabled = on;
 }
 
 // 0x825DC820
-void VehicleBoat::vf3()
+void VehicleBoat::Stop()
 {
     if (!listener)
         return;
@@ -203,7 +203,7 @@ void VehicleBoat::vf3()
 
 // 0x821D64E8. Counts activity up to 1 while the vehicle's flag 1 is set, only to 0.5 with 8 or 0x40 and not 0x1000,
 // and down to 0 without it.
-void VehicleBoat::vf5(float deltaTime)
+void VehicleBoat::Step(float deltaTime)
 {
     const uint32_t flags = vehicle->vehicleState;
     if (!(flags & 1))
@@ -225,7 +225,7 @@ void VehicleBoat::vf5(float deltaTime)
 }
 
 // 0x821D3528
-void VehicleBoat::vf6(float deltaTime)
+void VehicleBoat::UpdateControls(float deltaTime)
 {
     const Entity* const vehicle = this->vehicle;
     if (vehicle->selfPoweredJetCount || (vehicle->engineJetCount && vehicle->engineCount))
@@ -325,7 +325,7 @@ void VehicleBoat_UpdateThrottle(VehicleBoat* boat, const VehicleDriverPad* drive
 
 // 0x821D96A8. Gives the listener what it steps with and takes back whether the vehicle sinks, which sets its
 // vehicleState bit 28.
-void VehicleBoat::vf7(float deltaTime)
+void VehicleBoat::StepAfterPhysicsWhileActive(float deltaTime)
 {
     constexpr uint16_t kBuoyancyKind = 32;
     if (!this->listener)
@@ -361,7 +361,7 @@ void VehicleBoat::vf7(float deltaTime)
     {
         if ((entry->flags & 0x10000) && entry->block->kind == kBuoyancyKind)
         {
-            reinterpret_cast<VehicleBlockClass*>(entry->block)->vf21(vehicle, pair);
+            reinterpret_cast<VehicleBlockClass*>(entry->block)->FillNetPair(vehicle, pair);
             break;
         }
     }
@@ -382,7 +382,7 @@ void VehicleBoat::vf7(float deltaTime)
 }
 
 // 0x825DC878
-void VehicleBoat::vf8(float)
+void VehicleBoat::StepAfterPhysics(float)
 {
     if (!listener)
         return;
@@ -397,7 +397,7 @@ void VehicleBoat::vf8(float)
 
 // 0x825DC8F8. out is a turned by c, moved by d and placed on the vehicle; out2 is b turned the same way. Unless e
 // is set b is scaled by the throttle and split, out4 also taking the steering's push.
-float VehicleBoat::vf9(int32_t, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e, int32_t,
+float VehicleBoat::GetBlockForce(int32_t, const Vec4* a, const Vec4* b, const Vec4* c, const Vec4* d, int32_t e, int32_t,
                            int32_t g, float, Vec4* out, Vec4* out2, Vec4* out3, Vec4* out4)
 {
     const Entity* const vehicle = this->vehicle;
@@ -464,7 +464,7 @@ void VehicleBoat_ClampPushPitches(Vec4* a, Vec4* b)
 }
 
 // 0x825DCFF8. The speed from the most turn: the blended row read the other way round.
-float VehicleBoat::vf11(uint32_t value)
+float VehicleBoat::GetSpeedForTurn(uint32_t value)
 {
     const float x = static_cast<float>(value) * kPerTurn;
     if (!hasTuning)
@@ -503,7 +503,7 @@ void VehicleBoat_BlendTuning(VehicleBoat* boat)
     boat->hasTuning = 1;
 }
 
-// 0x825EE3B0. An engine whose wing has a thrustShare takes that share of the vehicle's total instead of its own
+// 0x825EE3B0. An engine whose entry has a thrustShare takes that share of the vehicle's total instead of its own
 // thrust.
 Vec4 Vehicle_GetJetEngineThrust(const Entity* vehicle)
 {
@@ -513,7 +513,7 @@ Vec4 Vehicle_GetJetEngineThrust(const Entity* vehicle)
         if (entry->block->kind != kJetEngineKind)
             continue;
         const auto* const engine = static_cast<const VehicleBlockJetEngine*>(entry->block);
-        const float share = engine->wingEntry.thrustShare;
+        const float share = engine->thrusterEntry.thrustShare;
         float thrust = 0.0f;
         if (share == 0.0f)
         {
@@ -522,7 +522,7 @@ Vec4 Vehicle_GetJetEngineThrust(const Entity* vehicle)
         else if (vehicle->engineCount && vehicle->driveSummary.thrustShareSum > 0.0f)
         {
             const float most = std::min(vehicle->driveSummary.torque * 30.0f, 27000.0f);
-            thrust = most * vehicle->driveSummary.wingForceShare * (share / vehicle->driveSummary.thrustShareSum);
+            thrust = most * vehicle->driveSummary.thrusterForceShare * (share / vehicle->driveSummary.thrustShareSum);
         }
         Vec4 direction;
         vehicleBlockJetEngine_GetThrustDirection(engine, &direction, static_cast<int32_t>(engine->setting));
@@ -534,7 +534,7 @@ Vec4 Vehicle_GetJetEngineThrust(const Entity* vehicle)
 // ---- Its listener ----
 
 // 0x825DD240
-void VehicleBoatListener::vf0(void* body, const Matrix44* transform, RigidBodyProbe* probe, float deltaTime)
+void VehicleBoatListener::AdjustForces(void* body, const Matrix44* transform, RigidBodyProbe* probe, float deltaTime)
 {
     if (!isEnabled)
         return;
@@ -568,7 +568,7 @@ void VehicleBoatListener::vf0(void* body, const Matrix44* transform, RigidBodyPr
 
     if (liftScale < 1.0f)
     {
-        if (InlineArray* const list = probe->vf7(0))
+        if (InlineArray* const list = probe->GetImpulseList(0))
             ProbeImpulse_ScaleList(list, liftScale);
     }
     VehicleBoatListener_LimitLift(this, body, probe, deltaTime);
@@ -576,14 +576,14 @@ void VehicleBoatListener::vf0(void* body, const Matrix44* transform, RigidBodyPr
     {
         const Vec4 push = Scale(HavokWorld_Gravity(HavokEntity_World(body)), extraGravity);
         const Vec4 point = HavokEntity_CenterOfMass(body);
-        if (InlineArray* const list = probe->vf7(3))
+        if (InlineArray* const list = probe->GetImpulseList(3))
             ProbeImpulse_AddToList(list, -3, &point, &push, 0);
     }
     submergedVolume = probe->underwaterVolume;
 }
 
 // 0x825DD560
-void VehicleBoatListener::vf1(void* body, RigidBodyProbe*, float deltaTime)
+void VehicleBoatListener::OnForcesApplied(void* body, RigidBodyProbe*, float deltaTime)
 {
     if (isEnabled && strength >= 0.5f && (isOffGround || (isInWater && !wheelsTouch)))
         VehicleBoatListener_AlignVelocity(this, body, deltaTime);
@@ -604,8 +604,8 @@ void VehicleBoatListener_UpdateDragScales(VehicleBoatListener* listener, float d
     listener->dragScale = std::min(std::max(listener->dragScale + step, 0.2f), 2.0f);
 }
 
-// 0x825DD6D0. liftScale falls over 3 seconds to the share of the weight nothing under water holds up, never below
-// 0.05, and rises to 1 in 1.5 without the vehicle's flag 1.
+// 0x825DD6D0. In water, liftScale falls over 3 seconds to the share of the weight the floats hold up, never below 0.05.
+// Out of it, it rises to 1 in 1.5.
 void VehicleBoatListener_UpdateLiftScale(VehicleBoatListener* listener, void* body, RigidBodyProbe* probe, float deltaTime)
 {
     if (!listener->isInWater)
@@ -742,7 +742,7 @@ void VehicleBoatListener_ScaleDrag(VehicleBoatListener* listener, void* body, Ri
         const Vec4 forward = Sandwich(HavokRigidBody_Rotation(body), kForward);
         for (int32_t i = 0;; ++i)
         {
-            InlineArray* const list = probe->vf7(1);
+            InlineArray* const list = probe->GetImpulseList(1);
             int32_t id;
             float length;
             Vec4 point;
@@ -756,13 +756,13 @@ void VehicleBoatListener_ScaleDrag(VehicleBoatListener* listener, void* body, Ri
             if (along >= 0.0f)
                 continue;
             impulse = Sub(impulse, Scale(forward, (1.0f - listener->forwardDragShare) * along));
-            if (InlineArray* const entries = probe->vf7(1))
+            if (InlineArray* const entries = probe->GetImpulseList(1))
                 ProbeImpulse_SetInList(i, id, &point, &impulse, flags, entries);
         }
     }
     if (scale != 1.0f)
     {
-        if (InlineArray* const list = probe->vf7(1))
+        if (InlineArray* const list = probe->GetImpulseList(1))
             ProbeImpulse_ScaleList(list, scale);
     }
 }
@@ -785,7 +785,7 @@ void VehicleBoatListener_LimitLift(VehicleBoatListener* listener, void* body, Ri
         const float fall = Dot3(HavokRigidBody_LinearVelocity(body), Scale(gravity, 1.0f / pull));
         const float most = (kMostRise + fall) / deltaTime * mass + pull * mass;
         const float share = most > 0.0f ? std::min(most, lift) / lift : 0.0f;
-        InlineArray* const list = share < 1.0f ? probe->vf7(0) : nullptr;
+        InlineArray* const list = share < 1.0f ? probe->GetImpulseList(0) : nullptr;
         if (list)
         {
             for (auto* impulse = InlineArray_Begin<ProbeImpulse>(*list);

@@ -37,8 +37,8 @@ constexpr uint32_t kJobReply = 12;
 constexpr uint32_t kJobRunPathQueries = 15;
 constexpr uint32_t kJobSetQueriesDone = 16;
 constexpr uint32_t kJobRequestStop = 17;
-constexpr uint32_t kJobAsyncLoad = 18;
-constexpr uint32_t kJobAsyncLoadDone = 19;
+constexpr uint32_t kJobCompressReplayChunk = 18;
+constexpr uint32_t kJobReplayChunkCompressed = 19;
 constexpr uint32_t kJobAsyncLoad2 = 20;
 constexpr uint32_t kJobPumpFileManager = 21;
 
@@ -61,7 +61,7 @@ struct NavigationSetup
     PathEngineObstacleSet* obstacleSets[5]; // 0x24, the obstacle sets the first three contexts take
 };
 
-// What an item's links points at: 48-byte entries whose connectionIndex the context takes in vf16.
+// What an item's links points at: 48-byte entries whose connections get penalties in the context.
 struct NavigationLinkView
 {
     uint8_t unk00[0x20];
@@ -112,7 +112,7 @@ struct PathQueryBase
     PathEngineContext* context;   // 0x10
     PathEngineObstacleSet** obstacleSets;  // 0x14, 5 obstacle sets
     uint32_t ignoredSets;            // 0x18, which of obstacleSets leave the context while it runs
-    uint32_t enabledLinkKinds;            // 0x1C, the links the context gets vf16(ignoredNavigations, 0) for meanwhile
+    uint32_t enabledLinkKinds;            // 0x1C, the kinds of link whose connections get penalty 0 meanwhile
     Navigation** ignoredNavigations;        // 0x20, the navigations whose agents leave the context while it runs
     int32_t ignoredCount;             // 0x24, ignoredNavigations's count
     PathEngineAgent* agent;   // 0x28, the agent
@@ -121,7 +121,7 @@ struct PathQueryBase
 // The items of a type-15 job's two lists, 56 and 104 bytes in the game.
 struct PathStepQuery : PathQueryBase
 {
-    void* path;     // 0x2C, the path kind 2 hands the agent's vf20
+    void* path;     // 0x2C, the path kind 2 advances the agent along
     void* result;   // 0x30, what it returned
     float distance; // 0x34
 };
@@ -144,16 +144,16 @@ class PathQueryCallback
 {
 public:
     virtual ~PathQueryCallback();
-    virtual int32_t vf1() = 0;
-    virtual bool vf2() = 0;
+    virtual int32_t DesiredCallBackFrequency() = 0;
+    virtual bool Abort() = 0;
 };
 
 // vtable 0x8211E544: stops a query once timeLimit seconds have passed since startCounter.
 class PathTimeLimitCallback : public PathQueryCallback
 {
 public:
-    int32_t vf1() override; // shares 0x828C35C8, returning callbackFrequency
-    bool vf2() override;    // 0x8236EF48, PathTimeLimitCallback_TimeLimitExpired
+    int32_t DesiredCallBackFrequency() override; // shares 0x828C35C8, returning callbackFrequency
+    bool Abort() override;    // 0x8236EF48, PathTimeLimitCallback_TimeLimitExpired
 
     int32_t callbackFrequency = 5; // 0x04
     float timeLimit = 0.0f;        // 0x08
@@ -168,7 +168,7 @@ struct NavigationLink
     int32_t connectionIndex; // 0x20, the mesh's connection index
     uint32_t kind;           // 0x24, the element's linkKind
     int32_t penalty;         // 0x28, the element's linkPenalty times 100
-    uint32_t unk2C;          // 0x2C, the element's gameRef
+    uint32_t gameRef;          // 0x2C, the element's gameRef
 };
 
 // The object a type-15 job works on; it posts a type-16 job back when done, and type 17 stops it early.
@@ -195,7 +195,7 @@ struct WorldNavigation
 class PendingJob
 {
 public:
-    virtual ~PendingJob() = default; // vf0, the deleting destructor
+    virtual ~PendingJob() = default; // the deleting destructor
     virtual void Run() = 0;
 
     uint32_t unk04;

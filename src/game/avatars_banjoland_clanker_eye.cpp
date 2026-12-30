@@ -44,7 +44,7 @@ class EyeHook final : public AnimBoneHook
 {
 public:
     // The same code as the collectables' hook.
-    void vf0(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
+    void PlaceBone(const RenderGraph*, uint32_t, void* context, const Matrix44* parent, const Matrix44* local,
              Matrix44* out) const override
     {
         Matrix44 turn;

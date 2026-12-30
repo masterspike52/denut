@@ -64,12 +64,12 @@ int32_t ListMsgBox_OnSelectionChanged(ListMsgBox* box, void* source)
             Audio_PlayCueFromTable(g_frontendSounds, kMoveCue);
         Profile* const player = ScenePlayer(box);
         ListMsgBox_List* const list = ListFromHandle(box->mainList);
-        if (current == 0 && box->previousItem == list->vf12() - 1)
+        if (current == 0 && box->previousItem == list->GetItemCount() - 1)
         {
             if (box->callback)
                 close = box->callback(box->context, kWrappedToFirst, kNoItemPicked, player);
         }
-        else if (current == list->vf12() - 1 && box->previousItem == 0)
+        else if (current == list->GetItemCount() - 1 && box->previousItem == 0)
         {
             if (box->callback)
                 close = box->callback(box->context, kWrappedToLast, kNoItemPicked, player);
@@ -147,7 +147,7 @@ int32_t ListMsgBox::OnInit(const void* data)
 }
 
 // 0x825C2358
-void ListMsgBox::vf6(float)
+void ListMsgBox::Update(float)
 {
     if (closesNextFrame)
     {
@@ -157,7 +157,7 @@ void ListMsgBox::vf6(float)
 }
 
 // 0x825C2378. B, X, Y or an item hands the callback its button; a nonzero answer closes the box.
-int32_t ListMsgBox::vf13(void* source, int32_t, uint8_t)
+int32_t ListMsgBox::OnPressing(void* source, int32_t, uint8_t)
 {
     Profile* const player = ScenePlayer(this);
     if (source == cancelButton)
@@ -228,7 +228,7 @@ int32_t ListMsgBox_List::HandleMessage(XuiMessage* message)
 }
 
 // 0x825C2790. The callback writes the item's text and says whether it's enabled.
-int32_t ListMsgBox_List::vf10(int32_t index, GameListItem* item)
+int32_t ListMsgBox_List::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kItemTextSize] = {};
     int32_t enabled = 1;
@@ -240,7 +240,7 @@ int32_t ListMsgBox_List::vf10(int32_t index, GameListItem* item)
 }
 
 // Returns itemCount, as MultiPlayerMenuList's shared slot does.
-int32_t ListMsgBox_List::vf12()
+int32_t ListMsgBox_List::GetItemCount()
 {
     return itemCount;
 }

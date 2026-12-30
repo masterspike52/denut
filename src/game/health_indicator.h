@@ -12,7 +12,7 @@ struct HealthIndicator : UIScene
     HealthIndicator() : UIScene(19) {}
     int32_t ProcessMessage(XuiMessage* message) override; // 0x825BDEE8, message 0 is its draw
     int32_t OnInit(const void* data) override;            // 0x825BDF00
-    void* vf21() override;                                // UIScene_SaveSceneIndex
+    void* SaveState() override;                                // UIScene_SaveSceneIndex
 
     uint8_t unkB1[0xF];
     void* healthIdIndicator = nullptr; // 0xC0, the "hudHealthIdIndicator"
@@ -29,9 +29,9 @@ struct BanjoHealthIndicator : UIScene
     BanjoHealthIndicator() : UIScene(20) {}
     int32_t ProcessMessage(XuiMessage* message) override; // 0x825A5898, message 0 is its draw
     int32_t OnInit(const void* data) override;            // 0x825A5948
-    void vf5() override;                                  // 0x825A58B0
-    void vf6(float frameTime) override;                   // 0x821C5288
-    void* vf21() override;                                // UIScene_SaveSceneIndex
+    void OnDestroy() override;                                  // 0x825A58B0
+    void Update(float frameTime) override;                   // 0x821C5288
+    void* SaveState() override;                                // UIScene_SaveSceneIndex
 
     uint8_t unkB1[0xF];
     void* healthIndicator = nullptr;     // 0xC0, the "hudHealthIndicator"

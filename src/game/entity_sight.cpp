@@ -229,8 +229,8 @@ bool LevelScript_CanCameraSeeEntity(LevelScript* script, Entity* focus, Entity* 
     return SightClear(entry, &skipped, &from, &to);
 }
 
-// 0x824D0E80. Whether a local player in slot 0 or 1 is in the active world's challenge, giving it and the challenge.
-bool Garage_FindIncludedLocalPlayer(Profile** player, PitStopGarage** challenges)
+// 0x824D0E80. Whether a local player in slot 0 or 1 is in the active world's garage, giving the player and the garage.
+bool Garage_FindIncludedLocalPlayer(Profile** player, PitStopGarage** garage)
 {
     GameWorld* world = nullptr;
     for (WorldSlot& slot : g_worldSlots)
@@ -242,18 +242,18 @@ bool Garage_FindIncludedLocalPlayer(Profile** player, PitStopGarage** challenges
         }
     }
     // Reads through a null world when every slot has sceneId set.
-    if (!world->level || !world->level->challenges)
+    if (!world->level || !world->level->garage)
         return false;
-    PitStopGarage* const challenge = world->level->challenges;
+    PitStopGarage* const found = world->level->garage;
     for (uint32_t slot = 0; slot < 2; ++slot)
     {
         Profile* const local = Session_GetLocalPlayerInSlot(slot, false);
-        if (local && Garage_IncludesPlayer(challenge, local))
+        if (local && Garage_IncludesPlayer(found, local))
         {
             if (player)
                 *player = local;
-            if (challenges)
-                *challenges = challenge;
+            if (garage)
+                *garage = found;
             return true;
         }
     }

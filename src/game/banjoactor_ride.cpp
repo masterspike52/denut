@@ -30,7 +30,7 @@ namespace
 constexpr int32_t kBetterDriver = 2; // BlockMessageVehicleAvailable::preferredKinds
 constexpr int32_t kBetterHanging = 4;
 constexpr int32_t kBetterPassenger = 8;
-constexpr uint32_t kHangingSeat = 1; // VehicleBlock::flags
+constexpr uint32_t kSeatIsWeapon = 1; // VehicleBlock::flags
 
 bool Drives(const VehicleSeat* seat)
 {
@@ -38,11 +38,11 @@ bool Drives(const VehicleSeat* seat)
 }
 bool Hangs(const VehicleSeat* seat)
 {
-    return seat->firstPoint && (seat->flags & kHangingSeat);
+    return seat->firstPoint && (seat->flags & kSeatIsWeapon);
 }
 bool Rides(const VehicleSeat* seat)
 {
-    return seat->firstPoint && !seat->isDriverSeat && !(seat->flags & kHangingSeat);
+    return seat->firstPoint && !seat->isDriverSeat && !(seat->flags & kSeatIsWeapon);
 }
 
 bool InOnlineLobby()
@@ -108,7 +108,7 @@ void banjoactor_ConsiderSeat(Entity* entity, BlockMessageVehicleAvailable* messa
         entity->boardingVehicle = message->vehicle;
         entity->boardingSeat = seat;
         entity->boardingPlace = static_cast<uint16_t>(message->placeIndex);
-        entity->unkCAA_actor = static_cast<uint8_t>(message->hasSecondPlace);
+        entity->boardingHasSecondPlace = static_cast<uint8_t>(message->hasSecondPlace);
         entity->boardingSeatPosition = message->blockPosition;
         entity->boardingPosition = message->localPlacePosition;
         for (int i = 0; i < 3; ++i)
@@ -121,17 +121,17 @@ void banjoactor_ConsiderSeat(Entity* entity, BlockMessageVehicleAvailable* messa
 bool banjoactor_IsSeatBetterPlaced(const Entity* entity, const Entity* vehicle, const Vec4* point,
                                               int32_t places)
 {
-    constexpr int32_t kPassengerScene = 8; // Entity::unkC9C_actor
+    constexpr int32_t kPassengerRider = 8; // Entity::wantedRiderKind
     constexpr int32_t kDriver = 2;
     const Entity* const current = entity->boardingVehicle;
     if (vehicle == current)
     {
-        if (places && !entity->unkCAA_actor)
+        if (places && !entity->boardingHasSecondPlace)
             return false;
-        if (!places && entity->unkCAA_actor)
+        if (!places && entity->boardingHasSecondPlace)
             return true;
     }
-    else if (entity->unkC9C_actor == kPassengerScene)
+    else if (entity->wantedRiderKind == kPassengerRider)
     {
         const bool driven = Vehicle_CountRiders(vehicle, kDriver) != 0;
         const bool currentDriven = Vehicle_CountRiders(current, kDriver) != 0;
@@ -157,11 +157,11 @@ bool banjoactor_IsSeatOfBetterKind(const Entity* entity, const VehicleSeat* seat
 // 0x82541310
 bool Vehicle_CanEntityTakeSeat(Entity* vehicle, Entity* entity, VehicleSeat* seat, const Vec4* from, int32_t ignoresTilt)
 {
-    constexpr uint32_t kVehicle100 = 0x100;
+    constexpr uint32_t kHologramFlag = 0x100;
     constexpr float kLeastUpright = 0.15f;
     constexpr uint32_t kLayers = 2;
     constexpr uint32_t kMask = 4;
-    if (vehicle->editorCount > 0 || (vehicle->vehicleFlags & kVehicle100))
+    if (vehicle->editorCount > 0 || (vehicle->vehicleFlags & kHologramFlag))
         return false;
     if (g_isOnline)
     {
@@ -274,6 +274,6 @@ void VehicleBlockContainer_GetFittingAngles(Entity* vehicle, const VehicleBlock*
         angles[0] += kEighthTurn;
     if (max.x - min.x + kMargin > size.x)
         angles[2] += kEighthTurn;
-    if (carried->unk1B6[1])
+    if (carried->turnsWhenCarried)
         angles[0] += kQuarterTurn;
 }

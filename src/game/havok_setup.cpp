@@ -34,7 +34,7 @@ void HavokSetup_HavokErrorReport(const char* message, void* object)
 void Havok_DisableUnwantedWarnings()
 {
     for (uint32_t id : kDisabledWarnings)
-        g_havokError->vf4(id, false);
+        g_havokError->SetEnabled(id, false);
 }
 
 // 0x82353060. Steps the thread's world to the frame's end in fixed steps, with queue 4's worker helping.
@@ -68,7 +68,7 @@ void Havok_Init()
     t_threadContext.threadMemory = hkThreadMemory_New(g_havokMemory, 0);
     hkBaseSystem_init(g_havokMemory, t_threadContext.threadMemory, HavokSetup_HavokErrorReport, nullptr);
     t_threadContext.stack = hkThreadMemory_allocateStack(t_havokThreadMemory, kMainStackSize, 1);
-    t_threadContext.threadMemory->vf2(t_threadContext.stack, kMainStackSize);
+    t_threadContext.threadMemory->SetStackArea(t_threadContext.stack, kMainStackSize);
 
     for (int slot : {5, 4, 1})
     {
@@ -94,12 +94,12 @@ void Havok_Quit()
     t_threadContext.pendingReplies = 10;
     Havok_QuitWorkerThreads();
     Jobs_WaitForAcks();
-    t_threadContext.threadMemory->vf2(nullptr, 0);
+    t_threadContext.threadMemory->SetStackArea(nullptr, 0);
     hkThreadMemory_deallocateStack(t_havokThreadMemory, t_threadContext.stack);
     t_threadContext.stack = nullptr;
     hkBaseSystem_quit();
     if (t_threadContext.threadMemory)
-        t_threadContext.threadMemory->vf4(1);
+        t_threadContext.threadMemory->Destroy(1);
     t_threadContext.threadMemory = nullptr;
     if (g_havokMemory)
     {
@@ -121,5 +121,5 @@ void HavokThread_Init()
     t_threadContext.threadMemory = hkThreadMemory_New(g_sharedHavokMemory, 0);
     hkBaseSystem_initThread(t_threadContext.threadMemory);
     t_threadContext.stack = hkThreadMemory_allocateStack(t_havokThreadMemory, kWorkerStackSize, 1);
-    t_threadContext.threadMemory->vf2(t_threadContext.stack, kWorkerStackSize);
+    t_threadContext.threadMemory->SetStackArea(t_threadContext.stack, kWorkerStackSize);
 }

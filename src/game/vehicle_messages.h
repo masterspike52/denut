@@ -60,11 +60,11 @@ constexpr int32_t kVehicleMsgGetConnectedVehicle = 333;       // objMsgId_Banjo_
 // WorldMessage_Init only clears the size it's given, so make them with {}.
 struct VehicleMessageInt : WorldMessage // the ones with one word, 8 bytes on the Xbox
 {
-    int32_t unk04;
+    int32_t value;
 };
 struct VehicleMessageFloat : WorldMessage // likewise
 {
-    float unk04;
+    float seconds;
 };
 struct VehicleMessageEntity : WorldMessage // VehicleDrop, GetConnectedVehicle and RustBallDetached
 {

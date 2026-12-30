@@ -115,7 +115,7 @@ OnlineTitleFile::~OnlineTitleFile()
 OnlineUserFile::OnlineUserFile(const std::wstring& name, uint64_t owner, uint32_t size, uint32_t player)
     : path(name), playerIndex(player), ownerXuid(owner)
 {
-    std::memset(unk0C, 0, sizeof(unk0C));
+    std::memset(ownerAndCreationTime, 0, sizeof(ownerAndCreationTime));
     contents = Mem_Alloc(size + 1);
     if (contents)
     {
@@ -337,7 +337,7 @@ void OnlineServices_Update(OnlineServices* online)
         OnlineUserFile_MarkDownloaded(file);
         online->finishedUserFiles.push_back(file);
         file->totalBytes = 0;
-        std::memset(file->unk0C, 0, sizeof(file->unk0C));
+        std::memset(file->ownerAndCreationTime, 0, sizeof(file->ownerAndCreationTime));
         online->currentDownload = nullptr;
         online->state = kOnlineServicesIdle;
         return;

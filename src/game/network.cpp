@@ -105,15 +105,15 @@ void AckMessages(NetPeer* peer, IntrusiveList* list, int32_t packet, int32_t ori
         const NetMessageResendRecord* const record = message->resendRecord;
         if (!record || !record->sendCount || !NetMessage_WasSentInPacket(message, packet))
             continue;
-        if (!message->vf11() && !message->vf10() && !message->vf12())
+        if (!message->IsAck() && !message->WantsAck() && !message->EndsPacket())
         {
             const int32_t waited = static_cast<int32_t>(now) - static_cast<int32_t>(message->firstQueuedTime);
             NetworkStats_AddForPeer(origin, kind, 46, record->sendCount, 1);
-            NetworkStats_AddForMessageType(message->vf1(), 46, record->sendCount, 1);
+            NetworkStats_AddForMessageType(message->GetType(), 46, record->sendCount, 1);
             NetworkStats_AddForPeer(origin, kind, 47, waited, 1);
-            NetworkStats_AddForMessageType(message->vf1(), 47, waited, 1);
+            NetworkStats_AddForMessageType(message->GetType(), 47, waited, 1);
         }
-        if (g_messageSequenceBits[message->vf1()] <= 0)
+        if (g_messageSequenceBits[message->GetType()] <= 0)
         {
             IntrusiveList_Remove(list, message);
             delete message;
@@ -122,7 +122,7 @@ void AckMessages(NetPeer* peer, IntrusiveList* list, int32_t packet, int32_t ori
         if (g_keepsAckedMessages)
             continue;
         const uint32_t sequence = message->sequence;
-        PeerSequenceState* const numbers = peer->sequenceStates[message->vf1()];
+        PeerSequenceState* const numbers = peer->sequenceStates[message->GetType()];
         const bool newer = numbers->nextToSend <= numbers->newestAcked
                                ? sequence > numbers->newestAcked || sequence < numbers->nextToSend
                                : sequence > numbers->newestAcked && sequence < numbers->nextToSend;
@@ -384,7 +384,7 @@ void Network_AddOrUpdatePeer(const NetPeerAddress* address, uint32_t id)
     peer->nextPacketNumber = 0;
     peer->relayPeer = -1;
     if (NetPeer* const found = Network_FindPeer(id))
-        found->relayAnswerTimes.clear();
+        found->relayedToTimes.clear();
     if (!peer->userData)
     {
         peer->userData = Mem_Alloc(g_peerUserDataSize);
@@ -483,8 +483,8 @@ int32_t Network_CountPeersRelayedTo(int32_t peer)
     {
         if (!other)
             continue;
-        const auto it = other->relayAnswerTimes.find(static_cast<uint32_t>(peer));
-        if (it == other->relayAnswerTimes.end())
+        const auto it = other->relayedToTimes.find(static_cast<uint32_t>(peer));
+        if (it == other->relayedToTimes.end())
             continue;
         const uint32_t heard = static_cast<uint32_t>(it->second);
         if (heard && now > heard && now - heard < 5000)
@@ -574,7 +574,7 @@ void Network_RemovePeer(uint32_t id)
     NetworkStats_AddForPeer(static_cast<int32_t>(id), kStatPeer, 32, 1, 0);
     peer->relayPeer = -1;
     if (NetPeer* const found = Network_FindPeer(id))
-        found->relayAnswerTimes.clear();
+        found->relayedToTimes.clear();
     if (peer->socketAddress.address && XNetGetConnectStatus(peer->socketAddress.address) != 3)
         XNetUnregisterInAddr(peer->socketAddress.address);
     if (peer->isLoopback)
@@ -631,14 +631,14 @@ void NetPeer_RequeueDueResends(NetPeer* peer, uint64_t now)
             break;
         IntrusiveList_Remove(&peer->resendQueue, message);
         const int64_t giveUp = message->resendRecord->giveUpTime;
-        if (giveUp >= 0 && giveUp <= time && message->vf15())
+        if (giveUp >= 0 && giveUp <= time && message->CanGiveUp())
         {
             delete message;
             continue;
         }
         if (!message->resendRecord || !message->resendRecord->sendCount)
             message->firstQueuedTime = now;
-        message->vf13(now);
+        message->SetQueueTime(now);
         NetMessage* after = peer->sendQueue.last;
         while (after && after->queueTime > message->queueTime)
             after = after->previous;
@@ -654,11 +654,11 @@ bool NetPeer_WriteMessageToPacket(NetPeer* peer, uint32_t id, uint64_t now, NetM
     bool numbered = false;
     const bool split = !peer->isBroadcast;
     const int32_t kind = peer->relayPeer < 0 ? kStatPeer : 0;
-    if (g_messageSequenceBits[message->vf1()] <= 0)
+    if (g_messageSequenceBits[message->GetType()] <= 0)
     {
-        message->vf3(&g_headerStream);
+        message->Write(&g_headerStream);
         if (split)
-            message->vf5(&g_restStream);
+            message->WriteTail(&g_restStream);
     }
     else
     {
@@ -677,8 +677,8 @@ bool NetPeer_WriteMessageToPacket(NetPeer* peer, uint32_t id, uint64_t now, NetM
         uint32_t sequence;
         if (!message->hasSequence)
         {
-            sequence = peer->sequenceStates[message->vf1()]->nextToSend;
-            const int32_t type = message->vf1();
+            sequence = peer->sequenceStates[message->GetType()]->nextToSend;
+            const int32_t type = message->GetType();
             const PeerSequenceState* const numbers = peer->sequenceStates[type];
             const uint32_t count = 1u << g_messageSequenceBits[type];
             const uint32_t acked = numbers->newestAcked;
@@ -699,7 +699,7 @@ bool NetPeer_WriteMessageToPacket(NetPeer* peer, uint32_t id, uint64_t now, NetM
             if (!fits)
             {
                 NetworkStats_AddForPeer(peerId, kind, 36, 1, 0);
-                NetworkStats_AddForMessageType(message->vf1(), 36, 1, 0);
+                NetworkStats_AddForMessageType(message->GetType(), 36, 1, 0);
                 IntrusiveList_Remove(&peer->sendQueue, message);
                 if (!message->resendRecord)
                 {
@@ -723,10 +723,10 @@ bool NetPeer_WriteMessageToPacket(NetPeer* peer, uint32_t id, uint64_t now, NetM
         {
             sequence = message->sequence;
         }
-        message->vf3(&g_headerStream);
+        message->Write(&g_headerStream);
         if (split)
-            message->vf5(&g_restStream);
-        BitStream_WriteBits(&g_headerStream, sequence, g_messageSequenceBits[message->vf1()]);
+            message->WriteTail(&g_restStream);
+        BitStream_WriteBits(&g_headerStream, sequence, g_messageSequenceBits[message->GetType()]);
     }
 
     const uint32_t headerBits = 8 * g_headerStream.byteOffset + g_headerStream.bitOffset;
@@ -748,19 +748,19 @@ bool NetPeer_WriteMessageToPacket(NetPeer* peer, uint32_t id, uint64_t now, NetM
     if (!message->resendRecord || packet->ackRequest)
     {
         NetworkStats_AddForPeer(peerId, kind, 16, 1, 0);
-        NetworkStats_AddForMessageType(message->vf1(), 16, 1, 0);
-        NetworkStats_AddForMessageType(message->vf1(), 3, static_cast<int32_t>(headerBits - packet->headerBits), 0);
+        NetworkStats_AddForMessageType(message->GetType(), 16, 1, 0);
+        NetworkStats_AddForMessageType(message->GetType(), 3, static_cast<int32_t>(headerBits - packet->headerBits), 0);
         lastRestBits = static_cast<int32_t>(restBits - packet->restBits);
-        lastType = message->vf1();
+        lastType = message->GetType();
     }
     else
     {
         // The first reliable message in the packet brings the message asking for its ack.
         packet->packetNumber = peer->nextPacketNumber;
         packet->ackRequest = g_createAckRequest(packet->packetNumber);
-        packet->ackRequest->vf18(peerId);
-        packet->ackRequest->vf3(&g_headerStream);
-        packet->ackRequest->vf5(&g_restStream);
+        packet->ackRequest->SetPeer(peerId);
+        packet->ackRequest->Write(&g_headerStream);
+        packet->ackRequest->WriteTail(&g_restStream);
         const uint32_t askHeaderBits = 8 * g_headerStream.byteOffset + g_headerStream.bitOffset;
         const uint32_t askRestBits = 8 * g_restStream.byteOffset + g_restStream.bitOffset;
         uint32_t withAsk = ((askHeaderBits + 7) & ~7u) + askRestBits;
@@ -778,13 +778,13 @@ bool NetPeer_WriteMessageToPacket(NetPeer* peer, uint32_t id, uint64_t now, NetM
             return false;
         }
         NetworkStats_AddForPeer(peerId, kind, 16, 1, 0);
-        NetworkStats_AddForMessageType(message->vf1(), 16, 1, 0);
-        NetworkStats_AddForMessageType(message->vf1(), 3, static_cast<int32_t>(headerBits - packet->headerBits), 0);
-        NetworkStats_AddForMessageType(message->vf1(), 4, static_cast<int32_t>(restBits - packet->restBits), 0);
+        NetworkStats_AddForMessageType(message->GetType(), 16, 1, 0);
+        NetworkStats_AddForMessageType(message->GetType(), 3, static_cast<int32_t>(headerBits - packet->headerBits), 0);
+        NetworkStats_AddForMessageType(message->GetType(), 4, static_cast<int32_t>(restBits - packet->restBits), 0);
         NetworkStats_AddForPeer(peerId, kind, 16, 1, 0);
-        NetworkStats_AddForMessageType(packet->ackRequest->vf1(), 16, 1, 0);
-        NetworkStats_AddForMessageType(packet->ackRequest->vf1(), 3, static_cast<int32_t>(askHeaderBits - headerBits), 0);
-        lastType = packet->ackRequest->vf1();
+        NetworkStats_AddForMessageType(packet->ackRequest->GetType(), 16, 1, 0);
+        NetworkStats_AddForMessageType(packet->ackRequest->GetType(), 3, static_cast<int32_t>(askHeaderBits - headerBits), 0);
+        lastType = packet->ackRequest->GetType();
         lastRestBits = static_cast<int32_t>(askRestBits - restBits);
     }
     NetworkStats_AddForMessageType(lastType, 4, lastRestBits, 0);
@@ -795,36 +795,36 @@ bool NetPeer_WriteMessageToPacket(NetPeer* peer, uint32_t id, uint64_t now, NetM
         const auto resentHeader = static_cast<int32_t>(headerBits - packet->headerBits);
         const auto resentRest = static_cast<int32_t>(restBits - packet->restBits);
         NetworkStats_AddForPeer(peerId, kind, 17, 1, 0);
-        NetworkStats_AddForMessageType(message->vf1(), 17, 1, 0);
+        NetworkStats_AddForMessageType(message->GetType(), 17, 1, 0);
         NetworkStats_AddForPeer(peerId, kind, 18, resentHeader, 0);
-        NetworkStats_AddForMessageType(message->vf1(), 18, resentHeader, 0);
+        NetworkStats_AddForMessageType(message->GetType(), 18, resentHeader, 0);
         NetworkStats_AddForPeer(peerId, kind, 19, resentRest, 0);
-        NetworkStats_AddForMessageType(message->vf1(), 19, resentRest, 0);
+        NetworkStats_AddForMessageType(message->GetType(), 19, resentRest, 0);
     }
-    if (g_messageSequenceBits[message->vf1()] > 0)
+    if (g_messageSequenceBits[message->GetType()] > 0)
     {
         NetworkStats_AddForPeer(peerId, kind, 37, 1, 0);
-        NetworkStats_AddForMessageType(message->vf1(), 37, 1, 0);
-        NetworkStats_AddForPeer(peerId, kind, 38, g_messageSequenceBits[message->vf1()], 0);
-        NetworkStats_AddForMessageType(message->vf1(), 38, g_messageSequenceBits[message->vf1()], 0);
+        NetworkStats_AddForMessageType(message->GetType(), 37, 1, 0);
+        NetworkStats_AddForPeer(peerId, kind, 38, g_messageSequenceBits[message->GetType()], 0);
+        NetworkStats_AddForMessageType(message->GetType(), 38, g_messageSequenceBits[message->GetType()], 0);
         if (message->resendRecord && message->resendRecord->sendCount)
         {
             NetworkStats_AddForPeer(peerId, kind, 39, 1, 0);
-            NetworkStats_AddForMessageType(message->vf1(), 39, 1, 0);
-            NetworkStats_AddForPeer(peerId, kind, 40, g_messageSequenceBits[message->vf1()], 0);
-            NetworkStats_AddForMessageType(message->vf1(), 40, g_messageSequenceBits[message->vf1()], 0);
+            NetworkStats_AddForMessageType(message->GetType(), 39, 1, 0);
+            NetworkStats_AddForPeer(peerId, kind, 40, g_messageSequenceBits[message->GetType()], 0);
+            NetworkStats_AddForMessageType(message->GetType(), 40, g_messageSequenceBits[message->GetType()], 0);
         }
     }
     if (numbered)
     {
-        const int32_t type = message->vf1();
+        const int32_t type = message->GetType();
         PeerSequenceState* const numbers = peer->sequenceStates[type];
         if (++numbers->nextToSend >= 1u << g_messageSequenceBits[type])
             numbers->nextToSend = 0;
     }
     packet->headerBits = 8 * g_headerStream.byteOffset + g_headerStream.bitOffset;
     packet->restBits = 8 * g_restStream.byteOffset + g_restStream.bitOffset;
-    message->vf7(&g_headerStream);
+    message->OnAddedToPacket(&g_headerStream);
     message->lastSentTime = now;
     if (g_onMessageSent)
         g_onMessageSent(peerId, message);
@@ -846,8 +846,8 @@ bool NetPeer_SendPacket(NetPeer* peer, uint32_t id, uint64_t now, OutgoingPacket
     if (g_createTerminator && (stream->bitOffset & 7))
     {
         NetMessage* const pad = g_createTerminator();
-        pad->vf18(peerId);
-        pad->vf3(stream);
+        pad->SetPeer(peerId);
+        pad->Write(stream);
         delete pad;
     }
     int32_t padBits = static_cast<int32_t>(stream->bitOffset & 7);
@@ -862,11 +862,11 @@ bool NetPeer_SendPacket(NetPeer* peer, uint32_t id, uint64_t now, OutgoingPacket
     bool reliable = false;
     while (NetMessage* const message = packet->messages.first)
     {
-        if ((!message->resendRecord || !message->resendRecord->sendCount) && !message->vf11() && !message->vf10() && !message->vf12())
+        if ((!message->resendRecord || !message->resendRecord->sendCount) && !message->IsAck() && !message->WantsAck() && !message->EndsPacket())
         {
             const int32_t waited = static_cast<int32_t>(now) - static_cast<int32_t>(message->firstQueuedTime);
             NetworkStats_AddForPeer(peerId, kind, 45, waited, 1);
-            NetworkStats_AddForMessageType(message->vf1(), 45, waited, 1);
+            NetworkStats_AddForMessageType(message->GetType(), 45, waited, 1);
         }
         IntrusiveList_Remove(&packet->messages, message);
         NetMessageResendRecord* const record = message->resendRecord;
@@ -1001,7 +1001,7 @@ void Network_SendDueToPeer(uint32_t id)
         NetMessage* message = peer->sendQueue.first;
         while (message)
         {
-            if (!message->vf16())
+            if (!message->IsReadyToSend())
             {
                 message = message->next;
                 continue;
@@ -1028,7 +1028,7 @@ void Network_SendDueToPeer(uint32_t id)
     for (NetMessage* message = peer->sendQueue.first; message;)
     {
         NetMessage* const next = message->next;
-        if (!message->resendRecord && message->vf17())
+        if (!message->resendRecord && message->IsDroppedIfUnsent())
             delete message;
         message = next;
     }
@@ -1164,7 +1164,7 @@ int32_t Network_HandleRelayedPacket(NetPeer* peer, int32_t id, uint64_t now, int
     if (WSASendTo(static_cast<uint32_t>(socket), &buffer, 1, &sent, 0, &to->socketAddress, sizeof(SockAddrIn), nullptr,
                   nullptr) != 0)
         Socket_GetLastError();
-    peer->relayAnswerTimes[static_cast<uint32_t>(target)] = SystemClock_GetInstance()->GetMilliseconds();
+    peer->relayedToTimes[static_cast<uint32_t>(target)] = SystemClock_GetInstance()->GetMilliseconds();
     return -1;
 }
 
@@ -1173,16 +1173,16 @@ int32_t Network_HandleRelayedPacket(NetPeer* peer, int32_t id, uint64_t now, int
 void NetPeer_ReceiveMessage(NetPeer* peer, int32_t from, int32_t origin, NetMessage* message,
                                              uint64_t now, int32_t kind)
 {
-    if (message->vf10())
+    if (message->WantsAck())
     {
         NetMessage* const ack = g_createAck(message->packetNumber);
-        ack->vf18(origin);
+        ack->SetPeer(origin);
         if (origin != from)
-            ack->vf19(from);
-        ack->vf13(now);
+            ack->SetRelayPeer(from);
+        ack->SetQueueTime(now);
         IntrusiveList_InsertAfter(&peer->sendQueue, ack, nullptr);
     }
-    if (message->vf11() && !g_ignoresAcks)
+    if (message->IsAck() && !g_ignoresAcks)
     {
         AckMessages(peer, &peer->resendQueue, message->packetNumber, origin, kind, now);
         AckMessages(peer, &peer->sendQueue, message->packetNumber, origin, kind, now);
@@ -1196,15 +1196,15 @@ void NetPeer_ReceiveMessage(NetPeer* peer, int32_t from, int32_t origin, NetMess
         }
     }
     NetworkStats_AddForPeer(origin, kind, 26, 1, 0);
-    NetworkStats_AddForMessageType(message->vf1(), 26, 1, 0);
+    NetworkStats_AddForMessageType(message->GetType(), 26, 1, 0);
     bool keep = true;
-    if (g_messageSequenceBits[message->vf1()] > 0)
+    if (g_messageSequenceBits[message->GetType()] > 0)
     {
         g_readingPeer = static_cast<uint32_t>(origin);
         const uint32_t sequence = message->sequence;
-        keep = PeerSequenceStates_MarkReceived(peer->sequenceStates, message->vf1(), sequence);
+        keep = PeerSequenceStates_MarkReceived(peer->sequenceStates, message->GetType(), sequence);
     }
-    if (keep && !message->vf8())
+    if (keep && !message->IsDroppedOnArrival())
         IntrusiveList_InsertAfter(&peer->receivedMessages, message, peer->receivedMessages.last);
     else
         delete message;
@@ -1304,26 +1304,26 @@ bool Network_ReceivePacket(int32_t socket, int32_t id)
         g_onUnreadablePacket(origin, -1);
     while (message)
     {
-        message->vf18(origin);
+        message->SetPeer(origin);
         if (origin != id)
-            message->vf19(id);
-        message->vf4(&stream);
+            message->SetRelayPeer(id);
+        message->Read(&stream);
         if (g_onMessageReceived)
             g_onMessageReceived(origin, message);
-        if (g_messageSequenceBits[message->vf1()] > 0)
+        if (g_messageSequenceBits[message->GetType()] > 0)
         {
-            const int32_t bits = g_messageSequenceBits[message->vf1()];
+            const int32_t bits = g_messageSequenceBits[message->GetType()];
             message->sequence =
                 static_cast<uint16_t>(bits > BitsLeft(&stream) ? 0 : BitStream_ReadBits(&stream, bits));
             message->hasSequence = 1;
             NetworkStats_AddForPeer(origin, kind, 41, 1, 0);
-            NetworkStats_AddForMessageType(message->vf1(), 41, 1, 0);
-            NetworkStats_AddForPeer(origin, kind, 42, g_messageSequenceBits[message->vf1()], 0);
-            NetworkStats_AddForMessageType(message->vf1(), 42, g_messageSequenceBits[message->vf1()], 0);
+            NetworkStats_AddForMessageType(message->GetType(), 41, 1, 0);
+            NetworkStats_AddForPeer(origin, kind, 42, g_messageSequenceBits[message->GetType()], 0);
+            NetworkStats_AddForMessageType(message->GetType(), 42, g_messageSequenceBits[message->GetType()], 0);
         }
         const uint32_t end = 8 * stream.byteOffset + stream.bitOffset;
-        NetworkStats_AddForMessageType(message->vf1(), 23, static_cast<int32_t>(end - start), 0);
-        if (message->vf12())
+        NetworkStats_AddForMessageType(message->GetType(), 23, static_cast<int32_t>(end - start), 0);
+        if (message->EndsPacket())
         {
             delete message;
             break;
@@ -1332,7 +1332,7 @@ bool Network_ReceivePacket(int32_t socket, int32_t id)
         start = 8 * stream.byteOffset + stream.bitOffset;
         message = ReadMessageType(&stream, start, headerEnd, origin);
         if (!message && g_onUnreadablePacket)
-            g_onUnreadablePacket(origin, messages.last ? messages.last->vf1() : -1);
+            g_onUnreadablePacket(origin, messages.last ? messages.last->GetType() : -1);
     }
 
     int32_t padBits = static_cast<int32_t>(stream.bitOffset & 7);
@@ -1347,9 +1347,9 @@ bool Network_ReceivePacket(int32_t socket, int32_t id)
         for (NetMessage* read = messages.first; read; read = read->next)
         {
             const uint32_t before = 8 * stream.byteOffset + stream.bitOffset;
-            read->vf6(&stream);
+            read->ReadTail(&stream);
             const uint32_t after = 8 * stream.byteOffset + stream.bitOffset;
-            NetworkStats_AddForMessageType(read->vf1(), 24, static_cast<int32_t>(after - before), 0);
+            NetworkStats_AddForMessageType(read->GetType(), 24, static_cast<int32_t>(after - before), 0);
         }
     }
     const int32_t payload = static_cast<int32_t>(received) - (split ? 2 : 0);

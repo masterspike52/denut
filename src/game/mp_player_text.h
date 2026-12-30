@@ -6,7 +6,7 @@
 
 struct Entity;
 
-// What MPPlayerText_c_vf4 copies from App_OpenScene's third argument to params; 12 bytes in the game.
+// What MPPlayerText::OnInit copies from App_OpenScene's third argument to params; 12 bytes in the game.
 struct MPPlayerTextParams
 {
     Entity* entity;       // 0x00, the entity PlayerSights_UpdateNameTags opens it for
@@ -20,9 +20,9 @@ struct MPPlayerText : UIScene
 {
     MPPlayerText() : UIScene(23) {}
     int32_t OnInit(const void* data) override; // 0x825C8CE0, data is an MPPlayerTextParams
-    void vf5() override;                       // 0x825C8E80
-    void vf6(float frameTime) override;        // 0x825C9100
-    void* vf21() override;                     // UIScene_SaveSceneIndex
+    void OnDestroy() override;                       // 0x825C8E80
+    void Update(float frameTime) override;        // 0x825C9100
+    void* SaveState() override;                     // UIScene_SaveSceneIndex
 
     uint8_t unkB1[0xF];
     void* tag = nullptr;         // 0xC0, the "tag", sized to fit the name

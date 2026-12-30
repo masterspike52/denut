@@ -28,7 +28,7 @@ constexpr double kTwoPiD = 0x1.921FB6p+2;
 constexpr double kPiD = 0x1.921FB6p+1;
 constexpr double kInvPiD = 0x1.45F306446F9B4p-2;
 
-// The kinds' vf23: per world, the bone set. Word 6's is 0x826B9BC8, null, which is then read through.
+// The bone kinds' bone sets, one per world. Word 6's is 0x826B9BC8, null, which is then read through.
 void** BoneSets(const void* kind, const ScriptHandle* entry)
 {
     switch (static_cast<const uint32_t*>(kind) - kScriptHandleKindIds)
@@ -47,7 +47,7 @@ void** BoneSets(const void* kind, const ScriptHandle* entry)
     }
 }
 
-// The bone's matrix in the world's bone set, false without one. Doesn't check for a null vf23.
+// The bone's matrix in the world's bone set, false without one. Doesn't check for null BoneSets.
 bool WorldBoneMatrix(const void* kind, const ScriptHandle* entry, Matrix44* out)
 {
     const GameWorld* const world = g_currentWorldSlot ? g_currentWorldSlot->world : nullptr;
@@ -76,7 +76,7 @@ bool ScriptHandleKind_GetBoneTransform(const void* kind, ScriptHandle* entry, Ve
 bool ScriptHandleKind_GetEffectTransform(const ScriptHandle* entry, Vec4* position, Vec4* rotation)
 {
     bool found = false;
-    if (entry->kind9.hasPosition)
+    if (entry->effectPosition.hasPosition)
     {
         *position = static_cast<const Effect*>(entry->key)->placedPosition;
         found = true;
@@ -117,20 +117,20 @@ bool ScriptHandleKind_GetEntityBoneTransform(const void* kind, ScriptHandle* ent
 // translation and rotation; with givesScale set, the position is its scale. v76 is taken as zero as in 0x8252C928.
 bool ScriptHandleKind_GetBlockBoneTransform(ScriptHandle* entry, Vec4* position, Vec4* rotation)
 {
-    VehicleBlock* const block = entry->kind8.block;
+    VehicleBlock* const block = entry->blockBone.block;
     Entity* const vehicle = block->vehicle;
     if (!vehicle || !vehicle->world)
         return false;
     ModelInstance* const instance = block->model;
-    // 0x8252C5B0, the kind's vf23, inlined here; it gives null without an instance.
+    // 0x8252C5B0, the kind's bone sets, inlined here; it gives null without an instance.
     const auto* const bones = static_cast<const EntityBones*>(instance->boneSlots[vehicle->world->frameIndex]);
     if (!bones)
         return false;
     Matrix44 m;
-    EntityBones_GetMatrix(&m, bones, static_cast<int32_t>(entry->kind8.bone));
+    EntityBones_GetMatrix(&m, bones, static_cast<int32_t>(entry->blockBone.bone));
     if (!instance)
         return false;
-    const SkeletonBone* const bone = ModelInstance_GetSkeletonBone(reinterpret_cast<void**>(instance), entry->kind8.bone);
+    const SkeletonBone* const bone = ModelInstance_GetSkeletonBone(reinterpret_cast<void**>(instance), entry->blockBone.bone);
     if (!bone)
         return false;
     Matrix44 parent = g_identityMatrix;
@@ -147,7 +147,7 @@ bool ScriptHandleKind_GetBlockBoneTransform(ScriptHandle* entry, Vec4* position,
                               {x, y, z, 1.0f}}};
     const Matrix44 local =
         Matrix44_Multiply(fromPivot, Matrix44_Multiply(m, Matrix44_Multiply(inverse, toPivot)));
-    if (entry->kind8.givesScale)
+    if (entry->blockBone.givesScale)
     {
         const auto length = [&](int column) {
             const float a = (&local.r[0].x)[column];
@@ -230,8 +230,8 @@ bool ScriptHandleKind_GetEntityTransform(Entity* entity, Vec4* position, Vec4* r
 // 0x8221D400. Word 5's.
 bool ScriptHandleKind_GetMovingPartTransform(const ScriptHandle* entry, Vec4* position, Vec4* rotation)
 {
-    *position = entry->kind5.position;
-    *rotation = entry->kind5.rotation;
+    *position = entry->movingPart.position;
+    *rotation = entry->movingPart.rotation;
     return true;
 }
 
@@ -280,10 +280,10 @@ bool ScriptHandleKind_GetCameraTransform(Vec4* position, Vec4* rotation)
 // 0x8252A218. Word 23's.
 bool ScriptHandleKind_GetRagdollBodyTransform(const ScriptHandle* entry, Vec4* position, Vec4* rotation)
 {
-    if (!entry->kind23.hasTransform)
+    if (!entry->ragdollBody.hasTransform)
         return false;
-    *position = entry->kind23.position;
-    *rotation = entry->kind23.rotation;
+    *position = entry->ragdollBody.position;
+    *rotation = entry->ragdollBody.rotation;
     return true;
 }
 } // namespace
@@ -325,12 +325,12 @@ bool ScriptHandleKind_GetTransform(const void* kind, LevelScript* script, Script
         return ScriptHandleKind_GetCameraTransform(position, rotation);
     case 23:
         return ScriptHandleKind_GetRagdollBodyTransform(entry, position, rotation);
-    default: // words 0, 4, 13 and 21 have no vf15 to get here
+    default: // words 0, 4, 13 and 21 have no transform
         return false;
     }
 }
 
-// 0x82258D48. The kinds' vf18; also gets the kind, the script and an unset r6, none of which it reads.
+// 0x82258D48. Also gets the kind, the script and an unset r6, none of which it reads.
 void ScriptHandleKind_NoteSentTransform(ScriptHandle* entry, const Vec4* position, const Vec4* rotation, float time)
 {
     entry->sentPosition = *position;
@@ -339,7 +339,7 @@ void ScriptHandleKind_NoteSentTransform(ScriptHandle* entry, const Vec4* positio
     entry->sentRotation = *rotation;
 }
 
-// 0x821DC7E8. The kinds' vf19: sends event 1 with the position and the rotation packed into 32 bits.
+// 0x821DC7E8. Sends event 1 with the position and the rotation packed into 32 bits.
 void ScriptHandleKind_SendTransform(LevelScript* script, const ScriptHandle* entry, const Vec4* position, const Vec4* rotation)
 {
     LevelScriptEventSetTransform event{{position->x, position->y, position->z}, 0, entry->id};
@@ -364,10 +364,10 @@ void ScriptHandleKind_SendTransform(LevelScript* script, const ScriptHandle* ent
     stream.bitOffset = 0;
     stream.byteOffset = 0;
     event.rotation = static_cast<uint32_t>(BitStream_ReadBitsChecked(&stream, 32));
-    script->recorder->vf4(script, kLevelScriptEvent1, &event);
+    script->recorder->RecordEvent(script, kLevelScriptEventSetTransform, &event);
 }
 
-// 0x82271D10. The kinds' vf15: sends the handle's transform and notes it, or with sendsNow clear marks it unsent.
+// 0x82271D10. Sends the handle's transform and notes it, or with sendsNow clear marks it unsent.
 void ScriptHandleKind_SendCurrentTransform(const void* kind, LevelScript* script, ScriptHandle* entry, bool sendsNow)
 {
     if (!sendsNow)
@@ -407,7 +407,7 @@ bool IsEntityKind(const void* kind)
 }
 } // namespace
 
-// 0x8252C0A0. The entity kinds' vf6: sends a scale or colour change that waited out its two seconds.
+// 0x8252C0A0. The entity kinds': sends a scale or colour change that waited out its two seconds.
 void ScriptHandleKind_SendWaitingScaleAndColour(LevelScript* script, ScriptHandle* entry)
 {
     if (entry->entity.scaleIsWaiting)
@@ -416,7 +416,7 @@ void ScriptHandleKind_SendWaitingScaleAndColour(LevelScript* script, ScriptHandl
         LevelScript_SendColour(script, entry, false);
 }
 
-// 0x8221EA48. The entity kinds' vf13: the handle of the entity's parent, or null.
+// 0x8221EA48. The entity kinds': the handle of the entity's parent, or null.
 ScriptHandle* ScriptHandleKind_GetEntityParent(LevelScript* script, const ScriptHandle* entry)
 {
     Entity* const entity = static_cast<Entity*>(entry->key);
@@ -537,14 +537,14 @@ void LevelScript_UpdateBodyHandlePoses(LevelScript* script)
         {
             Matrix44 transform;
             hkpMotion_approxTransformAt(HavokEntity_Motion(body), hkpWorld_GetCurrentTime(HavokEntity_World(body)), &transform);
-            handle->kind5.position = transform.r[3];
-            hkQuaternion_setFromRotation(&handle->kind5.rotation, &transform);
+            handle->movingPart.position = transform.r[3];
+            hkQuaternion_setFromRotation(&handle->movingPart.rotation, &transform);
         }
-        if (!handle->kind5.isAdded)
+        if (!handle->movingPart.isAdded)
             continue;
         if (HavokEntity_World(part->body))
         {
-            handle->kind5.position = HavokEntity_CenterOfMass(part->body);
+            handle->movingPart.position = HavokEntity_CenterOfMass(part->body);
             continue;
         }
         HavokRigidBody* const other = part->spareBody;
@@ -555,7 +555,7 @@ void LevelScript_UpdateBodyHandlePoses(LevelScript* script)
         Matrix44 m;
         Transform_CopyOutSetHomogeneousW(&transform, &m);
         const Vec4 p = HavokRigidBody_CenterOfMassLocal(part->body);
-        handle->kind5.position = Vec4{m.r[0].x * p.x + m.r[1].x * p.y + m.r[2].x * p.z + m.r[3].x,
+        handle->movingPart.position = Vec4{m.r[0].x * p.x + m.r[1].x * p.y + m.r[2].x * p.z + m.r[3].x,
                                    m.r[0].y * p.x + m.r[1].y * p.y + m.r[2].y * p.z + m.r[3].y,
                                    m.r[0].z * p.x + m.r[1].z * p.y + m.r[2].z * p.z + m.r[3].z,
                                    m.r[0].w * p.x + m.r[1].w * p.y + m.r[2].w * p.z + m.r[3].w};
@@ -564,9 +564,9 @@ void LevelScript_UpdateBodyHandlePoses(LevelScript* script)
     for (ScriptHandle* handle = ScriptHandles_IterFirstOfType(&script->handles, &cursor, kKeyPool); handle;
          handle = ScriptHandles_IterNextOfType(&script->handles, &cursor))
     {
-        RagdollBody_GetPlacement(static_cast<const RagdollBody*>(handle->key), &handle->kind23.position,
-                                   &handle->kind23.rotation);
-        handle->kind23.hasTransform = 1;
+        RagdollBody_GetPlacement(static_cast<const RagdollBody*>(handle->key), &handle->ragdollBody.position,
+                                   &handle->ragdollBody.rotation);
+        handle->ragdollBody.hasTransform = 1;
     }
 }
 
@@ -666,19 +666,19 @@ bool ScriptHandleKind_IsA(const void* kind, const ScriptHandle* entry)
     }
 }
 
-// 0x82526ED0. Every kind's vf2: whether there's no handle.
+// 0x82526ED0. Every kind's: whether there's no handle.
 bool ScriptHandleKind_IsNull(const void*, const ScriptHandle* entry)
 {
     return entry == nullptr;
 }
 
-// 0x82208C40. The vf16 of every kind but words 0, 4 and 13: LevelScript_RecordTransforms sends the transform once more.
+// 0x82208C40. Every kind's but words 0, 4 and 13: LevelScript_RecordTransforms sends the transform once more.
 void ScriptHandle_SetSendsOnce(const void*, ScriptHandle* entry)
 {
     entry->sendsOnce = 1;
 }
 
-// 0x8252C508. The entity kinds' vf24, words 2 and 17's: clears what was last sent, takes the entity's colour and
+// 0x8252C508. The entity kinds', words 2 and 17's: clears what was last sent, takes the entity's colour and
 // keeps the first 0x1C0 bytes of its params. The position and scale are v45 | v77, taken as zero.
 void ScriptHandleKind_InitEntity(ScriptHandle* entry, const Entity* entity, const void* params)
 {
@@ -686,7 +686,7 @@ void ScriptHandleKind_InitEntity(ScriptHandle* entry, const Entity* entity, cons
     entry->sentTime = 0.0f;
     entry->sentPosition = Vec4{};
     entry->entityRecord.scaleSentTime = kNever;
-    entry->entityRecord.hasRecordedColour = 0;
+    entry->entityRecord.hasRecordedTint = 0;
     entry->entity.scaleIsWaiting = 0;
     entry->sentRotation = kIdentityQuat;
     entry->entity.sentScale = Vec4{};
@@ -703,7 +703,7 @@ namespace
 void ScriptHandleKind_InitVehicle(ScriptHandle* entry, const Entity* entity, const void* params)
 {
     ScriptHandleKind_InitEntity(entry, entity, params);
-    entry->word3.unk00 = static_cast<const Entity*>(entry->key)->damageStage;
+    entry->word3.gateParams = static_cast<const Entity*>(entry->key)->damageStage;
     entry->word3.quadPeriodStart = -9999.0f;
     entry->word3.quadsInPeriod = 0;
 }

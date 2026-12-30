@@ -8,7 +8,7 @@ struct MultiplayerSession;
 // What the "Slave" party's net object classes make: a remote object from a create message, and an object's fields.
 // Each does nothing, or gives null, with the heap out.
 
-// Destroys an object, taking it from its linkedObject; a remote one has its vf18 called first.
+// Destroys an object, taking it from its linkedObject; a remote one has its DestroyLinkedObject called first.
 void NetObj_Destroy(MultiplayerObject* object); // 0x8235F6C8
 
 void ObjNetObj_Create(RemoteObjectParams* params);                    // 0x8235F4E0, "objNetObj_c"

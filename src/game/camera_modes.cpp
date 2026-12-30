@@ -667,8 +667,8 @@ int32_t PlayerCameraProbe_FindClearPitchRange(PlayerCameraProbe* probe, float pi
     return 1;
 }
 
-// 0x8225FDF8. How high the camera may go over the position: under what's above it when that can be passed, else what
-// is below it.
+// 0x8225FDF8. The ground's height at the position, no further off than the height given: over it when the position is
+// under the ground, else below it.
 int32_t PlayerCameraProbe_FindGroundHeight(PlayerCameraProbe* probe, const Vec4* position, float height, float* out)
 {
     constexpr float kRadius = 0.1f;

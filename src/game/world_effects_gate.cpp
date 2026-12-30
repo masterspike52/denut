@@ -160,7 +160,7 @@ FallingSquaresEffect::FallingSquaresEffect(GameWorld* world, const Vec4& positio
 
 // 0x8230F138 is the deleting form of the base's destructor.
 // 0x8230F190. Makes squares while emissionTimeLeft lasts, dropping the oldest once the ring is full, then only drops.
-int32_t FallingSquaresEffect::vf1(float frameTime, int32_t index)
+int32_t FallingSquaresEffect::Update(float frameTime, int32_t index)
 {
     constexpr float kOrbitSpeed = 4.0f; // flt_821089D8
     constexpr float kShare = 0.7f;      // flt_8210050C
@@ -214,7 +214,7 @@ int32_t FallingSquaresEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x8230F548. "diffuse" and "positionlit", unblended, writing depth.
-void FallingSquaresEffect::vf3(const RenderFrameMessage* message)
+void FallingSquaresEffect::BeginDraw(const RenderFrameMessage* message)
 {
     DrawContext* const context = message->drawContext;
     D3DDevice* const device = context->device;
@@ -227,7 +227,7 @@ void FallingSquaresEffect::vf3(const RenderFrameMessage* message)
 }
 
 // 0x8230F620. The squares as quads, lit from both sides with the context's light and ambient times the colour.
-void FallingSquaresEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void FallingSquaresEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     const Values& values = slotValues[slot];
     int32_t count = values.nextSquare - values.oldestSquare;
@@ -320,7 +320,7 @@ AirGateEffect::~AirGateEffect()
 }
 
 // 0x8230FEB8. Steps the scrolls, each kept from 0 to 1.
-int32_t AirGateEffect::vf1(float frameTime, int32_t index)
+int32_t AirGateEffect::Update(float frameTime, int32_t index)
 {
     constexpr float kMiddleSpeed = 1.5f; // flt_821080B4
     constexpr float kTrailSpeedU = 0.5f; // flt_82000B88
@@ -359,7 +359,7 @@ int32_t AirGateEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x82310030. Blended, without writing depth.
-void AirGateEffect::vf3(const RenderFrameMessage* message)
+void AirGateEffect::BeginDraw(const RenderFrameMessage* message)
 {
     D3DDevice* const device = message->drawContext->device;
     D3DDevice_SetAlphaBlendEnable(device, 1);
@@ -584,7 +584,7 @@ void DrawMiddle(const AirGateEffect* gate, const RenderFrameMessage* message, co
 } // namespace
 
 // 0x823100F8
-void AirGateEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void AirGateEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     const Values& values = slotValues[slot];
     const uint32_t viewport = message->viewport;
@@ -608,7 +608,7 @@ void AirGateEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x823117F0
-void AirGateEffect::vf6(void* message)
+void AirGateEffect::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type != kObjMsgSceneAvatarRemoved || !gateEntity)

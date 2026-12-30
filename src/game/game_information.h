@@ -31,9 +31,9 @@ struct GameInformation : UIScene
     GameInformation(); // 0x825612E8
     int32_t ProcessMessage(XuiMessage* message) override; // 0x82561238
     int32_t OnInit(const void* data) override;            // 0x825613A8, data is the GameInformationParams
-    void vf5() override;                                  // 0x82561950
-    void vf6(float frameTime) override;                   // 0x82562C50
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x82561960
+    void OnDestroy() override;                                  // 0x82561950
+    void Update(float frameTime) override;                   // 0x82562C50
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x82561960
 
     uint8_t unkB1[0xF];
     void* leaderboardHandle = nullptr;       // 0xC0, "leaderboard"
@@ -79,8 +79,8 @@ struct GameInformationMenuList : XuiClassList
 {
     ~GameInformationMenuList() override; // 0x82562C90, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82562CE8
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82562CE8
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0; // 0x1C, the item count
 };
@@ -90,8 +90,8 @@ struct GameStatsList : XuiClassList
 {
     ~GameStatsList() override; // 0x82563000, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825630E8
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825630E8
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0; // 0x1C, the item count
     int32_t statsPage = 0; // 0x20, the page: 0 the totals, 1 Showdown Town, else the world
@@ -102,8 +102,8 @@ struct ShowdownTownDetailedStatsList : XuiClassList
 {
     ~ShowdownTownDetailedStatsList() override; // 0x82563940, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x82563998
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x82563998
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0; // 0x1C, the item count
 };
@@ -113,8 +113,8 @@ struct WorldToolBar : XuiClassList
 {
     ~WorldToolBar() override; // 0x825A37A0, its deleting form
     int32_t HandleMessage(XuiMessage* message) override;           // 0x825CD220
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x825A3800
-    int32_t vf12() override;                                         // 0x82CC58A8
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x825A3800
+    int32_t GetItemCount() override;                                         // 0x82CC58A8
 
     int32_t itemCount = 0; // 0x1C, the item count
     int32_t worldsOnly;    // 0x20, 1 for the worlds alone, 0 with the totals and Showdown Town first

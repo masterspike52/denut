@@ -219,7 +219,7 @@ void ModelSphere_FillHit(CastHit* hit, const uint8_t* entry, const Matrix44* mat
     CastHit_TransformShape(hit, matrix);
     hit->surface = entry[10];
     hit->surfaceFlags = static_cast<uint32_t>(ReadS32(entry + 4));
-    hit->unk20 = static_cast<uint16_t>(ReadS16(entry + 2));
+    hit->bone = static_cast<uint16_t>(ReadS16(entry + 2));
     hit->isHit = 1;
 }
 

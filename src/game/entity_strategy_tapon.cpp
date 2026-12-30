@@ -7,7 +7,7 @@ using namespace entity_strategy;
 
 namespace
 {
-constexpr int32_t kBlockKind8 = 8;
+constexpr int32_t kJetEngineKind = 8;
 constexpr uint32_t kTargetKinds = 0x10; // the box kinds it carries off
 constexpr int32_t kTargetType = 197;    // the object type
 constexpr float kHalfPi = 1.5707964f;
@@ -470,12 +470,12 @@ static void entityStrategyTapOn_JumpAndDive(const ActorMind* mind, TapOnStrategy
 static void entityStrategyTapOn_Step(Object* object, ActorMind* mind, ActorBody* body, Entity* entity,
                                       GameWorld* world)
 {
-    constexpr uint32_t kVehicleStateBit18 = 0x40000;
+    constexpr uint32_t kVehicleRunsBodyPhysics = 0x40000;
     TapOnStrategy* const self = Self(object);
     Entity* const vehicle = entity->ride;
     if (!vehicle)
         return;
-    vehicle->unk157C = 1;
+    vehicle->ignoresWaterPush = 1;
     banjoactorStrategy_Step(object, mind, body, entity, world);
     self->jetThrust = 0.0f;
     if (vehicle->disabledCount > 0)
@@ -492,7 +492,7 @@ static void entityStrategyTapOn_Step(Object* object, ActorMind* mind, ActorBody*
         return;
     }
     Vehicle_SetControllersOff(vehicle, 1);
-    vehicle->vehicleState = (vehicle->vehicleState & ~kVehicleStateBits17To20) | kVehicleStateBit18;
+    vehicle->vehicleState = (vehicle->vehicleState & ~kVehicleStateBits17To20) | kVehicleRunsBodyPhysics;
     vehicle->buoyancyScale = self->buoyancyScale;
     vehicle->buoyancyMode = self->buoyancyMode;
     self->flyHeight = kWaterOffset;
@@ -537,7 +537,7 @@ static void entityStrategyTapOn_Step(Object* object, ActorMind* mind, ActorBody*
         actorStrategy_SetState(self, kActorStrategyAttackFromVehicle);
     for (VehicleBlockEntry* it = vehicle->blocks; it < vehicle->blocksEnd; ++it)
     {
-        if (it->block->kind == kBlockKind8)
+        if (it->block->kind == kJetEngineKind)
             static_cast<VehicleBlockJetEngine*>(it->block)->driverThrustShare = self->jetThrust;
     }
 }

@@ -18,11 +18,11 @@ public:
     static void operator delete(void* block);
 
     GameLiveSeriesVDT();
-    void vf0(void* unk, BitStream* stream) override; // 0x824E4D00
-    void vf1(void* unk, BitStream* stream) override; // 0x824E4E48
-    int32_t vf2() override;                          // 0x82A6AA10, 8
-    std::string vf3(int32_t html) override;          // 0x824E4FA8
-    void vf4(int32_t flags) override;                // 0x824E4C98
+    void Write(void* unk, BitStream* stream) override; // 0x824E4D00
+    void Read(void* unk, BitStream* stream) override; // 0x824E4E48
+    int32_t GetType() override;                          // 0x82A6AA10, 8
+    std::string FormatText(int32_t html) override;          // 0x824E4FA8
+    void Destroy(int32_t flags) override;                // 0x824E4C98
 
     uint8_t isSeries = 0;   // 0x08, set for a series
     int32_t seriesType = 4; // 0x0C, the series type, as MultiplayerInfo::seriesType

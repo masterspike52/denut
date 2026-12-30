@@ -64,8 +64,8 @@ constexpr int32_t kCantSound = 5;    // frontend sound 5
 
 // The first player's counters GameStatsList reads, Profile::counters's indices.
 constexpr int32_t kCounterJiggiesBanked = 57;
-constexpr int32_t kCounterShowdownBanked = 60;
-constexpr int32_t kCounterShowdownBanked2 = 64;
+constexpr int32_t kCounterShowdownUnbanked = 60;
+constexpr int32_t kCounterTimeTrophies = 64;
 constexpr int32_t kCounterJinjoBits = 73;
 constexpr int32_t kCounterShowdownNotes = 94;
 constexpr int32_t kCounterShowdownTime = 237;
@@ -261,11 +261,11 @@ int32_t GameInformation_CreateInstance(void* object, void** instance)
 int32_t GameInformation::ProcessMessage(XuiMessage* message)
 {
     constexpr uint32_t kMessageNotify = 14;
-    constexpr int32_t kNotify4 = 4;
+    constexpr int32_t kNotifyFocusMoved = 4;
     if (message->id == kMessageNotify)
     {
         const auto* const notify = static_cast<const XuiNotifyData*>(message->payload);
-        if (notify->kind == kNotify4)
+        if (notify->kind == kNotifyFocusMoved)
             return GameInformation_OnSelectionChanged(this, notify->source, static_cast<const int32_t*>(notify->payload),
                                                        &message->isHandled);
     }
@@ -376,13 +376,13 @@ int32_t GameInformation::OnInit(const void* data)
 }
 
 // 0x82561950
-void GameInformation::vf5()
+void GameInformation::OnDestroy()
 {
     g_gameInformationSceneId = kNoScene;
 }
 
 // 0x82561960. A press goes to the page; on the menu, A or the menu opens the entry.
-int32_t GameInformation::vf13(void* source, int32_t, uint8_t)
+int32_t GameInformation::OnPressing(void* source, int32_t, uint8_t)
 {
     if (startedCredits || showsNotConnected)
         return 1;
@@ -876,7 +876,7 @@ int32_t GameInformation_OnSelectionChanged(GameInformation* scene, void* source,
 }
 
 // 0x82562C50. Goes back to the menu once a board's error box closes, and keeps a replay downloading.
-void GameInformation::vf6(float)
+void GameInformation::Update(float)
 {
     if (currentPage != kStateLeaderboardView)
         return;
@@ -896,7 +896,7 @@ int32_t GameInformationMenuList::HandleMessage(XuiMessage* message)
 }
 
 // 0x82562CE8. The entry's text, and its icon in column 1.
-int32_t GameInformationMenuList::vf10(int32_t index, GameListItem* item)
+int32_t GameInformationMenuList::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     SetRowHeader(item, kMenuRows[g_infoMenuEntries[index]], 1, text);
@@ -904,7 +904,7 @@ int32_t GameInformationMenuList::vf10(int32_t index, GameListItem* item)
 }
 
 // 0x82CC58A8. Shared by the lists that keep their count at 0x1C.
-int32_t GameInformationMenuList::vf12()
+int32_t GameInformationMenuList::GetItemCount()
 {
     return itemCount;
 }
@@ -977,7 +977,7 @@ void GameStatsList_Rebuild(GameStatsList* list)
 }
 
 // 0x825630E8
-int32_t GameStatsList::vf10(int32_t index, GameListItem* item)
+int32_t GameStatsList::FillItem(int32_t index, GameListItem* item)
 {
     if (statsPage == 0)
         GameStatsList_FillOverallItem(index, item);
@@ -988,8 +988,8 @@ int32_t GameStatsList::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t GameStatsList::vf12()
+// 0x82CC58A8, shared
+int32_t GameStatsList::GetItemCount()
 {
     return itemCount;
 }
@@ -1044,8 +1044,8 @@ void GameStatsList_FillShowdownTownItem(int32_t index, GameListItem* item)
     constexpr int32_t kJinjoFlagSet = 2;
     constexpr uint32_t kFirstCrateFlag = 1462;
     constexpr uint32_t kCrateFlags = 70;
-    constexpr uint32_t kFirstCrateFlag2 = 1657;
-    constexpr uint32_t kCrateFlags2 = 7;
+    constexpr uint32_t kFirstExtraCrateFlag = 1657;
+    constexpr uint32_t kExtraCrateFlags = 7;
     char16_t text[kTextSize] = {};
     SetRowHeader(item, kShowdownTownRows[index], 0, text);
     switch (index)
@@ -1093,9 +1093,9 @@ void GameStatsList_FillShowdownTownItem(int32_t index, GameListItem* item)
             if (FlagSet(kFirstCrateFlag + i))
                 ++returned;
         }
-        for (uint32_t i = 0; i < kCrateFlags2; ++i)
+        for (uint32_t i = 0; i < kExtraCrateFlags; ++i)
         {
-            if (FlagSet(kFirstCrateFlag2 + i))
+            if (FlagSet(kFirstExtraCrateFlag + i))
                 ++returned;
         }
         SetCount(item, text, returned, kShowdownCrates);
@@ -1182,7 +1182,7 @@ int32_t ShowdownTownDetailedStatsList::HandleMessage(XuiMessage* message)
 }
 
 // 0x82563998. Showdown Town's jiggies by where they were won.
-int32_t ShowdownTownDetailedStatsList::vf10(int32_t index, GameListItem* item)
+int32_t ShowdownTownDetailedStatsList::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize] = {};
     SetRowHeader(item, kShowdownTownDetailedRows[index], 0, text);
@@ -1207,8 +1207,8 @@ int32_t ShowdownTownDetailedStatsList::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t ShowdownTownDetailedStatsList::vf12()
+// 0x82CC58A8, shared
+int32_t ShowdownTownDetailedStatsList::GetItemCount()
 {
     return itemCount;
 }
@@ -1325,12 +1325,12 @@ int32_t GameStatsList_CountJollyDodgerJiggies()
     return count;
 }
 
-// 0x824A2538. What's won less what's been spent: for Showdown Town, two counters' worth.
+// 0x824A2538. What's won less what's still to be banked: for Showdown Town, two counters' worth.
 int32_t GameStatsList_CountBankedJiggies(int32_t world)
 {
     if (world != kShowdownTown)
         return GameStatsList_CountWonJiggies(world) - Counter(static_cast<int32_t>(g_worldInfo[world].jiggiesWonCounter));
-    return GameStatsList_CountTamperedJiggies() - Counter(kCounterShowdownBanked2) - Counter(kCounterShowdownBanked) +
+    return GameStatsList_CountTamperedJiggies() - Counter(kCounterTimeTrophies) - Counter(kCounterShowdownUnbanked) +
            GameStatsList_CountTTJiggies() + GameStatsList_CountJollyDodgerJiggies();
 }
 
@@ -1359,7 +1359,7 @@ int32_t WorldToolBar::HandleMessage(XuiMessage* message)
 }
 
 // 0x825A3800. The stats icon, Showdown Town's, then each world's "worldicon_" asset where there's one.
-int32_t WorldToolBar::vf10(int32_t index, GameListItem* item)
+int32_t WorldToolBar::FillItem(int32_t index, GameListItem* item)
 {
     const int32_t world = worldsOnly == 1 ? index + 2 : index;
     AssetId icon = 0;
@@ -1382,8 +1382,8 @@ int32_t WorldToolBar::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t WorldToolBar::vf12()
+// 0x82CC58A8, shared
+int32_t WorldToolBar::GetItemCount()
 {
     return itemCount;
 }

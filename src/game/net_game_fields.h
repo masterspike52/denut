@@ -11,7 +11,7 @@
 struct LobbyNetFieldDescs : LiveNetFieldDescs
 {
     ~LobbyNetFieldDescs() override; // 0x8235B3E0; 0x8235B648 deletes
-    void vf1() override;            // 0x823577C8
+    void AddFields() override;            // 0x823577C8
 
     NetDefNetObjID_c userIds[8];     // 0x34, "User ID", one for each player value
     NetDefU32_c targetLoadState;     // 0x2F4, "Target load state", 0 to 6
@@ -25,8 +25,8 @@ class LobbyUserIdField : public NetWatchedField<NetBytesFieldOf<4>>
 public:
     LobbyUserIdField();           // 0x8235E678
     ~LobbyUserIdField() override; // 0x8235EC80 deletes; 0x8235FBD0 from the 0x38 sub-object
-    void vf3() override;          // 0x8235E6E0
-    void vf11() override;         // 0x8235E6E0
+    void OnRemoteChanged() override;          // 0x8235E6E0
+    void OnLocalChanged() override;         // 0x8235E6E0
 };
 // The player object whose key the field holds takes the field's place as its player value.
 void LobbyNetObject_OnUserIdChanged(MultiplayerObject* lobby, NetField* field); // 0x823576F0
@@ -37,7 +37,7 @@ class LobbyNetFields : public NetObjectFields
 public:
     explicit LobbyNetFields(MultiplayerObject* object); // 0x8235B470
     ~LobbyNetFields() override;                         // 0x8235B5A8; 0x8235B6A0 deletes
-    void vf2() override;                                // 0x82357938
+    void InstallFields() override;                                // 0x82357938
 
     LobbyUserIdField userIds[8];       // 0xB4, "User ID"
     NetWordField targetLoadState{4};   // 0x2D4, "Target load state"
@@ -54,7 +54,7 @@ inline LobbyNetFields* LobbyFields(const MultiplayerObject* lobby)
 struct MatchLobbyNetFieldDescs : LobbyNetFieldDescs
 {
     ~MatchLobbyNetFieldDescs() override; // 0x824B8DA8; 0x824B90D8 deletes
-    void vf1() override;                 // 0x824B1B28
+    void AddFields() override;                 // 0x824B1B28
 
     NetDefU32_c gameEntryUid;              // 0x41C, "Game Entry UID", sent in as few bits as it needs
     NetDefU8_c vehicleType;                // 0x484, "Vehicle type", 0 or 1
@@ -69,8 +69,8 @@ class GameEntryUidField : public NetWatchedField<NetWordField>
 public:
     GameEntryUidField() : NetWatchedField<NetWordField>(4) {}
     ~GameEntryUidField() override; // 0x824BFDB0 deletes
-    void vf3() override;           // 0x824BEA00, the hook with 0
-    void vf11() override;          // 0x824BEA20, and with 1
+    void OnRemoteChanged() override;           // 0x824BEA00, the hook with 0
+    void OnLocalChanged() override;          // 0x824BEA20, and with 1
 };
 void MatchLobby_OnGameEntryChanged(MultiplayerObject* lobby, NetField* field, bool setLocally); // 0x824B18E0
 
@@ -80,7 +80,7 @@ class MatchLobbyNetFields : public LobbyNetFields
 public:
     explicit MatchLobbyNetFields(MultiplayerObject* object); // 0x824B8E48
     ~MatchLobbyNetFields() override;                         // 0x824B9028; 0x824B9130 deletes
-    void vf2() override;                                     // 0x824B1C98
+    void InstallFields() override;                                     // 0x824B1C98
 
     GameEntryUidField gameEntryUid;       // 0x37C, "Game Entry UID"
     NetByteField vehicleType{2};          // 0x3C0, "Vehicle type"
@@ -99,7 +99,7 @@ struct LevelGameNetFieldDescs : LiveNetFieldDescs
 {
     LevelGameNetFieldDescs();           // 0x824B7EC0
     ~LevelGameNetFieldDescs() override; // 0x824B8040; 0x824B8468 deletes
-    void vf1() override;                // 0x823D77B0
+    void AddFields() override;                // 0x823D77B0
 
     NetDefU32_c targetLoadState;     // 0x34, "Target load state", 0 to 6
     NetDefU32_c currentLoadState{2}; // 0x9C, "Current load state": each machine's own
@@ -119,8 +119,8 @@ class StartSyncTimeField : public NetWatchedField<NetWordField>
 public:
     StartSyncTimeField() : NetWatchedField<NetWordField>(4) {}
     ~StartSyncTimeField() override; // 0x824BFDB0 deletes
-    void vf3() override;            // 0x824BE948
-    void vf11() override;           // 0x824BE948
+    void OnRemoteChanged() override;            // 0x824BE948
+    void OnLocalChanged() override;           // 0x824BE948
 };
 
 // vtable 0x82142CE8: the "Challenge Group Team Scorer" field, a new value of which is acknowledged.
@@ -128,8 +128,8 @@ class TeamScorerField : public NetWatchedField<NetBytesFieldOf<2>>
 {
 public:
     ~TeamScorerField() override; // 0x824BFCF0 deletes; 0x824C0FD0 from the 0x38 sub-object
-    void vf3() override;         // 0x824BE9D8
-    void vf11() override;        // 0x824BE9D8
+    void OnRemoteChanged() override;         // 0x824BE9D8
+    void OnLocalChanged() override;        // 0x824BE9D8
 };
 void LevelGameObject_OnTeamScorerChanged(MultiplayerObject* game, NetField* field); // 0x823D7090
 
@@ -139,7 +139,7 @@ class LevelGameNetFields : public NetObjectFields
 public:
     explicit LevelGameNetFields(MultiplayerObject* object); // 0x824B8138
     ~LevelGameNetFields() override;                         // 0x824B8358; 0x824B84C0 deletes
-    void vf2() override;                                    // 0x823D7AA8
+    void InstallFields() override;                                    // 0x823D7AA8
 
     NetWordField targetLoadState{4};          // 0xB4, "Target load state"
     NetWordField currentLoadState{4};         // 0xEC, "Current load state"

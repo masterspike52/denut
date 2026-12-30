@@ -99,7 +99,7 @@ void Damp(void* havok, const Vec4& velocity, float scale, float time)
 } // namespace
 
 // 0x823CC410
-void banjoactorBody_HoldBuddy(ActorBody* body, uint8_t unk17, const char* name)
+void banjoactorBody_HoldBuddy(ActorBody* body, uint8_t hidesForCarry, const char* name)
 {
     BuddyCarryAnimSet* const held = body->buddy;
     if (!held)
@@ -112,7 +112,7 @@ void banjoactorBody_HoldBuddy(ActorBody* body, uint8_t unk17, const char* name)
     if (!held->holdCount)
     {
         held->fadesAfterStart = 0;
-        held->hidesForCarry = unk17;
+        held->hidesForCarry = hidesForCarry;
     }
     ++held->holdCount;
 }
@@ -132,7 +132,7 @@ void actorState_ReturnToStand(ActorState* state, ActorBody* body)
         if (changed)
             return;
     }
-    body->unk454 = 1;
+    body->hasRecoveredFromHit = 1;
     body->holdsRegeneration = 0;
     state->nextState = actorState_GetStandState(body);
 }
@@ -205,7 +205,7 @@ void entityStateDizzy_Destroy(Object* object)
     {
         WorldMessage message;
         WorldMessage_Init(&message, kObjMsgEffectKill);
-        self->effect->vf6(&message);
+        self->effect->HandleMessage(&message);
         self->effect = nullptr;
     }
     if (self->activeFlag)
@@ -262,7 +262,7 @@ void entityStateDizzy_Step(Object* object, ActorBody* body, Entity* entity, Game
         actorState_ReturnToStand(self, body);
         return;
     }
-    body->unk454 = 1;
+    body->hasRecoveredFromHit = 1;
     body->holdsRegeneration = 0;
     self->nextState = self->afterState;
 }
@@ -335,8 +335,8 @@ struct EntityStateFlippedParams : ActorStateParams
 static_assert(sizeof(EntityStateFlippedParams) == 0x10C);
 
 constexpr int32_t kCalloutHit = 159; // avatarCalloutId_Incidental_Hit
-constexpr uint32_t kContactLive = 1;
-constexpr uint32_t kContactEndsFlip = 0x800000;
+constexpr uint32_t kContactUnmovable = 1;
+constexpr uint32_t kRecordFromPhysics = 0x800000;
 } // namespace
 
 // 0x8245FCC0. The Xbox gives its own 124 bytes.
@@ -383,7 +383,7 @@ void entityStateFlipped_Step(Object* object, ActorBody*, Entity* entity, GameWor
     for (const auto* contact = InlineArray_Begin<CollisionContactRecord>(contacts);
          contact != InlineArray_End<CollisionContactRecord>(contacts); ++contact)
     {
-        if ((contact->flags & kContactLive) && (contact->flags & kContactEndsFlip))
+        if ((contact->flags & kContactUnmovable) && (contact->flags & kRecordFromPhysics))
         {
             self->nextState = self->afterState;
             return;
@@ -527,7 +527,7 @@ int32_t entityStateFlyback_Init(Object* object, const ObjCreateParams* params)
 
     body->wantsDamageEffects = 1;
     if (const Effect* const trail = FlyBackTrail(entity))
-        trail->instance->vf1(5, 0);
+        trail->instance->SetParameter(5, 0);
     ++body->mover->playsImpactCallout;
     self->calloutDelay = 0.2f;
     return 1;
@@ -652,7 +652,7 @@ struct EntityStateFrozen : ActorState
     int32_t afterState;          // 0x60, the state after it, 0 for its class's own
     StateCallout waterState;     // 0x64
     int32_t waterTopState;       // 0x70, the state at the water's top
-    StateOffFloor offFloorState; // 0x74
+    StateOnFloor onFloorState; // 0x74
     float thawSpeed;             // 0x80, the body's
     AssetId breakCue;            // 0x84, a cue as it breaks; nothing sets it or freezeCue
     AssetId freezeCue;           // 0x88, and as it freezes
@@ -672,9 +672,9 @@ struct EntityStateFrozenParams : ActorStateParams
     float riseAcceleration;         // 0x138
     float waterGravityScale;        // 0x13C
     StateCalloutParams waterState;  // 0x140
-    char offFloorState[0x40];       // 0x1C4
-    int32_t offFloorIgnoresMovable; // 0x204
-    int32_t offFloorIgnoresTarget;  // 0x208
+    char onFloorState[0x40];       // 0x1C4
+    int32_t onFloorIgnoresMovable; // 0x204
+    int32_t onFloorIgnoresTarget;  // 0x208
     char waterTopState[0x40];       // 0x20C
 };
 static_assert(sizeof(EntityStateFrozenParams) == 0x24C);
@@ -745,9 +745,9 @@ int32_t entityStateFrozen_Init(Object* object, const ObjCreateParams* params)
     self->afterState = StateByName(own->afterState);
     StateCallout_ReadParams(&self->waterState, &own->waterState);
     self->waterTopState = StateByName(own->waterTopState);
-    self->offFloorState.state = StateByName(own->offFloorState);
-    self->offFloorState.ignoresMovable = own->offFloorIgnoresMovable;
-    self->offFloorState.ignoresTarget = own->offFloorIgnoresTarget;
+    self->onFloorState.state = StateByName(own->onFloorState);
+    self->onFloorState.ignoresMovable = own->onFloorIgnoresMovable;
+    self->onFloorState.ignoresTarget = own->onFloorIgnoresTarget;
     body->thawSpeed = self->thawSpeed;
     const PadSample& sample = Sample(pad);
     self->startSticks[0] = sample.leftX;
@@ -798,7 +798,7 @@ void entityStateFrozen_Step(Object* object, ActorBody* body, Entity* entity, Gam
     actorBody_StandUpright(body);
     if (InAir(body))
     {
-        if (self->offFloorState.state && actorState_ChangeOnDryFloor(self, &self->offFloorState))
+        if (self->onFloorState.state && actorState_ChangeOnDryFloor(self, &self->onFloorState))
             return;
         if (body->bodyMode == 4 && actorState_ChangeAtWaterTop(self, &self->waterTopState))
             return;
@@ -1342,7 +1342,7 @@ struct EntityStateKnockDown : ActorState
     float landYaw;            // 0x168, and yaw
     float fallEndHeight;      // 0x16C, how near the ground a fall ends
     float unk170;             // 0x170
-    Entity* unk174;           // 0x174, the body's attackingActor
+    Entity* attackingActor;           // 0x174, the body's attackingActor
     int32_t hasLoweredCount;  // 0x17C, set once it has lowered the body's knockedDownCount again
     int32_t holdsCounters;    // 0x180, set, the counters are held up
     float deadLieTime;        // 0x184, how long it lies once its health has run out, negative for a second
@@ -1450,15 +1450,15 @@ void entityStateKnockDown_LandOnFloor(ActorState* state, ActorBody* body)
 // 0x823A3D18
 void Entity_RunBodyImpactCallout(Entity* entity, uint8_t surface, const Vec4* position, const Vec4* direction)
 {
-    static constexpr int32_t kKnockDownCallouts[25] = {37, 41, 49, 55, 36, 50, 42, 59, 38, 60, 57, 58, 44, // 0x82D98FD0
+    static constexpr int32_t kBodyImpactCallouts[25] = {37, 41, 49, 55, 36, 50, 42, 59, 38, 60, 57, 58, 44, // 0x82D98FD0
                                                    45, 40, 43, 56, 51, 52, 39, 46, 47, 54, 53, 48};
     ParticleSpawnParams& params = g_attachedFxSpawnParams;
     Vector3_Store(params.position, *position);
     Vector3_Store(params.direction, *direction);
     params.flags = 0x21;
-    const int32_t callout = kKnockDownCallouts[std::min<size_t>(surface, std::size(kKnockDownCallouts) - 1)];
+    const int32_t callout = kBodyImpactCallouts[std::min<size_t>(surface, std::size(kBodyImpactCallouts) - 1)];
     if (!Entity_RunCallouts(entity, callout, &params))
-        Entity_RunCallouts(entity, kKnockDownCallouts[0], &params);
+        Entity_RunCallouts(entity, kBodyImpactCallouts[0], &params);
 }
 
 // 0x82469360
@@ -1692,7 +1692,7 @@ int32_t entityStateKnockDown_Init(Object* object, const ObjCreateParams* params)
     self->pushScale = own->pushScale;
     StateCallout_ReadParams(&self->waterState, &own->waterState);
     self->unk150 = 1;
-    self->unk174 = body->attackingActor;
+    self->attackingActor = body->attackingActor;
     self->fallEndHeight = own->fallEndHeight * entity->scaleY;
     self->unk170 = own->unk380;
     self->deadLieTime = own->deadLieTime;

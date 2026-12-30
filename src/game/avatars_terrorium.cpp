@@ -110,19 +110,19 @@ int32_t EntityAvatarTerroriumButton_Init(Object* object, const ObjCreateParams* 
 {
     Entity* const entity = AsEntity(object);
     EntityAvatarTerroriumButtonState& own = entity->terroriumButton;
-    const auto& own1C0 = *static_cast<const EntityAvatarTerroriumButtonParams*>(params);
-    own.spawnedAsset = own1C0.spawnedAsset;
+    const auto& ownParams = *static_cast<const EntityAvatarTerroriumButtonParams*>(params);
+    own.spawnedAsset = ownParams.spawnedAsset;
     own.spawned = nullptr;
-    own.switchId = own1C0.switchId;
-    own.stayInTime = own1C0.stayInTime;
+    own.switchId = ownParams.switchId;
+    own.stayInTime = ownParams.stayInTime;
     own.timeIn = 0.0f;
-    own.requiredPush = own1C0.requiredPush;
+    own.requiredPush = ownParams.requiredPush;
     own.pushAxis = Quat_Rotate(entity->rotation, kUnitZ);
-    own.travel = own1C0.travel;
+    own.travel = ownParams.travel;
     own.pressedShare = 0.0f;
     own.wantedShare = 0.0f;
     own.outPosition = entity->position;
-    own.tellsOnlySpawned = own1C0.tellsOnlySpawned;
+    own.tellsOnlySpawned = ownParams.tellsOnlySpawned;
     own.isHeldIn = 0;
     return 1;
 }
@@ -283,7 +283,7 @@ const ObjectClass* EntityAvatarTerroriumFlowerHead_GetClass()
     return &objectClass;
 }
 
-// The Xbox's own entity is 2784 bytes; it shares EntityAvatarCPUFlubberSpongeSponge's step.
+// The Xbox's own entity is 2784 bytes; it shares EntityAvatarCPUFlubberSpongeSponge_GetSize, 0x8242D688.
 void EntityAvatarTerroriumFlowerHead_GetSize(ObjectSizes* sizes)
 {
     sizes->objectSize = sizeof(Entity);
@@ -442,15 +442,15 @@ int32_t EntityAvatarTerroriumFungusBall_Init(Object* object, const ObjCreatePara
 {
     Entity* const entity = AsEntity(object);
     EntityAvatarTerroriumFungusBallState& own = entity->terroriumFungusBall;
-    const auto& own1C0 = *static_cast<const EntityAvatarTerroriumFungusBallParams*>(params);
+    const auto& ownParams = *static_cast<const EntityAvatarTerroriumFungusBallParams*>(params);
     own.startHeight = entity->position.y;
-    own.burstHeight = own1C0.burstHeight;
-    own.maxAddedMass = own1C0.maxAddedMass;
-    own.maxMassHeight = own1C0.maxMassHeight;
+    own.burstHeight = ownParams.burstHeight;
+    own.maxAddedMass = ownParams.maxAddedMass;
+    own.maxMassHeight = ownParams.maxMassHeight;
     own.initialMass = -1.0f;
-    own.unk18 = own1C0.unk1C4;
-    own.unk1C = own1C0.unk1C8;
-    own.isActive = own1C0.startsActive;
+    own.unk18 = ownParams.unk1C4;
+    own.unk1C = ownParams.unk1C8;
+    own.isActive = ownParams.startsActive;
     Entity_SetModelValue(entity, 1, own.isActive != 0, false);
     return 1;
 }
@@ -558,13 +558,13 @@ void EntityAvatarTerroriumLiquidSquirter_GetSize(ObjectSizes* sizes)
 int32_t EntityAvatarTerroriumLiquidSquirter_Init(Object* object, const ObjCreateParams* params)
 {
     EntityAvatarTerroriumLiquidSquirterState& own = AsEntity(object)->terroriumLiquidSquirter;
-    const auto& own1C0 = *static_cast<const EntityAvatarTerroriumLiquidSquirterParams*>(params);
+    const auto& ownParams = *static_cast<const EntityAvatarTerroriumLiquidSquirterParams*>(params);
     own.unk24 = 0;
-    own.unk00 = own1C0.unk1C0;
-    own.switchId = own1C0.switchId;
+    own.unk00 = ownParams.projectileAsset;
+    own.switchId = ownParams.switchId;
     own.isOn = 0;
     own.unk14 = 0;
-    std::memcpy(own.unk28, own1C0.unk1C4, sizeof(own.unk28));
+    std::memcpy(own.unk28, ownParams.unk1C4, sizeof(own.unk28));
     return 1;
 }
 

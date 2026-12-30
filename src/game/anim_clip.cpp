@@ -167,7 +167,7 @@ Animation::~Animation()
 }
 
 // 0x826CA788 is the deleting form: the destructor and Mem_Free.
-// 0x82274570, AnimClipNode_shared.
+// 0x82274570
 AnimClipNode::~AnimClipNode()
 {
     float* floats = nullptr;
@@ -2670,5 +2670,5 @@ void AnimClipNode::Advance(float dt)
     AnimEventCursor_Collect(&eventCursor, records, &count);
     const auto* const events = CaffAt<const AnimEvent>(eventCursor.asset->events);
     for (int32_t i = static_cast<int32_t>(count) - 1; i >= 0; --i)
-        source->vf1(&eventCursor, &records[i], &events[records[i].eventIndex]);
+        source->OnEventCrossed(&eventCursor, &records[i], &events[records[i].eventIndex]);
 }

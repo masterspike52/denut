@@ -58,9 +58,9 @@ class MultiPlayerMenu_PrivateCustomSeriesLoadSaveList_c : public XuiClassList
 public:
     MultiPlayerMenu_PrivateCustomSeriesLoadSaveList_c();           // 0x8257C2B0
     ~MultiPlayerMenu_PrivateCustomSeriesLoadSaveList_c() override; // 0x8257C578, the deleting form
-    void vf4() override;                                      // 0x8257C760, lets the read slots' data go
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x8257C670
-    int32_t vf12() override;                                  // 0x82CC58A8
+    void OnUpdate() override;                                      // 0x8257C760, lets the read slots' data go
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x8257C670
+    int32_t GetItemCount() override;                                  // 0x82CC58A8
 
     int32_t itemCount = 0;               // 0x1C, the item count
     std::vector<SeriesSlot> slots;       // 0x20
@@ -103,11 +103,11 @@ class MultiPlayerMenu_PrivateCustomSeriesLoadSavePreviewList_c : public XuiClass
 public:
     MultiPlayerMenu_PrivateCustomSeriesLoadSavePreviewList_c();           // inlined into its CreateInstance
     ~MultiPlayerMenu_PrivateCustomSeriesLoadSavePreviewList_c() override; // 0x8257D9D0, the deleting form
-    void vf4() override;                                      // 0x8257DA28, follows the current slot
-    int32_t vf10(int32_t index, GameListItem* item) override; // 0x8257DAE8
-    int32_t vf12() override;                                  // 0x82CC58A8
+    void OnUpdate() override;                                      // 0x8257DA28, follows the current slot
+    int32_t FillItem(int32_t index, GameListItem* item) override; // 0x8257DAE8
+    int32_t GetItemCount() override;                                  // 0x82CC58A8
     // The button bar's labels: Y for the current game's info, and back.
-    virtual void vf23(ButtonBarLabels* labels, int32_t mode); // 0x8257DCA0
+    virtual void FillButtonBarLabels(ButtonBarLabels* labels, int32_t mode); // 0x8257DCA0
 
     int32_t itemCount = 0;        // 0x1C, the item count
     MultiPlayerMenu_c* menu = nullptr; // 0x20, the multiplayer menu
@@ -128,9 +128,9 @@ public:
     SeriesLoadSavePanel(void* const* element, MultiPlayerMenu_c* menu); // 0x8257DD70
     virtual ~SeriesLoadSavePanel();                                 // 0x8257DF08, the deleting form
     // A press: on the slot list it chooses the slot; B closes the panel, Y shows the game's info, X the storage devices.
-    virtual int32_t vf1(void* source, uint32_t key, uint8_t user); // 0x8257E130
-    virtual const char* vf2();                                     // 0x8257E2D0, the tip key
-    virtual void vf3(ButtonBarLabels* labels, int32_t mode);       // 0x8257E2F8, the button bar's labels
+    virtual int32_t HandleKey(void* source, uint32_t key, uint8_t user); // 0x8257E130
+    virtual const char* GetTipKey();                                     // 0x8257E2D0, the tip key
+    virtual void FillButtonBarLabels(ButtonBarLabels* labels, int32_t mode);       // 0x8257E2F8, the button bar's labels
 
     int32_t state = 3;                  // 0x04, its state: 0 coming in, 1 shown, 2 going out, 3 hidden
     uint8_t hasFrames = 0;              // 0x08, set once its named frames were found
@@ -164,19 +164,19 @@ class MultiPlayerMenu_PrivateCustomSeriesMenu_c : public MultiPlayerMenuList
 public:
     MultiPlayerMenu_PrivateCustomSeriesMenu_c();           // 0x8257A2D0
     ~MultiPlayerMenu_PrivateCustomSeriesMenu_c() override; // 0x8257A378, the deleting form
-    int32_t vf10(int32_t index, GameListItem* item) override;  // 0x8257A3F0
-    int32_t vf25(int32_t index, uint32_t key) override;        // 0x8257AB18
-    void vf26(int32_t index) override;                         // 0x8257AFF8
-    bool vf28() override;                                      // 0x8257A598, fills the list again from challenges
-    const char* vf29() override;                               // 0x8257B060
-    const char* vf30() override;                               // 0x8257B070
-    const char16_t* vf31() override;                           // 0x8257B080, the game count, kept in gameCountText
-    void vf36(ButtonBarLabels* labels, int32_t mode) override; // 0x8257B128
+    int32_t FillItem(int32_t index, GameListItem* item) override;  // 0x8257A3F0
+    int32_t HandleKey(int32_t index, uint32_t key) override;        // 0x8257AB18
+    void ChooseItem(int32_t index) override;                         // 0x8257AFF8
+    bool Refill() override;                                      // 0x8257A598, fills the list again from challenges
+    const char* GetTipKey() override;                               // 0x8257B060
+    const char* GetTitleKey() override;                               // 0x8257B070
+    const char16_t* GetChoiceText() override;                           // 0x8257B080, the game count, kept in gameCountText
+    void FillButtonBarLabels(ButtonBarLabels* labels, int32_t mode) override; // 0x8257B128
 
     std::vector<ChallengeMenuEntry> challenges; // 0x24, the series'; random ones have isRandom
     int32_t editedEntry = -1;  // 0x3C, the entry the series' challenge list chooses for; its challenge stays listed
     uint8_t wasEntryAdded = 0; // 0x40, set when the options menu just added an entry
-    std::u16string gameCountText; // 0x44, the game count text vf31 last made
+    std::u16string gameCountText; // 0x44, the game count text GetChoiceText last made
     AssetId randomRaceImage;      // 0x60, "live_randomrace"
     AssetId randomSportImage;     // 0x64, "live_randomsport"
 };

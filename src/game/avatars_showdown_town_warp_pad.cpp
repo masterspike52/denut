@@ -134,7 +134,7 @@ void StepIdle(Entity* entity, GameWorld* world)
     warp.dialogWait = kDialogWait;
 }
 
-// Steps the state and gives whether the pad has the player's mind hold its place.
+// Steps the state and gives whether the pad has the player's body hold its place.
 bool StepState(Entity* entity, GameWorld* world)
 {
     EntityAvatarWarpPadState& warp = Warp(entity);
@@ -257,18 +257,18 @@ void EntityAvatarShowDownTownWarpPad_Step(Entity* entity, GameWorld* world)
         if (warp.hasLeavePlace)
         {
             ActorBody_SetCameraPlacement(warp.player->body, &warp.leavePosition, &warp.leaveRotation);
-            warp.mindHoldsLeavePlace = 1;
+            warp.bodyHoldsLeavePlace = 1;
         }
     }
-    else if (warp.mindHoldsLeavePlace)
+    else if (warp.bodyHoldsLeavePlace)
     {
-        ActorBody* const mind = warp.player->body;
-        if (mind->placesCamera)
+        ActorBody* const body = warp.player->body;
+        if (body->placesCamera)
         {
-            mind->cameraJumps = 1;
-            mind->releasesCamera = 1;
+            body->cameraJumps = 1;
+            body->releasesCamera = 1;
         }
-        warp.mindHoldsLeavePlace = 0;
+        warp.bodyHoldsLeavePlace = 0;
     }
     avatar_Step(entity, world);
 }

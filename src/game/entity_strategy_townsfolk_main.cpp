@@ -48,7 +48,7 @@ struct TownsfolkParams : BanjoActorStrategyParams
     float meetingEndChance;      // 0x2BC
     float meetingWaitTime;       // 0x2C0
     float maxListenDelay;        // 0x2C4
-    float unk2C8;                // 0x2C8, unk134
+    float listenTurnTime;                // 0x2C8
     float meetingDistance;       // 0x2CC
     float meetingRadius;         // 0x2D0
     AssetId dialogs[6];          // 0x2D4
@@ -163,7 +163,7 @@ static void entityStrategyTownsfolk_ListenTo(TownsfolkStrategy* self, Entity* en
     Entity_GetWorldAngles(entity, angles);
     ActorGoal* const goal = actorMind_AppendGoal(entity->mind, kActorGoalStepInDirection);
     ActorGoal_Param<float>(goal, 0x18) = (yaw - angles[1]) * kRadiansToDegrees;
-    ActorGoal_Param<float>(goal, 0x20) = self->unk134;
+    ActorGoal_Param<float>(goal, 0x20) = self->listenTurnTime;
     ActorGoal_Param<int32_t>(goal, 0x2C) = 1;
     ActorGoal_Param<int32_t>(goal, 0x28) = 1;
     ActorGoal_Param<float>(goal, 0x24) = 0.4f;
@@ -343,7 +343,7 @@ static int32_t entityStrategyTownsfolk_Init(Object* object, const ObjCreateParam
     self->meetingWaitTime = own->meetingWaitTime;
     self->meetingDelay = own->meetingWaitTime;
     self->maxListenDelay = own->maxListenDelay;
-    self->unk134 = own->unk2C8;
+    self->listenTurnTime = own->listenTurnTime;
     self->meetingDistance = own->meetingDistance;
     self->meetingRadius = own->meetingRadius;
     std::copy(std::begin(own->dialogs), std::end(own->dialogs), self->dialogs);

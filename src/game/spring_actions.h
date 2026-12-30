@@ -12,7 +12,7 @@
 class SpringCastCollector final : public HavokClosestCdPointCollector
 {
 public:
-    void vf1(const HavokCdPoint* point) override; // 0x82335E10
+    void AddCdPoint(const HavokCdPoint* point) override; // 0x82335E10
 
     uint32_t hitKey = 0xFFFFFFFFu; // 0x40, the hit's shape key
     void* castingBody = nullptr;   // 0x44, the body casting
@@ -60,7 +60,7 @@ public:
 class SpringRayCollector final : public HavokClosestRayHitCollector
 {
 public:
-    void vf0(const HavokCdBody* body, const HavokRayHit* hit) override; // 0x8233AAF0
+    void AddRayHit(const HavokCdBody* body, const HavokRayHit* hit) override; // 0x8233AAF0
 
     uint32_t hitKey = 0xFFFFFFFFu;         // 0x70, the hit's shape key
     HavokArray* carrierUserData = nullptr; // 0x74, the action's

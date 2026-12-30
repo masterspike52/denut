@@ -17,8 +17,8 @@ struct DlcEntry
     uint32_t unk10;
 };
 
-// vtable 0x8210F110; 76 bytes in the game. Assets added at run time from memory, through vf20 and vf22 tasks.
-// Engine_Init mounts it as database 0x83.
+// vtable 0x8210F110; 76 bytes in the game. Assets added at run time from memory, through DlcAddTask and
+// DlcRemoveTask; Engine_Init mounts it as database 0x83.
 class DlcDatabase : public AssetDatabase
 {
 public:
@@ -40,15 +40,15 @@ public:
     void DestroyLoader(AssetLoader* loader) override;                                     // 0x82297AD0
     void ReleaseFile(IoFile* file) override;                                              // 0x82297AD0
     void AddAsset(const AssetKey* key, IoFile* file, uintptr_t unk) override;             // 0x824E3AD0
-    void vf15(const AssetKey* key) override;                                              // 0x824E3AD0
+    void RemoveAsset(const AssetKey* key) override;                                              // 0x824E3AD0
     void AddIfMissing(const AssetKey* key, IoFile* file) override;                        // 0x824E3AD0
-    bool vf17() override;                                                                 // 0x826B9BC8
-    AssetFileReader* vf18(IoFile* file, void* unk, int32_t priority) override;            // 0x826B9BC8
-    void vf19(AssetFileReader* object) override;                                          // 0x824E3AD0
-    AssetDatabaseTask* vf20(const AssetKey* key, uintptr_t fetchContext, uint32_t unk2, IoFile** outFile) override; // 0x822937A0
-    void vf21(AssetDatabaseTask* task) override;                                          // 0x82297AD0
-    AssetDatabaseTask* vf22(const AssetKey* key, IoFile** file) override;                 // 0x82293808
-    void vf23(AssetDatabaseTask* task) override;                                          // 0x82297AD0
+    bool SupportsReaders() override;                                                                 // 0x826B9BC8
+    AssetFileReader* CreateReader(IoFile* file, void* unk, int32_t priority) override;            // 0x826B9BC8
+    void DestroyReader(AssetFileReader* object) override;                                          // 0x824E3AD0
+    AssetDatabaseTask* CreateAddTask(const AssetKey* key, uintptr_t fetchContext, uint32_t unk2, IoFile** outFile) override; // 0x822937A0
+    void DestroyAddTask(AssetDatabaseTask* task) override;                                          // 0x82297AD0
+    AssetDatabaseTask* CreateRemoveTask(const AssetKey* key, IoFile** file) override;                 // 0x82293808
+    void DestroyRemoveTask(AssetDatabaseTask* task) override;                                          // 0x82297AD0
 
     std::vector<DlcEntry*> entries;
     std::vector<DlcEntry*> orphans; // removed while still loaded; freed by the last loader's release
@@ -79,7 +79,7 @@ public:
     void vf5() override;                                                               // 0x824E3AD0
 };
 
-// vtable 0x8210F1D4; 24 bytes in the game. vf20's task: fetches the asset's data and adds it as an entry.
+// vtable 0x8210F1D4; 24 bytes in the game. CreateAddTask's task: fetches the asset's data and adds it as an entry.
 class DlcAddTask : public AssetDatabaseTask
 {
 public:
@@ -98,7 +98,7 @@ public:
     uintptr_t fetchContext; // passed to the fetch callback
 };
 
-// vtable 0x8210F18C; 24 bytes in the game. vf22's task: removes the asset's entries.
+// vtable 0x8210F18C; 24 bytes in the game. CreateRemoveTask's task: removes the asset's entries.
 class DlcRemoveTask : public AssetDatabaseTask
 {
 public:

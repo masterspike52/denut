@@ -20,7 +20,7 @@ const ObjectClass* EntityStateKnockDown_GetClass(); // 0x82467C68
 // Back to standing once it's over, unless its drone's action gives a state itself.
 void actorState_ReturnToStand(ActorState* state, ActorBody* body); // 0x823A2978
 // Counts a state among those holding its buddy, which takes the animation's name when given.
-void banjoactorBody_HoldBuddy(ActorBody* body, uint8_t unk17, const char* name); // 0x823CC410
+void banjoactorBody_HoldBuddy(ActorBody* body, uint8_t hidesForCarry, const char* name); // 0x823CC410
 // The particles of being hit on the surface.
 void Entity_RunBodyImpactCallout(Entity* entity, uint8_t surface, const Vec4* position,
                                         const Vec4* direction); // 0x823A3D18

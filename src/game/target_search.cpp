@@ -78,22 +78,22 @@ int32_t TargetSearch_PassesFlagTests(const Entity* entity, const TargetBox* box,
                                                     int32_t team, int32_t unk2)
 {
     const Entity* const target = box->entity;
-    const bool isKind0 = box->kind == 0;
+    const bool isActor = box->kind == 0;
     if (box->removedCount > 0)
         return 0;
     if ((flags & 4) && !(box->flags & 1))
         return 0;
     if (!(flags & 8) && box->untargetableCount)
         return 0;
-    if ((flags & 0x10) && isKind0 && (target->entityKind == 2 || Entity_IsLocalHumanPlayer(target)))
+    if ((flags & 0x10) && isActor && (target->entityKind == 2 || Entity_IsLocalHumanPlayer(target)))
         return 0;
     if ((flags & 0x200) && (box->flags & 4))
         return 0;
-    if ((flags & 0x400) && isKind0 && target->droneShape)
+    if ((flags & 0x400) && isActor && target->droneShape)
         return 0;
-    if ((flags & 0x800) && isKind0 && (target->body->flags->flags32 & 4))
+    if ((flags & 0x800) && isActor && (target->body->flags->flags32 & 4))
         return 0;
-    if ((flags & 0x1000) && isKind0)
+    if ((flags & 0x1000) && isActor)
     {
         const TargetBox* const other = target->mind ? target->mind->target : nullptr;
         if (!other || other->entity != entity)
@@ -103,7 +103,7 @@ int32_t TargetSearch_PassesFlagTests(const Entity* entity, const TargetBox* box,
         return 0;
     if ((flags & 0x4000) && box->unk10 >= unk2)
         return 0;
-    if ((flags & 0x10000) && isKind0 && !(target->body->flags->flags56 & 4))
+    if ((flags & 0x10000) && isActor && !(target->body->flags->flags56 & 4))
         return 0;
     if ((box->flags & 0x20) && !(flags & 0x40000))
         return 0;

@@ -32,7 +32,7 @@ static const bool s_levelIntrosBuilt = (LevelIntros_Build(), true);
 // 0x8236A1D8. A level intro takes its length from the table, anything else from the player.
 void* Movie_Start(Movie* movie, const AssetId* intro)
 {
-    Movie_shared(movie->player, &movie->displayX);
+    XMedia2Player_SetDisplayRectangle(movie->player, &movie->displayX);
     movie->isStarting = 1;
     if (movie->player)
         XMedia2Player_SetCallback(movie->player, 1, movie->callback1, movie->callback1Context);
@@ -87,9 +87,9 @@ Movie* Movie_Create(int32_t drawnByXui)
         movie->displayWidth = g_displaySettings.width;
         movie->displayHeight = g_displaySettings.height;
         if (movie->player)
-            Movie_shared(movie->player, &movie->displayX);
+            XMedia2Player_SetDisplayRectangle(movie->player, &movie->displayX);
     }
-    Display_SetShaderGprPreset(2);
+    Display_SetPresentPreset(2);
     return movie;
 }
 
@@ -117,6 +117,6 @@ int32_t Movie_Destroy(Movie* movie)
         movie->player = nullptr;
     }
     Mem_Free(movie);
-    Display_SetShaderGprPreset(7);
+    Display_SetPresentPreset(7);
     return 1;
 }

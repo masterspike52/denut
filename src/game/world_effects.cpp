@@ -79,7 +79,7 @@ ScorePopupEffect::ScorePopupEffect(GameWorld* world, ModelInstance* model, const
 ScorePopupEffect::~ScorePopupEffect() = default;
 
 // 0x823147C8. Turns to face the camera about the up axis and bobs; done once its time runs out.
-int32_t ScorePopupEffect::vf1(float frameTime, int32_t index)
+int32_t ScorePopupEffect::Update(float frameTime, int32_t index)
 {
     timeLeft -= frameTime;
     if (timeLeft <= 0.0f)
@@ -97,14 +97,14 @@ int32_t ScorePopupEffect::vf1(float frameTime, int32_t index)
     entry.transform.r[3] = Vec4{position.x, position.y, position.z, 1.0f};
     entry.model = digitModel;
     entry.bone = -1;
-    entry.unk48 = 0.0f;
+    entry.tintPulse = 0.0f;
     entry.valueIndex = -1;
     entry.indexValue = -1;
     return 0;
 }
 
 // 0x82314A88
-void ScorePopupEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void ScorePopupEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     ModelDrawEntries_Draw(&slotEntries[slot], 1, message, message->drawContext->view, 0, nullptr, 0, 0);
 }
@@ -117,7 +117,7 @@ void ModelDrawEntries_Draw(ModelDrawEntry* entries, int32_t count, const RenderF
     {
         ModelDrawEntry& entry = entries[i];
         if (entry.bone == -1 || !buffer)
-            ModelInstance_DrawInTwoModes(entry.model, message, view, entry.transform, flags, entry.unk48, unk, entry.valueIndex,
+            ModelInstance_DrawInTwoModes(entry.model, message, view, entry.transform, flags, entry.tintPulse, unk, entry.valueIndex,
                                    entry.indexValue);
         else
             ModelDrawEntry_DrawSingleBone(&entry, message, buffer, size, view, flags, unk);
@@ -151,7 +151,7 @@ void ModelInstance_DrawInTwoModes(ModelInstance* model, const RenderFrameMessage
     first.viewport = message->viewport;
     first.color = Vec4{kVecOne.x, kVecOne.y, kVecOne.z, kVecOne.w};
     first.skipsAttachments = 1;
-    first.unk24 = value;
+    first.tintPulse = value;
     first.drawFlags = drawFlags;
     RenderFrameMessage second = first;
     second.drawMode = (flags & 1) ? 128 : 8;
@@ -194,7 +194,7 @@ void ModelDrawEntry_DrawSingleBone(const ModelDrawEntry* entry, const RenderFram
 
     ModelObjectValues_Set(&model->objectValues, kBoneValue, 1);
     bones->vertexBuffer = Caff_Address(buffer);
-    ModelInstance_DrawInTwoModes(model, message, view, entry->transform, flags, entry->unk48, unk, entry->valueIndex, entry->indexValue);
+    ModelInstance_DrawInTwoModes(model, message, view, entry->transform, flags, entry->tintPulse, unk, entry->valueIndex, entry->indexValue);
     bones->vertexBuffer = saved;
     ModelObjectValues_Set(&model->objectValues, kBoneValue, 0);
     ModelObjectState_UpdateShownObjects(&model->objectState, 0);
@@ -207,7 +207,7 @@ void ModelEffects_StopByName(GameWorld* world, ModelInstance* model, const char*
         return;
     for (EffectInstance* target = LocatorList_FindInstanceByName(&model->effects, name); target;)
     {
-        target->vf1(5, 0);
+        target->SetParameter(5, 0);
         Effect_Deactivate(target->ownerEffect);
         Effect* const next = LocatorList_FindNextByName(&model->effects, name, target->ownerEffect);
         target = next ? next->instance : nullptr;
@@ -242,7 +242,7 @@ ScreenBlurEffect::ScreenBlurEffect(GameWorld* world, float length, float scale, 
 ScreenBlurEffect::~ScreenBlurEffect() = default;
 
 // 0x82311968. Done once its time reaches the length; held values end only when a replay stops it.
-int32_t ScreenBlurEffect::vf1(float frameTime, int32_t index)
+int32_t ScreenBlurEffect::Update(float frameTime, int32_t index)
 {
     int32_t done = isStopped;
     if (!holdsValues)
@@ -281,7 +281,7 @@ const TextureAsset* g_boundPerturbTexture = nullptr;       // 0x82DF0BF4
 int32_t g_perturbShadersBound = 0;                         // 0x82DF0BF8
 
 // 0x8230C608. Alpha tested over 4/255 with the frame on sampler 1; with skipsFrameCopy 0 the frame is copied first.
-// The bound-texture caches are cleared, and the declaration is set to kDecl18's.
+// The bound-texture caches are cleared, and the declaration is set to kPositionTextureColourX2Elements's.
 void CalloutSpriteEffect_ResolveAndSetRenderState(D3DDevice* device, int32_t skipsFrameCopy, const D3DViewport* viewport)
 {
     constexpr float kAlphaRef = 4.0f / 255.0f; // flt_82109D50
@@ -460,7 +460,7 @@ int32_t DecalBatch_AddSizedCornerQuad(GameWorld* world, QuadList* list,
         return 0;
     list->quadLength = a * 2.0f;
     list->quadWidth = b * 2.0f;
-    list->unk40 = value;
+    list->quadDepth = value;
     *index = list->nextSlot;
     const auto middle = static_cast<uint8_t>(static_cast<int32_t>(std::min(value * kValueScale, kValueMax)));
     WriteCornerQuad(world, list, corners, values, uvs, kTime, &middle);
@@ -479,7 +479,7 @@ int32_t DecalBatch_AddFacingQuadWithUvs(GameWorld* world, QuadList* list, const 
     if (list->isSuspended)
         return 0;
     const float time = world->clock.time;
-    list->unk40 = value;
+    list->quadDepth = value;
     list->quadLength = a * 2.0f;
     list->quadWidth = b * 2.0f;
     const uint32_t index = list->nextSlot;
@@ -663,7 +663,7 @@ QuadList* DecalBatch_Create(int32_t kind, uint32_t slots, const AssetId* vertexS
     list->next = nullptr;
     list->quadLength = 1.0f;
     list->quadWidth = 1.0f;
-    list->unk40 = 1.0f;
+    list->quadDepth = 1.0f;
     if (!CreateDecalBuffer(list))
     {
         Mem_Free(list->records);
@@ -752,7 +752,7 @@ QuadList* DecalBatch_CreateAppend(QuadList** chain, int32_t kind, uint32_t slots
 
 // 0x82311A30. Outside split screen: copies the frame, box blurs it down to half then a quarter of the viewport, and
 // draws that over the screen with the copy through "textureblendtowhite" and the slot's values.
-void ScreenBlurEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void ScreenBlurEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kBlurFormat = 0x18280186;
     constexpr uint64_t kSampler0 = 1ull << 31;
@@ -970,7 +970,7 @@ void ScreenCorruptionEffect::RandomizeBlock(Block* block, bool first)
 
 // 0x823126D0. While time passes, kind 0 retints now and then and moves blocks whose time is up, and kinds 1 and 2
 // shake, more weakly in the last two seconds, and move their lines. Then the state goes to the slot.
-int32_t ScreenCorruptionEffect::vf1(float frameTime, int32_t index)
+int32_t ScreenCorruptionEffect::Update(float frameTime, int32_t index)
 {
     elapsedTime += frameTime;
     timeLeft -= frameTime;
@@ -1056,7 +1056,7 @@ int32_t ScreenCorruptionEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x82312B98. Both samplers point filtered and wrapping, with alpha testing off.
-void ScreenCorruptionEffect::vf3(const RenderFrameMessage* message)
+void ScreenCorruptionEffect::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     constexpr uint64_t kSampler1 = 1ull << 30;
@@ -1084,7 +1084,7 @@ void ScreenCorruptionEffect::vf3(const RenderFrameMessage* message)
 
 // 0x82312CA0. Copies the viewport's part of the frame. Kind 0 draws it tinted with the blocks over it; kinds 1 and
 // 2 draw it shaken and lay the lines over it, which fade over the last third of a second.
-void ScreenCorruptionEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void ScreenCorruptionEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kQuadList = 13;
     constexpr uint64_t kSampler0 = 1ull << 31;
@@ -1298,7 +1298,7 @@ CirclingSpritesEffect::~CirclingSpritesEffect()
 }
 
 // 0x82303950. Follows the entity's point, raised by entityHeight, and turns the circle; done once faded out.
-int32_t CirclingSpritesEffect::vf1(float frameTime, int32_t index)
+int32_t CirclingSpritesEffect::Update(float frameTime, int32_t index)
 {
     constexpr float kTwoPi = 6.2831855f; // flt_8210987C
     if (isStopped)
@@ -1333,7 +1333,7 @@ int32_t CirclingSpritesEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x82303A70. Alpha tested over 1/255 through the "texture" vertex shader.
-void CirclingSpritesEffect::vf3(const RenderFrameMessage* message)
+void CirclingSpritesEffect::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     DrawContext* const context = message->drawContext;
@@ -1364,7 +1364,7 @@ void CirclingSpritesEffect::vf3(const RenderFrameMessage* message)
 
 // 0x82303BC8. Six camera-facing quads round the slot's point; a texture of several frames gives each the next one
 // and writes colour only while it draws.
-void CirclingSpritesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void CirclingSpritesEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kQuadList = 13;
     constexpr uint32_t kQuadVertices = 4;
@@ -1421,7 +1421,7 @@ void CirclingSpritesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x823040A8. Fades out on objMsgId_Effect_Kill, or once its entity is removed, which it then lets go.
-void CirclingSpritesEffect::vf6(void* message)
+void CirclingSpritesEffect::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type == kObjMsgSceneAvatarRemoved)
@@ -1507,7 +1507,7 @@ WispTrailEffect::~WispTrailEffect()
 
 // 0x823047A8. While time runs it follows the entity and drops a wisp from its next node every 40th of a second; then
 // ages the wisps, jittering their angles, and keeps them for the slot. Done once stopped and the last wisp goes.
-int32_t WispTrailEffect::vf1(float frameTime, int32_t index)
+int32_t WispTrailEffect::Update(float frameTime, int32_t index)
 {
     constexpr float kWispInterval = 0.025f; // flt_820FF57C
     constexpr float kWispLife = 0.5f;       // flt_82000B88
@@ -1603,7 +1603,7 @@ int32_t WispTrailEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x82304CB8. Alpha tested over 5/255 and blended through "modulatetexturediffuse" with the vertex colour.
-void WispTrailEffect::vf3(const RenderFrameMessage* message)
+void WispTrailEffect::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     constexpr uint32_t kBlendFactor = 0x50FFFFFF;
@@ -1643,7 +1643,7 @@ void WispTrailEffect::vf3(const RenderFrameMessage* message)
 
 // 0x82304E48. One strip through the slot's wisps, ten vertices each: the points pushed out both ways across the view,
 // faded at the ends, whose doubled vertices keep the wisps apart.
-void WispTrailEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void WispTrailEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kTriangleStrip = 6;
     constexpr int32_t kWispVertices = 10;
@@ -1694,7 +1694,7 @@ void WispTrailEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x82304C68. Stops dropping wisps on objMsgId_Effect_Kill, or once its entity is removed, which it then lets go.
-void WispTrailEffect::vf6(void* message)
+void WispTrailEffect::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type == kObjMsgSceneAvatarRemoved)
@@ -1774,7 +1774,7 @@ FlameParticlesEffect::~FlameParticlesEffect()
 
 // 0x823052E8. Emits 90 particles a second while its time lasts, moves and ages them, fits its bounds round them and
 // eases its light after them; the light goes once the time is up and the last particle gone.
-int32_t FlameParticlesEffect::vf1(float frameTime, int32_t index)
+int32_t FlameParticlesEffect::Update(float frameTime, int32_t index)
 {
     constexpr float kRate = 90.0f;         // flt_821080C0
     constexpr float kStep = 0.011111111f;  // flt_82109F50, a 90th
@@ -1888,7 +1888,7 @@ int32_t FlameParticlesEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x823059F8. Alpha tested over 5/255 and blended through "modulatetexturediffuseandconstant".
-void FlameParticlesEffect::vf3(const RenderFrameMessage* message)
+void FlameParticlesEffect::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     DrawContext* const context = message->drawContext;
@@ -1919,7 +1919,7 @@ void FlameParticlesEffect::vf3(const RenderFrameMessage* message)
 
 // 0x82305B48. A camera-facing quad per particle for the slot, turned by its turn, growing as it ages, and fading
 // from white to clear through its colour constant.
-void FlameParticlesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void FlameParticlesEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kQuadList = 13;
     constexpr int32_t kQuadVertices = 4;
@@ -1981,7 +1981,7 @@ void FlameParticlesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x82306190. Once asked, measures how far particles go: from center along 30 of traceDirection to a hit, else 100.
-void FlameParticlesEffect::vf5()
+void FlameParticlesEffect::QueryWorld()
 {
     constexpr uint32_t kTraceMask = 12;
     constexpr uint32_t kTraceLayers = 2;
@@ -2041,7 +2041,7 @@ void FlameParticlesEffect::SetEmission(const Vec4& point, const Vec4& velocity, 
     values.floats[2] = life;
     values.floats[3] = time;
     LevelScript_PackEffectValues(script, event.values, values);
-    script->recorder->vf4(script, kEmissionEvent, &event);
+    script->recorder->RecordEvent(script, kEmissionEvent, &event);
 }
 
 namespace
@@ -2107,7 +2107,7 @@ ChargeUpEffect::~ChargeUpEffect()
 }
 
 // 0x82301808. Follows the entity and turns both phases; done once faded out after the entity goes.
-int32_t ChargeUpEffect::vf1(float frameTime, int32_t index)
+int32_t ChargeUpEffect::Update(float frameTime, int32_t index)
 {
     if (followedEntity)
         center = followedEntity->position;
@@ -2133,7 +2133,7 @@ int32_t ChargeUpEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x823018E8. Alpha tested over 1/255 and blended through "modulatetexturediffuse" with the vertex colour.
-void ChargeUpEffect::vf3(const RenderFrameMessage* message)
+void ChargeUpEffect::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     D3DDevice* const device = message->drawContext->device;
@@ -2170,7 +2170,7 @@ void ChargeUpEffect::vf3(const RenderFrameMessage* message)
 
 // 0x82301A78. Three rings spreading out from the entity a third of a phase apart, fading as they grow, then the sparks
 // round it, each on its own phase, coming in and rising.
-void ChargeUpEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void ChargeUpEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kQuadList = 13;
     constexpr int32_t kQuadVertices = 4;
@@ -2228,7 +2228,7 @@ void ChargeUpEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x82301FA0. Fades out once its entity is removed, which it then lets go.
-void ChargeUpEffect::vf6(void* message)
+void ChargeUpEffect::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type == kObjMsgSceneAvatarRemoved && static_cast<const WorldMessageObject*>(base)->object == followedEntity)
@@ -2304,7 +2304,7 @@ WindFunnelEffect::~WindFunnelEffect()
 }
 
 // 0x82315350. Keeps the streaks' phases for the slot, then runs them on and the fade; done once ended or faded out.
-int32_t WindFunnelEffect::vf1(float frameTime, int32_t index)
+int32_t WindFunnelEffect::Update(float frameTime, int32_t index)
 {
     Values& values = slotValues[index];
     for (int i = 0; i < kFunnels; ++i)
@@ -2356,7 +2356,7 @@ int32_t WindFunnelEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x82315488. Alpha tested over 1/255 and blended through "modulatedxt1asalpha" with the vertex colour.
-void WindFunnelEffect::vf3(const RenderFrameMessage* message)
+void WindFunnelEffect::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     D3DDevice* const device = message->drawContext->device;
@@ -2389,7 +2389,7 @@ void WindFunnelEffect::vf3(const RenderFrameMessage* message)
 
 // 0x82315610. Without alpha writes, each funnel scaled by its start radius and the length, turned to the axis and
 // moved to center; each streak a quad from its phase to 0.2 on, widening and fading along.
-void WindFunnelEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void WindFunnelEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kQuadList = 13;
     constexpr int32_t kQuadVertices = 4;
@@ -2476,7 +2476,7 @@ ZapperEffect::ZapperEffect(GameWorld* world, Entity* from, Entity* to)
     center = TransformPoint(from->transform, from->sphereCentre);
     radius = from->modelScale * from->sphereRadius * from->scaleZ;
     drawDistance = 300.0f; // flt_820FF2DC
-    vf1(0.0f, world->bufferIndex);
+    Update(0.0f, world->bufferIndex);
     FxRecordValues values{};
     values.objectCount = 2;
     values.objects[0] = from;
@@ -2493,7 +2493,7 @@ ZapperEffect::~ZapperEffect()
 
 // 0x82316E98. Aims at the middle of the target's box and, on a moving frame, steps each bolt to it with jitter that
 // peaks mid-way, and rolls the texture scroll; done once its source goes or it has faded.
-int32_t ZapperEffect::vf1(float frameTime, int32_t index)
+int32_t ZapperEffect::Update(float frameTime, int32_t index)
 {
     constexpr float kStep = 1.0f / 11.0f;   // flt_82109F3C
     constexpr float kJitter = 1.0f / 12.0f; // flt_82109F40
@@ -2540,7 +2540,7 @@ int32_t ZapperEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x82317178. Alpha tested over 5/255 and blended through "modulatetexturediffuse" with the vertex colour.
-void ZapperEffect::vf3(const RenderFrameMessage* message)
+void ZapperEffect::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     DrawContext* const context = message->drawContext;
@@ -2575,7 +2575,7 @@ void ZapperEffect::vf3(const RenderFrameMessage* message)
 
 // 0x823172C0. A strip per bolt, each point pushed both ways across the view by 0.15 of the fade, with the texture
 // scrolled back by the slot's textureScroll.
-void ZapperEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void ZapperEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kTriangleStrip = 6;
     constexpr uint32_t kBlendFactor = 0xD2000000;
@@ -2612,7 +2612,7 @@ void ZapperEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x82317530. Lets go of either entity once it's removed, and fades once its source is told to stop.
-void ZapperEffect::vf6(void* message)
+void ZapperEffect::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type == kObjMsgSceneAvatarRemoved)
@@ -2637,7 +2637,7 @@ constexpr int32_t kPollenType = 12;
 // 0x8230E488. The particles start anywhere in the box, each heading off at up to 0.4 of the speed on each axis.
 PollenEffect::PollenEffect(GameWorld* world, const AssetId* texture, int32_t count, float size, float unk,
                              float alpha, float speed, int32_t mode)
-    : LinkedWorldObject(world, kPollenType), particleCount(count), boxSize(size * 2.0f), unk5C(unk), opacity(alpha), driftSpeed(speed),
+    : LinkedWorldObject(world, kPollenType), particleCount(count), boxSize(size * 2.0f), pointSize(unk), opacity(alpha), driftSpeed(speed),
       blendMode(mode), unk6C(0)
 {
     constexpr float kSpread = 0.8f; // flt_82108A34
@@ -2669,7 +2669,7 @@ PollenEffect::~PollenEffect()
 }
 
 // 0x8230E7B0. Keeps the slot's frame time and whether to hold off drawing; never done.
-int32_t PollenEffect::vf1(float frameTime, int32_t index)
+int32_t PollenEffect::Update(float frameTime, int32_t index)
 {
     slotValues[index].isHidden = world->objectHolder->hidesAmbientEffects;
     slotValues[index].frameTime = frameTime;
@@ -2678,7 +2678,7 @@ int32_t PollenEffect::vf1(float frameTime, int32_t index)
 
 // 0x8230E7E0. Moves each particle on by the slot's frame time, then gives every one the same random kick and caps its
 // speed at 1.5 times driftSpeed.
-void PollenEffect::vf2(const RenderFrameMessage*, int32_t slot)
+void PollenEffect::PrepareDraw(const RenderFrameMessage*, int32_t slot)
 {
     constexpr float kMaxSpeed = 1.5f; // flt_821080B4
     const float x = RandomUnit() * 2.0f - 1.0f;
@@ -2700,7 +2700,7 @@ void PollenEffect::vf2(const RenderFrameMessage*, int32_t slot)
 }
 
 // 0x8230E9C8. Alpha tested over 1/255 through "pointspritepollen", with PostProcess_GetViewportDepth's texture on sampler 1.
-void PollenEffect::vf3(const RenderFrameMessage* message)
+void PollenEffect::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     constexpr uint64_t kSampler1 = 1ull << 30;
@@ -2744,7 +2744,7 @@ void PollenEffect::vf3(const RenderFrameMessage* message)
 
 // 0x8230EBA8. Unless held off, the view's z column and the box round the camera go in constants; then for each screen
 // tile the particles are drawn as points with the tile's offset.
-void PollenEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void PollenEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kPointList = 1;
     constexpr uint64_t kVertexConstants4To7 = 1ull << 62;
@@ -2752,7 +2752,7 @@ void PollenEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     constexpr uint64_t kPixelConstants0To3 = 1ull << 63;
     constexpr float kHalf = 0.5f;           // flt_82000B88
     constexpr float kThreeQuarters = 0.75f; // flt_8210045C
-    constexpr float kUnkScale = 100.0f;     // flt_82000AD8
+    constexpr float kPointSizeScale = 100.0f;     // flt_82000AD8
     if (slotValues[slot].isHidden != 0)
         return;
     DrawContext* const context = message->drawContext;
@@ -2778,7 +2778,7 @@ void PollenEffect::vf4(const RenderFrameMessage* message, int32_t slot)
     device->vertexConstant6[0] = scaled.x;
     device->vertexConstant6[1] = scaled.y;
     device->vertexConstant6[2] = scaled.z;
-    device->vertexConstant6[3] = unk5C * kUnkScale;
+    device->vertexConstant6[3] = pointSize * kPointSizeScale;
     device->dirtyVertexConstants |= kVertexConstants4To7;
     device->vertexConstant7[0] = sides.x;
     device->vertexConstant7[1] = sides.y;
@@ -2978,7 +2978,7 @@ bool WorldBounds_DropPointToGround(const WorldBounds* box, Vec4* point)
 
 // 0x82236A90. Waits, then brings them in from behind the camera; they fly to a few points ahead of it and then climb
 // away. Their bounds come from the first one before the step and all of them after.
-int32_t ButterfliesEffect::vf1(float frameTime, int32_t index)
+int32_t ButterfliesEffect::Update(float frameTime, int32_t index)
 {
     constexpr float kHidden = -1000000.0f; // flt_82109984
     constexpr float kBehind = -20.0f;      // g_particleFastFallSpeed
@@ -3069,7 +3069,7 @@ int32_t ButterfliesEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x82499B28. Alpha tested over 128/255 through the "butterfly" vertex shader and "texture".
-void ButterfliesEffect::vf3(const RenderFrameMessage* message)
+void ButterfliesEffect::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     D3DDevice* const device = message->drawContext->device;
@@ -3098,7 +3098,7 @@ void ButterfliesEffect::vf3(const RenderFrameMessage* message)
 
 // 0x82499C58. Each butterfly is a two-winged strip scaled by butterflyScale, turned by its angles and bobbing with its
 // wing beat; vertex constant 4 holds the beat's sine and cosine for the shader to fold the wings.
-void ButterfliesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void ButterfliesEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kTriangleStrip = 6;
     constexpr uint64_t kVertexConstants4To7 = 1ull << 62;
@@ -3148,7 +3148,7 @@ void ButterfliesEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 
 // 0x8225A160. Settles the point they're coming to onto the ground; while flying about, onto the ground or the water
 // above it and two up, and with no ground under it they leave.
-void ButterfliesEffect::vf5()
+void ButterfliesEffect::QueryWorld()
 {
     constexpr float kRewait = 10.0f; // flt_821089C0
     if (state == kButterfliesComing)
@@ -3249,7 +3249,7 @@ TightropeEffect::~TightropeEffect()
 }
 
 // 0x821EF5A0. Eases swayLevel and the middle joints, then keeps the joints for the slot; done once isStopped is set.
-int32_t TightropeEffect::vf1(float frameTime, int32_t index)
+int32_t TightropeEffect::Update(float frameTime, int32_t index)
 {
     constexpr float kThird = 0.33333334f; // flt_821098C4
     if (!(frameTime <= 0.0f))
@@ -3293,7 +3293,7 @@ int32_t TightropeEffect::vf1(float frameTime, int32_t index)
 
 // 0x82316338. Lit through "positiontexturelit" and "modulatetexturediffuse", with the view's light in vertex
 // constants 4 to 6.
-void TightropeEffect::vf3(const RenderFrameMessage* message)
+void TightropeEffect::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     constexpr uint64_t kVertexConstants4To7 = 1ull << 62;
@@ -3342,7 +3342,7 @@ void TightropeEffect::vf3(const RenderFrameMessage* message)
 }
 
 // 0x82316528. Three strips between the slot's joints, each round the ring and back to its first corner.
-void TightropeEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void TightropeEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kTriangleStrip = 6;
     constexpr uint32_t kStripVertices = (kTubeCorners + 1) * 2;
@@ -3459,7 +3459,7 @@ RegionWalls::~RegionWalls()
 }
 
 // 0x821B6460. On a moving frame scrolls the textures and flickers the alpha; done once isStopped is set.
-int32_t RegionWalls::vf1(float frameTime, int32_t index)
+int32_t RegionWalls::Update(float frameTime, int32_t index)
 {
     if (frameTime > 0.0f)
     {
@@ -3492,9 +3492,9 @@ int32_t RegionWalls::vf1(float frameTime, int32_t index)
     return isStopped;
 }
 
-// 0x8230B160. Sets the shape's object matrix and the blend and sampler states, then draws twice, with the colour
-// write mask at 6 and then 2. drawsInSlot is read for the message's viewport.
-void RegionWalls::vf4(const RenderFrameMessage* message, int32_t slot)
+// 0x8230B160. Sets the shape's object matrix and the blend and sampler states, then draws twice, with the
+// cull mode at 6 and then 2. drawsInSlot is read for the message's viewport.
+void RegionWalls::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     constexpr uint64_t kSampler1 = 1ull << 30;
@@ -4072,7 +4072,7 @@ void ParticleEmitter_DrawPerturb(ParticleEmitter* emitter, D3DDevice* device, ui
         g_perturbShadersBound = 1;
     }
     SetColourWriteMask(device, 7);
-    device->pixelConstant0[0] = emitter->unk16C;
+    device->pixelConstant0[0] = emitter->displacementReach;
     device->pixelConstant0[1] = 0.0f;
     device->pixelConstant0[2] = 0.0f;
     device->pixelConstant0[3] = 0.0f;
@@ -4228,7 +4228,7 @@ CalloutSpriteEffect::~CalloutSpriteEffect()
 
 // 0x8230C468 (CalloutSpriteEffect_Update). Ages, grows and moves it, then fades the alpha over the end of its life;
 // done once its life runs out or its size reaches 0.
-int32_t CalloutSpriteEffect::vf1(float frameTime, int32_t index)
+int32_t CalloutSpriteEffect::Update(float frameTime, int32_t index)
 {
     elapsedTime += frameTime;
     if (elapsedTime >= lifetime)
@@ -4265,14 +4265,14 @@ int32_t CalloutSpriteEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x8230C918
-void CalloutSpriteEffect::vf3(const RenderFrameMessage* message)
+void CalloutSpriteEffect::BeginDraw(const RenderFrameMessage* message)
 {
     CalloutSpriteEffect_ResolveAndSetRenderState(message->drawContext->device, bucket == 27, nullptr);
 }
 
 // 0x8230C938 (CalloutSpriteEffect_Draw). On the screen a quad, fitted to the player's split screen part when it has
 // one; else a streak, a sprite facing the eye or a quad flat on the ground.
-void CalloutSpriteEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void CalloutSpriteEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr double kSplitAspect = 0.8888888888888889; // dbl_8210A2D0
     const Values& values = slotValues[slot];
@@ -4370,7 +4370,7 @@ void CalloutSpriteEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x8230C5E0
-void CalloutSpriteEffect::vf6(void* message)
+void CalloutSpriteEffect::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type == kObjMsgSceneAvatarRemoved && static_cast<const WorldMessageObject*>(base)->object == followedEntity)
@@ -4419,7 +4419,7 @@ Vec4 HologramPosition(Entity* entity)
     WorldMessagePosition message;
     WorldMessage_Init(&message, kObjMsgObjectGetPosition);
     message.wantsMiddle = 1;
-    reinterpret_cast<WorldEntityObject*>(entity)->vf3(&message);
+    reinterpret_cast<WorldEntityObject*>(entity)->HandleMessage(&message);
     return message.position;
 }
 
@@ -4582,7 +4582,7 @@ HologramEffect::~HologramEffect()
 
 // 0x82223248. On a moving frame it flickers and follows the entity; the slot keeps the entity's model at the
 // identity, and the view moved by how far bone 4 has gone since it was made.
-int32_t HologramEffect::vf1(float frameTime, int32_t index)
+int32_t HologramEffect::Update(float frameTime, int32_t index)
 {
     Values& values = slotValues[index];
     if (isStopped || (!shownEntity && !shownTexture))
@@ -4635,7 +4635,7 @@ bool ModelDrawEntry_FillFromEntity(ModelDrawEntry* entry, Entity* entity, float 
         return false;
     entry->model = reinterpret_cast<ModelInstance*>(entity->model);
     entry->bone = -1;
-    entry->unk48 = value;
+    entry->tintPulse = value;
     entry->valueIndex = -1;
     entry->transform = entity->transform;
     entry->indexValue = -1;
@@ -4643,7 +4643,7 @@ bool ModelDrawEntry_FillFromEntity(ModelDrawEntry* entry, Entity* entity, float 
 }
 
 // 0x8230AC10. Lets the entity go once it's removed, finishing when endsWithEntity says to.
-void HologramEffect::vf6(void* message)
+void HologramEffect::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type == kObjMsgSceneAvatarRemoved && shownEntity &&
@@ -4666,7 +4666,7 @@ void HologramEffect_DrawModelWithShadow(ModelInstance* model, const RenderFrameM
     draw.boneSlot = message->boneSlot;
     draw.viewport = message->viewport;
     draw.skipsAttachments = 0;
-    draw.unk24 = 0.0f;
+    draw.tintPulse = 0.0f;
     draw.drawFlags = kDrawFlags;
     DrawContext_SetFixedLights(message->drawContext, nullptr);
 
@@ -4682,7 +4682,7 @@ void HologramEffect_DrawModelWithShadow(ModelInstance* model, const RenderFrameM
 
 // 0x82309968. Draws the slot's model, or its texture and digits, into the 128x128 target, then the ray and the picture
 // over its point, sized and faded by distance. The colour clear's stencil is left in its register from the viewport's y.
-void HologramEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void HologramEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kTriangleList = 4;
     constexpr uint32_t kQuadList = 13;
@@ -5066,7 +5066,7 @@ void FxEffectFrozen_SpawnParticles(FxEffectFrozen* effect)
             World_SpawnEffect(effect->world, &ids[i], &effect->center, -1.0f, nullptr, nullptr, nullptr, nullptr);
         effect->particleEffects[i] = particles;
         if (particles)
-            particles->instance->vf1(kShapeParam, reinterpret_cast<uintptr_t>(&effect->particleShape));
+            particles->instance->SetParameter(kShapeParam, reinterpret_cast<uintptr_t>(&effect->particleShape));
     }
 }
 
@@ -5106,7 +5106,7 @@ void FxEffectFrozen_PlaceCrystals(FxEffectFrozen* effect, const Vec4& at, float 
                         continue;
                     WorldMessageFreezeProperties message{};
                     WorldMessage_Init(&message, kObjMsgBanjoVehicleBlockGetFreezeProperties);
-                    reinterpret_cast<WorldEntityObject*>(block)->vf3(&message);
+                    reinterpret_cast<WorldEntityObject*>(block)->HandleMessage(&message);
                     if (message.hidesCrystal)
                         continue;
                     Vec4 local{};
@@ -5174,7 +5174,7 @@ void FxEffectFrozen_PlaceCrystals(FxEffectFrozen* effect, const Vec4& at, float 
 
 // 0x8249AAD8. Follows its entity; crystals grow in over doubled time after their delays, then once the time left is
 // below the time so far a vehicle's shatter as they shrink, and an entity's at its state 3.
-int32_t FxEffectFrozen::vf1(float frameTime, int32_t index)
+int32_t FxEffectFrozen::Update(float frameTime, int32_t index)
 {
     constexpr float kParticlesEnd = 2.0f; // the particles stop with this much time left
     Entity* const followed = frozenVehicle ? frozenVehicle : frozenEntity;
@@ -5247,7 +5247,7 @@ int32_t FxEffectFrozen::vf1(float frameTime, int32_t index)
 }
 
 // 0x8249ADE8. Linear filtering and the fetch constants' bits 23 and 24 set to 1 on samplers 0 to 5.
-void FxEffectFrozen::vf3(const RenderFrameMessage* message)
+void FxEffectFrozen::BeginDraw(const RenderFrameMessage* message)
 {
     D3DDevice* const device = message->drawContext->device;
     device->rasterMode = (device->rasterMode & ~7u) | 2;
@@ -5264,7 +5264,7 @@ void FxEffectFrozen::vf3(const RenderFrameMessage* message)
 
 // 0x8249AE78. Draws each shown crystal turned, scaled and placed in the entity's space, in mode 4 and then mode 8,
 // with only the colour channels written. Row 3's select mask is v35 | v67, taken as w alone.
-void FxEffectFrozen::vf4(const RenderFrameMessage* message, int32_t slot)
+void FxEffectFrozen::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint64_t kColourWriteDirty = 1ull << 37;
     if (!frozenVehicle && !frozenEntity)
@@ -5277,7 +5277,7 @@ void FxEffectFrozen::vf4(const RenderFrameMessage* message, int32_t slot)
     first.viewport = message->viewport;
     first.color = Vec4{kVecOne.x, kVecOne.y, kVecOne.z, kVecOne.w};
     first.skipsAttachments = 0;
-    first.unk24 = 0.0f;
+    first.tintPulse = 0.0f;
     first.drawFlags = 0;
     RenderFrameMessage second = first;
     second.drawMode = 8;
@@ -5310,7 +5310,7 @@ void FxEffectFrozen::vf4(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x8249B3D0. Lets go of its vehicle or entity once it's removed.
-void FxEffectFrozen::vf6(void* message)
+void FxEffectFrozen::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type != kObjMsgSceneAvatarRemoved)
@@ -5420,7 +5420,7 @@ GravityGunBeam::~GravityGunBeam()
 
 // 0x82307698. Steps the bolts and beams and flickers the light round the bounds' middle; done once stopped and the
 // light has faded.
-int32_t GravityGunBeam::vf1(float frameTime, int32_t index)
+int32_t GravityGunBeam::Update(float frameTime, int32_t index)
 {
     constexpr float kJitter = 0.23999999f;
     constexpr float kFlicker = 0.079999983f;
@@ -5504,8 +5504,8 @@ int32_t GravityGunBeam::vf1(float frameTime, int32_t index)
     return isStopped && (lightHandle == -1 || lightFade <= 0.0f);
 }
 
-// 0x82307D48. Alpha tested over 5/255 through the vertex colour; vf4 binds the textures and pixel shaders.
-void GravityGunBeam::vf3(const RenderFrameMessage* message)
+// 0x82307D48. Alpha tested over 5/255 through the vertex colour; Draw binds the textures and pixel shaders.
+void GravityGunBeam::BeginDraw(const RenderFrameMessage* message)
 {
     constexpr uint64_t kSampler0 = 1ull << 31;
     DrawContext* const context = message->drawContext;
@@ -5538,7 +5538,7 @@ void GravityGunBeam::vf3(const RenderFrameMessage* message)
 
 // 0x82307E88. The bolts' and shown beams' ribbons through "modulatedxt1asalpha", then their side strands through
 // "modulatetexturediffuse" with the colour write mask and blend changed.
-void GravityGunBeam::vf4(const RenderFrameMessage* message, int32_t slot)
+void GravityGunBeam::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint32_t kTriangleStrip = 6;
     constexpr uint32_t kRibbonVertices = 128;
@@ -5598,7 +5598,7 @@ void GravityGunBeam::vf4(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x823082C0. Lets go of either entity once it's removed, and its light when the scene ends.
-void GravityGunBeam::vf6(void* message)
+void GravityGunBeam::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type == kObjMsgSceneAvatarRemoved)
@@ -6030,13 +6030,13 @@ EntityGenerateEffect::~EntityGenerateEffect()
         WorldMessageObject message;
         WorldMessage_Init(&message, kObjMsgEffectGenerateDone);
         message.object = entity;
-        reinterpret_cast<WorldEntityObject*>(entity)->vf3(&message);
+        reinterpret_cast<WorldEntityObject*>(entity)->HandleMessage(&message);
     }
 }
 
 // 0x82306588. After the wait, counts the squares going and shows the entities again once all have gone; done the
 // frame after, or once both entities are gone.
-int32_t EntityGenerateEffect::vf1(float frameTime, int32_t index)
+int32_t EntityGenerateEffect::Update(float frameTime, int32_t index)
 {
     Values& values = slotValues[index];
     values.drawnModelCount = 0;
@@ -6102,7 +6102,7 @@ int32_t EntityGenerateEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x823067C0. Draws the entity's models into the texture through a frame that bounds it on screen.
-void EntityGenerateEffect::vf2(const RenderFrameMessage* message, int32_t slot)
+void EntityGenerateEffect::PrepareDraw(const RenderFrameMessage* message, int32_t slot)
 {
     Values& values = slotValues[slot];
     if (values.drawnModelCount > 0)
@@ -6111,7 +6111,7 @@ void EntityGenerateEffect::vf2(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x82306848. "texturewithoffset" and "modulatetextureconstantdiffuse", alpha blended without depth writes.
-void EntityGenerateEffect::vf3(const RenderFrameMessage* message)
+void EntityGenerateEffect::BeginDraw(const RenderFrameMessage* message)
 {
     DrawContext* const context = message->drawContext;
     D3DDevice* const device = context->device;
@@ -6146,7 +6146,7 @@ void EntityGenerateEffect::vf3(const RenderFrameMessage* message)
 }
 
 // 0x823069A8. The going squares as quads of the texture, each risen by its time gone; brighter and more solid early.
-void EntityGenerateEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void EntityGenerateEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint64_t kPixelConstants0To3 = 1ull << 63;
     constexpr uint64_t kVertexConstants4To7 = 1ull << 62;
@@ -6217,7 +6217,7 @@ void EntityGenerateEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 
 // 0x82307000. Hides an entity once it's in the scene, making its squares' times then if not made yet; lets go of
 // either once it's removed.
-void EntityGenerateEffect::vf6(void* message)
+void EntityGenerateEffect::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     const void* const object = static_cast<const WorldMessageObject*>(base)->object;
@@ -6341,7 +6341,7 @@ int32_t ModelDrawEntries_FillFromVehicle(ModelDrawEntry* entries, Entity* vehicl
         if (!model)
             continue;
         ModelDrawEntry& entry = entries[count++];
-        entry.unk48 = value;
+        entry.tintPulse = value;
         entry.model = model;
         entry.bone = -1;
         entry.valueIndex = -1;
@@ -6496,7 +6496,7 @@ EntityBreakUpEffect::EntityBreakUpEffect(GameWorld* world, Entity* entity, int32
         WorldMessageFuelVisible message;
         WorldMessage_Init(&message, kObjMsgBanjoVehicleSetFuelVisible);
         message.isVisible = 0;
-        reinterpret_cast<WorldEntityObject*>(vehicle)->vf3(&message);
+        reinterpret_cast<WorldEntityObject*>(vehicle)->HandleMessage(&message);
     }
     else
     {
@@ -6544,7 +6544,7 @@ EntityBreakUpEffect::~EntityBreakUpEffect()
 
 // 0x82302888. Once drawn, makes the squares and spins them out round the moving middle, fading from the entity's
 // shape; done once they've all gone, or with no entities left before it's drawn.
-int32_t EntityBreakUpEffect::vf1(float frameTime, int32_t index)
+int32_t EntityBreakUpEffect::Update(float frameTime, int32_t index)
 {
     bool done = !isTextureDrawn && !brokenEntity && !brokenVehicle;
     if (isTextureDrawn)
@@ -6623,7 +6623,7 @@ int32_t EntityBreakUpEffect::vf1(float frameTime, int32_t index)
 }
 
 // 0x82302D28. Draws the entity's models into the texture once, the first frame it's drawn.
-void EntityBreakUpEffect::vf2(const RenderFrameMessage* message, int32_t)
+void EntityBreakUpEffect::PrepareDraw(const RenderFrameMessage* message, int32_t)
 {
     if (isTextureDrawn)
         return;
@@ -6637,7 +6637,7 @@ void EntityBreakUpEffect::vf2(const RenderFrameMessage* message, int32_t)
 }
 
 // 0x82302DE8. "texturewithoffset" and "texture", alpha blended at 0x40 without depth writes.
-void EntityBreakUpEffect::vf3(const RenderFrameMessage* message)
+void EntityBreakUpEffect::BeginDraw(const RenderFrameMessage* message)
 {
     DrawContext* const context = message->drawContext;
     D3DDevice* const device = context->device;
@@ -6671,7 +6671,7 @@ void EntityBreakUpEffect::vf3(const RenderFrameMessage* message)
 }
 
 // 0x82302F40. The live squares as quads of the texture facing the camera.
-void EntityBreakUpEffect::vf4(const RenderFrameMessage* message, int32_t slot)
+void EntityBreakUpEffect::Draw(const RenderFrameMessage* message, int32_t slot)
 {
     constexpr uint64_t kVertexConstants4To7 = 1ull << 62;
     const Values& values = slotValues[slot];
@@ -6731,7 +6731,7 @@ void EntityBreakUpEffect::vf4(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x82303730. Lets go of the entities and the callback's argument once they're removed.
-void EntityBreakUpEffect::vf6(void* message)
+void EntityBreakUpEffect::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type != kObjMsgSceneAvatarRemoved)

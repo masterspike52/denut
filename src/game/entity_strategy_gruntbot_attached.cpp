@@ -107,7 +107,7 @@ struct GruntbotWeightModifierStrategy : GruntbotStrategy // 660 bytes on the Xbo
     int32_t liftsVehicle;    // 0x280, and when it's below
     float liftStartHeight;   // 0x284, how high it was when it took hold, or that bit was last set
     float liftHeight;        // 0x288, how far it rises from there before it lets go
-    float unk28C;            // 0x28C, its body's +0x184 at the start
+    float initialLinearDamping;            // 0x28C, its body's at the start
     AssetId holdCue;         // 0x290, the cue as it takes hold and lets go
 };
 struct GruntbotWeightModifierParams : GruntbotStrategyParams
@@ -695,10 +695,10 @@ static void entityStrategyGruntbotWeightModifier_LetGo(GruntbotWeightModifierStr
 static void entityStrategyGruntbotWeightModifier_UpdateLift(GruntbotWeightModifierStrategy* self,
                                                                        const Entity* vehicle)
 {
-    constexpr uint32_t kVehicleBit3 = 8;
+    constexpr uint32_t kVehicleWheelsOnGround = 8;
     const Entity* const entity = self->entity;
     const float height = entity->position.y;
-    if (vehicle->vehicleState & kVehicleBit3)
+    if (vehicle->vehicleState & kVehicleWheelsOnGround)
     {
         self->airborneTimeLeft = self->airborneHoldTime;
         self->liftStartHeight = height;
@@ -754,7 +754,7 @@ static void entityStrategyGruntbotWeightModifier_LateStep(Object* object, ActorM
     {
         void* const rigid = entity->rigidBody;
         const float value =
-            self->currentStrategy == kActorStrategyAttackAttachedToVehicle ? kHeldLinearDamping : self->unk28C;
+            self->currentStrategy == kActorStrategyAttackAttachedToVehicle ? kHeldLinearDamping : self->initialLinearDamping;
         HavokRigidBody_SetDamping(rigid, value, HavokRigidBody_AngularDamping(rigid));
     }
     if (self->currentStrategy == kActorStrategyAttackAttachedToVehicle)
@@ -777,19 +777,19 @@ static void entityStrategyGruntbotWeightModifier_HandleMessage(Object* object, v
 {
     constexpr int32_t kFirstKind = 72; // Object::tag of the gruntbots that count
     constexpr int32_t kLastKind = 76;
-    constexpr uint32_t kVehicleBit3 = 8;
+    constexpr uint32_t kVehicleWheelsOnGround = 8;
     GruntbotWeightModifierStrategy* const self = WeightModifier(object);
     entityStrategyGruntbot_HandleMessage(object, message);
     const int32_t type = static_cast<const WorldMessage*>(message)->type;
     if (type == kObjMsgAvatarSceneInsertHavok)
     {
-        self->unk28C = HavokRigidBody_LinearDamping(self->entity->rigidBody);
+        self->initialLinearDamping = HavokRigidBody_LinearDamping(self->entity->rigidBody);
     }
     else if (type == kVehicleMsgGruntbotAdded && self->liftsVehicle)
     {
         const auto* const added = static_cast<const VehicleMessageGruntbot*>(message);
         const int32_t kind = added->gruntbot->tag;
-        if (kind >= kFirstKind && kind <= kLastKind && (added->vehicle->vehicleState & kVehicleBit3))
+        if (kind >= kFirstKind && kind <= kLastKind && (added->vehicle->vehicleState & kVehicleWheelsOnGround))
             self->holdTimeLeft = self->holdTime;
     }
 }

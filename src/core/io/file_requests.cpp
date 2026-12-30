@@ -223,7 +223,7 @@ void AddAssetRequest::Begin(FileManager* manager)
     database = FileManager_FindDatabase(manager, databaseId);
     if (!database)
         return;
-    task = database->vf20(key, fetchContext, unk24, &file);
+    task = database->CreateAddTask(key, fetchContext, unk24, &file);
     if (!task)
         return;
     ++database->useCount;
@@ -250,7 +250,7 @@ uint32_t AddAssetRequest::Poll(FileManager* manager)
         database->AddAsset(key, file, fetchContext);
     }
     --database->useCount;
-    database->vf21(task);
+    database->DestroyAddTask(task);
     return status;
 }
 
@@ -272,7 +272,7 @@ void RemoveAssetRequest::Begin(FileManager* manager)
     database = FileManager_FindDatabase(manager, databaseId);
     if (!database)
         return;
-    task = database->vf22(key, &file);
+    task = database->CreateRemoveTask(key, &file);
     if (!task)
         return;
     ++database->useCount;
@@ -298,10 +298,10 @@ uint32_t RemoveAssetRequest::Poll(FileManager* manager)
             while (StreamerEntry* entry = FileStreamer_Find(streamer, key, kAssetDatabaseAny))
                 FileStreamer_MoveToReloading(streamer, entry);
         }
-        database->vf15(key);
+        database->RemoveAsset(key);
     }
     --database->useCount;
-    database->vf23(task);
+    database->DestroyRemoveTask(task);
     return status;
 }
 
@@ -462,7 +462,7 @@ AssetFileReader* AssetFileReader_Create(const AssetId* id, int32_t priority)
     IoFile* file = nullptr;
     FileManager_Resolve(g_fileManager, &key, kAssetDatabaseAny, &database, &file, reinterpret_cast<uintptr_t>(&data),
                         true);
-    return database ? database->vf18(file, &data, priority) : nullptr;
+    return database ? database->CreateReader(file, &data, priority) : nullptr;
 }
 
 // 0x8228E128

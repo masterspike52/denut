@@ -227,7 +227,7 @@ struct EntityPropsBanjolandSecurityCameraParams : BanjolandPropsParams
     float unk2CC;           // 0x2CC
     float turnOnBlinkTime;  // 0x2D0, how long its light blinks at as it goes on
     float onBlinkTime;      // 0x2D4, and once it's on
-    AssetId unk2D8;         // 0x2D8
+    AssetId buttonTexture;         // 0x2D8
     float unk2DC;           // 0x2DC
     float boltHeadWaitTime; // 0x2E0, what it registers with its bolt head
     AssetId placedAsset;    // 0x2E4, what it puts where it is

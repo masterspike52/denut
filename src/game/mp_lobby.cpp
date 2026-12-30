@@ -50,7 +50,7 @@ NetField* LobbyPlayerField(uint32_t index)
 
 bool IsAI(const MultiplayerObject* player)
 {
-    return static_cast<uint8_t>(PlayerFields(player)->isAi()->vf14()) != 0;
+    return static_cast<uint8_t>(PlayerFields(player)->isAi()->GetLocalValue()) != 0;
 }
 
 // MSVC's random_shuffle: each draw takes 15 bits of rand at a time until it covers the range.
@@ -74,16 +74,16 @@ void Shuffle(It first, It last)
 }
 } // namespace
 
-LobbyNetObject::LobbyNetObject(MultiplayerSession* party, uint16_t classId) : MultiplayerByteSourceOwner(party, classId)
+LobbyNetObject::LobbyNetObject(MultiplayerSession* party, uint16_t classId) : MultiplayerObject(party, classId)
 {
-    unk68 = 0;
+    hasDealtPlayers = 0;
     lastState = 0;
     WatchPlayerFields(this);
 }
 
-LobbyNetObject::LobbyNetObject(const RemoteObjectParams* params) : MultiplayerByteSourceOwner(params)
+LobbyNetObject::LobbyNetObject(const RemoteObjectParams* params) : MultiplayerObject(params)
 {
-    unk68 = 0;
+    hasDealtPlayers = 0;
     lastState = 0;
     WatchPlayerFields(this);
 }
@@ -97,7 +97,7 @@ LobbyNetObject::~LobbyNetObject()
 }
 
 // 0x82356FF8
-void LobbyNetObject::vf0(int32_t flags)
+void LobbyNetObject::Destroy(int32_t flags)
 {
     this->~LobbyNetObject();
     if (flags & 1)
@@ -105,118 +105,111 @@ void LobbyNetObject::vf0(int32_t flags)
 }
 
 // 0x824B11A0
-Object* LobbyNetObject::vf1()
+Object* LobbyNetObject::GetConstFields()
 {
     return reinterpret_cast<Object*>(fields);
 }
 
 // 0x824B11A0
-uint8_t* LobbyNetObject::vf2()
+uint8_t* LobbyNetObject::GetFields()
 {
     return reinterpret_cast<uint8_t*>(fields);
 }
 
 // 0x826B9BD0
-bool LobbyNetObject::vf3()
+bool LobbyNetObject::TryFinishSetup()
 {
     return true;
 }
 
 // 0x8267EE90
-std::string LobbyNetObject::vf4(bool html)
+std::string LobbyNetObject::FormatDebugString(bool html)
 {
     return NetObj_FormatDebugString(this, html);
 }
 
 // 0x826B9BD0
-bool LobbyNetObject::vf5()
+bool LobbyNetObject::CanPassToHost()
 {
     return true;
 }
 
 // 0x82356FE8
-float LobbyNetObject::vf6()
+float LobbyNetObject::GetDestroyDelay()
 {
     return 5.0f;
 }
 
 // 0x826B9BD0
-bool LobbyNetObject::vf7()
+bool LobbyNetObject::CanRequestOwnership()
 {
     return true;
 }
 
 // 0x82357AB8
-NetObjOwnershipPermission LobbyNetObject::vf8()
+NetObjOwnershipPermission LobbyNetObject::GetOwnershipPermission()
 {
     return {0, 1};
 }
 
 // 0x82357070
-void LobbyNetObject::vf9(NetMachine*)
+void LobbyNetObject::OnOwnerChanged(NetMachine*)
 {
     if (NetObj_IsLocal(this))
         NetField_SetUIntInRange(&LobbyFields(this)->targetLoadState, static_cast<uint32_t>(lastState));
-    g_tookOverLobby = fields->owner->vf4();
+    g_tookOverLobby = fields->owner->IsLocalMachine();
 }
 
 // 0x824E3AD0
-void LobbyNetObject::vf10(NetPriorityOrigin*) {}
+void LobbyNetObject::FillPriorityOrigin(NetPriorityOrigin*) {}
 
 // 0x82357AA8
-NetObjHandoverPriority LobbyNetObject::vf11()
+NetObjHandoverPriority LobbyNetObject::GetHandoverPriority()
 {
     return {0.0f};
 }
 
 // 0x826B9BC8
-bool LobbyNetObject::vf12()
+bool LobbyNetObject::TakesNearbyObjects()
 {
     return false;
 }
 
 // 0x826B9BD0
-bool LobbyNetObject::vf13(NetMachine*)
+bool LobbyNetObject::ShouldSendUpdateTo(NetMachine*)
 {
     return true;
 }
 
 // 0x826BAC58
-uint16_t LobbyNetObject::vf14()
+uint16_t LobbyNetObject::GetClassId()
 {
     return 7;
 }
 
 // 0x826B9BC8
-bool LobbyNetObject::vf15()
+bool LobbyNetObject::CarriesVoice()
 {
     return false;
 }
 
-// 0x826B9BD0
-bool LobbyNetObject::vf16()
-{
-    return true;
-}
-
-// 0x823570F8. Its result is Lobby_DealPlayers's leftover r3, which nothing reads.
-bool LobbyNetObject::vf17()
+// 0x823570F8
+void LobbyNetObject::DealPlayers()
 {
     Lobby_DealPlayers();
-    unk68 = 1;
-    return false;
+    hasDealtPlayers = 1;
 }
 
 // 0x82357130
-intptr_t LobbyNetObject::vf18()
+bool LobbyNetObject::IsReady()
 {
     if (!NetObj_IsLocal(this))
-        return 1;
+        return true;
     return NetObj_IsCreatedOnAllLinks(this) && LobbyNetObject_AreLinksAtState(this, 0);
 }
 
 // 0x823571B0
-bool LobbyNetObject::vf19()
+bool LobbyNetObject::HavePlayerFieldsReachedAll()
 {
     bool all = true;
     for (NetField& field : LobbyFields(this)->userIds)
@@ -225,34 +218,31 @@ bool LobbyNetObject::vf19()
 }
 
 // 0x824E3AD0
-void LobbyNetObject::vf20() {}
+void LobbyNetObject::AddAiPlayers() {}
 
 // 0x824E3AD0
-void LobbyNetObject::vf21() {}
-
-// 0x824E3AD0
-void LobbyNetObject::vf22() {}
+void LobbyNetObject::LoadMatchLevel() {}
 
 // 0x826B9BD0
-bool LobbyNetObject::vf23(int32_t)
+bool LobbyNetObject::CanJoin()
 {
     return true;
 }
 
 // 0x826B9BC8
-int32_t LobbyNetObject::vf24()
+int32_t LobbyNetObject::GetJoinResponse()
 {
     return 0;
 }
 
 // 0x826B9BC8
-uint32_t LobbyNetObject::vf25()
+uint32_t LobbyNetObject::GetMaxPlayers()
 {
     return 0;
 }
 
 // 0x826B9BD0
-bool LobbyNetObject::vf26()
+bool LobbyNetObject::DefersLevelElements()
 {
     return true;
 }
@@ -273,7 +263,7 @@ bool LobbyNetObject_AreLinksAtState(LobbyNetObject* lobby, int32_t state)
         switch (machine->linkState)
         {
         case 1:
-            all = all && LobbyFields(lobby)->currentLoadState.vf13(machine) == state;
+            all = all && LobbyFields(lobby)->currentLoadState.GetValueForMachine(machine) == state;
             break;
         case 2:
             break;
@@ -431,7 +421,7 @@ void Lobby_AssignPlayerSlot(MultiplayerObject* player)
         {
             player->playerValue = static_cast<int32_t>(i);
             Session_InsertPlayer(player->profile, i);
-            player->vf19();
+            static_cast<PlayerNetObject*>(player)->UpdateColourAndSide();
             return;
         }
     }
@@ -450,7 +440,7 @@ MultiplayerObject* MultiplayerSession_FindPlayerByUserIndex(MultiplayerSession* 
 {
     for (const auto& [key, object] : party->netObjects->localObjectsByClass.at(1))
     {
-        if (static_cast<uint8_t>(PlayerFields(object)->userIndex()->vf14()) == user)
+        if (static_cast<uint8_t>(PlayerFields(object)->userIndex()->GetLocalValue()) == user)
             return object;
     }
     return nullptr;
@@ -470,7 +460,7 @@ MultiplayerObject* MultiplayerSession_CreatePlayer(MultiplayerSession* party, Pr
         UIManager_Get();
         flag = true;
     }
-    MultiplayerObject* const object = party->vf2(player, party->mode != kLocalMode && flag);
+    MultiplayerObject* const object = party->CreatePlayer(player, party->mode != kLocalMode && flag);
     NetObj_SendCreateToAll(object);
     return object;
 }
@@ -512,7 +502,7 @@ void MultiplayerSession_SyncLocalPlayers(MultiplayerSession* party, bool create)
             MultiplayerObject* const object = cursor.current->second;
             if (object->profile->padIndex == static_cast<int32_t>(user))
             {
-                object->vf0(1);
+                object->Destroy(1);
                 break;
             }
         }
@@ -525,7 +515,7 @@ bool LobbyNetObject_HasLinkReachedState(LobbyNetObject* lobby, int32_t state)
     bool any = false;
     for (const auto& [key, machine] : g_slaveParty->links)
     {
-        const int32_t value = LobbyFields(lobby)->currentLoadState.vf13(machine);
+        const int32_t value = LobbyFields(lobby)->currentLoadState.GetValueForMachine(machine);
         any = any || value >= state;
     }
     return any;
@@ -540,7 +530,7 @@ bool LobbyNetObject_HaveLinksStarted(LobbyNetObject* lobby)
         switch (machine->linkState)
         {
         case 1: {
-            const int32_t value = LobbyFields(lobby)->currentLoadState.vf13(machine);
+            const int32_t value = LobbyFields(lobby)->currentLoadState.GetValueForMachine(machine);
             all = all && value >= 1;
             break;
         }
@@ -560,7 +550,7 @@ void Lobby_OnEnterState(int32_t state)
     switch (state)
     {
     case 1:
-        g_lobby->vf21();
+        g_lobby->LoadMatchLevel();
         break;
     case 2:
         if (SlaveParty_IsHosting() && g_slaveParty->session->isRankedMatch)
@@ -568,15 +558,12 @@ void Lobby_OnEnterState(int32_t state)
         break;
     case 3: {
         if (SlaveParty_IsHosting())
-            g_lobby->vf17();
+            g_lobby->DealPlayers();
         LiveSession* const session = g_slaveParty->session;
         if (session->mode == kLiveSession)
             session->shouldBeStarted = 1;
         break;
     }
-    case 4:
-        g_lobby->vf22();
-        break;
     default:
         break;
     }
@@ -591,8 +578,8 @@ void LobbyNetObject_AdvanceState(LobbyNetObject* lobby, bool catchUp)
     bool step = local;
     if (!local)
     {
-        const int32_t remote = fields->currentLoadState.vf14();
-        const int32_t own = fields->targetLoadState.vf14();
+        const int32_t remote = fields->currentLoadState.GetLocalValue();
+        const int32_t own = fields->targetLoadState.GetLocalValue();
         step = !catchUp || own > remote;
     }
     if (!step)
@@ -659,7 +646,7 @@ void Lobby_UpdateAfterTakeover()
         if (LobbyNetObject_HasLinkReachedState(lobby, 4))
             LobbyNetObject_AdvanceState(lobby, true);
         else
-            lobby->vf17();
+            lobby->DealPlayers();
         break;
     default:
         break;
@@ -674,7 +661,7 @@ void Lobby_Update()
     if (NetObj_IsLocal(lobby) && LobbyNetObject_GetLoadState(lobby) >= 1)
     {
         NetByteField* const ready = &LobbyFields(lobby)->allRemotesStarted;
-        if (static_cast<uint8_t>(ready->vf14()) == 0 && LobbyNetObject_HaveLinksStarted(lobby))
+        if (static_cast<uint8_t>(ready->GetLocalValue()) == 0 && LobbyNetObject_HaveLinksStarted(lobby))
             NetField_SetBool(ready, true);
     }
     bool step = false;
@@ -682,7 +669,7 @@ void Lobby_Update()
     switch (LobbyNetObject_GetLoadState(lobby))
     {
     case 0: {
-        lobby->vf20();
+        lobby->AddAiPlayers();
         if (SlaveParty_IsHosting())
             break;
         int32_t worlds = 0;
@@ -706,7 +693,7 @@ void Lobby_Update()
         break;
     }
     case 3:
-        step = !SlaveParty_IsHosting() || lobby->vf19();
+        step = !SlaveParty_IsHosting() || lobby->HavePlayerFieldsReachedAll();
         break;
     default:
         break;
@@ -752,7 +739,7 @@ void SlaveParty_Update()
         MultiplayerSession_SyncLocalPlayers(party, false);
         if (!g_session.hasFirstPlayer)
         {
-            party->vf27();
+            party->OnPlayersForceLeave();
             SlaveParty_Leave(kNoPlayerReason);
         }
         else
@@ -765,7 +752,7 @@ void SlaveParty_Update()
             }
             if (leave)
             {
-                party->vf27();
+                party->OnPlayersForceLeave();
                 SlaveParty_Leave(kPlayersChangedReason);
             }
             else if (g_lobby)

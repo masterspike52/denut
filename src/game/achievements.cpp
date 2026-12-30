@@ -18,7 +18,7 @@ namespace
 {
 constexpr int32_t kUserStatusSlots = 70;
 constexpr uint32_t kAchievementQueueSlots = 60;
-constexpr uint32_t kAchievement41 = 41;
+constexpr uint32_t kAchievementWhatsThatSmell = 41;
 constexpr uint32_t kAchievementAchievedFlag = 0x20000;
 constexpr int32_t kEnumerationDone = -2;
 constexpr int32_t kEnumerationNotStarted = -1;
@@ -92,10 +92,10 @@ bool AllHave(const uint8_t* data, int first, int last, uint8_t mask)
     return true;
 }
 
-constexpr uint32_t kAchievement53 = 53;
-constexpr uint32_t kAchievement55 = 55;
-constexpr uint32_t kAchievement56 = 56;
-constexpr uint32_t kProgressFlag1259 = 1259;
+constexpr uint32_t kAchievementHalfwayHome = 53;
+constexpr uint32_t kAchievementPaintTheTownGold = 55;
+constexpr uint32_t kAchievementSaveTheUniverse = 56;
+constexpr uint32_t kFlagBeatenAllDlcToTT = 1259;
 } // namespace
 
 // 0x8226C258
@@ -205,7 +205,7 @@ void Achievements_QueueFlagged(Profile* profile)
     }
 }
 
-// 0x82287CC8. Enumerates the profile's first 50 achievements over several calls; an achieved 41 sets hasAchievement41
+// 0x82287CC8. Enumerates the profile's first 50 achievements over several calls; an achieved 41 sets hasDevAchievement
 // and awards it here too.
 void Player_PollAchievements(Profile* profile)
 {
@@ -249,10 +249,10 @@ void Player_PollAchievements(Profile* profile)
     const auto* const details = static_cast<const AchievementDetails*>(profile->enumerationBuffer);
     for (int32_t i = 0; i < static_cast<int32_t>(items); ++i)
     {
-        if (details[i].id == kAchievement41 && (details[i].flags & kAchievementAchievedFlag))
+        if (details[i].id == kAchievementWhatsThatSmell && (details[i].flags & kAchievementAchievedFlag))
         {
-            profile->hasAchievement41 = 1;
-            Player_AwardAchievement(profile, kAchievement41);
+            profile->hasDevAchievement = 1;
+            Player_AwardAchievement(profile, kAchievementWhatsThatSmell);
         }
     }
 
@@ -346,16 +346,16 @@ void Player_SetFlag(Profile* profile, int32_t set, uint32_t flag, bool notify)
             return;
         if (!AllHave(profile->flags->data, 108, 113, 0x10))
             return;
-        Player_AwardAchievement(profile, kAchievement53);
+        Player_AwardAchievement(profile, kAchievementHalfwayHome);
         if (!AllHave(profile->flags->data, 109, 114, 0x01))
             return;
-        Player_AwardAchievement(profile, kAchievement56);
+        Player_AwardAchievement(profile, kAchievementSaveTheUniverse);
         const uint8_t* const data = profile->flags->data;
         if ((data[157] & 8) || !(data[108] & 0x20) || !AllHave(data, 109, 113, 0x22) || !(data[114] & 2))
             return;
-        Player_AwardAchievement(profile, kAchievement55);
+        Player_AwardAchievement(profile, kAchievementPaintTheTownGold);
         set = 0;
-        flag = kProgressFlag1259;
+        flag = kFlagBeatenAllDlcToTT;
         notify = true;
     }
 }
@@ -391,10 +391,10 @@ constexpr float kCounterDisplay[3] = {1.0f, 1.0f, 0.2f};
 constexpr float kTrophyDisplay[3] = {1.0f, 1.0f, 0.2f}; // 0x82D8ECCC
 constexpr int32_t kTrophyCounter = 241;                 // counters index 241, offset 0x3C4
 constexpr int32_t kTrophyShown = 0x61;
-constexpr uint32_t kAchievement14 = 14;
-constexpr uint32_t kAchievement15 = 15;
-constexpr uint32_t kAchievement16 = 16;
-constexpr uint32_t kAchievement17 = 17;
+constexpr uint32_t kAchievementFirstTrophy = 14;
+constexpr uint32_t kAchievementTenTrophies = 15;
+constexpr uint32_t kAchievementThirtyTrophies = 16;
+constexpr uint32_t kAchievementSixtyTrophies = 17;
 } // namespace
 
 // 0x824AC030. The game counter's index, 0 for none.
@@ -475,13 +475,13 @@ int32_t Player_AwardTimeTrophies(Profile* player, uint32_t flag, int32_t count, 
     }
     if (!count)
         return fours;
-    Player_AwardAchievement(player, kAchievement14);
+    Player_AwardAchievement(player, kAchievementFirstTrophy);
     if (static_cast<uint32_t>(player->counters[kTrophyCounter]) >= 10)
-        Player_AwardAchievement(player, kAchievement15);
+        Player_AwardAchievement(player, kAchievementTenTrophies);
     if (static_cast<uint32_t>(player->counters[kTrophyCounter]) >= 30)
-        Player_AwardAchievement(player, kAchievement16);
+        Player_AwardAchievement(player, kAchievementThirtyTrophies);
     if (static_cast<uint32_t>(player->counters[kTrophyCounter]) >= 60)
-        Player_AwardAchievement(player, kAchievement17);
+        Player_AwardAchievement(player, kAchievementSixtyTrophies);
     return fours;
 }
 

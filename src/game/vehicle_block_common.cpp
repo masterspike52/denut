@@ -57,7 +57,7 @@ class ReplayBoneHook final : public AnimBoneHook
 {
 public:
     // 0x825242E8
-    void vf0(const RenderGraph*, uint32_t bone, void* context, const Matrix44*, const Matrix44*,
+    void PlaceBone(const RenderGraph*, uint32_t bone, void* context, const Matrix44*, const Matrix44*,
              Matrix44* out) const override
     {
         const auto* const block = static_cast<const VehicleBlock*>(context);
@@ -290,13 +290,13 @@ void vehicleBlock_RecordBone(VehicleBlock* block, uint32_t bone, uint8_t scaled)
     if (!entry)
     {
         entry = ScriptHandles_Add(&script->handles, key, 1, kBonePool);
-        entry->kind8.bone = bone;
-        entry->kind8.block = block;
-        entry->kind8.givesScale = scaled;
+        entry->blockBone.bone = bone;
+        entry->blockBone.block = block;
+        entry->blockBone.givesScale = scaled;
         const BoneAddedEvent event{entry->id, owner->id, bone, scaled};
-        script->recorder->vf4(script, kBoneAddedEvent, &event);
+        script->recorder->RecordEvent(script, kBoneAddedEvent, &event);
     }
-    ScriptHandle_SetSendsOnce(entry->kindId, entry); // the kind's vf16
+    ScriptHandle_SetSendsOnce(entry->kindId, entry);
 }
 
 const AnimBoneHook& kAnimBoneHook = kReplayHook; // 0x82D9F0D0
@@ -426,7 +426,7 @@ bool vehicleBlock_IsUnfoldingBlocked(const VehicleBlock* block)
     {
     public:
         explicit Collector(const Entity* own) : vehicle(own) {}
-        void vf1(const HavokCdBody*, const HavokCdBody* other) override
+        void AddCdBodyPair(const HavokCdBody*, const HavokCdBody* other) override
         {
             while (const HavokCdBody* const parent = HavokCdBody_Parent(other))
                 other = parent;
@@ -464,7 +464,7 @@ void vehicleBlock_UpdateShapeCollision(VehicleBlock* block, Entity* vehicle, flo
         for (int32_t i = 0; i < chunk->shapeCount; ++i)
         {
             const BlockShapeRecord& record = records[i];
-            if (record.unk00 <= 0)
+            if (record.modelValueCount <= 0)
                 continue;
             const uint32_t value = record.modelValueIndex & 0xFF;
             const uint32_t shift = (value & 1) * 4;
@@ -522,16 +522,16 @@ float Vehicle_RequestBlockForce(Entity* vehicle, int32_t id, const Vec4* a, cons
         runs = false;
         if (length >= kLeastAsked && vehicle->engineCount && drive.thrustShareSum > 0.0f)
         {
-            const float force = std::fmin(drive.torque * kSpeedScale, kMostSpeed) * drive.wingForceShare *
+            const float force = std::fmin(drive.torque * kSpeedScale, kMostSpeed) * drive.thrusterForceShare *
                                 (strength / drive.thrustShareSum);
             runs = force > 0.0f;
             asked = Scale(*b, force / length);
         }
     }
     if (runs && part != -1)
-        return vehicle->controllers[part]->vf9(id, a, &asked, c, d, e, strength == 0.0f, f, 0.0f, out, out2, out3, out4);
+        return vehicle->controllers[part]->GetBlockForce(id, a, &asked, c, d, e, strength == 0.0f, f, 0.0f, out, out2, out3, out4);
     if (!runs && part > -1)
-        vehicle->controllers[part]->vf10(id);
+        vehicle->controllers[part]->ClearBlockForce(id);
     *out2 = kNowhere;
     *out3 = kNowhere;
     *out4 = kNowhere;

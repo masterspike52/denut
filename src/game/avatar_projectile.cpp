@@ -38,7 +38,7 @@ constexpr int32_t kCalloutTimeOut = 76;
 constexpr uint32_t kContactFlags = 16;
 constexpr uint32_t kExplosionFlags = 0x90;
 constexpr int32_t kBodyFilter = 12;
-constexpr int32_t kTag320 = 320; // the object tag of a projectile that passes through its shooter
+constexpr int32_t kTagWeldarsBreath = 320; // the object tag of a projectile that passes through its shooter
 constexpr float kNearZero = 0.15f; // unk_821003C8 + 0x10
 constexpr uint32_t kResendTime = 4000;
 constexpr float kPullBackSq = 0.0099999998f;
@@ -367,7 +367,7 @@ int32_t entityAvatarProjectile_Init(Object* object, const ObjCreateParams* param
     self->hitVehicle = nullptr;
     self->takesBodyFromAsset = own->takesBodyFromAsset;
     self->ownerHitPosition = Vec4{};
-    self->unkD04 = own->unk24C;
+    self->skipsNetTransform = own->skipsNetTransform;
     Entity_RemoveFromVisibleList(self);
     Entity_RemoveFromPhysicalList(self, true);
     self->aimsAtLaunch = own->aimsAtLaunch;
@@ -410,12 +410,12 @@ void entityAvatarProjectile_Step(Entity* entity, GameWorld* world)
     auto* const self = static_cast<AvatarProjectile*>(entity);
     if (!WorldRuns(world))
         return;
-    if (self->state == kProjectileState2)
+    if (self->state == kProjectileStateFlight)
     {
         if (Class(self)->stepFlightBeforePhysics)
             Class(self)->stepFlightBeforePhysics(self);
     }
-    else if (self->state == kProjectileState0)
+    else if (self->state == kProjectileStateIdle)
     {
         UnlinkIdle(self);
     }
@@ -425,7 +425,7 @@ void entityAvatarProjectile_Step(Entity* entity, GameWorld* world)
         EntityAvatarProjectileNetObj_Step(net);
         if (NetObj_IsLocal(net) && EntityAvatarProjectileNetObj_IsFinished(net))
         {
-            net->vf0(1);
+            net->Destroy(1);
             self->netObject = nullptr;
         }
     }
@@ -448,18 +448,18 @@ void entityAvatarProjectile_StepAfterPhysics(Entity* entity, GameWorld* world)
         state = self->state;
         switch (state)
         {
-        case kProjectileState0:
+        case kProjectileStateIdle:
             if (self->isOrphaned)
                 Entity_RemoveWithChildren(self, 0);
             else if (table->stepIdle)
                 table->stepIdle(self);
             break;
-        case kProjectileState1:
+        case kProjectileStateLaunched:
         {
             if (table->stepLaunched)
                 table->stepLaunched(self);
             else
-                entityAvatarProjectile_SetState(self, kProjectileState2);
+                entityAvatarProjectile_SetState(self, kProjectileStateFlight);
             int32_t ignoreShooter = 0;
             const int32_t result = entityAvatarProjectile_CheckMuzzle(self, &ignoreShooter);
             if (IsLocal(self))
@@ -467,11 +467,11 @@ void entityAvatarProjectile_StepAfterPhysics(Entity* entity, GameWorld* world)
                 if (result == 0)
                 {
                     self->hitPosition = self->position;
-                    entityAvatarProjectile_SetState(self, kProjectileState3);
+                    entityAvatarProjectile_SetState(self, kProjectileStateExploding);
                 }
                 else if (result == 2)
                 {
-                    entityAvatarProjectile_SetState(self, kProjectileState0);
+                    entityAvatarProjectile_SetState(self, kProjectileStateIdle);
                 }
             }
             if (ignoreShooter && self->firingBlock)
@@ -479,24 +479,24 @@ void entityAvatarProjectile_StepAfterPhysics(Entity* entity, GameWorld* world)
             CollisionSounds_Reset(&self->collisionInfo.sounds);
             break;
         }
-        case kProjectileState2:
+        case kProjectileStateFlight:
             if ((!self->netObject || NetObj_IsLocal(self->netObject)) && !self->holdsFlightTime && self->flightTimeLeft != 0.0f)
             {
                 self->flightTimeLeft = std::max(self->flightTimeLeft - self->frameTime, 0.0f);
                 if (self->flightTimeLeft == 0.0f)
                 {
-                    entityAvatarProjectile_SetState(self, kProjectileState4);
+                    entityAvatarProjectile_SetState(self, kProjectileStateTimedOut);
                     break;
                 }
             }
             if (table->stepFlight)
                 table->stepFlight(self);
             else if (self->ownerHit)
-                entityAvatarProjectile_SetState(self, kProjectileState3);
+                entityAvatarProjectile_SetState(self, kProjectileStateExploding);
             else if (self->ownerTimedOut)
-                entityAvatarProjectile_SetState(self, kProjectileState4);
+                entityAvatarProjectile_SetState(self, kProjectileStateTimedOut);
             break;
-        case kProjectileState3:
+        case kProjectileStateExploding:
             if (self->hasExplosion && !self->explosion.isRunning)
             {
                 self->explosion.isRunning = 1;
@@ -510,13 +510,13 @@ void entityAvatarProjectile_StepAfterPhysics(Entity* entity, GameWorld* world)
             else
                 entityAvatarProjectile_StepExploding(self);
             break;
-        case kProjectileState4:
+        case kProjectileStateTimedOut:
             if (table->stepTimedOut)
                 table->stepTimedOut(self);
             else
                 entityAvatarProjectile_StepTimedOut(self);
             break;
-        case kProjectileState5:
+        case kProjectileStateOver:
             if (table->stepOver)
                 table->stepOver(self);
             else
@@ -539,7 +539,7 @@ void entityAvatarProjectile_HandleMessage(Object* object, void* message)
     switch (static_cast<const WorldMessage*>(message)->type)
     {
     case kObjMsgAvatarEscapedBackground:
-        entityAvatarProjectile_SetState(self, kProjectileState0);
+        entityAvatarProjectile_SetState(self, kProjectileStateIdle);
         break;
     case kMsgAvatarCheckCollisionFxOverrides:
     {
@@ -558,7 +558,7 @@ void entityAvatarProjectile_HandleMessage(Object* object, void* message)
         avatar_HandleMessage(object, message);
         Entity_RemoveFromVisibleList(self);
         if (self->firedFrom)
-            self->state = kProjectileState0;
+            self->state = kProjectileStateIdle;
         if (self->hasExplosion)
         {
             const void* const* const table = &self->world->collisionEffects;
@@ -624,16 +624,16 @@ void entityAvatarProjectile_WriteNetState(AvatarProjectile* self, int32_t state)
     EntityAvatarProjectileNetObj* const net = Net(self);
     if (!net)
         return;
-    if (state == kProjectileState0)
+    if (state == kProjectileStateIdle)
     {
         NetField_SetBool(&FieldsOf(net)->finishedUsing, true);
     }
-    else if (state == kProjectileState3)
+    else if (state == kProjectileStateExploding)
     {
         if (NetObj_IsLocal(net))
             EntityAvatarProjectileNetObj_WriteHit(net, self->hitVehicle);
     }
-    else if (state == kProjectileState4)
+    else if (state == kProjectileStateTimedOut)
     {
         if (NetObj_IsLocal(net))
         {
@@ -664,19 +664,19 @@ void entityAvatarProjectile_SetState(AvatarProjectile* self, int32_t state)
 // 0x82410820
 void entityAvatarProjectile_EnterState(AvatarProjectile* self, int32_t state, int32_t)
 {
-    if (state == kProjectileState0)
+    if (state == kProjectileStateIdle)
     {
         UnlinkIdle(self);
         Clear(&self->ignoredEntities);
     }
-    else if (state == kProjectileState1)
+    else if (state == kProjectileStateLaunched)
     {
         if (self->firingBlock)
             self->savedFilterInfo = (self->firingBlock->vehicle->collisionGroup << 18) | kBodyFilter;
         if (self->firedFrom)
         {
             Clear(&self->ignoredEntities);
-            if (!self->firingBlock || self->tag == kTag320)
+            if (!self->firingBlock || self->tag == kTagWeldarsBreath)
                 IgnoredEntities_Add(&self->ignoredEntities, self->world, self->firedFrom, 0);
             for (EntityNode* child = self->firedFrom->node.firstChild; child; child = child->nextSibling)
                 IgnoredEntities_Add(&self->ignoredEntities, self->world, Entity_FromNode(child), 0);
@@ -687,7 +687,7 @@ void entityAvatarProjectile_EnterState(AvatarProjectile* self, int32_t state, in
         if (net && NetObj_IsLocal(net))
             entityAvatarProjectile_WriteNetTransform(net);
     }
-    else if (state == kProjectileState2)
+    else if (state == kProjectileStateFlight)
     {
         self->flightTimeLeft = self->flightTime;
         self->holdsFlightTime = 0;
@@ -710,18 +710,18 @@ void entityAvatarProjectile_EnterState(AvatarProjectile* self, int32_t state, in
 void entityAvatarProjectile_LeaveState(AvatarProjectile* self, int32_t, int32_t state)
 {
     const int32_t current = self->state;
-    if (current == kProjectileState2)
+    if (current == kProjectileStateFlight)
     {
-        if (state != kProjectileState2)
+        if (state != kProjectileStateFlight)
         {
             Entity_RemoveFromVisibleList(self);
             Entity_RemoveFromPhysicalList(self, true);
         }
         return;
     }
-    if (current != kProjectileState0 && current != kProjectileState3)
+    if (current != kProjectileStateIdle && current != kProjectileStateExploding)
         return;
-    if (current == kProjectileState0 && state != kRemovedState)
+    if (current == kProjectileStateIdle && state != kRemovedState)
         LinkToWorld(self->world, &self->node);
     if (self->hasExplosion)
     {
@@ -734,14 +734,14 @@ void entityAvatarProjectile_LeaveState(AvatarProjectile* self, int32_t, int32_t 
 // 0x82410BC0
 void entityAvatarProjectile_StepLaunched(AvatarProjectile* self)
 {
-    entityAvatarProjectile_SetState(self, kProjectileState2);
+    entityAvatarProjectile_SetState(self, kProjectileStateFlight);
 }
 
 // 0x82410BD0
 void entityAvatarProjectile_StepExploding(AvatarProjectile* self)
 {
     if (!self->hasExplosion || !self->explosion.isRunning || Explosion_Step(&self->explosion))
-        entityAvatarProjectile_SetState(self, kProjectileState5);
+        entityAvatarProjectile_SetState(self, kProjectileStateOver);
 }
 
 // 0x82410C38
@@ -749,7 +749,7 @@ void entityAvatarProjectile_StepTimedOut(AvatarProjectile* self)
 {
     Entity_RunCallouts(self, kCalloutTimeOut, nullptr);
     CalloutEffects_Stop(self, &self->flightEffects);
-    entityAvatarProjectile_SetState(self, kProjectileState5);
+    entityAvatarProjectile_SetState(self, kProjectileStateOver);
 }
 
 // 0x82410C90
@@ -758,7 +758,7 @@ void entityAvatarProjectile_StepOver(AvatarProjectile* self)
     for (EntitySound& sound : self->soundSlots)
         if (AudioEmitter_IsPlaying(&sound.handle))
             return;
-    entityAvatarProjectile_SetState(self, kProjectileState0);
+    entityAvatarProjectile_SetState(self, kProjectileStateIdle);
 }
 
 // 0x82410CE0
@@ -828,7 +828,7 @@ void entityAvatarProjectile_Launch(AvatarProjectile* self, const Vec4* position,
     self->launchOffset = self->firedFrom ? Subtract(*position, self->firedFrom->position) : Vec4{};
     self->launchPosition = *position;
     self->bodyFlags |= 4;
-    entityAvatarProjectile_SetState(self, kProjectileState1);
+    entityAvatarProjectile_SetState(self, kProjectileStateLaunched);
 }
 
 // 0x82411220
@@ -1068,7 +1068,7 @@ void EntityAvatarProjectileNetObj_Step(EntityAvatarProjectileNetObj* net)
     }
 
     const auto hit = [self](const Vec4& position) {
-        if (self->state != kProjectileState2)
+        if (self->state != kProjectileStateFlight)
             return;
         self->ownerHit = 1;
         self->ownerHitPosition = position;
@@ -1097,14 +1097,14 @@ void EntityAvatarProjectileNetObj_Step(EntityAvatarProjectileNetObj* net)
             hit(ReadPosition(&fields->position));
         }
     }
-    if (!net->isOver && fields->isExpired.vf14())
+    if (!net->isOver && fields->isExpired.GetLocalValue())
     {
         SetPosition(self, ReadPosition(&fields->position));
-        if (self->state == kProjectileState2)
+        if (self->state == kProjectileStateFlight)
             self->ownerTimedOut = 1;
         net->isOver = 1;
     }
-    if (net->isOver && self->state == kProjectileState0)
+    if (net->isOver && self->state == kProjectileStateIdle)
         NetField_SetBool(&fields->finishedUsing, true);
 }
 
@@ -1113,7 +1113,7 @@ bool EntityAvatarProjectileNetObj_IsFinished(EntityAvatarProjectileNetObj* net)
 {
     bool done = true;
     for (const auto& [key, machine] : net->party->activeMachines)
-        if (!static_cast<uint8_t>(FieldsOf(net)->finishedUsing.vf13(machine)))
+        if (!static_cast<uint8_t>(FieldsOf(net)->finishedUsing.GetValueForMachine(machine)))
             done = false;
     if (net->overTime &&
         static_cast<uint32_t>(SystemClock_GetInstance()->GetMilliseconds()) - net->overTime > kResendTime)

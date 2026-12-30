@@ -30,7 +30,7 @@ struct MessageRegisterSpawnPoint : WorldMessage // 12 bytes on the Xbox
     int32_t isAnswered; // 0x08, set once answered
 };
 
-constexpr uint16_t kElementPathPoint = 22;
+constexpr uint16_t kElementCheckpoint = 22;
 constexpr int32_t kActionNone = 14; // the drone action whose later points aren't sent
 constexpr float kRoom = 1.1f;       // how much bigger than an actor the sphere is made
 constexpr float kTwoPi = 6.2831855f;
@@ -44,7 +44,7 @@ EntityAvatarActorGeneratorState& Generator(Entity* entity)
 class SolidOverlap final : public HavokCdBodyPairCollector
 {
 public:
-    void vf1(const HavokCdBody*, const HavokCdBody* other) override
+    void AddCdBodyPair(const HavokCdBody*, const HavokCdBody* other) override
     {
         while (const HavokCdBody* const parent = HavokCdBody_Parent(other))
             other = parent;
@@ -108,14 +108,14 @@ WorldPath* FindPath(const GameWorld* world, uint32_t mask, int32_t group)
 // The officer drives in, on its path, out of a grid of squares.
 void OfficerInserted(Entity* entity, Entity* officer, GameWorld* world)
 {
-    constexpr uint8_t kFlag8 = 0x8;
-    constexpr uint8_t kFlag10 = 0x10;
+    constexpr uint8_t kBodyIsPolice = 0x8;
+    constexpr uint8_t kBodyIsPoliceSergeant = 0x10;
     EntityAvatarPoliceSpawnerState& own = entity->policeSpawner;
     if (own.officerPath)
         actorMind_SetPath(officer->mind, own.officerPath);
     uint8_t& flags = officer->body->flags->flags64;
-    flags |= kFlag8;
-    flags = static_cast<uint8_t>(own.unk1D0 ? flags | kFlag10 : flags & ~kFlag10);
+    flags |= kBodyIsPolice;
+    flags = static_cast<uint8_t>(own.isOfficerSergeant ? flags | kBodyIsPoliceSergeant : flags & ~kBodyIsPoliceSergeant);
     Entity_RemoveFromPhysicalList(officer, true);
     Entity* const buggy = officer->buggy;
     MakeRoom(own, buggy);
@@ -156,7 +156,7 @@ int32_t EntityAvatarShowDownTownPoliceSpawner_Init(Object* object, const ObjCrea
 {
     const auto* const params = static_cast<const EntityAvatarShowDownTownPoliceSpawnerParams*>(createParams);
     EntityAvatarPoliceSpawnerState& own = AsEntity(object)->policeSpawner;
-    own.unk1D0 = params->unk2FC;
+    own.isOfficerSergeant = params->spawnsSergeant;
     own.timesOfDay = params->timesOfDay;
     own.officerPath = nullptr;
     own.isWorking = 1;
@@ -189,7 +189,7 @@ void EntityAvatarShowDownTownPoliceSpawner_HandleMessage(Object* object, void* m
             break;
         const GameWorld* const world = static_cast<const WorldMessageWorld*>(message)->world;
         const LevelElement* const element = LevelElements_FindById(world->elementLists, entity->linkedElementId);
-        if (!element || element->type != kElementPathPoint)
+        if (!element || element->type != kElementCheckpoint)
             break;
         if (const int32_t group = static_cast<const LevelElementCheckpoint*>(element)->group)
             own.officerPath = FindPath(world, element->gameRef, group);
@@ -354,7 +354,7 @@ void EntityAvatarActorGenerator_CollectPoints(Entity* entity,
     {
         const LevelElement* const element = LevelElements_FindById(lists, id);
         const LevelElement* const next = LevelElements_FindById(lists, element->linkedElementId);
-        if (next && next->type == kElementPathPoint)
+        if (next && next->type == kElementCheckpoint)
             return;
         auto& point = own.points[own.pointCount];
         point.position = Vec4{element->position[0], element->position[1], element->position[2], 0.0f};
@@ -378,10 +378,10 @@ void EntityAvatarActorGenerator_SpawnActor(Entity* entity, const Entity* facing)
     AssetId asset = 0;
     AssetId extraAsset = 0;
     EntityAvatarActorGenerator_PickActorAssets(entity, &asset, &extraAsset);
-    const uint32_t unk5 = !entity->leavingGameRef && entity->gameRef ? 1 : 0;
+    const uint32_t staysAfterGame = !entity->leavingGameRef && entity->gameRef ? 1 : 0;
     Entity* const actor = AsEntity(World_SpawnActorWithDroneAction(
         entity->world, &position, angles, 0.0f, &asset, extraAsset ? &extraAsset : nullptr, 0, own.droneAction, 0, &position, angles,
-        reinterpret_cast<const uint8_t*>(&own.appearance), own.pointCount > 0, 0, entity->gameRef, unk5, own.unk08));
+        reinterpret_cast<const uint8_t*>(&own.appearance), own.pointCount > 0, 0, entity->gameRef, staysAfterGame, own.actorTypeBits));
     if (!actor)
         return;
     actor->onlineOwner = entity->onlineOwner;

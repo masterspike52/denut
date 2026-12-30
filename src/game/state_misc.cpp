@@ -33,7 +33,7 @@ constexpr int32_t kCalloutExplode = 77; // avatarCalloutId_Explode
 struct EntityStateCoast : ActorState
 {
     float drag;               // 0x60, its drag
-    float unk64;              // 0x64, that at the speed it started with
+    float startDrag;              // 0x64, that at the speed it started with
     float easeTimeLeft;       // 0x68, how long it takes yet to fall as fast as it's to
     float easeDuration;       // 0x6C, of this
     float easeTime;           // 0x70
@@ -95,7 +95,7 @@ struct EntityStateDisableGadgets : ActorState
     float waitTimeLeft; // 0x64, how long is left of that
     int32_t afterState; // 0x68, the state after it
     AvatarProjectile* projectile; // 0x6C, the projectile
-    uint32_t step;          // 0x70, 0 waiting, 1 once it's gone, 2 done
+    uint32_t phase;          // 0x70, 0 waiting, 1 once it's gone, 2 done
     WispTrailEffect* trail; // 0x74, the trail it shows as it waits
 };
 struct EntityStateDisableGadgetsParams : ActorStateParams
@@ -155,7 +155,7 @@ void EndTrail(EntityStateDisableGadgets* self)
         return;
     WorldMessage message;
     WorldMessage_Init(&message, kObjMsgEffectKill);
-    self->trail->vf6(&message);
+    self->trail->HandleMessage(&message);
     self->trail = nullptr;
 }
 } // namespace
@@ -215,7 +215,7 @@ int32_t entityStateCoast_Init(Object* object, const ObjCreateParams* params)
     body->rightStickByCamera = 0;
     self->easeDuration = self->easeTime;
     self->easeTimeLeft = self->easeTime;
-    self->unk64 = self->drag * Length3(body->entity->velocity);
+    self->startDrag = self->drag * Length3(body->entity->velocity);
     return 1;
 }
 
@@ -448,11 +448,11 @@ const ObjectClass* EntityStateDie_GetClass()
 }
 
 // 0x82456AB8. 0 turns the body upright and starts the wait, 1 sends the projectile off from the entity, 2 ends it.
-void entityStateDisableGadgets_SetPhase(EntityStateDisableGadgets* self, uint32_t step)
+void entityStateDisableGadgets_SetPhase(EntityStateDisableGadgets* self, uint32_t phase)
 {
     Entity* const entity = self->body->entity;
-    self->step = step;
-    if (step == 0)
+    self->phase = phase;
+    if (phase == 0)
     {
         ActorBody* const body = entity->body;
         float facing[3];
@@ -462,14 +462,14 @@ void entityStateDisableGadgets_SetPhase(EntityStateDisableGadgets* self, uint32_
         body->mover->hasGoalRotation = 1;
         self->waitTimeLeft = self->waitTime;
     }
-    else if (step == 1)
+    else if (phase == 1)
     {
         PlaceAt(self->projectile, entity->position);
         self->projectile->bodyFlags |= 4u;
-        entityAvatarProjectile_SetState(self->projectile, kProjectileState1);
+        entityAvatarProjectile_SetState(self->projectile, kProjectileStateLaunched);
         EndTrail(self);
     }
-    else if (step == 2)
+    else if (phase == 2)
     {
         self->nextState = self->afterState;
     }
@@ -523,7 +523,7 @@ void entityStateDisableGadgets_Destroy(Object* object)
 void entityStateDisableGadgets_Step(Object* object, ActorBody*, Entity*, GameWorld*, WorldPad*)
 {
     auto* const self = static_cast<EntityStateDisableGadgets*>(object);
-    if (self->step == 1 && (!self->projectile || !self->projectile->state))
+    if (self->phase == 1 && (!self->projectile || !self->projectile->state))
         entityStateDisableGadgets_SetPhase(self, 2);
 }
 
@@ -531,7 +531,7 @@ void entityStateDisableGadgets_Step(Object* object, ActorBody*, Entity*, GameWor
 void entityStateDisableGadgets_LateStep(Object* object, ActorBody*, Entity* entity, GameWorld*)
 {
     auto* const self = static_cast<EntityStateDisableGadgets*>(object);
-    if (self->step)
+    if (self->phase)
         return;
     if (self->waitTimeLeft != 0.0f)
         self->waitTimeLeft = CountDown(self->waitTimeLeft, entity->frameTime);

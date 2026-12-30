@@ -114,7 +114,7 @@ int32_t EntityAvatarWorldOfSportHoop_Init(Object* object, const ObjCreateParams*
     own.risePerPoint = params->risePerPoint;
     own.ballType = ObjType_FindByName(params->ballTypeName);
     own.maxRise = params->maxRise;
-    own.unk180 = 1;
+    own.needsNewTarget = 1;
     own.riseDelay = params->riseDelay;
     own.wantsNextState = 0;
     if (own.state != kStateAtStart)
@@ -155,7 +155,7 @@ void EntityAvatarWorldOfSportHoop_Step(Entity* entity, GameWorld* world)
         if (NetObj_IsLocal(net))
             NetField_SetByteInRange(field, static_cast<uint8_t>(score));
         else
-            score = static_cast<uint8_t>(field->vf14());
+            score = static_cast<uint8_t>(field->GetLocalValue());
     }
     avatar_Step(entity, world);
 }
@@ -219,11 +219,11 @@ void EntityAvatarWorldOfSportHoop_StepAfterPhysics(Entity* entity, GameWorld* wo
     if (vehicle_core::IsLocal(entity))
     {
         const float time = std::fmax(own.moveTimeLeft, 1.0f);
-        own.unk180 = 0;
+        own.needsNewTarget = 0;
         entity->stopsActuator = 1;
         entity->holdsTarget = 0;
         entity->hasNewTarget = 1;
-        entity->unk5E4 = 0.7f;
+        entity->targetLinearSmoothing = 0.7f;
         entity->movesToTarget = 1;
         entity->targetLinearDamping = 0.94f;
         entity->turnsToTarget = 1;
@@ -369,7 +369,7 @@ void EntityAvatarWorldOfSportHoop_StartMoveToHeight(Entity* entity, float y, flo
     entity->hasNewTarget = 0;
     entity->stopsActuator = 1;
     entity->holdsTarget = 0;
-    own.unk180 = 1;
+    own.needsNewTarget = 1;
 }
 
 // 0x82434638
@@ -423,7 +423,7 @@ void EntityAvatarWorldOfSportHoop_ScoreBalls(Entity* entity)
             collected.object = reinterpret_cast<WorldEntityObject*>(entry->ball);
             collected.collector = nullptr;
             collected.region = nullptr;
-            collected.unk10 = 0;
+            collected.vanishes = 0;
             collected.wasCounted = 0;
             WorldMessages_Post(entity->world, &collected);
             entry->canBeReported = 0;

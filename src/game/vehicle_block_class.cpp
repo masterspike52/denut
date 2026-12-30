@@ -223,7 +223,8 @@ const ObjectClass* VehicleBlock_GetClass()
     return VehicleBlockTable_Get<vehicleBlock_InitClass>();
 }
 
-// 0x826077F0. Slots 8, 15, 16 and 20 to 23 stay empty; callers check the ones a class may lack.
+// 0x826077F0. The second update, the physics lists', the net pair's and fireRemotely stay empty; callers check the
+// ones a class may lack.
 void vehicleBlock_InitClass(VehicleBlockTable* table)
 {
     table->getSize = vehicleBlock_GetSize;
@@ -238,8 +239,8 @@ void vehicleBlock_InitClass(VehicleBlockTable* table)
     table->leaveWorld = vehicleBlock_LeaveWorld;
     table->addShapes = vehicleBlock_AddShapes;
     table->removePhysics = vehicleBlock_RemovePhysics;
-    table->onMerged = vehicleBlock_OnDriverEntered;
-    table->onSplit = vehicleBlock_OnDriverLeft;
+    table->onDriverEntered = vehicleBlock_OnDriverEntered;
+    table->onDriverLeft = vehicleBlock_OnDriverLeft;
     table->refill = ObjectClass_DoNothing;
     table->fire = ObjectClass_DoNothing;
     table->stopFire = ObjectClass_DoNothing;
@@ -263,7 +264,7 @@ int32_t vehicleBlock_Init(Object* object, const ObjCreateParams* params)
     block->icon = own->icon;
     block->vehicle = nullptr;
     block->kind = static_cast<uint16_t>(own->kind);
-    block->flags = own->unk224 ? 0x40 : 0;
+    block->flags = own->leavesCellFree ? 0x40 : 0;
     block->blockBits = own->blockBits;
     block->buttonEntryCount = 1;
     LocTextReader_Get(&g_blockText, own->textKey, block->name, 64, 1);
@@ -395,7 +396,7 @@ void vehicleBlock_InitModelAndPaint(VehicleBlock* block, const VehicleBlockParam
 void vehicleBlock_InitDensityShapes(VehicleBlock* block, const VehicleBlockParams* params,
                                            const uint32_t* asset)
 {
-    constexpr float kFixedDrag = 0.85f;
+    constexpr float kFixedUnderwaterWeight = 0.85f;
     constexpr float kDensityScale = 0.125f;
     constexpr uint32_t kRecordWords = 51;
     const uint32_t* const section = CellsAsset_GetSection(asset, 3);
@@ -414,7 +415,7 @@ void vehicleBlock_InitDensityShapes(VehicleBlock* block, const VehicleBlockParam
         const auto* const values = reinterpret_cast<const float*>(words);
         auto* const shape = static_cast<VehicleBlockShape*>(InlineArray_Push(&block->shapes));
         shape->kind = words[8];
-        shape->drag = params->hasFixedDrag ? kFixedDrag : values[9];
+        shape->underwaterWeight = params->hasFixedUnderwaterWeight ? kFixedUnderwaterWeight : values[9];
         shape->unk0C = values[10];
         shape->cell = PackedGridPos_Make(cell[0], cell[1], cell[2]);
         shape->rotation = kBlockTurns[words[3]];
@@ -440,7 +441,7 @@ void vehicleBlock_InitDensityShapes(VehicleBlock* block, const VehicleBlockParam
             const float* const face = values + 15 + 6 * f;
             ProbeFaceParams& out = shape->faces[f];
             out.flags = 0;
-            out.unk04 = params->hasFixedDrag ? 0.0f : face[0];
+            out.unk04 = params->hasFixedUnderwaterWeight ? 0.0f : face[0];
             out.areaScale = face[1];
             out.dragCoefficient = face[2];
             const Vec4 normal{face[3], face[4], face[5], 0.0f};
@@ -515,8 +516,8 @@ void vehicleBlock_InitMassAndShape(VehicleBlock* block, const VehicleBlockParams
     constexpr uint32_t kHavokAssetType = 5;
     constexpr float kWorldOneMass = 2.0f;
     block->unk124 = nullptr;
-    block->shapeCopies = nullptr;
-    block->unk130 = nullptr;
+    block->meshVertices = nullptr;
+    block->meshIndices = nullptr;
     HavokMassProperties& mass = block->massProperties;
     mass.mass = params->mass;
     const auto* const world = reinterpret_cast<const GameWorld*>(Caff_Pointer(params->worldAddress));
@@ -546,9 +547,9 @@ void vehicleBlock_InitMassAndShape(VehicleBlock* block, const VehicleBlockParams
     {
         const uint8_t* const chunk = HavokChunk(asset, 0);
         const auto* const words = reinterpret_cast<const uint32_t*>(chunk);
-        block->shapeCopies = Mem_Alloc(16 * words[5]);
-        block->unk130 = Mem_Alloc(4 * words[3]);
-        std::memcpy(block->unk130, Caff_Pointer(words[2]), 4 * words[3]);
+        block->meshVertices = Mem_Alloc(16 * words[5]);
+        block->meshIndices = Mem_Alloc(4 * words[3]);
+        std::memcpy(block->meshIndices, Caff_Pointer(words[2]), 4 * words[3]);
         const auto* const source = reinterpret_cast<const HavokMassProperties*>(chunk + 0x30);
         mass.volume = source->volume;
         mass.centerOfMass = source->centerOfMass;
@@ -647,15 +648,15 @@ void vehicleBlock_Destroy(Object* object)
         block->animation = nullptr;
     }
     block->shape = nullptr;
-    if (block->shapeCopies)
+    if (block->meshVertices)
     {
-        Mem_Free(block->shapeCopies);
-        block->shapeCopies = nullptr;
+        Mem_Free(block->meshVertices);
+        block->meshVertices = nullptr;
     }
-    if (block->unk130)
+    if (block->meshIndices)
     {
-        Mem_Free(block->unk130);
-        block->unk130 = nullptr;
+        Mem_Free(block->meshIndices);
+        block->meshIndices = nullptr;
     }
     if (block->unk124)
     {
@@ -666,10 +667,10 @@ void vehicleBlock_Destroy(Object* object)
         Asset_Release(block->shapeAsset);
     for (VehicleBlockPoint* point = block->points; point < block->pointsEnd; ++point)
     {
-        if (point->unk4C)
+        if (point->queuedEffect)
         {
-            Mem_Free(point->unk4C);
-            point->unk4C = nullptr;
+            Mem_Free(point->queuedEffect);
+            point->queuedEffect = nullptr;
         }
         if (point->effect)
         {
@@ -1063,7 +1064,7 @@ void VehicleBlockNetObject_SyncFields(VehicleBlockNetObject* net)
     if (NetObj_IsLocal(net))
         NetField_SetUIntInRange(&fields->flags, block->typeBits);
     else
-        block->typeBits = static_cast<uint32_t>(fields->flags.vf14());
+        block->typeBits = static_cast<uint32_t>(fields->flags.GetLocalValue());
 
     Entity* const vehicle = block->vehicle;
     const auto* const table = static_cast<const VehicleBlockTable*>(block->objectClass);
@@ -1089,7 +1090,7 @@ void VehicleBlockNetObject_SyncFields(VehicleBlockNetObject* net)
 // 0x82617190
 uint32_t vehicleBlock_GetReceivedNetState(const VehicleBlock* block)
 {
-    return block->netObject ? static_cast<uint32_t>(static_cast<VehicleBlockNetFields*>(block->netObject->fields)->blockState.vf14()) : 0;
+    return block->netObject ? static_cast<uint32_t>(static_cast<VehicleBlockNetFields*>(block->netObject->fields)->blockState.GetLocalValue()) : 0;
 }
 
 void Block_TakeNetPair(VehicleBlock* block, Entity* vehicle)
@@ -1114,7 +1115,7 @@ void VehicleBlockWeaponNetObjControls_SyncAim(VehicleBlockWeaponNetObjControls* 
     if (NetObj_IsLocal(aim))
     {
         float angles[3] = {0.0f, 0.0f, 0.0f};
-        block->vf30(&angles[0], &angles[1]);
+        block->GetAimAngles(&angles[0], &angles[1]);
         const Vec4 rotation = Quat_FromEuler(angles);
         NetField_WriteRotation(field, &rotation);
         return;
@@ -1123,7 +1124,7 @@ void VehicleBlockWeaponNetObjControls_SyncAim(VehicleBlockWeaponNetObjControls* 
     NetField_ReadRotation(field, &rotation);
     float angles[3];
     QuaternionToAngles(rotation, angles);
-    block->vf31(angles[0], angles[1]);
+    block->SetAimAngles(angles[0], angles[1]);
 }
 
 // 0x8260F230
@@ -1157,8 +1158,8 @@ void vehicleBlock_AddProbeShapes(VehicleBlock* block, Entity* vehicle)
         const Vec4 rotation = Quat_Multiply(turn, shape->rotation);
         Matrix44 transform{};
         hkRotation_setFromQuaternion(&transform, &rotation);
-        probe->vf3(0, static_cast<int16_t>(block->id), shape->kind, shape->usesProbeShift ? block->probeShift : 0, &centre,
-                   &transform, density, shape->drag, shape->unk0C, shape->faces,
+        probe->AddShape(0, static_cast<int16_t>(block->id), shape->kind, shape->usesProbeShift ? block->probeShift : 0, &centre,
+                   &transform, density, shape->underwaterWeight, shape->unk0C, shape->faces,
                    static_cast<int32_t>((block->flags >> 28) & 1));
     }
 }
@@ -1230,7 +1231,7 @@ void vehicleBlock_AddCollisionShapes(VehicleBlock* block, Entity* vehicle)
         void* const memory = AllocShape();
         const void* const child = HavokShapeContainer_ChildShape(container, key, buffer);
         PushShape(block, vehicle, hkpConvexTransformShape_ctor(memory, child, &block->shapeTransform));
-        if (!records || records[index].unk00 <= 0)
+        if (!records || records[index].modelValueCount <= 0)
             continue;
         const uint32_t value = records[index].modelValueIndex & 0xFF;
         const uint32_t current = (block->shapeModelValues.firstSlotValues[value >> 1] >> ((value & 1) * 4)) & 0xF;

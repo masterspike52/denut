@@ -227,7 +227,7 @@ struct Dialog
     uint8_t unk3E9[3];
     char16_t* textValues;  // 0x3EC, a copy of a string it was queued with
     InlineArray hiddenEntities;     // 0x3F0, entities it raised the hiddenCount of
-    InlineArray hiddenBodyEntities; // 0x404, entities whose unkE4 flag 0x08000000 it clears
+    InlineArray hiddenParts;        // 0x404, MovingParts whose attachments it shows again as it ends
     uint8_t unk418[8];
 };
 

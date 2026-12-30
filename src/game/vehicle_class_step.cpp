@@ -54,7 +54,7 @@ constexpr int32_t kDriverPart = 2;
 // vehicleState's bits 21, 22, 25, and the two that keep the stick from turning it.
 constexpr uint32_t kStateRebuildBody = 0x200000;
 constexpr uint32_t kStateRebuildConstraint = 0x400000;
-constexpr uint32_t kStateHeldLevel = 0x2000000;
+constexpr uint32_t kStateSpringJump = 0x2000000;
 constexpr uint32_t kStateNoStick = 0x48;
 
 // Of vehicleFlags.
@@ -292,7 +292,7 @@ void Vehicle_Step(Entity* vehicle, GameWorld* world)
         for (VehicleController* const part : vehicle->controllers)
         {
             if (part)
-                part->vf5(dt);
+                part->Step(dt);
         }
         vehicle->hasGyroscopePower =
             vehicle->airPitchStrength > vehicle->baseAirPitchStrength + 0.1f || vehicle->airRollStrength > vehicle->baseAirRollStrength + 0.1f ? 1 : 0;
@@ -318,7 +318,7 @@ void Vehicle_Step(Entity* vehicle, GameWorld* world)
     for (VehicleBlockEntry* entry = vehicle->blocks; entry < blocksEnd; ++entry)
     {
         if (entry->flags & 1)
-            reinterpret_cast<VehicleBlockClass*>(entry->block)->vf7(vehicle, dt);
+            reinterpret_cast<VehicleBlockClass*>(entry->block)->Update(vehicle, dt);
         else
             vehicleBlock_UpdateModel(entry->block, vehicle, dt);
     }
@@ -327,7 +327,7 @@ void Vehicle_Step(Entity* vehicle, GameWorld* world)
         for (VehicleController* const part : vehicle->controllers)
         {
             if (part && part->activity != 0.0f)
-                part->vf6(dt);
+                part->UpdateControls(dt);
         }
         Vehicle_UpdateAirControl(vehicle, dt);
         if (vehicle->controlsOffTime != 0.0f)
@@ -419,7 +419,7 @@ void Vehicle_StepAfterPhysics(Entity* vehicle, GameWorld* world)
     {
         vehicleBlock_UpdateWorldTransform(vehicle, entry->block);
         if (entry->flags & 2)
-            reinterpret_cast<VehicleBlockClass*>(entry->block)->vf8(vehicle, dt);
+            reinterpret_cast<VehicleBlockClass*>(entry->block)->SecondUpdate(vehicle, dt);
     }
     Vehicle_FollowCutsceneActor(vehicle);
     Vehicle_UpdateRiderProperties(vehicle);
@@ -503,7 +503,7 @@ void Vehicle_UpdateAirControl(Entity* vehicle, float dt)
     const auto* const params = static_cast<const float*>(vehicle->world->level->vehicleParams.fixedParams);
     turn = none;
     push = none;
-    if ((vehicle->vehicleState & kStateHeldLevel) && !vehicle->hasGyroscopePower)
+    if ((vehicle->vehicleState & kStateSpringJump) && !vehicle->hasGyroscopePower)
     {
         vehicle->stickTurnTime = 0.0f;
         if (std::fabs(z) > kStickLeast)

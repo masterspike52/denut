@@ -63,7 +63,7 @@ bool HoldsVehicle(const GaragePlayerSlot& slot, Entity* vehicle)
 } // namespace
 
 // 0x82358A90
-void LiveNetObject::vf0(int32_t flags)
+void LiveNetObject::Destroy(int32_t flags)
 {
     this->~LiveNetObject();
     if (flags & 1)
@@ -71,132 +71,85 @@ void LiveNetObject::vf0(int32_t flags)
 }
 
 // 0x824B11A0
-Object* LiveNetObject::vf1()
+Object* LiveNetObject::GetConstFields()
 {
     return reinterpret_cast<Object*>(fields);
 }
 
 // 0x824B11A0
-uint8_t* LiveNetObject::vf2()
+uint8_t* LiveNetObject::GetFields()
 {
     return reinterpret_cast<uint8_t*>(fields);
 }
 
 // 0x826B9BD0
-bool LiveNetObject::vf3()
+bool LiveNetObject::TryFinishSetup()
 {
     return true;
 }
 
 // 0x8267EE90
-std::string LiveNetObject::vf4(bool html)
+std::string LiveNetObject::FormatDebugString(bool html)
 {
     return NetObj_FormatDebugString(this, html);
 }
 
 // 0x826B9BC8
-bool LiveNetObject::vf5()
+bool LiveNetObject::CanPassToHost()
 {
     return false;
 }
 
 // 0x8227F418
-float LiveNetObject::vf6()
+float LiveNetObject::GetDestroyDelay()
 {
     return 2.0f;
 }
 
 // 0x826B9BD0
-bool LiveNetObject::vf7()
+bool LiveNetObject::CanRequestOwnership()
 {
     return true;
 }
 
 // 0x82357AB8
-NetObjOwnershipPermission LiveNetObject::vf8()
+NetObjOwnershipPermission LiveNetObject::GetOwnershipPermission()
 {
     return {0, 1};
 }
 
 // 0x824E3AD0
-void LiveNetObject::vf9(NetMachine*) {}
+void LiveNetObject::OnOwnerChanged(NetMachine*) {}
 
 // 0x824E3AD0
-void LiveNetObject::vf10(NetPriorityOrigin*) {}
+void LiveNetObject::FillPriorityOrigin(NetPriorityOrigin*) {}
 
 // 0x82357AA8
-NetObjHandoverPriority LiveNetObject::vf11()
+NetObjHandoverPriority LiveNetObject::GetHandoverPriority()
 {
     return {0.0f};
 }
 
 // 0x826B9BC8
-bool LiveNetObject::vf12()
+bool LiveNetObject::TakesNearbyObjects()
 {
     return false;
 }
 
 // 0x826B9BD0
-bool LiveNetObject::vf13(NetMachine*)
+bool LiveNetObject::ShouldSendUpdateTo(NetMachine*)
 {
     return true;
 }
 
 // 0x826BBF00
-uint16_t LiveNetObject::vf14()
+uint16_t LiveNetObject::GetClassId()
 {
     return kLiveObjectClass;
 }
 
 // 0x826B9BC8
-bool LiveNetObject::vf15()
-{
-    return false;
-}
-
-// 0x826B9BD0
-bool LiveNetObject::vf16()
-{
-    return true;
-}
-
-bool LiveNetObject::vf17()
-{
-    return false;
-}
-
-intptr_t LiveNetObject::vf18()
-{
-    return 0;
-}
-
-bool LiveNetObject::vf19()
-{
-    return false;
-}
-
-void LiveNetObject::vf20() {}
-
-void LiveNetObject::vf21() {}
-
-void LiveNetObject::vf22() {}
-
-bool LiveNetObject::vf23(int32_t)
-{
-    return false;
-}
-
-int32_t LiveNetObject::vf24()
-{
-    return 0;
-}
-
-uint32_t LiveNetObject::vf25()
-{
-    return 0;
-}
-
-bool LiveNetObject::vf26()
+bool LiveNetObject::CarriesVoice()
 {
     return false;
 }
@@ -217,7 +170,7 @@ VehicleBlockNetObject::~VehicleBlockNetObject()
     {
         if (NetObj_IsLocal(aimNetObject))
         {
-            aimNetObject->vf0(1);
+            aimNetObject->Destroy(1);
             aimNetObject = nullptr;
         }
         else
@@ -227,12 +180,12 @@ VehicleBlockNetObject::~VehicleBlockNetObject()
     }
     isDestroyed = 0;
     NetObjLink_Unlink(&vehicleLink);
-    vehicleKey.unk06 = kDeadKey;
+    vehicleKey.lifeMarker = kDeadKey;
 }
 
 // 0x82616558
 // 0x82617250, from the 0x68 sub-object
-void VehicleBlockNetObject::vf0(int32_t flags)
+void VehicleBlockNetObject::Destroy(int32_t flags)
 {
     this->~VehicleBlockNetObject();
     if (flags & 1)
@@ -240,31 +193,31 @@ void VehicleBlockNetObject::vf0(int32_t flags)
 }
 
 // 0x82616C80
-bool VehicleBlockNetObject::vf5()
+bool VehicleBlockNetObject::CanPassToHost()
 {
     MultiplayerObject* const vehicle = vehicleLink.Owner();
-    return vehicle && vehicle->vf5();
+    return vehicle && vehicle->CanPassToHost();
 }
 
 // 0x824B1228
-NetObjOwnershipPermission VehicleBlockNetObject::vf8()
+NetObjOwnershipPermission VehicleBlockNetObject::GetOwnershipPermission()
 {
     return {1, 0};
 }
 
 // 0x82616550
-uint16_t VehicleBlockNetObject::vf14()
+uint16_t VehicleBlockNetObject::GetClassId()
 {
     return kBlockObjectClass;
 }
 
 // 0x826167A8
-bool VehicleBlockNetObject::vf16()
+bool VehicleBlockNetObject::CanBeSent()
 {
     Entity* const vehicle = GetBlock()->vehicle;
     if (!vehicle || !vehicle->world || !vehicle->netObject->tellsLinks)
         return false;
-    const PitStopGarage* const garage = vehicle->world->level->challenges;
+    const PitStopGarage* const garage = vehicle->world->level->garage;
     if (!garage)
         return true;
     for (const GaragePlayerSlot& slot : garage->slots)
@@ -276,22 +229,19 @@ bool VehicleBlockNetObject::vf16()
 }
 
 // 0x826B9BD0
-bool VehicleBlockNetObject::vf17()
+bool VehicleBlockNetObject::CreateLinkedObject()
 {
     return true;
 }
 
 // 0x824E3AD0
-intptr_t VehicleBlockNetObject::vf18()
-{
-    return 0;
-}
+void VehicleBlockNetObject::DestroyLinkedObject() {}
 
-// 0x82616668. The game returns whatever its last call left.
-bool VehicleBlockNetObject::vf19()
+// 0x82616668
+void VehicleBlockNetObject::OnObjectLinked()
 {
     constexpr int32_t kPairSecond = 4;
-    ObjNetObj::vf19();
+    ObjNetObj::OnObjectLinked();
     VehicleBlock* const block = GetBlock();
     Entity* const vehicle = block->vehicle;
     VehicleBlockNetFields* const fields = BlockFields(this);
@@ -304,7 +254,7 @@ bool VehicleBlockNetObject::vf19()
     if (!NetObj_IsLocal(this))
     {
         VehicleBlockNetObject_FindAimNetObject(this);
-        return true;
+        return;
     }
     if (vehicle && HasNetPair(block))
     {
@@ -314,49 +264,45 @@ bool VehicleBlockNetObject::vf19()
                                 static_cast<uint32_t>(pair[1] ? pair[0] | kPairSecond : pair[0]));
     }
     VehicleBlockNetObject_CreateAimNetObject(this);
-    return true;
 }
 
 // 0x82616AA8
-int32_t VehicleBlockNetObject::vf24()
+void VehicleBlockNetObject::SignalFire()
 {
     VehicleBlock* const block = GetBlock();
     if (NetObj_IsLocal(this) && block && !HasNetPair(block))
         NetField_IncrementWrapping(&BlockFields(this)->activation);
-    return 0;
 }
 
 // 0x82616AA8
-uint32_t VehicleBlockNetObject::vf25()
+void VehicleBlockNetObject::SignalStopFire()
 {
-    VehicleBlockNetObject::vf24();
-    return 0;
+    VehicleBlockNetObject::SignalFire();
 }
 
 // 0x82616B38
-bool VehicleBlockNetObject::vf26()
+void VehicleBlockNetObject::SignalPairChange()
 {
     VehicleBlock* const block = GetBlock();
     if (NetObj_IsLocal(this) && block && HasNetPair(block))
         NetField_IncrementWrapping(&BlockFields(this)->activation);
-    return false;
 }
 
 // 0x82616BC8
-void VehicleBlockNetObject::vf27()
+void VehicleBlockNetObject::RequestAimOwnership()
 {
     if (aimNetObject)
         NetObj_RequestOwnership(aimNetObject);
 }
 
 // 0x82616BE0
-bool VehicleBlockNetObject::vf28()
+bool VehicleBlockNetObject::IsAimLocal()
 {
     return !aimNetObject || NetObj_IsLocal(aimNetObject);
 }
 
 // 0x82616BF8
-int32_t VehicleBlockNetObject::vf29()
+int32_t VehicleBlockNetObject::GetAimOwnership()
 {
     if (!aimNetObject)
         return 0;
@@ -375,17 +321,17 @@ int32_t VehicleBlockNetObject::vf29()
 }
 
 // 0x82616C68
-void VehicleBlockNetObject::vf30(float* pitch, float* yaw)
+void VehicleBlockNetObject::GetAimAngles(float* pitch, float* yaw)
 {
     *pitch = 0.0f;
     *yaw = 0.0f;
 }
 
 // 0x824E3AD0
-void VehicleBlockNetObject::vf31(float, float) {}
+void VehicleBlockNetObject::SetAimAngles(float, float) {}
 
 // 0x82616CA8. The counts go on and off in turn from the state its first entry is in.
-void VehicleBlockNetObject::vf32(uint32_t count)
+void VehicleBlockNetObject::ApplyActivations(uint32_t count)
 {
     VehicleBlock* const block = GetBlock();
     if (NetObj_IsLocal(this) || !block)
@@ -425,7 +371,7 @@ WeaponBlockNetObject::~WeaponBlockNetObject() = default;
 
 // 0x82628248
 // 0x826284F8, from the 0x68 sub-object
-void WeaponBlockNetObject::vf0(int32_t flags)
+void WeaponBlockNetObject::Destroy(int32_t flags)
 {
     this->~WeaponBlockNetObject();
     if (flags & 1)
@@ -433,7 +379,7 @@ void WeaponBlockNetObject::vf0(int32_t flags)
 }
 
 // 0x82628468
-void WeaponBlockNetObject::vf9(NetMachine*)
+void WeaponBlockNetObject::OnOwnerChanged(NetMachine*)
 {
     VehicleBlock* const block = GetBlock();
     if (!block)
@@ -451,31 +397,25 @@ void WeaponBlockNetObject::vf9(NetMachine*)
 }
 
 // 0x826BA128
-uint16_t WeaponBlockNetObject::vf14()
+uint16_t WeaponBlockNetObject::GetClassId()
 {
     return kWeaponObjectClass;
 }
 
 // 0x826282B0
-bool WeaponBlockNetObject::vf19()
+void WeaponBlockNetObject::OnObjectLinked()
 {
-    return VehicleBlockNetObject::vf19();
+    VehicleBlockNetObject::OnObjectLinked();
 }
 
 // 0x824E3AD0
-int32_t WeaponBlockNetObject::vf24()
-{
-    return 0;
-}
+void WeaponBlockNetObject::SignalFire() {}
 
 // 0x824E3AD0
-uint32_t WeaponBlockNetObject::vf25()
-{
-    return 0;
-}
+void WeaponBlockNetObject::SignalStopFire() {}
 
 // 0x82628388
-void WeaponBlockNetObject::vf30(float* pitch, float* yaw)
+void WeaponBlockNetObject::GetAimAngles(float* pitch, float* yaw)
 {
     const VehicleBlock* const block = GetBlock();
     *pitch = block ? block->aimPitch : 0.0f;
@@ -483,7 +423,7 @@ void WeaponBlockNetObject::vf30(float* pitch, float* yaw)
 }
 
 // 0x826283B8
-void WeaponBlockNetObject::vf31(float pitch, float yaw)
+void WeaponBlockNetObject::SetAimAngles(float pitch, float yaw)
 {
     VehicleBlock* const block = GetBlock();
     if (!block)
@@ -493,7 +433,7 @@ void WeaponBlockNetObject::vf31(float pitch, float yaw)
 }
 
 // 0x826283D0
-void WeaponBlockNetObject::vf32(uint32_t count)
+void WeaponBlockNetObject::ApplyActivations(uint32_t count)
 {
     VehicleBlock* const block = GetBlock();
     if (NetObj_IsLocal(this) || !block)
@@ -528,7 +468,7 @@ VehicleBlockWeaponNetObjControls::~VehicleBlockWeaponNetObjControls()
 }
 
 // 0x82628500
-void VehicleBlockWeaponNetObjControls::vf0(int32_t flags)
+void VehicleBlockWeaponNetObjControls::Destroy(int32_t flags)
 {
     this->~VehicleBlockWeaponNetObjControls();
     if (flags & 1)
@@ -536,23 +476,23 @@ void VehicleBlockWeaponNetObjControls::vf0(int32_t flags)
 }
 
 // 0x826B9BD0
-bool VehicleBlockWeaponNetObjControls::vf5()
+bool VehicleBlockWeaponNetObjControls::CanPassToHost()
 {
     return true;
 }
 
 // 0x82628BB0
-NetObjOwnershipPermission VehicleBlockWeaponNetObjControls::vf8()
+NetObjOwnershipPermission VehicleBlockWeaponNetObjControls::GetOwnershipPermission()
 {
-    constexpr uint32_t kBlockFlag100 = 0x100;
+    constexpr uint32_t kSeatTaken = 0x100;
     const VehicleBlock* const block = blockNetObject ? blockNetObject->GetBlock() : nullptr;
-    if (block && (block->flags & kBlockFlag100))
+    if (block && (block->flags & kSeatTaken))
         return {0, 22};
     return {1, 0};
 }
 
 // 0x828B0D90
-uint16_t VehicleBlockWeaponNetObjControls::vf14()
+uint16_t VehicleBlockWeaponNetObjControls::GetClassId()
 {
     return kControlsObjectClass;
 }

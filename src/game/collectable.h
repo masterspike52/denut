@@ -33,10 +33,10 @@ public:
     static void* operator new(size_t size) noexcept;
     static void operator delete(void* p); // the deleting destructor is 0x82384520
 
-    void vf0(HavokContactPointAddedEvent* event) override; // 0x82384568, DataRef_8211E704
-    void vf1(void* event) override;                        // 0x82384770, DataRef_8211E708
-    void vf2(void*) override {}                            // DoNothing on the Xbox
-    void vf3(void*) override {}                            // DoNothing on the Xbox
+    void contactPointAddedCallback(HavokContactPointAddedEvent* event) override; // 0x82384568
+    void contactPointConfirmedCallback(void* event) override;                        // 0x82384770
+    void contactPointRemovedCallback(void*) override {}                            // DoNothing on the Xbox
+    void contactProcessCallback(void*) override {}                            // DoNothing on the Xbox
 
     void* Touched() const { return wasTouched ? touchingBody : nullptr; }
     void Reset(); // inlined at each use

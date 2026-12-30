@@ -49,7 +49,7 @@ constexpr int32_t kTextSize = 2048;
 // objMsgId_Object_GetPosition, 32 bytes on the Xbox.
 struct PositionMessage : WorldMessage
 {
-    int32_t unk04; // set by the asker
+    int32_t wantsMiddle; // set by the asker
     uint8_t unk08[8];
     Vec4 position;    // 0x10, the position
 };
@@ -62,7 +62,7 @@ struct ScaleMessage : WorldMessage
 
 void Send(Object* object, void* message)
 {
-    reinterpret_cast<WorldEntityObject*>(object)->vf3(message);
+    reinterpret_cast<WorldEntityObject*>(object)->HandleMessage(message);
 }
 
 void SelectCamera(Camera* camera)
@@ -206,7 +206,7 @@ void ObjectHealthBadge_Update(ObjectHealthBadges* badges, ObjectHealthBadge* bad
     {
         PositionMessage position{};
         WorldMessage_Init(&position, kObjMsgObjectGetPosition);
-        position.unk04 = 1;
+        position.wantsMiddle = 1;
         Send(badge->object, &position);
         Vec4 point = position.position;
         Camera* const camera = g_viewportCameras[badge->viewport];
@@ -351,7 +351,7 @@ void InfoPointDisplay_Open(InfoPointView* views, Profile* player, int32_t infoPo
     InfoPointView* const view = &views[Player_SlotFromController(player)];
     if (view->hasCamera)
     {
-        Camera_Init(&view->camera, "infopoint", kCameraFlag1);
+        Camera_Init(&view->camera, "infopoint", kCameraFlagUsesAngles);
         view->camera.position = view->position;
         Camera_SetRotation(&view->camera, &view->rotation);
         CameraSystem_AddCamera(0, &view->camera, 0);
@@ -528,7 +528,7 @@ int32_t InfoPointDisplay::OnInit(const void* data)
 }
 
 // 0x825BE5F8
-void InfoPointDisplay::vf6(float frameTime)
+void InfoPointDisplay::Update(float frameTime)
 {
     if (!modelView)
         return;
@@ -538,7 +538,7 @@ void InfoPointDisplay::vf6(float frameTime)
     modelView->angles[2] = modelAngles[2];
 }
 
-// 0x825CFE20. Lowers the world's groups while it shows; HumbaShop's too.
+// 0x825CFE20. Holds the world's groups while it shows; HumbaShop's too.
 void UIScene_PauseWorldOnTransitionIn(UIScene* scene)
 {
     EntityGroupPauses_HoldOrRelease(&g_uiWorld->holds, kAllGroups, 0);
@@ -552,13 +552,13 @@ void InfoPointDisplay::OnTransitionIn()
 }
 
 // 0x825BE5D8
-void InfoPointDisplay::vf9()
+void InfoPointDisplay::OnTransitionedOut()
 {
     EntityGroupPauses_HoldOrRelease(&g_uiWorld->holds, kAllGroups, 1);
 }
 
 // 0x825BE638. The back and continue buttons close it.
-int32_t InfoPointDisplay::vf13(void* source, int32_t, uint8_t user)
+int32_t InfoPointDisplay::OnPressing(void* source, int32_t, uint8_t user)
 {
     Profile* const player = user == kSharedSceneSlot ? g_session.players[0] : Profile_FindLocal(user);
     InfoPointView* const views = g_uiWorld->level->display->infoPointViews;

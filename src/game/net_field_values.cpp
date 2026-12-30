@@ -26,7 +26,7 @@ BitStream StreamOf(uint8_t* bytes, uint32_t size)
 uint32_t ReadVectorBits(NetField* field)
 {
     uint8_t bytes[16];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = StreamOf(bytes, 3);
     return BitStream_ReadBits(&stream, kVectorBits);
 }
@@ -54,7 +54,7 @@ void NetField_WritePosition(NetField* field, const float* v)
 void NetField_ReadRotation(NetField* field, Vec4* out)
 {
     uint8_t bytes[16];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = StreamOf(bytes, 4);
     const auto step = static_cast<double>(BitStream_ReadBitsChecked(&stream, kAngleBits));
     const double angle = (step + 0.5) * 0.00390625 * kPi;
@@ -88,7 +88,7 @@ void NetField_WriteRotation(NetField* field, const Vec4* q)
     const auto bits = static_cast<uint32_t>(BitStream_ReadBitsChecked(&reader, kRotationBits));
 
     uint8_t bytes[16];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = StreamOf(bytes, 4);
     BitStream_WriteBits(&stream, bits, kRotationBits);
     NetField_SetBytes4(field, bytes);
@@ -105,7 +105,7 @@ void NetField_WriteVec3Mag7(NetField* field, const float* v)
 {
     const uint32_t packed = NetVec3Mag7_Pack(v);
     uint8_t bytes[16];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = StreamOf(bytes, 3);
     BitStream_WriteBits(&stream, packed, kVectorBits);
     NetField_SetBytes3(field, bytes);
@@ -136,7 +136,7 @@ void NetField_WriteQuantizedTriple(NetField* field, float a, float b, float c)
 void NetField_ReadQuantizedTriple(NetField* field, float* a, float* b, float* c)
 {
     uint8_t bytes[8];
-    field->vf15(bytes);
+    field->CopyLocalBytes(bytes);
     BitStream stream = StreamOf(bytes, 1);
     uint32_t values[3];
     for (int i = 0; i < 3; ++i)
@@ -156,15 +156,15 @@ void NetField_SetIntInRange(NetField* field, int32_t value)
     if (!owner)
         return;
     uint32_t* stored = nullptr;
-    if (owner->vf1() || owner->vf3())
+    if (owner->AsPeers() || owner->AsDirect())
         stored = &field->current.contents;
-    else if (NetFieldReceived* const pending = owner->vf4())
+    else if (NetFieldReceived* const pending = owner->AsReceived())
         stored = &pending->peerValues.contents[field->party->localMachine->peerSlot];
     if (!stored || static_cast<uint32_t>(value) == *stored)
         return;
-    field->vf9();
+    field->OnLocalChanging();
     *stored = static_cast<uint32_t>(value);
-    field->vf11();
+    field->OnLocalChanged();
     if (!field->desc->bypassesDirtyList)
         MultiplayerSession_AddDirtyField(field->party, field);
 }

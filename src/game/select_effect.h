@@ -30,7 +30,7 @@ struct OutlinedBlock
 struct OutlinedBody
 {
     MovingPart* bodyEntry; // 0x00
-    Vec4 boxMin;           // 0x10, the body's box, set by vf5
+    Vec4 boxMin;           // 0x10, the body's box, set by QueryWorld
     Vec4 boxMax;           // 0x20
     Entity* entity;        // 0x30, read while bodyEntry is null
     void* body;            // 0x34, its body
@@ -44,14 +44,14 @@ class SelectEffect final : public LinkedWorldObject
 public:
     explicit SelectEffect(GameWorld* world); // 0x8249BC38
     ~SelectEffect() override;                // 0x8249BF50, the deleting form of 0x8249BEF8
-    int32_t vf1(float frameTime, int32_t index) override;               // 0x82270CE0
-    void vf2(const RenderFrameMessage* message, int32_t slot) override; // 0x8249C028
-    void vf3(const RenderFrameMessage*) override {}
-    void vf4(const RenderFrameMessage* message, int32_t slot) override; // 0x8249C680
-    void vf5() override;                                                // 0x82272888
-    void vf6(void* message) override;                                   // 0x8249E1E0
+    int32_t Update(float frameTime, int32_t index) override;               // 0x82270CE0
+    void PrepareDraw(const RenderFrameMessage* message, int32_t slot) override; // 0x8249C028
+    void BeginDraw(const RenderFrameMessage*) override {}
+    void Draw(const RenderFrameMessage* message, int32_t slot) override; // 0x8249C680
+    void QueryWorld() override;                                                // 0x82272888
+    void HandleMessage(void* message) override;                                   // 0x8249E1E0
 
-    // What vf1 hands its viewport slot's drawing, 0xF180 bytes in the game.
+    // What Update hands its viewport slot's drawing, 0xF180 bytes in the game.
     struct Values
     {
         ModelDrawEntry models[kSelectModels];             // 0x0000, the models outlined
@@ -80,10 +80,10 @@ public:
         int32_t shownFits;                   // 0xF160, the effect's
         float worldTime;                     // 0xF164, the world's time
         int32_t cameraUnderWater[2];         // 0xF168, per viewport: set while its camera is under water
-        uint8_t unkF170;                     // 0xF170, unk130's copy
+        uint8_t drawsInColour;                     // 0xF170, the effect's
     };
 
-    // What it's drawn on, each cleared by a step; the first one set wins, in vf1's order.
+    // What it's drawn on, each cleared by a step; the first one set wins, in Update's order.
     Matrix44 bodyTransform;   // 0x50, modelBody's transform
     Vec4 bodyBoxMin;          // 0x90, and its box
     Vec4 bodyBoxMax;          // 0xA0
@@ -97,7 +97,7 @@ public:
     Entity* secondVehicle;      // 0x120, a second vehicle, outlined together with the rest
     int32_t unk124;             // 0x124, -1 after a step
     const ModelInstanceAttachment* outlinedAttachment; // 0x12C
-    uint8_t unk130;                  // 0x130, clear, the models are drawn in the modes with flag 1
+    uint8_t drawsInColour;                  // 0x130, clear, the models are drawn in the modes with flag 1
     uint8_t* outlineMemory;          // 0x134, the physical memory outlineTexture and blocksOutlineTexture share
     D3DTexture outlineTexture;       // 0x138, the outline at 352x352
     D3DTexture blocksOutlineTexture; // 0x16C, and at 512x512, for outlinedBlocks's
@@ -119,7 +119,7 @@ public:
     Values slotValues[2];      // 0x200, per viewport slot
 };
 
-// vf2 for outlinedBlocks's: a silhouette and an outline per colour, combined into silhouetteTexture and
+// PrepareDraw for outlinedBlocks's: a silhouette and an outline per colour, combined into silhouetteTexture and
 // blocksOutlineTexture.
 void SelectEffect_DrawBlockOutlines(SelectEffect* effect, const RenderFrameMessage* message, int32_t slot); // 0x8249C350
 // Makes the silhouette's outline in dest, 512 or 352 square, the latter from four box blurs in the large buffer at the

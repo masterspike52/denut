@@ -254,8 +254,8 @@ struct StrategyWeapon
     float maxFireTime;       // 0x04, to here
     float minWaitTime;       // 0x08, how long it then waits, from here
     float maxWaitTime;       // 0x0C, to here
-    float closeRange;        // 0x10, a target nearer than this turns its kind 23 blocks off
-    float farRange;          // 0x14, and one farther on again
+    float closeRange;        // 0x10, a target nearer than this starts its kind 23 blocks, smoke spheres
+    float farRange;          // 0x14, with none nearer than this they stop again
     float fireTimeLeft;      // 0x18, the time left to fire
     float waitTimeLeft;      // 0x1C, and to wait
     int32_t runsCloseBlocks; // 0x20, set while the kind 23 blocks run
@@ -270,7 +270,7 @@ void Vehicle_SetUpForStrategy(Entity* vehicle, int32_t on); // 0x8253BC60, sets 
 Array* World_ListTargetsInRadius(GameWorld* world, Entity* entity, uint32_t kinds, uint32_t flags, float radius,
                             int32_t unk, int32_t ownSideBits, int32_t limit, int32_t type); // 0x8239E390
 
-// Each starts or stops the vehicle's blocks of a kind: fires them again, stops them, or runs their vf20.
+// Each starts or stops the vehicle's blocks of a kind: fires them again, stops them, or hands them on as a pair.
 void Vehicle_TapBlocks(Entity* vehicle, int32_t kind);         // 0x825D8BF0
 void Vehicle_StopBlocks(Entity* vehicle, int32_t kind);               // 0x825D8C80
 void Vehicle_SwitchPairedBlocks(Entity* vehicle, int32_t kind, int32_t on);        // 0x825D8D00

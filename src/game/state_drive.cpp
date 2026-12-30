@@ -809,9 +809,9 @@ void VehicleSeat_GetRiderPlacement(const VehicleSeat* seat, const ModelNode* poi
 namespace
 {
 constexpr int32_t kSeatDrives = 2; // what Seat_GetRole gives
-constexpr int32_t kSeatWay4 = 4;
+constexpr int32_t kSeatGunner = 4;
 constexpr int32_t kSeatRides = 8;
-constexpr int32_t kSeatGuns = 16;
+constexpr int32_t kSeatGrenadeGunner = 16;
 constexpr uint32_t kVehicleRidersChanged = 0x1000; // in its vehicleFlags
 
 VehicleBlockClass* Class(VehicleBlock* block)
@@ -882,13 +882,13 @@ int32_t Vehicle_PutRiderInSeat(Entity* vehicle, VehicleSeat* seat, uint32_t plac
     {
         VehicleBlockEntry* const end = vehicle->blocksEnd;
         for (VehicleBlockEntry* entry = vehicle->blocks; entry < end; ++entry)
-            Class(entry->block)->vf13(vehicle);
+            Class(entry->block)->OnDriverEntered(vehicle);
         Entity** const attachedEnd = vehicle->attachedEnd;
         for (Entity** attached = vehicle->attached; attached < attachedEnd; ++attached)
         {
             VehicleBlockEntry* const last = (*attached)->blocksEnd;
             for (VehicleBlockEntry* entry = (*attached)->blocks; entry < last; ++entry)
-                Class(entry->block)->vf13(*attached);
+                Class(entry->block)->OnDriverEntered(*attached);
         }
         vehicle->vehicleFlags |= kVehicleRidersChanged;
     }
@@ -913,7 +913,7 @@ int32_t Vehicle_TakeRiderOutOfSeat(Entity* vehicle, VehicleSeat* seat, uint32_t 
         VehicleBlockEntry* const end = vehicle->blocksEnd;
         for (VehicleBlockEntry* entry = vehicle->blocks; entry < end; ++entry)
         {
-            Class(entry->block)->vf14(vehicle);
+            Class(entry->block)->OnDriverLeft(vehicle);
             StopSeat(vehicle, entry->block);
         }
         Entity** const attachedEnd = vehicle->attachedEnd;
@@ -921,11 +921,11 @@ int32_t Vehicle_TakeRiderOutOfSeat(Entity* vehicle, VehicleSeat* seat, uint32_t 
         {
             VehicleBlockEntry* const last = (*attached)->blocksEnd;
             for (VehicleBlockEntry* entry = (*attached)->blocks; entry < last; ++entry)
-                Class(entry->block)->vf14(*attached);
+                Class(entry->block)->OnDriverLeft(*attached);
         }
         vehicle->vehicleFlags |= kVehicleRidersChanged;
     }
-    else if (way == kSeatWay4 || way == kSeatGuns)
+    else if (way == kSeatGunner || way == kSeatGrenadeGunner)
     {
         StopSeat(vehicle, seat);
     }

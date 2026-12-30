@@ -1984,7 +1984,7 @@ void AnimPlayer_PlaceHookedBone(const Matrix44* parent, const Matrix44* local, M
 {
     const auto* const player = static_cast<const AnimPlayer*>(context);
     const AnimBoneHookEntry& entry = player->boneHooks[index];
-    entry.hook->vf0(player->renderGraph, bone, entry.context, parent, local, out);
+    entry.hook->PlaceBone(player->renderGraph, bone, entry.context, parent, local, out);
 }
 
 // Points the player at a new block for its hookCount hooks: the callbacks, the hooks, then the 0xFFFF-ended bones.

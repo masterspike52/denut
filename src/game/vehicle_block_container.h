@@ -30,7 +30,7 @@ public:
     explicit VehicleContainerPhantom(const Vec4* aabb) : HavokAabbPhantom(aabb, 1) {}
     ~VehicleContainerPhantom() override = default; // 0x8234AA60, its deleting form
     static void operator delete(void* p, std::size_t size);
-    void vf7(const HavokCdBody* collidable) override; // 0x8234AAD0
+    void AddOverlappingCollidable(const HavokCdBody* collidable) override; // 0x8234AAD0
 
     const Entity* vehicle = nullptr; // 0xD0, the vehicle
     const Entity* driver = nullptr;  // 0xD4, its driver
@@ -77,9 +77,9 @@ void VehicleBlockContainer_DetachFromVehicle(VehicleBlock* block, Entity* vehicl
 void VehicleBlockContainer_Update(VehicleBlock* block, Entity* vehicle, float dt);         // 0x826080D8
 void VehicleBlockContainer_SecondUpdate(VehicleBlock* block, Entity* vehicle, float dt); // 0x82243B78
 void VehicleBlockContainer_EnterWorld(VehicleBlock* block, Entity* vehicle,
-                                                      GameWorld* world); // 0x82608148, slot 9
+                                                      GameWorld* world); // 0x82608148
 void VehicleBlockContainer_LeaveWorld(VehicleBlock* block, Entity* vehicle,
-                                                      GameWorld* world); // 0x82259C48, slot 10
+                                                      GameWorld* world); // 0x82259C48
 
 // The middle of its inside and its rotation in the world.
 void VehicleBlockContainer_GetInnerPlacement(const VehicleBlockContainer* block, Vec4* position, Vec4* rotation); // 0x82609A90

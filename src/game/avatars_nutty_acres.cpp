@@ -48,8 +48,8 @@ constexpr int32_t kMotionFixed = 7;
 constexpr uint32_t kReachFilterInfo = 2;
 constexpr uint32_t kSightLayers = 26;
 constexpr uint32_t kSightMask = 4;
-constexpr uint32_t kContactFlag1 = 1;
-constexpr uint32_t kContactFlag4 = 4;
+constexpr uint32_t kContactUnmovable = 1;
+constexpr uint32_t kContactSliding = 4;
 constexpr uint32_t kContactKnocksLoose = 0x10000 | 0x40000 | 0x10;
 constexpr float kFunnelsStay = 1.0f;
 constexpr float kSpinPerSecond = 6.0f;
@@ -168,7 +168,7 @@ void SwallowTarget(Entity* entity, CoconutCocoonTarget* item)
     message.object = reinterpret_cast<WorldEntityObject*>(item->entity);
     message.collector = nullptr;
     message.region = nullptr;
-    message.unk10 = 0;
+    message.vanishes = 0;
     message.wasCounted = 0;
     WorldMessages_Post(item->entity->world, &message);
     Entity_RunCallouts(item->entity, kCalloutSuckedUp, nullptr);
@@ -393,7 +393,7 @@ void EntityAvatarNuttyAcresCoconutCocoon_Step(Entity* entity, GameWorld* world)
         const auto* const end = InlineArray_End<CollisionContactRecord>(self->collisionInfo.records);
         for (const auto* record = InlineArray_Begin<CollisionContactRecord>(self->collisionInfo.records); record < end; ++record)
         {
-            if (record->flags & (kContactFlag4 | kContactFlag1))
+            if (record->flags & (kContactSliding | kContactUnmovable))
                 continue;
             if (record->approachSpeed < self->knockLooseImpact && !(record->flags & kContactKnocksLoose))
                 continue;
@@ -667,9 +667,9 @@ int32_t EntityAvatarNuttyAcresCoconutCocoon_CanSuckUp(Entity* entity, Entity* ta
     WorldMessage_Init(&message, kObjMsgAvatarSuckUpQuery);
     message.suckPosition = mouth;
     message.takesIt = 0;
-    message.unk30 = Vec4{};
+    message.blowPosition = Vec4{};
     message.ignoresDistance = 1;
-    message.unk40 = kUnitY;
+    message.blowDirection = kUnitY;
     message.strength = 0.0001f;
     projectile::Send(target, &message);
     return message.isAccepted && target->collidesCount &&

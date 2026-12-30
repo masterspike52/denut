@@ -11,7 +11,7 @@ using namespace entity_strategy;
 
 namespace
 {
-constexpr int32_t kBlockKind8 = 8;
+constexpr int32_t kJetEngineKind = 8;
 constexpr uint32_t kBlockPaired = 0x10000;     // in VehicleBlockEntry::flags
 constexpr uint32_t kVehicleWheelsOnGround = 8; // in a vehicle's vehicleState
 constexpr uint32_t kTargetKinds = 0x10;        // the box kinds it goes for
@@ -75,10 +75,10 @@ int32_t Block8On(const Entity* vehicle)
 {
     for (VehicleBlockEntry* it = vehicle->blocks; it < vehicle->blocksEnd; ++it)
     {
-        if (!(it->flags & kBlockPaired) || it->block->kind != kBlockKind8)
+        if (!(it->flags & kBlockPaired) || it->block->kind != kJetEngineKind)
             continue;
         int32_t pair[2] = {0, 0};
-        reinterpret_cast<VehicleBlockClass*>(it->block)->vf21(const_cast<Entity*>(vehicle), pair);
+        reinterpret_cast<VehicleBlockClass*>(it->block)->FillNetPair(const_cast<Entity*>(vehicle), pair);
         return pair[0];
     }
     return 0;
@@ -249,7 +249,7 @@ static void StepAttack(NineBallStrategy* self, ActorMind* mind, Entity* entity, 
     {
         if (wanted)
         {
-            Vehicle_TapBlocks(vehicle, kBlockKind8);
+            Vehicle_TapBlocks(vehicle, kJetEngineKind);
             Vehicle_SetControllersOff(vehicle, 1);
             vehicle->wantsSpecospyAction = 1;
             Vehicle_SetSpecospyParams(vehicle, self->actionParams);
@@ -257,7 +257,7 @@ static void StepAttack(NineBallStrategy* self, ActorMind* mind, Entity* entity, 
         }
         else if (!wheelsOffGround)
         {
-            Vehicle_TapBlocks(vehicle, kBlockKind8);
+            Vehicle_TapBlocks(vehicle, kJetEngineKind);
             actorMind_ClearGoals(mind, nullptr);
             Vehicle_SetControllersOff(vehicle, 0);
             vehicle->wantsSpecospyAction = 0;

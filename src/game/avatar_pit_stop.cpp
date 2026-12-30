@@ -47,15 +47,15 @@ void EntityAvatarPitStop_GetSize(ObjectSizes* sizes)
 int32_t EntityAvatarPitStop_Init(Object* object, const ObjCreateParams* params)
 {
     constexpr uint32_t kGraphWorldAmbient = 0x80000000;
-    constexpr uint32_t kGraphFlag8000000 = 0x08000000;
+    constexpr uint32_t kGraphSlotColours = 0x08000000;
     Entity* const entity = AsEntity(object);
-    const auto& own1C0 = *static_cast<const EntityAvatarPitStopParams*>(params);
+    const auto& ownParams = *static_cast<const EntityAvatarPitStopParams*>(params);
     entity->gridEntry.skipsAutoUpdate = 1;
-    Garage(entity) = Garage_Create(&own1C0.garageParams, &own1C0.editorParams, entity);
+    Garage(entity) = Garage_Create(&ownParams.garageParams, &ownParams.editorParams, entity);
     if (ModelInstance* const model = Model(entity))
     {
         model->renderGraph->flags |= kGraphWorldAmbient;
-        model->renderGraph->flags &= ~kGraphFlag8000000;
+        model->renderGraph->flags &= ~kGraphSlotColours;
         ModelAttachments_Reset(model, &entity->transform, false, 0);
         ModelAttachments_TransformCentres(model, &entity->transform);
         ModelAttachments_ComputeBounds(model);
@@ -97,16 +97,16 @@ void EntityAvatarPitStop_HandleMessage(Object* object, void* message)
     if (type == kObjMsgSceneBegin)
     {
         GameWorld* const world = entity->world;
-        if (!world->level->challenges)
-            world->level->challenges = garage;
+        if (!world->level->garage)
+            world->level->garage = garage;
         garage->world = world;
         for (int32_t slot = 0; slot < kPlayerSlots; ++slot)
             avatar_HideInSlot(garage->pitStop, slot, 1);
     }
     else if (type == kObjMsgSceneEnd)
     {
-        if (entity->world->level->challenges == garage)
-            entity->world->level->challenges = nullptr;
+        if (entity->world->level->garage == garage)
+            entity->world->level->garage = nullptr;
     }
     if (garage)
     {

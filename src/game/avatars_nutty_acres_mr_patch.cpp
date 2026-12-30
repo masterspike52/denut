@@ -614,7 +614,7 @@ int32_t EntityAvatarNuttyAcresMrPatch_Init(Object* object, const ObjCreateParams
     self->isUntied = 0;
     self->idleCalloutDelay = 10.0f;
     self->timeSinceHit = 2.0f;
-    self->unk7BC = 1;
+    self->hasFreeRagdollRoot = 1;
     self->tieAsset = params->tieAsset;
     self->spawnedAsset = params->spawnedAsset;
     self->companionAsset = params->companionAsset;

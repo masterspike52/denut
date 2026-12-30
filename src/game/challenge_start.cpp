@@ -221,7 +221,7 @@ ChallengeStartDisplay::ChallengeStartDisplay() : UIScene(57)
         return;
     ReplayAlbum_FindSaved(ReplayAlbum_Get());
     if (albumEntry < AlbumCount())
-        ReplayAlbum_Get()->vf2(static_cast<uint32_t>(albumEntry), ChallengeStartDisplay_c_OnReplayInfoLoaded, this);
+        ReplayAlbum_Get()->LoadEntryAsync(static_cast<uint32_t>(albumEntry), ChallengeStartDisplay_c_OnReplayInfoLoaded, this);
 }
 
 // 0x825AC328 is ChallengeStartDisplay's deleting dtor: the body below, then Mem_Free.
@@ -304,7 +304,7 @@ int32_t ChallengeStartDisplay::OnInit(const void*)
 }
 
 // 0x825AC718. Retires the preview and clears the dynamic texture's drawing.
-void ChallengeStartDisplay::vf5()
+void ChallengeStartDisplay::OnDestroy()
 {
     BlueprintPreview* const preview = this->preview;
     if (!preview)
@@ -321,7 +321,7 @@ void ChallengeStartDisplay::vf5()
 
 // 0x825AC780. Runs the objectives' transition wait and the ends of its dialogs, then takes the album's answer and
 // asks about the next entry; past the last, the best replay of the game is offered.
-void ChallengeStartDisplay::vf6(float frameTime)
+void ChallengeStartDisplay::Update(float frameTime)
 {
     if (!records)
         return;
@@ -413,7 +413,7 @@ void ChallengeStartDisplay::vf6(float frameTime)
         return;
     if (albumEntry < AlbumCount())
     {
-        ReplayAlbum_Get()->vf2(static_cast<uint32_t>(albumEntry), ChallengeStartDisplay_c_OnReplayInfoLoaded, this);
+        ReplayAlbum_Get()->LoadEntryAsync(static_cast<uint32_t>(albumEntry), ChallengeStartDisplay_c_OnReplayInfoLoaded, this);
         return;
     }
     albumSearched = 1;
@@ -426,12 +426,12 @@ void ChallengeStartDisplay::vf6(float frameTime)
     }
 }
 
-int32_t ChallengeStartDisplay::vf13(void* source, int32_t unk, uint8_t user)
+int32_t ChallengeStartDisplay::OnPressing(void* source, int32_t unk, uint8_t user)
 {
     return ChallengeStartDisplay_c_OnPressing(this, source, unk, user);
 }
 
-void* ChallengeStartDisplay::vf16(void* target, void* from)
+void* ChallengeStartDisplay::OnNavigate(void* target, void* from)
 {
     return ChallengeStartDisplay_c_FilterNavigation(this, target, from);
 }
@@ -905,7 +905,7 @@ void ChallengeStartDisplay_c_ShowObjectives(ChallengeStartDisplay* display, int3
 bool World_SendPlayerToGarage(GameWorld* world, Entity* entity, Profile* player)
 {
     WorldLevel* const level = world->level;
-    PitStopGarage* const challenges = level->challenges;
+    PitStopGarage* const garage = level->garage;
     if (g_isOnline && !g_garageClassGroups.count)
     {
         Dialog_QueueAsset(level->dialogQueue, &g_noPartsWarningId, nullptr, player, "", 1, nullptr, 0, nullptr, 0, 0, 0,
@@ -924,9 +924,9 @@ bool World_SendPlayerToGarage(GameWorld* world, Entity* entity, Profile* player)
         vehicle = &entity->blueprintId;
     }
     g_leftLevel.garageBlueprint = static_cast<int32_t>(*vehicle);
-    if (challenges)
+    if (garage)
     {
-        Garage_BeginEntering(challenges, entity, player, 1);
+        Garage_BeginEntering(garage, entity, player, 1);
         return false;
     }
     g_leftLevel.builtBlueprint = 0;

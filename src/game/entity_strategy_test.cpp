@@ -8,7 +8,7 @@ using namespace entity_strategy;
 
 namespace
 {
-constexpr int32_t kState118 = 118; // the actorBodyStateId_ actorBody_ChangeState is given
+constexpr int32_t kStateStand = 118; // the actorBodyStateId_ actorBody_ChangeState is given
 constexpr uint32_t kBodyPlaced = 4;
 
 // An entity it has been in, 12 bytes on the Xbox.
@@ -218,7 +218,7 @@ static void entityStrategyTestPC_OnEnter(Object* object, int32_t state, int32_t 
         break;
     case kActorStrategyFar:
         if (actor_state::Flag(entity->body, kActorBodyFlagIsInVehicle))
-            actorBody_ChangeState(entity->body, kState118);
+            actorBody_ChangeState(entity->body, kStateStand);
         PlayAction(mind, "far");
         break;
     case kActorStrategyNear:

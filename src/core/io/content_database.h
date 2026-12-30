@@ -75,15 +75,15 @@ public:
     void DestroyLoader(AssetLoader* loader) override;                                     // 0x82297AD0
     void ReleaseFile(IoFile* file) override;                                              // 0x82297AD0
     void AddAsset(const AssetKey* key, IoFile* file, uintptr_t unk) override;             // 0x822977D0
-    void vf15(const AssetKey* key) override;                                              // 0x82297888
+    void RemoveAsset(const AssetKey* key) override;                                              // 0x82297888
     void AddIfMissing(const AssetKey* key, IoFile* file) override;                        // 0x822978F8
-    bool vf17() override;                                                                 // 0x826B9BC8
-    AssetFileReader* vf18(IoFile* file, void* unk, int32_t priority) override;            // 0x826B9BC8
-    void vf19(AssetFileReader* object) override;                                          // 0x824E3AD0
-    AssetDatabaseTask* vf20(const AssetKey* key, uintptr_t fetchContext, uint32_t unk2, IoFile** outFile) override; // 0x82297A30
-    void vf21(AssetDatabaseTask* task) override;                                          // 0x82297AD0
-    AssetDatabaseTask* vf22(const AssetKey* key, IoFile** file) override;                 // 0x82297AF8
-    void vf23(AssetDatabaseTask* task) override;                                          // 0x82297C20
+    bool SupportsReaders() override;                                                                 // 0x826B9BC8
+    AssetFileReader* CreateReader(IoFile* file, void* unk, int32_t priority) override;            // 0x826B9BC8
+    void DestroyReader(AssetFileReader* object) override;                                          // 0x824E3AD0
+    AssetDatabaseTask* CreateAddTask(const AssetKey* key, uintptr_t fetchContext, uint32_t unk2, IoFile** outFile) override; // 0x82297A30
+    void DestroyAddTask(AssetDatabaseTask* task) override;                                          // 0x82297AD0
+    AssetDatabaseTask* CreateRemoveTask(const AssetKey* key, IoFile** file) override;                 // 0x82297AF8
+    void DestroyRemoveTask(AssetDatabaseTask* task) override;                                          // 0x82297C20
 
     std::unordered_map<AssetId, ContentDatabaseEntry> entries; // 0x1C, a stdext::hash_map in the game
     void* unk68;                        // 0x68, 4 zeroed bytes
@@ -128,7 +128,7 @@ public:
     void CloseFile() override;   // 0x82299328
 };
 
-// vtable 0x8210F39C; 32 bytes in the game. vf22's task: deletes the content package.
+// vtable 0x8210F39C; 32 bytes in the game. CreateRemoveTask's task: deletes the content package.
 class ContentDeleteTask : public AssetDatabaseTask
 {
 public:
@@ -142,7 +142,7 @@ public:
     void* userData = nullptr;
 };
 
-// vtable 0x8210F3E0; 88 bytes in the game. vf20's task: writes the fetched data to a content package.
+// vtable 0x8210F3E0; 88 bytes in the game. CreateAddTask's task: writes the fetched data to a content package.
 class ContentWriteTask : public AssetDatabaseTask
 {
 public:

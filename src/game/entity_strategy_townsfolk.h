@@ -38,16 +38,16 @@ inline bool PlayerHasFlag(uint32_t flag)
 {
     return flag && g_session.hasFirstPlayer && scene_control::HasFlag(g_session.players[0], flag);
 }
-// Gives the entity a target box with kBoxFlag20 set unless it has one.
+// Gives the entity a target box with kBoxFlagHidden set unless it has one.
 inline void Entity_EnsureHiddenTargetBox(const Entity* entity)
 {
-    constexpr int32_t kBoxFlag20 = 0x20;
+    constexpr int32_t kBoxFlagHidden = 0x20;
     if (entity->targetBox)
         return;
     ActorBody* const body = entity->body;
-    body->targetFlags |= kBoxFlag20;
+    body->targetFlags |= kBoxFlagHidden;
     if (body->entity->targetBox)
-        body->entity->targetBox->flags |= kBoxFlag20;
+        body->entity->targetBox->flags |= kBoxFlagHidden;
     actorBody_AddTargetBox(body);
 }
 // Points the mind's destination there.

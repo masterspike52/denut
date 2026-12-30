@@ -26,7 +26,7 @@ void RecordLayerEvent(Entity* entity, int32_t type, Event event)
     if (const ScriptHandle* const entry = ScriptHandles_Find(&script->handles, entity, 0))
     {
         event.id = entry->id;
-        script->recorder->vf4(script, type, &event);
+        script->recorder->RecordEvent(script, type, &event);
     }
 }
 
@@ -106,17 +106,17 @@ void Avatar_SetAnimLayerDirection(Entity* entity, int32_t layer, int32_t backwar
         AnimClipNode_SetSpeed(slot->eventAnimation, speed);
 }
 
-// 0x8223AB78. A speed that isn't above 0 plays the layer at 1.
-void Actor_SetAnimSlotDuration(Entity* entity, int32_t layer, float speed)
+// 0x8223AB78. A duration that isn't above 0 plays the layer at a speed of 1.
+void Actor_SetAnimSlotDuration(Entity* entity, int32_t layer, float duration)
 {
-    RecordLayerEvent(entity, 10, LayerFloatEvent{0, layer, speed});
+    RecordLayerEvent(entity, 10, LayerFloatEvent{0, layer, duration});
     if (!entity->animSlots)
         return;
     Animation* const node = Layer(entity, layer)->eventAnimation;
     if (!node)
         return;
-    if (speed > 0.0f)
-        AnimClipNode_SetDuration(node, speed);
+    if (duration > 0.0f)
+        AnimClipNode_SetDuration(node, duration);
     else
         AnimClipNode_SetSpeed(node, 1.0f);
 }
@@ -273,20 +273,20 @@ void AnimEventCursor_SetSpeed(AnimEventCursor* cursor, float rate, float length)
     AnimPlayhead_SetSpeed(&cursor->playhead, rate, length);
 }
 
-// 0x8223B790. Nothing changes at a speed of 0.
-void AnimPlayhead_SetDuration(AnimPlayhead* playhead, float speed, float length)
+// 0x8223B790. Nothing changes at a duration of 0.
+void AnimPlayhead_SetDuration(AnimPlayhead* playhead, float duration, float length)
 {
-    if (speed == 0.0f)
+    if (duration == 0.0f)
         return;
-    const float step = 1.0f / speed;
+    const float step = 1.0f / duration;
     playhead->speed = step * length;
     playhead->timePerSecond = KeepSign(playhead, step);
 }
 
 // 0x8223C6E0
-void AnimClip_SetDuration(AnimClip* clip, float speed)
+void AnimClip_SetDuration(AnimClip* clip, float duration)
 {
-    AnimPlayhead_SetDuration(&clip->playhead, speed, clip->asset->length);
+    AnimPlayhead_SetDuration(&clip->playhead, duration, clip->asset->length);
 }
 
 // 0x82234C50. 0 runs it forwards and 1 backwards; other values change nothing.
@@ -346,11 +346,11 @@ void AnimClipNode_SetSpeed(AnimClipNode* node, float speed)
 }
 
 // 0x8223C6F0
-void AnimClipNode_SetDuration(AnimClipNode* node, float speed)
+void AnimClipNode_SetDuration(AnimClipNode* node, float duration)
 {
     AnimClip* const clip = &node->clip;
-    AnimClip_SetDuration(clip, speed);
-    AnimClip_SetReverse(clip, speed < 0.0f ? 1 : 0);
+    AnimClip_SetDuration(clip, duration);
+    AnimClip_SetReverse(clip, duration < 0.0f ? 1 : 0);
     if (node->eventCursor.asset)
     {
         const float length = AnimClip_GetLength(clip);
@@ -414,7 +414,7 @@ int32_t avatar_PlayAnimInSlot(Entity* entity, int32_t slot, const AnimMixParams*
             event.anim = *animation;
             AnimMixParams_Pack(params, event.params);
             event.slot = slot;
-            script->recorder->vf4(script, kLevelScriptEventPlayAnim, &event);
+            script->recorder->RecordEvent(script, kLevelScriptEventPlayAnim, &event);
         }
     }
     EntityAnimSlots* const slots = Entity_GetOrCreateAnimSlots(entity, slot + 1);

@@ -66,7 +66,7 @@ void SendToActiveObjects(GameWorld* world, void* message, bool keepAlive)
         if (keepAlive)
             LoadingScreen_KeepAlive();
         if (entry->object->sceneState == 3)
-            entry->object->vf3(message);
+            entry->object->HandleMessage(message);
     }
 }
 
@@ -168,7 +168,7 @@ void World_TearDown(GameWorld* world)
     CutCamQueue_Clear(world->cutCams);
     LoadingScreen_KeepAlive();
     if ((world->flags & 2) && g_session.hasFirstPlayer)
-        World_SaveObjectPlacements(world->unk15A8);
+        World_SaveObjectPlacements(world->pendingTaskWorld);
     World_DestroyNuttyAcresBackgroundCollision(world);
 
     WorldMessage sceneEnd{};

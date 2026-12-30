@@ -1253,7 +1253,7 @@ void R1_Audio_AudioSubmixVoiceManager_c_SetSubmixVoiceVolume(AudioSubmixVoiceMan
                                                              float volume)
 {
     if (AudioSubmixVoice_c* found = FindVoiceOrCluster(manager, voice))
-        found->vf18(volume);
+        found->SetVolume(volume);
 }
 
 // 0x82263D98. The Xbox warns on an unknown id.
@@ -1261,14 +1261,14 @@ void R1_Audio_AudioSubmixVoiceManager_c_SetSubmixVoiceReverbVolume(AudioSubmixVo
                                                                    float volume)
 {
     if (AudioSubmixVoice_c* found = FindVoiceOrCluster(manager, voice))
-        found->vf19(volume);
+        found->SetReverbVolume(volume);
 }
 
 // 0x82263B80
 void AudioSubmixVoiceManager_UpdateSubmixVoice(AudioSubmixVoiceManager_c* manager, int32_t voice)
 {
     if (AudioSubmixVoice_c* found = R1_Audio_AudioSubmixVoiceManager_c_FindSubmixVoice(manager, voice))
-        found->vf2(0.0f);
+        found->Update(0.0f);
 }
 
 // 0x82263768. The Xbox warns on an unknown id.
@@ -1292,14 +1292,14 @@ void R1_Audio_AudioSubmixVoiceManager_c_GetVariableFilterProperties(AudioSubmixV
                                                                     int32_t voice, AudioFilterState* out)
 {
     if (AudioSubmixVoice_c* found = FindClusterOrVoice(manager, voice))
-        found->vf22(out);
+        found->GetFilterState(out);
 }
 
 // 0x82202378. Points the voice at the listener.
 void AudioSubmixVoice_SetListener(AudioSubmixVoiceManager_c* manager, int32_t voice, int32_t listener)
 {
     if (AudioSubmixVoice_c* found = R1_Audio_AudioSubmixVoiceManager_c_FindSubmixVoice(manager, voice))
-        found->vf17(listener);
+        found->SetListener(listener);
 }
 
 // 0x82B60AF8. The Xbox warns on an unknown id.
@@ -1328,13 +1328,13 @@ AudioSubmixVoiceReverb_c* R1_Audio_AudioDSPManager_c_GetReverbVoicePtrEx(AudioDS
     {
         if (!voice)
             continue;
-        if (voice->vf9() == reverb)
+        if (voice->GetReverb() == reverb)
             return voice;
         if (!free && !AudioSubmixVoice_GetRefCount(voice))
             free = voice;
     }
     if (free)
-        free->vf13(reverb);
+        free->SetReverb(reverb);
     return free;
 }
 

@@ -61,7 +61,7 @@ constexpr float kMostSlide = 0.5f;         // ActorBody::slideAmount at the most
 constexpr float kSteepestGround = 0.43633232f; // 25 degrees
 constexpr uint32_t kSlipperyFlags = 0x8000800; // CastHit::surfaceFlags
 constexpr uint32_t kSlopeFlag = 0x10;
-constexpr uint32_t kWaterMask = 4;
+constexpr uint32_t kGroundMask = 4;
 constexpr int32_t kHotSurface = 12;
 constexpr uint32_t kSeatOverWater = 0x20; // VehicleBlock::flags
 constexpr uint32_t kBlockSeat = 8;        // VehicleBlockEntry::flags
@@ -213,7 +213,7 @@ void EnterVehicle(ActorBody* body, Entity* entity, const VehicleMessageEnterVehi
     entity->boardingPlace = 0;
     entity->boardingVehicle = nullptr;
     entity->boardingSeat = nullptr;
-    entity->unkCAA_actor = 0;
+    entity->boardingHasSecondPlace = 0;
     entity->boardsAtOnce = 0;
 
     const VehicleSeat* const seat = message->seat;
@@ -704,10 +704,10 @@ void banjoactorBody_TakeHitByActor(ActorBody* body, WorldMessageHitByActor* mess
     record.impulse = message->direction;
     record.hitter = attacker;
     record.attacker = attacker;
-    record.unk48 = attacker;
+    record.blamedEntity = attacker;
     record.damageScale = 1.0f;
     record.attackKind = AttackType(attack);
-    record.hitBone = static_cast<uint8_t>(first->unk20);
+    record.hitBone = static_cast<uint8_t>(first->bone);
     record.unk74 = record.attackKind == 2 ? 2 : 1;
     record.hits = hits;
     if ((AttackFlags(attack) & kAttackThrows) && !Entity_GetDroneActionKind(own) && !body->noCollisionCount)
@@ -776,7 +776,7 @@ float banjoactorBody_FindGroundBelow(ActorBody* body, GameWorld* world)
     from.y += entity->modelScale * body->height * entity->scaleY * 0.5f;
     to.y -= 10.0f;
     const Query query(world, entity);
-    if (WorldQuery_CastRay(query.entry, &from, &to, kWaterMask, 0, 0) != 1)
+    if (WorldQuery_CastRay(query.entry, &from, &to, kGroundMask, 0, 0) != 1)
         return 100.0f;
     body->contacts[0] = *WorldQuery_AddHit(query.entry);
     return position.y - from.y;

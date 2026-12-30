@@ -50,7 +50,7 @@ void banjoactorBody_TakeHitByActor(ActorBody* body, WorldMessageHitByActor* mess
 // Lets go of what it holds and changes to the state, with the animation of a hit from the angle at the bone.
 void banjoactorBody_EnterHurtState(ActorBody* body, int32_t state, float angle, int16_t bone); // 0x823CDC18
 void banjoactorBody_InitStats(ActorBody* body, const Entity* entity); // 0x823CE0E8, takes its stats
-// Finds the water's surface from its middle to 10 under it, into its contacts[0]; 100 when there's none.
+// Finds the ground from its middle to 10 under it, into its contacts[0]; 100 when there's none.
 float banjoactorBody_FindGroundBelow(ActorBody* body, GameWorld* world); // 0x823CE1C8
 void banjoactorBody_SetPickUpPhase(ActorBody* body, uint32_t state); // 0x823CE2D8, sets its pickUpPhase
 void banjoactorBody_RequestPickUp(ActorBody* body); // 0x823CE3B8, asks for its pickUpEntity over the network

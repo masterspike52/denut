@@ -15,7 +15,7 @@
 struct EntityAvatarCPUGamePlayCreatorLocatorParams : AvatarParams
 {
     uint32_t challengeBits; // 0x1C0, its challenges' bits
-    uint32_t unk1C4;        // 0x1C4
+    uint32_t iconTexture;        // 0x1C4
     AssetId blueprint;      // 0x1C8, the blueprint it wants
     int32_t levelShape;     // 0x1CC, its level shape
     float holdTime;         // 0x1D0, how long it has to hold the vehicle

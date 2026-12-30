@@ -15,8 +15,8 @@ namespace
 {
 constexpr uint32_t kShapeScared = 0x400;
 constexpr uint32_t kShapeAttack = 0x1000;
-constexpr int32_t kBlockKind16 = 16;
-constexpr int32_t kBlockKind21 = 21;
+constexpr int32_t kChameleonKind = 16;
+constexpr int32_t kHornKind = 21;
 constexpr float kListTime = 0.5f; // how often it lists its targets again
 float s_scaredSpeedShare = 0.0f;        // 0x82E295D4, nothing sets it
 
@@ -32,7 +32,7 @@ struct FatOafStrategy : BanjoActorStrategy // 460 bytes on the Xbox
     alignas(16) uint8_t actionParams[kActionParamsSize]; // 0xA0
     float driveSpeed;                                    // 0x150, its NavigateCourse goal's 0x1C
     float blockStartDelay;                               // 0x154, the time until its blocks of kind 16 start again
-    float unk158;                                        // 0x158, the vehicle's chameleonSpeedShare, 0 leaves it alone
+    float chameleonSpeedShare;                                        // 0x158, the vehicle's chameleonSpeedShare, 0 leaves it alone
     float minWaitTime;                                   // 0x15C, how long it waits, from here
     float maxWaitTime;                                   // 0x160, to here
     float minSuckTime;                                   // 0x164, sucks, from here
@@ -60,7 +60,7 @@ struct FatOafParams : BanjoActorStrategyParams
     AssetId actionParamsAsset; // 0x278
     float driveSpeed;          // 0x27C
     float blockStartDelay;     // 0x280
-    float unk284;              // 0x284
+    float chameleonSpeedShare;              // 0x284
     float minWaitTime;         // 0x288
     float maxWaitTime;         // 0x28C
     float minSuckTime;         // 0x290
@@ -133,7 +133,7 @@ void StepSuck(FatOafStrategy* self, ActorMind* mind, Entity* vehicle, GameWorld*
         self->phaseTimeLeft = RandomBetween(self->minSuckTime, self->maxSuckTime);
         if (!vehicle->hornCount)
             break;
-        Vehicle_SwitchPairedBlocks(vehicle, kBlockKind21, 1);
+        Vehicle_SwitchPairedBlocks(vehicle, kHornKind, 1);
         self->pull->nextIsActive = 1;
         if (self->suckCue)
         {
@@ -152,7 +152,7 @@ void StepSuck(FatOafStrategy* self, ActorMind* mind, Entity* vehicle, GameWorld*
         {
             self->phase = kPhaseEnd;
             self->phaseTimeLeft = RandomBetween(self->minEndTime, self->maxEndTime);
-            Vehicle_SwitchPairedBlocks(vehicle, kBlockKind21, 0);
+            Vehicle_SwitchPairedBlocks(vehicle, kHornKind, 0);
             self->pull->nextIsActive = 0;
             EndEffect(self);
         }
@@ -160,9 +160,9 @@ void StepSuck(FatOafStrategy* self, ActorMind* mind, Entity* vehicle, GameWorld*
     case kPhaseEnd:
         if (!CountDown(&self->phaseTimeLeft, step))
             break;
-        if (self->unk158 != 0.0f)
-            vehicle->chameleonSpeedShare = std::clamp(self->unk158, 0.0f, 1.0f);
-        Vehicle_SwitchPairedBlocks(vehicle, kBlockKind16, 1);
+        if (self->chameleonSpeedShare != 0.0f)
+            vehicle->chameleonSpeedShare = std::clamp(self->chameleonSpeedShare, 0.0f, 1.0f);
+        Vehicle_SwitchPairedBlocks(vehicle, kChameleonKind, 1);
         actorMind_ClearGoals(mind, nullptr);
         actorStrategy_SetState(self, kActorStrategyFar);
         break;
@@ -188,7 +188,7 @@ static int32_t entityStrategyFatOaf_Init(Object* object, const ObjCreateParams* 
         LoadActionParams(&params->actionParamsAsset, self->actionParams, kBuggyActionParams);
     self->driveSpeed = params->driveSpeed;
     self->blockStartDelay = params->blockStartDelay;
-    self->unk158 = params->unk284;
+    self->chameleonSpeedShare = params->chameleonSpeedShare;
     self->minWaitTime = params->minWaitTime;
     self->maxWaitTime = params->maxWaitTime;
     self->minSuckTime = params->minSuckTime;
@@ -225,7 +225,7 @@ static void entityStrategyFatOaf_Step(Object* object, ActorMind* mind, ActorBody
     {
     case kActorStrategyExploreDrive:
         if (vehicle)
-            vehicle->vehicleState &= ~kVehicleStateBit24;
+            vehicle->vehicleState &= ~kVehicleHandbrakeOn;
         if (!HasGoals(mind))
             actorStrategy_SetState(self, kActorStrategyWait);
         break;
@@ -240,7 +240,7 @@ static void entityStrategyFatOaf_Step(Object* object, ActorMind* mind, ActorBody
         if (!vehicle)
             break;
         if (CountDown(&self->blockStartDelay, vehicle->frameTime))
-            Vehicle_SwitchPairedBlocks(vehicle, kBlockKind16, 1);
+            Vehicle_SwitchPairedBlocks(vehicle, kChameleonKind, 1);
         if (self->currentShape)
         {
             if (!LevelShape_ContainsPoint(&entity->position, self->currentShape))
@@ -265,10 +265,10 @@ static void entityStrategyFatOaf_Step(Object* object, ActorMind* mind, ActorBody
         if (!vehicle)
             break;
         FireAtTargets(self, &self->weapon, &self->targets, &self->listDelay, kListTime, entity->frameTime);
-        vehicle->vehicleState |= kVehicleStateBit24;
+        vehicle->vehicleState |= kVehicleHandbrakeOn;
         if (!HasGoals(mind))
         {
-            vehicle->vehicleState &= ~kVehicleStateBit24;
+            vehicle->vehicleState &= ~kVehicleHandbrakeOn;
             actorStrategy_SetState(self, kActorStrategyFar);
         }
         break;
@@ -309,8 +309,8 @@ static void entityStrategyFatOaf_HandleMessage(Object* object, void* message)
             break;
         Vehicle_SetUpForStrategy(vehicle, 1);
         vehicle->keepsChameleonCharge = 1;
-        if (self->unk158 != 0.0f)
-            vehicle->chameleonSpeedShare = std::clamp(self->unk158, 0.0f, 1.0f);
+        if (self->chameleonSpeedShare != 0.0f)
+            vehicle->chameleonSpeedShare = std::clamp(self->chameleonSpeedShare, 0.0f, 1.0f);
         if (self->takesControls)
             entity_strategy_TakeControls(vehicle, self->actionParams);
         break;
@@ -336,7 +336,7 @@ static void entityStrategyFatOaf_HandleMessage(Object* object, void* message)
         if (self->currentStrategy == kActorStrategyWait &&
             static_cast<const WorldMessageVehicleImpact*>(message)->vehicle == vehicle)
         {
-            vehicle->vehicleState &= ~kVehicleStateBit24;
+            vehicle->vehicleState &= ~kVehicleHandbrakeOn;
             actorStrategy_SetState(self, kActorStrategyFar);
         }
         break;
@@ -376,7 +376,7 @@ static void entityStrategyFatOaf_OnEnter(Object* object, int32_t state, int32_t 
         if (!vehicle)
             break;
         if (state == kActorStrategyAttack)
-            Vehicle_SwitchPairedBlocks(vehicle, kBlockKind16, 0);
+            Vehicle_SwitchPairedBlocks(vehicle, kChameleonKind, 0);
         else
             vehicle->chameleonSpeedShare = std::clamp(s_scaredSpeedShare, 0.0f, 1.0f);
         break;
@@ -397,7 +397,7 @@ static void entityStrategyFatOaf_OnEnter(Object* object, int32_t state, int32_t 
         ActorGoal_Param<float>(goal, 0x18) = 5.0f;
         ActorGoal_Param<float>(goal, 0x20) = self->driveSpeed;
         if (vehicle)
-            Vehicle_SwitchPairedBlocks(vehicle, kBlockKind16, 1);
+            Vehicle_SwitchPairedBlocks(vehicle, kChameleonKind, 1);
         break;
     }
     case kActorStrategyNavigateCourse:
@@ -413,7 +413,7 @@ static void entityStrategyFatOaf_OnEnter(Object* object, int32_t state, int32_t 
         ActorGoal_Param<float>(goal, 0x18) = self->minWaitTime;
         ActorGoal_Param<float>(goal, 0x1C) = self->maxWaitTime;
         if (vehicle)
-            Vehicle_SwitchPairedBlocks(vehicle, kBlockKind16, 0);
+            Vehicle_SwitchPairedBlocks(vehicle, kChameleonKind, 0);
         break;
     }
     default:

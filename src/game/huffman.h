@@ -16,9 +16,9 @@ public:
     static void operator delete(void* block);
 
     virtual ~HuffmanNodeBase();
-    virtual void vf1(std::ostream& out, int32_t depth) = 0; // prints it, indented by depth tabs
-    virtual bool vf2() = 0;                                 // whether it's a leaf
-    virtual int32_t vf3() = 0;                              // its height, 1 for a leaf
+    virtual void Print(std::ostream& out, int32_t depth) = 0; // prints it, indented by depth tabs
+    virtual bool IsLeaf() = 0;                                 // whether it's a leaf
+    virtual int32_t GetHeight() = 0;                              // its height, 1 for a leaf
 
     HuffmanNode* parent = nullptr; // 0x04, its parent
     uint32_t weight = 0;           // 0x08, its weight
@@ -28,9 +28,9 @@ public:
 class HuffmanLeaf : public HuffmanNodeBase
 {
 public:
-    void vf1(std::ostream& out, int32_t depth) override; // 0x826977C0
-    bool vf2() override { return true; }                 // 0x826B9BD0
-    int32_t vf3() override { return 1; }                 // 0x826B9BD0
+    void Print(std::ostream& out, int32_t depth) override; // 0x826977C0
+    bool IsLeaf() override { return true; }                 // 0x826B9BD0
+    int32_t GetHeight() override { return 1; }                 // 0x826B9BD0
 
     uint32_t symbol = 0; // 0x0C, its symbol
 };
@@ -40,9 +40,9 @@ class HuffmanNode : public HuffmanNodeBase
 {
 public:
     ~HuffmanNode() override;
-    void vf1(std::ostream& out, int32_t depth) override; // 0x826976B0
-    bool vf2() override { return false; }                // 0x826B9BC8
-    int32_t vf3() override;                              // 0x82CC5170
+    void Print(std::ostream& out, int32_t depth) override; // 0x826976B0
+    bool IsLeaf() override { return false; }                // 0x826B9BC8
+    int32_t GetHeight() override;                              // 0x82CC5170
 
     int32_t height = 0;                    // 0x0C, its height
     HuffmanNodeBase* zeroBranch = nullptr; // 0x10, the 0 branch

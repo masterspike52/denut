@@ -54,7 +54,7 @@ public:
     virtual uint32_t PollTransfer(IoTransfer* transfer) = 0;
     virtual uint32_t FinishTransfer(IoTransfer* transfer) = 0;
     virtual float Cost(const IoTransfer* previous) = 0;
-    virtual uint32_t vf6() = 0;
+    virtual uint32_t GetLoopStatus() = 0;
     virtual IoChannel* MountedChannel(); // 0x826D3750
     virtual IoDevice* MountedDevice();   // 0x826D38B8
 

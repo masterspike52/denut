@@ -97,10 +97,10 @@ static int32_t entityStrategyCollector_Init(Object* object, const ObjCreateParam
 // 0x8247DCB0. In the test track world only what isn't below it counts.
 static int32_t entityStrategyCollector_KeepNearest(void* entry, void* context)
 {
-    constexpr uint32_t kObjectFlag1 = 1;
+    constexpr uint32_t kCountsAsCollected = 1;
     auto* const query = static_cast<CollectorQuery*>(context);
     auto* const other = static_cast<Entity*>(static_cast<ObjectGridEntry*>(entry)->owner);
-    if (!(other->typeBits & kObjectFlag1) || other->tag != query->strategy->collectedType)
+    if (!(other->typeBits & kCountsAsCollected) || other->tag != query->strategy->collectedType)
         return 1;
     const float distance = Distance(query->entity->position, other->position);
     const bool below = g_loadedDlcCount > 0 && Movie_SameAsset(&g_dlcTestTrackLevelId, other->world) &&

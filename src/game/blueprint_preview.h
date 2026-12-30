@@ -24,9 +24,9 @@ public:
     // A blueprint id from 1 to 1000 is the player's own slot.
     BlueprintPreview(GameWorld* world, const AssetId* blueprint, Profile* player);
     ~BlueprintPreview() override; // 0x824972C8, the deleting form of 0x82497438
-    int32_t vf1(float frameTime, int32_t index) override; // 0x82497570
-    void vf3(const RenderFrameMessage*) override {}
-    void vf4(const RenderFrameMessage*, int32_t) override {}
+    int32_t Update(float frameTime, int32_t index) override; // 0x82497570
+    void BeginDraw(const RenderFrameMessage*) override {}
+    void Draw(const RenderFrameMessage*, int32_t) override {}
 
     static constexpr int kMaxBlocks = 250;
 

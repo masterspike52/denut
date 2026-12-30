@@ -20,7 +20,7 @@ struct KlungosArcadeSprite
 {
     KlungosArcadeSprite();                   // 0x8244C1C8
     KlungosArcadeSprite(D3DTexture* texture, D3DRect rect, KlungosArcadeSprite* parent); // 0x8244C2C0
-    virtual const char* vf0() { return "Sprite"; } // 0x823C1458, shared with KlungosDLCSprite
+    virtual const char* GetTypeName() { return "Sprite"; } // 0x823C1458, shared with KlungosDLCSprite
     virtual void Update(float) {}   // 0x824E3AD0, does nothing
     virtual ~KlungosArcadeSprite(); // 0x8244CB48, its deleting form 0x8244C268
 
@@ -309,7 +309,7 @@ struct KlungosArcadeSplashScreen : UIScene
     ~KlungosArcadeSplashScreen() override;                // 0x825D4DF0, its deleting form 0x825D4DA0
     int32_t ProcessMessage(XuiMessage* message) override; // UIScene_ProcessMessageExceptFocus
     int32_t OnInit(const void* data) override;            // 0x825D4E40, data is the arcade
-    void vf6(float frameTime) override;                   // 0x825D5010
+    void Update(float frameTime) override;                   // 0x825D5010
 
     uint8_t unkB1[0xF];
     EntitySceneControlBanjoXKlungosArcade* arcadeGame = nullptr; // 0xC0, the arcade
@@ -326,8 +326,8 @@ struct KlungosArcadeMainMenu : UIScene
     ~KlungosArcadeMainMenu() override;                    // 0x825D4930, its deleting form 0x825D48E0
     int32_t ProcessMessage(XuiMessage* message) override; // 0x825D4850
     int32_t OnInit(const void* data) override;            // 0x825D4980, data is the arcade
-    void vf6(float frameTime) override;                   // 0x825D4C78
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825D4C10
+    void Update(float frameTime) override;                   // 0x825D4C78
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825D4C10
 
     uint8_t unkB1[0xF];
     EntitySceneControlBanjoXKlungosArcade* arcadeGame = nullptr; // 0xC0, the arcade
@@ -347,8 +347,8 @@ struct KlungosArcadeLevelMenu : UIScene
     ~KlungosArcadeLevelMenu() override;                   // 0x825D3F50, its deleting form 0x825D3F00
     int32_t ProcessMessage(XuiMessage* message) override; // 0x825D3E58
     int32_t OnInit(const void* data) override;            // 0x825D3FA0, data is the arcade
-    void vf6(float frameTime) override;                   // 0x825D4410
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825D4368
+    void Update(float frameTime) override;                   // 0x825D4410
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825D4368
 
     uint8_t unkB1[0xF];
     EntitySceneControlBanjoXKlungosArcade* arcadeGame = nullptr; // 0xC0, the arcade
@@ -369,7 +369,7 @@ struct KlungosArcadeCredits : UIScene
     ~KlungosArcadeCredits() override;                     // 0x825D3560, its deleting form 0x825D3510
     int32_t ProcessMessage(XuiMessage* message) override; // UIScene_ProcessMessageExceptFocus
     int32_t OnInit(const void* data) override;            // 0x825D35C0, data is the arcade
-    void vf6(float frameTime) override;                   // 0x825D37F8
+    void Update(float frameTime) override;                   // 0x825D37F8
 
     uint8_t unkB1[0xF];
     EntitySceneControlBanjoXKlungosArcade* arcadeGame = nullptr; // 0xC0, the arcade
@@ -390,7 +390,7 @@ struct KlungosArcadeLevelWon : UIScene
     ~KlungosArcadeLevelWon() override;                    // 0x825D45C8, its deleting form 0x825D4578
     int32_t ProcessMessage(XuiMessage* message) override; // UIScene_ProcessMessageExceptFocus
     int32_t OnInit(const void* data) override;            // 0x825D4620, data is the arcade
-    void vf6(float frameTime) override;                   // 0x825D4718
+    void Update(float frameTime) override;                   // 0x825D4718
 
     uint8_t unkB1[0xF];
     EntitySceneControlBanjoXKlungosArcade* arcadeGame = nullptr; // 0xC0, the arcade
@@ -406,7 +406,7 @@ struct KlungosArcadeGamePaused : UIScene
     ~KlungosArcadeGamePaused() override;                  // 0x825D3B00, its deleting form 0x825D3AB0
     int32_t ProcessMessage(XuiMessage* message) override; // UIScene_ProcessMessageExceptFocus
     int32_t OnInit(const void* data) override;            // 0x825D3B60, data is the arcade
-    void vf6(float frameTime) override;                   // 0x825D3CA0
+    void Update(float frameTime) override;                   // 0x825D3CA0
 
     uint8_t unkB1[0xF];
     EntitySceneControlBanjoXKlungosArcade* arcadeGame = nullptr; // 0xC0, the arcade
@@ -424,7 +424,7 @@ struct KlungosDLCSplashScreen : UIScene
     ~KlungosDLCSplashScreen() override;                   // 0x825C1C60, its deleting form 0x825C1C10
     int32_t ProcessMessage(XuiMessage* message) override; // UIScene_ProcessMessageExceptFocus
     int32_t OnInit(const void* data) override;            // 0x825C1CB0, data is the machine
-    void vf6(float frameTime) override;                   // 0x825C1E90
+    void Update(float frameTime) override;                   // 0x825C1E90
 
     uint8_t unkB1[0xF];
     KlungosDLC* dlcGame = nullptr; // 0xC0, the machine
@@ -441,8 +441,8 @@ struct KlungosDLCMainMenu : UIScene
     ~KlungosDLCMainMenu() override;                       // 0x825C16E8, its deleting form 0x825C1698
     int32_t ProcessMessage(XuiMessage* message) override; // 0x825C1608
     int32_t OnInit(const void* data) override;            // 0x825C1738, data is the machine
-    void vf6(float frameTime) override;                   // 0x825C19D0
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825D4C10, shared with KlungosArcadeMainMenu
+    void Update(float frameTime) override;                   // 0x825C19D0
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825D4C10, shared with KlungosArcadeMainMenu
 
     uint8_t unkB1[0xF];
     KlungosDLC* dlcGame = nullptr; // 0xC0, the machine
@@ -462,8 +462,8 @@ struct KlungosDLCLevelMenu : UIScene
     ~KlungosDLCLevelMenu() override;                      // 0x825C0B78, its deleting form 0x825C0B28
     int32_t ProcessMessage(XuiMessage* message) override; // 0x825C0B00
     int32_t OnInit(const void* data) override;            // 0x825C0BC8, data is the machine
-    void vf6(float frameTime) override;                   // 0x825C1120
-    int32_t vf13(void* source, int32_t unk, uint8_t user) override; // 0x825C0F98
+    void Update(float frameTime) override;                   // 0x825C1120
+    int32_t OnPressing(void* source, int32_t unk, uint8_t user) override; // 0x825C0F98
 
     uint8_t unkB1[0xF];
     KlungosDLC* dlcGame = nullptr; // 0xC0, the machine
@@ -484,7 +484,7 @@ struct KlungosDLCCredits : UIScene
     ~KlungosDLCCredits() override;                        // 0x825BFF68, its deleting form 0x825BFF18
     int32_t ProcessMessage(XuiMessage* message) override; // UIScene_ProcessMessageExceptFocus
     int32_t OnInit(const void* data) override;            // 0x825BFFD8, data is the machine
-    void vf6(float frameTime) override;                   // 0x825C0298
+    void Update(float frameTime) override;                   // 0x825C0298
 
     uint8_t unkB1[0xF];
     KlungosDLC* dlcGame = nullptr; // 0xC0, the machine
@@ -515,7 +515,7 @@ struct KlungosDLCLevelWon : UIScene
     ~KlungosDLCLevelWon() override;                       // 0x825C1380, its deleting form 0x825C1330
     int32_t ProcessMessage(XuiMessage* message) override; // UIScene_ProcessMessageExceptFocus
     int32_t OnInit(const void* data) override;            // 0x825C13D8, data is the machine
-    void vf6(float frameTime) override;                   // 0x825C14D0
+    void Update(float frameTime) override;                   // 0x825C14D0
 
     uint8_t unkB1[0xF];
     KlungosDLC* dlcGame = nullptr; // 0xC0, the machine
@@ -531,7 +531,7 @@ struct KlungosDLCGamePaused : UIScene
     ~KlungosDLCGamePaused() override;                     // 0x825C0790, its deleting form 0x825C0740
     int32_t ProcessMessage(XuiMessage* message) override; // UIScene_ProcessMessageExceptFocus
     int32_t OnInit(const void* data) override;            // 0x825C07F0, data is the machine
-    void vf6(float frameTime) override;                   // 0x825C0930
+    void Update(float frameTime) override;                   // 0x825C0930
 
     uint8_t unkB1[0xF];
     KlungosDLC* dlcGame = nullptr; // 0xC0, the machine

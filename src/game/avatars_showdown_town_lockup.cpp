@@ -277,7 +277,7 @@ void EntityAvatarShowDownTownLockup_FreeJinjo(Entity* entity)
     for (auto* entry = InlineArray_Begin<WorldActorEntry>(listeners); entry < end; ++entry)
     {
         if (entry->type == own.jinjoId)
-            entry->actor->vf3(&message);
+            entry->actor->HandleMessage(&message);
     }
     own.state = kLockupOpened;
     Entity_SetModelValue(entity, 0, 1, false);

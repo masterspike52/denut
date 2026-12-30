@@ -120,7 +120,7 @@ Profile::Profile(int32_t local, int32_t ai, int32_t pad, uint64_t id, const Prof
 }
 
 // 0x826C8CD0. The last reference takes the profile out of its map; nothing frees it here.
-void Profile::vf0()
+void Profile::Release()
 {
     if (--referenceCount)
         return;
@@ -155,7 +155,7 @@ Player::Player(int32_t local, int32_t ai, int32_t pad, uint64_t id, const Profil
     dlcDatabase = 255;
     contentDevice = 0;
     isContentDeviceReady = 0;
-    hasAchievement41 = 0;
+    hasDevAchievement = 0;
     gameEndTime = 0;
     isBanned = 0;
     saveDevice = 0;
@@ -203,9 +203,9 @@ Player::Player(int32_t local, int32_t ai, int32_t pad, uint64_t id, const Profil
 }
 
 // 0x821DD210
-void Player::vf0()
+void Player::Release()
 {
-    Profile::vf0();
+    Profile::Release();
     Profile_UnmountStorage(this, 1);
     Player_ReleaseStorage(this);
     if (liveListener != kNoHandle)
@@ -330,7 +330,7 @@ void Profiles_PollSignIns()
                 }
                 continue;
             }
-            profile->vf0();
+            profile->Release();
         }
 
         Profile_CreateLocal(i, std::string(info.name), info.xuid, ProfileCreateArg{}, multiplayer, guest, sponsor,
@@ -351,7 +351,7 @@ void Profiles_PollSignIns()
             for (int32_t i = 0; i < kLocalProfileCount; ++i)
             {
                 if (signedOut[i])
-                    Profile_FindLocal(i)->vf0();
+                    Profile_FindLocal(i)->Release();
             }
             g_isSignOutPending = 0;
         }

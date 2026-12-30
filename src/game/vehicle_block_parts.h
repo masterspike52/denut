@@ -59,8 +59,8 @@ int32_t VehicleBlockAmmo_AttachToVehicle(VehicleBlock* block, Entity* vehicle, u
                                          int32_t rotation, uint32_t* shift, uint32_t flags); // 0x825FF9C0
 void VehicleBlockAmmo_DetachFromVehicle(VehicleBlock* block, Entity* vehicle,
                                         GameWorld* world); // 0x825FFA40
-void VehicleBlockAmmo_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x8225B428, its slot 7
-void VehicleBlockAmmo_Refill(VehicleBlock* block, Entity* vehicle); // 0x8260DEB8, slot 17, fuel's too
+void VehicleBlockAmmo_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x8225B428
+void VehicleBlockAmmo_Refill(VehicleBlock* block, Entity* vehicle); // 0x8260DEB8, fuel's too
 
 const ObjectClass* VehicleBlockArmour_GetClass(); // 0x82600750
 void VehicleBlockArmour_GetSize(ObjectSizes* sizes); // 0x82600738
@@ -77,7 +77,7 @@ int32_t VehicleBlockFuel_AttachToVehicle(VehicleBlock* block, Entity* vehicle, u
                                          int32_t rotation, uint32_t* shift, uint32_t flags); // 0x8260DDC8
 void VehicleBlockFuel_DetachFromVehicle(VehicleBlock* block, Entity* vehicle,
                                         GameWorld* world); // 0x8260DE48
-void VehicleBlockFuel_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x82234468, its slot 7
+void VehicleBlockFuel_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x82234468
 
 const ObjectClass* VehicleBlockRemoteControl_GetClass(); // 0x82618A18
 int32_t VehicleBlockRemoteControl_AttachToVehicle(VehicleBlock* block, Entity* vehicle, uint32_t position,

@@ -24,4 +24,4 @@ void PlayerSights_Update();                                            // 0x821B
 bool PlayerSights_CanSee(Entity* viewer, Entity* target);     // 0x824DA400
 struct LevelScript;
 bool LevelScript_CanCameraSeeEntity(LevelScript* script, Entity* focus, Entity* target); // 0x82523E08, target in sight
-bool Garage_FindIncludedLocalPlayer(Profile** player, PitStopGarage** challenges); // 0x824D0E80
+bool Garage_FindIncludedLocalPlayer(Profile** player, PitStopGarage** garage); // 0x824D0E80

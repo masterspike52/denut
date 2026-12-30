@@ -22,7 +22,7 @@ void actorBody_CreateCapsuleRigidBody(GameWorld* world, ActorCapsule* physics,
 void EntityBodyHuman_UpdateCollisionFilter(ActorCapsule* physics, void* capsule); // 0x823427F0
 // Closes turn and offset on their targets.
 void EntityBodyHuman_EaseCapsuleOffsetAndTurn(ActorCapsule* physics, float deltaTime); // 0x82342948
-// Has the water push it, into its decayingPush; what LevelPushers_GetPushAtPoint gave.
+// Has the level's pushers push it, into its decayingPush; what LevelPushers_GetPushAtPoint gave.
 int32_t EntityBodyHuman_AddPushersPush(ActorCapsule* physics, void* capsule); // 0x82342AC8
 Vec4 EntityBodyHuman_GetCapsuleOffset(const ActorCapsule* physics); // 0x82342B90, its place turned with its entity
 // Casts the capsule down onto a step on the way from from to to; where that puts it, stepped then set, or just to.

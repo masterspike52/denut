@@ -57,9 +57,9 @@ int32_t EntityAvatarBlimp_Init(Object* object, const ObjCreateParams* params)
 {
     Entity* const entity = AsEntity(object);
     EntityAvatarBlimpState& own = Fields(entity);
-    const auto& own1C0 = *static_cast<const EntityAvatarBlimpParams*>(params);
-    own.ropeLength = own1C0.ropeLength;
-    own.ropeAttachPoint = Vec4_FromFloats(own1C0.ropeAttachPoint);
+    const auto& ownParams = *static_cast<const EntityAvatarBlimpParams*>(params);
+    own.ropeLength = ownParams.ropeLength;
+    own.ropeAttachPoint = Vec4_FromFloats(ownParams.ropeAttachPoint);
     Vec4 position = entity->position;
     position.y += own.ropeLength;
     if (Entity_GetParentKind(entity))
@@ -68,7 +68,7 @@ int32_t EntityAvatarBlimp_Init(Object* object, const ObjCreateParams* params)
     entity->wantedPosition = position;
     entity->hasTransform = 0;
     Entity_UpdateTransform(entity);
-    own.ropeParams = own1C0.ropeParams;
+    own.ropeParams = ownParams.ropeParams;
     own.liftAction = NewAction<BlimpAction>();
     return 1;
 }

@@ -50,7 +50,7 @@ extern int32_t g_showsFinishedGame;   // Entity_ArriveForPendingChallenge shows 
 extern uint32_t g_levelFlagsOverride; // flags type 100 tests in place of the level's dialogAnswer when set
 extern uint32_t g_finishedGameAsset;  // the countdown params' replayGame
 extern void* g_finishedGameReplay;    // freed and cleared by FinishedGame_OnResultsClosed
-// Game_InitState clears them; ChallengeCountdown_c_OnNotify7 and ChallengeCountdown_c_OnReplayAlbumClosed use them.
+// Game_InitState clears them; ChallengeCountdown::OnPressing and ChallengeCountdown_c_OnReplayAlbumClosed use them.
 extern int32_t g_finishedGameReplaySize;    // g_finishedGameReplay's size, as a replay those two save
 extern int32_t g_finishedGameThumbnailSize; // g_finishedGameThumbnail's size
 extern char16_t g_finishedGameReplayName[260]; // the name those two save the replay under; nothing writes it
@@ -58,7 +58,7 @@ extern uint8_t g_finishedGameThumbnail[0x3D00]; // the thumbnail those two save;
 extern uint8_t g_finishedGameName[0x20]; // the countdown params' nameKey points here
 extern float g_finishedGameValue;     // the countdown params' result
 extern int32_t g_finishedGameByScore; // the countdown params' isScore
-extern int32_t dword_82E0C074;        // the countdown params' unk20
+extern int32_t g_finishedGameShowsMedals;        // the countdown params' showsMedals
 extern int32_t g_finishedGamePlace;   // the countdown params' rating; also picks the dialog suffix
 extern int32_t g_spawnsGameAward;     // FinishedGame_OnResultsClosed makes the params object while set
 extern int32_t g_recordsLevels;   // 1, and nothing changes it: levels are recorded while it's set

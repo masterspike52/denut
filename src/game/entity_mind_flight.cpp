@@ -80,8 +80,8 @@ void AddMember(Group* group, Entity* entity, const MindFlock* flock)
     auto* const member = static_cast<Member*>(Array_Push(&group->members));
     *member = Member{};
     member->entity = entity;
-    static_assert(offsetof(Member, unk70) - offsetof(Member, unk48) >= sizeof(MindFlock) - 8);
-    std::memcpy(member->unk48, flock, sizeof(MindFlock));
+    static_assert(offsetof(Member, unk70) - offsetof(Member, groupKindAndLookAngle) >= sizeof(MindFlock) - 8);
+    std::memcpy(member->groupKindAndLookAngle, flock, sizeof(MindFlock));
 }
 
 // Whether the cylinder is one of the kind, 0 and 1 being any.
@@ -412,7 +412,7 @@ void entityMindHuman_HoldHoverOverDestination(ActorMind* mind)
     action->strafe = entity_strategy::ClampUnit(Dot3(lead, side) * 0.1f);
 }
 
-// 0x82439DB0. A second down, then up until something clears that, eased.
+// 0x82439DB0. Holds the destination's height: up while a second of its velocity leaves it below, else down, eased.
 void entityMindHuman_UpdateHoverLift(ActorMind* mind, ActorGoal* goal)
 {
     const Entity* const entity = mind->entity;
@@ -424,9 +424,10 @@ void entityMindHuman_UpdateHoverLift(ActorMind* mind, ActorGoal* goal)
     int32_t& up = ActorGoal_Param<int32_t>(goal, 0xB0);
     if (timer != 0.0f)
         timer = std::max(timer - entity->frameTime, 0.0f);
-    if (timer == 0.0f && up)
+    const int32_t isBelow = entity->position.y + entity->velocity.y < Destination(mind).y ? 1 : 0;
+    if (timer == 0.0f && isBelow != up)
     {
-        up = 0;
+        up = isBelow;
         timer = 1.0f;
     }
     const float want = up ? 0.1f : -0.1f;

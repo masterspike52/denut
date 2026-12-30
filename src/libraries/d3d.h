@@ -432,12 +432,12 @@ int32_t XGCopySurface(void* dest, uint32_t rowPitch, uint32_t width, uint32_t he
                                     const D3DRect* sourceRect, uint32_t flags,
                                     float alphaThreshold); // 0x827E7260, XGCopySurface
 
-// D3DX's ID3DXBuffer; slots 0 and 1 aren't called.
+// D3DX's ID3DXBuffer; QueryInterface and AddRef aren't called.
 class D3DXBuffer
 {
 public:
-    virtual void vf0() = 0;
-    virtual void vf1() = 0;
+    virtual void QueryInterface() = 0;
+    virtual void AddRef() = 0;
     virtual uint32_t Release() = 0;
     virtual void* GetBufferPointer() = 0;
     virtual uint32_t GetBufferSize() = 0;

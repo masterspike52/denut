@@ -1316,7 +1316,7 @@ int32_t entityMindHuman_StepGetClosestAvailableVehicle(ActorMind* mind, ActorGoa
     return kActorGoalDone;
 }
 
-// 0x824FC028. needsAmmo and needsFuel turn down one without a whole second left on its second and first time there.
+// 0x824FC028. needsAmmo and needsFuel turn down one with less than 1 of its ammo or fuel left.
 Entity* WorldLevel_FindUsableVehicle(const WorldLevel* level, const Vec4* origin, float radius,
                                               int32_t kind, int32_t placeKind, int32_t nearest, int32_t needsAmmo,
                                               int32_t needsFuel)

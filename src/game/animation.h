@@ -61,15 +61,15 @@ float AnimPlayhead_GetTime(const AnimPlayhead* playhead);       // 0x8220FCF0
 float AnimClip_GetSpeed(const AnimClip* clip);                   // 0x822084C0
 float AnimPlayhead_GetTime_thisadj(const AnimClip* clip);       // 0x822086C0
 bool AnimClip_IsReversed(const AnimClip* clip);                    // 0x8223DB08, it runs backwards
-int32_t AnimClip_GetWrapMode(const AnimClip* clip); // 0x822302C0, its play state
+int32_t AnimClip_GetWrapMode(const AnimClip* clip); // 0x822302C0, its wrapMode
 float AnimClip_GetLength(const AnimClip* clip);              // 0x8224D330, its asset's length
 
 // Playhead moves; each wraps, stops or turns back at the ends by the playhead's wrapMode.
 void AnimPlayhead_SetSpeed(AnimPlayhead* playhead, float rate, float length); // 0x821E69C8
 void AnimClip_SetSpeed(AnimClip* clip, float rate);                 // 0x821DDA18
 void AnimEventCursor_SetSpeed(AnimEventCursor* cursor, float rate, float length); // 0x82C68758
-void AnimPlayhead_SetDuration(AnimPlayhead* playhead, float speed, float length); // 0x8223B790
-void AnimClip_SetDuration(AnimClip* clip, float speed);      // 0x8223C6E0
+void AnimPlayhead_SetDuration(AnimPlayhead* playhead, float duration, float length); // 0x8223B790
+void AnimClip_SetDuration(AnimClip* clip, float duration);      // 0x8223C6E0
 void AnimPlayhead_SetReverse(AnimPlayhead* playhead, int32_t reverse);      // 0x82234C50
 void AnimClip_SetReverse(AnimClip* clip, int32_t reverse);                  // 0x8223C788
 void AnimClip_MoveToTime(AnimClip* clip, float time);                  // 0x82207950
@@ -77,7 +77,7 @@ void AnimClip_Advance(AnimClip* clip, float dt);                        // 0x822
 void AnimEventCursor_SetPosition(AnimEventCursor* cursor, float time);             // 0x82C68740
 void AnimClipNode_SetTime(AnimClipNode* node, float time, bool rootMotion); // 0x82207958
 void AnimClipNode_SetSpeed(AnimClipNode* node, float speed);                // 0x8223C790
-void AnimClipNode_SetDuration(AnimClipNode* node, float speed);          // 0x8223C6F0
+void AnimClipNode_SetDuration(AnimClipNode* node, float duration);          // 0x8223C6F0
 void AnimClip_SetWrapMode(AnimClip* clip, int32_t value);                // 0x821D37A8, sets its wrapMode
 void AnimClip_SetPreviousTime(AnimClip* clip, float time);                     // 0x82205A08, sets its previousTime
 void Avatar_SetAnimLayerTime(Entity* entity, int32_t slot, float time);        // 0x822084C8, seeks the slot
@@ -101,7 +101,7 @@ void Avatar_ClearAnimLayer(Entity* entity, int32_t layer);                      
 void Avatar_SetAnimLayerSpeed(Entity* entity, int32_t layer, float speed);           // 0x8229B380, event 6
 void Avatar_SetAnimLayerWrapMode(Entity* entity, int32_t layer, int32_t value);             // 0x8229B1C8, event 7
 void Avatar_SetAnimLayerDirection(Entity* entity, int32_t layer, int32_t backwards); // 0x8229B288, event 8
-void Actor_SetAnimSlotDuration(Entity* entity, int32_t layer, float speed);             // 0x8223AB78, event 10
+void Actor_SetAnimSlotDuration(Entity* entity, int32_t layer, float duration);             // 0x8223AB78, event 10
 void Avatar_SetAnimLayerPlayFade(Entity* entity, int32_t layer, float value, int32_t unk); // 0x8229B440, 11
 void Avatar_FadeOutAnimLayer(Entity* entity, int32_t layer, float fade, int32_t clearsSlot); // 0x8229B4F0, event 12
 void Avatar_HoldAnimLayer(Entity* entity, int32_t layer);                            // 0x8229B5A8, event 13

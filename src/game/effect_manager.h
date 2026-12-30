@@ -44,7 +44,7 @@ class EffectSystem;
 struct ParticleManager;
 struct ParticleEmitter;
 
-// What an effect runs, Mem_Alloc'd; vf1 sets a parameter to a word, a float's bits or a pointer to a block
+// What an effect runs, Mem_Alloc'd; SetParameter sets one to a word, a float's bits or a pointer to a block
 // (cutscene events pass 5 with 0, 0 with 0, 20 with a float; replay events 68 to 71 others).
 class EffectInstance
 {
@@ -52,9 +52,9 @@ public:
     static void* operator new(size_t size) noexcept { return Mem_Alloc(static_cast<uint32_t>(size)); }
     static void operator delete(void* block) { Mem_Free(block); }
 
-    virtual void vf0(float time, uint32_t viewport) {} // draws it, for the kinds that draw their own
+    virtual void Draw(float time, uint32_t viewport) {} // draws it, for the kinds that draw their own
     // 0 sets the effect's isActive (and returns 1), 1 its strength, 18 and 19 set and clear shownInViewport[value].
-    virtual int32_t vf1(int32_t param, uintptr_t value); // 0x82317638
+    virtual int32_t SetParameter(int32_t param, uintptr_t value); // 0x82317638
     virtual ~EffectInstance() = default;
 
     Effect* ownerEffect; // 0x04, the effect it belongs to
@@ -139,15 +139,15 @@ public:
     virtual ~EffectSystem() = default;
     // Makes the effect's instance from its asset; id and extra are EffectManager_CreateEffect's colour and
     // followedParticle.
-    virtual EffectInstance* vf1(void* asset, Effect* effect, float time, const AssetId* id, void* extra) = 0;
-    virtual bool vf2(Effect* effect) = 0; // removes the effect's instance
-    virtual void vf3(GameWorld* world, float time) = 0; // each frame
-    virtual void vf4(float time, float step, GameWorld* world) {}
-    virtual int32_t vf5(uint32_t viewport) { return 0; } // whether it has anything to draw for the viewport
-    virtual void vf6(float time, uint32_t viewport) = 0; // draw passes
-    virtual void vf7(float time, uint32_t viewport) = 0;
-    virtual void vf8(float time, uint32_t viewport) = 0;
-    virtual void vf9(float time) {} // every 10 time units
+    virtual EffectInstance* CreateInstance(void* asset, Effect* effect, float time, const AssetId* id, void* extra) = 0;
+    virtual bool RemoveInstance(Effect* effect) = 0; // removes the effect's instance
+    virtual void Update(GameWorld* world, float time) = 0; // each frame
+    virtual void StepAfterPhysics(float time, float step, GameWorld* world) {}
+    virtual int32_t HasAnythingToDraw(uint32_t viewport) { return 0; } // whether it has anything to draw for the viewport
+    virtual void DrawEarly(float time, uint32_t viewport) = 0; // draw passes
+    virtual void DrawMiddle(float time, uint32_t viewport) = 0;
+    virtual void DrawLate(float time, uint32_t viewport) = 0;
+    virtual void ReleaseUnused(float time) {} // every 10 time units
 
     EffectManager* manager; // 0x04
 };
@@ -163,7 +163,7 @@ public:
     };
 
     explicit EffectRenderer(EffectManager* manager) : EffectSystem(manager), firstNode(nullptr) {}
-    bool vf2(Effect* effect) override; // 0x8232BE50, shared by eight systems
+    bool RemoveInstance(Effect* effect) override; // 0x8232BE50, shared by eight systems
 
     Node* firstNode; // 0x08
 };
@@ -175,11 +175,11 @@ class EffectGroupSystem final : public EffectRenderer // 0x82114D1C
 public:
     using EffectRenderer::EffectRenderer;
     ~EffectGroupSystem() override; // 0x8232BDD8, its deleting form 0x8232BD80
-    EffectInstance* vf1(void*, Effect*, float, const AssetId*, void*) override { return nullptr; }
-    void vf3(GameWorld* world, float time) override; // 0x8232BF00
-    void vf6(float, uint32_t) override {}
-    void vf7(float, uint32_t) override {}
-    void vf8(float, uint32_t) override {}
+    EffectInstance* CreateInstance(void*, Effect*, float, const AssetId*, void*) override { return nullptr; }
+    void Update(GameWorld* world, float time) override; // 0x8232BF00
+    void DrawEarly(float, uint32_t) override {}
+    void DrawMiddle(float, uint32_t) override {}
+    void DrawLate(float, uint32_t) override {}
 };
 
 // An effect group's instance; parameter 5 makes its emitter. 28 bytes on the Xbox.
@@ -188,7 +188,7 @@ class EffectGroupInstance final : public EffectInstance // 0x82114D44
 public:
     EffectGroupInstance(Effect* effect, ParticleManager* emitters, AssetId id, float time);
     ~EffectGroupInstance() override;                      // 0x8232BFA0, its deleting form 0x8232BF48
-    int32_t vf1(int32_t param, uintptr_t value) override; // 0x8232C368
+    int32_t SetParameter(int32_t param, uintptr_t value) override; // 0x8232C368
     void Update();                                        // 0x8232C078
 
     float creationTime;               // 0x08, the time it was made
@@ -211,7 +211,7 @@ struct EffectManager
     EffectList particleEffects;   // 0x24
     EffectSystem* systems[0x15];  // 0x2C to 0x7C
     uint32_t nextEffectId;        // 0x80, the next effect's id
-    float lastCleanupTime; // 0x84, the time of the last vf9 round
+    float lastCleanupTime; // 0x84, when the systems last released what's unused
 };
 constexpr size_t kEffectGroupSystem = 16; // systems' EffectGroupSystem, at 0x6C
 

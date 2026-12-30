@@ -34,10 +34,10 @@ bool IsHelpless(const ActorBody* body)
 
 void Entity_MarkForWarpPads(const Entity* entity)
 {
-    constexpr uint32_t kProperty201D = 0x201D;
+    constexpr uint32_t kWarpsProperty = 0x201D;
     const ActorBody* const body = entity->body;
     if (void* const rigidBody = body->physicsKind ? entity->rigidBody : body->capsule->characterBody->rigidBody)
-        hkpWorldObject_AddProperty(rigidBody, kProperty201D, 1);
+        hkpWorldObject_AddProperty(rigidBody, kWarpsProperty, 1);
 }
 } // namespace entity_strategy
 

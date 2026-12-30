@@ -104,7 +104,7 @@ LocalNetMachine::~LocalNetMachine()
     if (state == kMachineActive)
     {
         --party->localActiveCount;
-        NetMachine::vf8();
+        NetMachine::Deactivate();
     }
     delete hostMigration;
     hostMigration = nullptr;
@@ -112,23 +112,23 @@ LocalNetMachine::~LocalNetMachine()
 }
 
 // 0x8268EAD0
-void LocalNetMachine::vf7()
+void LocalNetMachine::BecomeActive()
 {
     ++party->localActiveCount;
-    NetMachine::vf7();
+    NetMachine::BecomeActive();
 }
 
 // 0x8268EAE8
-void LocalNetMachine::vf8()
+void LocalNetMachine::Deactivate()
 {
     --party->localActiveCount;
-    NetMachine::vf8();
+    NetMachine::Deactivate();
 }
 
 // 0x8268EB00
-bool LocalNetMachine::vf9(NetMachine* other)
+bool LocalNetMachine::CanReach(NetMachine* other)
 {
-    return other == this || other->vf2()->isReachable;
+    return other == this || other->AsRemote()->isReachable;
 }
 
 // 0x826872E8
@@ -136,13 +136,13 @@ bool LocalNetMachine::vf9(NetMachine* other)
 JoinMsg_c::~JoinMsg_c() = default;
 
 // 0x826B6860
-int32_t JoinMsg_c::vf1()
+int32_t JoinMsg_c::GetType()
 {
     return kJoinMsgType;
 }
 
 // 0x826B6C00
-void JoinMsg_c::vf20(BitStream* stream)
+void JoinMsg_c::WriteFields(BitStream* stream)
 {
     BitStream_WriteBits(stream, protocolVersion, 16);
     BitStream_WriteBytes(stream, &joinNumber, sizeof(joinNumber));
@@ -174,7 +174,7 @@ void JoinMsg_c::vf20(BitStream* stream)
 }
 
 // 0x826B6868. One of another protocol version empties the stream.
-void JoinMsg_c::vf21(BitStream* stream)
+void JoinMsg_c::ReadFields(BitStream* stream)
 {
     protocolVersion = BitStream_ReadBitsOrZero(stream, 16);
     if (protocolVersion != g_currentNetworkSettings->protocolVersion)
@@ -203,7 +203,7 @@ void JoinMsg_c::vf21(BitStream* stream)
 }
 
 // 0x826B6E00
-std::string JoinMsg_c::vf24(int32_t)
+std::string JoinMsg_c::FormatMessageText(int32_t)
 {
     std::ostringstream text;
     text << "JoinMsg_c - join number {" << joinNumber << "}, joiner's net inst id {" << static_cast<unsigned long>(joinerParty)
@@ -215,7 +215,7 @@ std::string JoinMsg_c::vf24(int32_t)
 }
 
 // 0x826B67E8
-bool JoinMsg_c::vf27()
+bool JoinMsg_c::HandleForParty()
 {
     if (MultiplayerSession* const party = MultiplayerSession_GetByIndex(hostParty))
         MultiplayerSession_AnswerJoin(party, peer, localPlayers, totalPlayers, heldSlotId, joinNumber, constantFlags, variableFlags, &joinerName, isForced);
@@ -262,7 +262,7 @@ bool MultiplayerSession_EnterSession(MultiplayerSession* party, bool host)
             return false;
         new LocalNetMachine(party, peer, slot, static_cast<int32_t>(key), party->localPlayers, NetMachine_GetLocalName());
         party->localMachine->isHost = 1;
-        party->localMachine->vf7();
+        party->localMachine->BecomeActive();
         MultiplayerSession_SetState(party, kStateGlobalObj);
         party->localPlayers = 0;
         party->totalPlayers = 0;
@@ -392,7 +392,7 @@ void MultiplayerSession_StepState(MultiplayerSession* party)
         {
             MultiplayerSession_SetState(party, kStateConnected);
             ProbeService(party);
-            party->vf19();
+            party->MakeGlobalObject();
             NetObj_SendCreateToAll(party->globalObject);
         }
         else if (party->globalObject)
@@ -441,7 +441,7 @@ void MultiplayerSession_StepState(MultiplayerSession* party)
         party->knownKeys.clear();
         party->keysToActivate.clear();
         party->deletedObjects.clear();
-        party->session->vf8();
+        party->session->RequestDelete();
         MultiplayerSession_SetState(party, kStateDeleting);
         return;
     }

@@ -118,9 +118,9 @@ struct LevelWaterSheet
     Vec4 cornerUV; // 0x60, the fourth corner
     float swellTime; // 0x70
     const TextureAsset* swellVolume;    // 0x74, sampler 0's
-    const TextureAsset* unk78;          // 0x78, sampler 9's
-    const TextureAsset* unk7C;          // 0x7C, sampler 2's
-    const TextureAsset* unk80;          // 0x80, sampler 3's
+    const TextureAsset* swellNormals;          // 0x78, sampler 9's
+    const TextureAsset* skyColours;          // 0x7C, sampler 2's
+    const TextureAsset* foamTexture;          // 0x80, sampler 3's
     const TextureAsset* waveTexture;    // 0x84, sampler 4's
     const TextureAsset* holeMask;       // 0x88, the sized hole mask
     const TextureAsset* rippleFrames;   // 0x8C, the ripple frames
@@ -135,7 +135,7 @@ struct LevelWaterSheet
     uint8_t* swellTexels;     // 0xB0, the swell volume, 12 layers of mip 3's red
     int32_t holeMaskStride;   // 0xB4, the hole mask's row stride
     int32_t holeMaskRowCount; // 0xB8, its rows
-    int32_t unkBC;            // 0xBC, 1
+    int32_t holeMaskLayerCount;            // 0xBC, 1
     uint8_t* holeMaskTexels;  // 0xC0, the hole mask, its blue
     D3DPixelShader* pixelShader;   // 0xC4
     D3DVertexShader* vertexShader; // 0xC8
@@ -162,46 +162,46 @@ struct LevelWaterSheet
     void* gridExportStream;        // 0x148, the grid's export stream
     uint32_t gridEnabled; // 0x14C, and in its second
     float swellScale;     // 0x150, the swell volume's scale over the ground
-    float unk154;
+    float farWaveScale;
     float swellHeight;  // 0x158, the swell's height
     float rippleHeight; // 0x15C, the ripples'
     float rippleSpeed;  // 0x160, their speed
-    float unk164;       // 0x164, the sheet's
-    float unk168;       // 0x168, the grid's
+    float sheetShorePerDepth;       // 0x164, the sheet's
+    float gridShorePerDepth;       // 0x168, the grid's
     float swellSpeed;   // 0x16C, with swellTime, the swell layer's offset
-    float unk170;
+    float farWaveSpeed;
     float swellOffset; // 0x174, added to it
-    float unk178;
-    float unk17C;
-    float unk180;
-    uint8_t unk184[4]; // 0x184, a colour
-    float unk188;
-    uint8_t unk18C[4]; // 0x18C, a colour
-    float unk190;
-    float unk194;
-    float unk198;
-    float unk19C;
-    float unk1A0;
-    float unk1A4;
-    float unk1A8; // 0x1A8, pixel bool 4 is set while it's above 0
-    float unk1AC;
+    float farWaveOffset;
+    float piecesPerLength;
+    float highlightSharpness;
+    uint8_t highlightColour[4]; // 0x184, a colour
+    float secondHighlightSharpness;
+    uint8_t secondHighlightColour[4]; // 0x18C, a colour
+    float murk;
+    float distortion;
+    float leastReflection;
+    float mostReflection;
+    float reflectionStrength;
+    float highlightOpacity;
+    float foamStrength; // 0x1A8, pixel bool 4 is set while it's above 0
+    float sunShare;
     float swellPhaseSpread; // 0x1B0, the wave texture's green's share of it
-    float unk1B4;
-    float unk1B8;
-    float unk1BC;
-    uint8_t unk1C0[4]; // 0x1C0, a colour
-    float unk1C4;
-    float unk1C8;
+    float foamScale;
+    float foamSpeed;
+    float blurByDistance;
+    uint8_t shoreColour[4]; // 0x1C0, a colour
+    float shoreHeightOffset;
+    float skyStrength;
     float unk1CC;
-    float unk1D0;
-    float unk1D4;
-    float unk1D8;
-    float unk1DC;
+    float leastBehind;
+    float pullStrength;
+    float greatestPullDistance;
+    float pullExponent;
     float eyeSnapX; // 0x1E0, the eye's x is snapped to it while above 0
     float eyeSnapZ; // 0x1E4, and its z
-    float unk1E8;
-    uint8_t unk1EC[4]; // 0x1EC, a colour
-    uint8_t unk1F0[4]; // 0x1F0, a colour
+    float screenMargin;
+    uint8_t swellColour[4]; // 0x1EC, a colour
+    uint8_t waterColour[4]; // 0x1F0, a colour
     float unk1F4;
     float unk1F8;
     float unk1FC;
@@ -212,7 +212,7 @@ struct LevelWaterSheet
     int32_t turnCount;              // 0x21C, turns's count
     float turns[3][3];              // 0x220, the turns: x and z speeds, then degrees a second
     AssetId textureAssets[8];       // 0x244, the textures for swellVolume to currentFalloff
-    int32_t unk264; // 0x264, pixel bool 2 is set while it's clear
+    int32_t hasNoHoles; // 0x264, pixel bool 2 is set while it's clear
     uint32_t waterKind; // 0x268
 };
 // Script command 125 copies 0x11C bytes of settings over swellScale on.
@@ -258,9 +258,9 @@ struct LevelWater
     float scalarDiffusion;           // 0x50, the scalar diffusion rate
     float playerPush;                // 0x54, the player's push
     float pushReach;                 // 0x58, plus 0.3: how far above the water the push still reaches, in radii
-    float unk5C;
-    float unk60;                 // 0x60
-    float unk64;
+    float evictionStrength;
+    float evictionDensity;                 // 0x60
+    float normalFlatness;
     float simFadeTime;  // 0x68, how long the sim then fades out over
     float simHoldTime;  // 0x6C, how long the sim runs on at full strength once the player leaves the water
     float densityDrift; // 0x70, 1 minus the density correction's strength

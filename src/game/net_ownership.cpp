@@ -20,7 +20,7 @@ constexpr int32_t kAsked = 2;
 constexpr int32_t kRefused = 3;
 constexpr int32_t kHandedLocal = 4;
 
-// A transfer's refusal reasons that aren't the object's vf8's.
+// A transfer's refusal reasons that aren't from the object's GetOwnershipPermission.
 constexpr int32_t kUnknownObject = 2;
 constexpr int32_t kNotOwner = 3;
 constexpr int32_t kNotCreatedThere = 4;
@@ -32,13 +32,13 @@ constexpr float kWaitForCreate = 2.0f; // seconds a new owner message waits for 
 
 NetFieldBlock* Block(MultiplayerObject* object)
 {
-    return reinterpret_cast<NetFieldBlock*>(object->vf2());
+    return reinterpret_cast<NetFieldBlock*>(object->GetFields());
 }
 
 std::string ObjectText(MultiplayerSession* party, const NetObjKey* key, int32_t html)
 {
     MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, key);
-    return object ? object->vf4((html & 0xFF) != 0) : "(null)";
+    return object ? object->FormatDebugString((html & 0xFF) != 0) : "(null)";
 }
 
 // The text the ownership messages give for their values; a value past the class's fields reads its name from null.
@@ -84,7 +84,7 @@ void NetObj_RequestOwnership(MultiplayerObject* object)
         object->createTime = SystemClock_GetInstance()->GetMilliseconds();
         return;
     }
-    if (!object->vf7())
+    if (!object->CanRequestOwnership())
     {
         object->ownership = kRefused;
         return;
@@ -102,26 +102,26 @@ void NetObj_RequestOwnership(MultiplayerObject* object)
 // 0x8267F340
 void NetObj_HandOver(MultiplayerObject* object, NetMachine* link, bool force)
 {
-    const NetObjOwnershipPermission allowed = object->vf8();
+    const NetObjOwnershipPermission allowed = object->GetOwnershipPermission();
     if (!force && !allowed.isAllowed)
         return;
     NetMachine* const oldOwner = object->fields->owner;
     ++object->syncNumber;
-    object->ownership = link->vf4() ? kHandedLocal : kOwnedElsewhere;
+    object->ownership = link->IsLocalMachine() ? kHandedLocal : kOwnedElsewhere;
     NetObj_AnnounceNewOwner(object, link, force);
     auto* const transfer = new NetObjOwnershipTransfer_c(object, link, true, 0);
     NetMessage_SetResendInterval(transfer, -1);
     MultiplayerSession_SendMessage(object->party, transfer, NetMachine_GetPeer(link));
     NetObj_SetOwner(object, link);
     NetObj_ClearDefaultOnlyChecks(object);
-    object->vf9(oldOwner);
+    object->OnOwnerChanged(oldOwner);
 }
 
 // 0x8267F4F0
 void NetObj_HandleOwnershipRequest(MultiplayerObject* object, int32_t peer, uint8_t sync)
 {
     NetMachine* const machine = MultiplayerSession_FindMachineByPeer(object->party, peer);
-    NetMachine* const link = machine->vf3();
+    NetMachine* const link = machine->GetLink();
     if (object->fields->owner == machine && !NetObj_IsSyncNumberNewer(object, sync, false))
         return;
 
@@ -131,7 +131,7 @@ void NetObj_HandleOwnershipRequest(MultiplayerObject* object, int32_t peer, uint
     {
         if (object->createAcked[machine->peerSlot])
         {
-            const NetObjOwnershipPermission allowed = object->vf8();
+            const NetObjOwnershipPermission allowed = object->GetOwnershipPermission();
             grant = allowed.isAllowed != 0;
             reason = grant ? 0 : allowed.refusal;
         }
@@ -156,7 +156,7 @@ void NetObj_HandleOwnershipTransfer(MultiplayerObject* object, bool granted, uin
 {
     MultiplayerSession* const party = object->party;
     NetMachine* const machine = MultiplayerSession_FindMachineByPeer(party, peer);
-    const bool local = machine->vf4();
+    const bool local = machine->IsLocalMachine();
     if (!granted)
     {
         if (NetObj_IsSyncNumberNewer(object, static_cast<uint8_t>(sync), true))
@@ -176,7 +176,7 @@ void NetObj_HandleOwnershipTransfer(MultiplayerObject* object, bool granted, uin
         NetMachine* const oldOwner = object->fields->owner;
         NetObj_SetOwner(object, party->localMachine);
         NetObj_ApplyFieldStates(object, values);
-        object->vf9(oldOwner);
+        object->OnOwnerChanged(oldOwner);
         const uint32_t count = Block(object)->descs->fieldCount;
         for (uint32_t i = 0; i < count; ++i)
         {
@@ -199,7 +199,7 @@ void NetObj_HandleVarStateSync(MultiplayerObject* object, bool known, int32_t pe
 {
     MultiplayerSession* const party = object->party;
     NetMachine* const machine = MultiplayerSession_FindMachineByPeer(party, peer);
-    if (!object->fields->owner->vf4() || object->createAcked[machine->peerSlot])
+    if (!object->fields->owner->IsLocalMachine() || object->createAcked[machine->peerSlot])
         return;
 
     if (known)
@@ -219,7 +219,7 @@ void NetObj_HandleVarStateSync(MultiplayerObject* object, bool known, int32_t pe
         return;
     }
 
-    NetMachine* const link = machine->vf3();
+    NetMachine* const link = machine->GetLink();
     if (link->linkState != kLinkGetsObjects)
         return;
     const uint32_t count = object->fields->descs->fieldCount;
@@ -240,14 +240,14 @@ void NetObj_HandleNewOwner(MultiplayerObject* object, uint32_t sync, uint32_t ow
 {
     NetMachine* const machine = MultiplayerSession_FindMachineByKey(object->party, owner);
     const uint8_t ahead = static_cast<uint8_t>(sync - object->syncNumber);
-    if (ahead >= 0x80 || !machine || machine->vf3()->linkState == kLinkLeft)
+    if (ahead >= 0x80 || !machine || machine->GetLink()->linkState == kLinkLeft)
         return;
     object->syncNumber = static_cast<uint8_t>(sync);
     object->ownership = kOwnedElsewhere;
     NetMachine* const oldOwner = object->fields->owner;
     NetObj_SetOwner(object, machine);
     NetObj_ApplyFieldStates(object, values);
-    object->vf9(oldOwner);
+    object->OnOwnerChanged(oldOwner);
     auto* const reply = new NetObjOwnerVarStateSync_c(object, machine);
     NetMessage_SetResendInterval(reply, -1);
     MultiplayerSession_SendMessage(object->party, reply, NetMachine_GetPeer(machine));
@@ -325,9 +325,9 @@ void NetObj_CollectFieldStates(MultiplayerObject* object, NetMachine* machine,
             continue;
         values->push_back(NetField_SendOrTakeState(field, machine, true, false));
         NetFieldOwner* const owner = field->owner;
-        if ((owner && owner->vf1()) || (owner && owner->vf5()))
+        if ((owner && owner->AsPeers()) || (owner && owner->AsOwnerValues()))
             NetField_DropQueuedMessageTo(field, machine);
-        else if (owner && owner->vf3())
+        else if (owner && owner->AsDirect())
             NetField_DropQueuedMessageToOwner(field);
     }
 }
@@ -341,7 +341,7 @@ void NetFieldStates_Write(BitStream* stream, const std::vector<NetFieldState*>* 
         NetFieldState* const value = values->at(i);
         BitStream_WriteBits(stream, value != nullptr, 1);
         if (value)
-            value->vf1(stream);
+            value->Write(stream);
     }
 }
 
@@ -359,7 +359,7 @@ void NetFieldStates_Read(MultiplayerSession* party, NetObjKey key, int32_t peer,
         if (!desc->bypassesDirtyList)
         {
             NetFieldDesc* coded = nullptr;
-            party->objectCodec->vf12(party, key.classId, i, &coded);
+            party->objectCodec->FindClassFieldDesc(party, key.classId, i, &coded);
             if (BitStream_ReadBool(stream))
                 value = new NetFieldState(party, peer, stream, coded);
         }
@@ -387,7 +387,7 @@ void NetObj_SetOwner(MultiplayerObject* object, NetMachine* owner)
 {
     NetMachine* const oldOwner = object->fields->owner;
     const bool wasRemote = !NetObj_IsLocal(object);
-    const bool remote = owner->vf5();
+    const bool remote = owner->IsRemoteMachine();
     PartyNetObjects* const objects = object->party->netObjects;
     object->createAcked.assign(object->createAcked.size(), false);
     if (remote)
@@ -437,27 +437,27 @@ NetObjOwnershipRequest_c::NetObjOwnershipRequest_c(MultiplayerObject* object)
 NetObjOwnershipRequest_c::~NetObjOwnershipRequest_c() = default;
 
 // 0x82A57B08
-int32_t NetObjOwnershipRequest_c::vf1()
+int32_t NetObjOwnershipRequest_c::GetType()
 {
     return 15;
 }
 
 // 0x826AF5A0
-void NetObjOwnershipRequest_c::vf20(BitStream* stream)
+void NetObjOwnershipRequest_c::WriteFields(BitStream* stream)
 {
     BitStream_WriteBits(stream, netObjSyncNum, 8);
     NetObjID_WriteBits(&netObjId, party, stream);
 }
 
 // 0x826AF5F8
-void NetObjOwnershipRequest_c::vf21(BitStream* stream)
+void NetObjOwnershipRequest_c::ReadFields(BitStream* stream)
 {
     netObjSyncNum = BitStream_ReadBitsOrZero(stream, 8);
     NetObjID_ReadBits(&netObjId, party, stream);
 }
 
 // 0x826AF678
-std::string NetObjOwnershipRequest_c::vf24(int32_t html)
+std::string NetObjOwnershipRequest_c::FormatMessageText(int32_t html)
 {
     std::ostringstream text;
     const std::string object = ObjectText(party, &netObjId, html);
@@ -468,7 +468,7 @@ std::string NetObjOwnershipRequest_c::vf24(int32_t html)
 }
 
 // 0x826AF830. An unknown object gets the sender a refusal.
-bool NetObjOwnershipRequest_c::vf27()
+bool NetObjOwnershipRequest_c::HandleForParty()
 {
     if (MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, &netObjId))
     {
@@ -494,7 +494,7 @@ NetObjOwnershipTransfer_c::NetObjOwnershipTransfer_c(MultiplayerObject* object, 
 {
     if (!granted)
         return;
-    selfTransfer = machine->vf4();
+    selfTransfer = machine->IsLocalMachine();
     if (!selfTransfer)
         NetObj_CollectFieldStates(object, machine, &updateVarsMsgs);
 }
@@ -508,13 +508,13 @@ NetObjOwnershipTransfer_c::~NetObjOwnershipTransfer_c()
 }
 
 // 0x828B0D90
-int32_t NetObjOwnershipTransfer_c::vf1()
+int32_t NetObjOwnershipTransfer_c::GetType()
 {
     return 16;
 }
 
 // 0x826AF960
-void NetObjOwnershipTransfer_c::vf20(BitStream* stream)
+void NetObjOwnershipTransfer_c::WriteFields(BitStream* stream)
 {
     BitStream_WriteBits(stream, ownershipGranted != 0, 1);
     NetObjID_WriteBits(&netObjId, party, stream);
@@ -530,7 +530,7 @@ void NetObjOwnershipTransfer_c::vf20(BitStream* stream)
 }
 
 // 0x826AFA38
-void NetObjOwnershipTransfer_c::vf21(BitStream* stream)
+void NetObjOwnershipTransfer_c::ReadFields(BitStream* stream)
 {
     ownershipGranted = BitStream_ReadBitsOrZero(stream, 1) != 0;
     NetObjID_ReadBits(&netObjId, party, stream);
@@ -546,7 +546,7 @@ void NetObjOwnershipTransfer_c::vf21(BitStream* stream)
 }
 
 // 0x826AFBE8
-std::string NetObjOwnershipTransfer_c::vf24(int32_t html)
+std::string NetObjOwnershipTransfer_c::FormatMessageText(int32_t html)
 {
     std::ostringstream text;
     const NetFieldBlockDesc* const descs = ObjectDescs(party, &netObjId);
@@ -564,7 +564,7 @@ std::string NetObjOwnershipTransfer_c::vf24(int32_t html)
 }
 
 // 0x826B0020
-bool NetObjOwnershipTransfer_c::vf27()
+bool NetObjOwnershipTransfer_c::HandleForParty()
 {
     if (MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, &netObjId))
         NetObj_HandleOwnershipTransfer(object, ownershipGranted != 0, netObjSyncNum, peer, &updateVarsMsgs);
@@ -588,13 +588,13 @@ NetObjNewOwner_c::~NetObjNewOwner_c()
 }
 
 // 0x826B0B70
-int32_t NetObjNewOwner_c::vf1()
+int32_t NetObjNewOwner_c::GetType()
 {
     return 17;
 }
 
 // 0x826B0380
-void NetObjNewOwner_c::vf20(BitStream* stream)
+void NetObjNewOwner_c::WriteFields(BitStream* stream)
 {
     NetObjID_WriteBits(&netObjId, party, stream);
     BitStream_WriteBits(stream, forceTransfer != 0, 1);
@@ -604,7 +604,7 @@ void NetObjNewOwner_c::vf20(BitStream* stream)
 }
 
 // 0x826B0408
-void NetObjNewOwner_c::vf21(BitStream* stream)
+void NetObjNewOwner_c::ReadFields(BitStream* stream)
 {
     NetObjID_ReadBits(&netObjId, party, stream);
     forceTransfer = BitStream_ReadBool(stream);
@@ -617,7 +617,7 @@ void NetObjNewOwner_c::vf21(BitStream* stream)
 }
 
 // 0x826B0550
-std::string NetObjNewOwner_c::vf24(int32_t html)
+std::string NetObjNewOwner_c::FormatMessageText(int32_t html)
 {
     const NetFieldBlockDesc* const descs = ObjectDescs(party, &netObjId);
     std::ostringstream text;
@@ -636,7 +636,7 @@ std::string NetObjNewOwner_c::vf24(int32_t html)
 }
 
 // 0x826B09D8. Waits up to 2 seconds for the object's create, then tells the new owner it isn't known here.
-bool NetObjNewOwner_c::vf27()
+bool NetObjNewOwner_c::HandleForParty()
 {
     isValid = isValid && MultiplayerSession_FindMachineByKey(party, static_cast<uint32_t>(machineUniqueId));
     if (!isValid)
@@ -685,13 +685,13 @@ NetObjOwnerVarStateSync_c::~NetObjOwnerVarStateSync_c()
     }
 }
 
-int32_t NetObjOwnerVarStateSync_c::vf1()
+int32_t NetObjOwnerVarStateSync_c::GetType()
 {
     return 18;
 }
 
 // 0x826AEC68
-void NetObjOwnerVarStateSync_c::vf20(BitStream* stream)
+void NetObjOwnerVarStateSync_c::WriteFields(BitStream* stream)
 {
     BitStream_WriteBits(stream, netObjKnown != 0, 1);
     NetObjID_WriteBits(&netObjId, party, stream);
@@ -700,7 +700,7 @@ void NetObjOwnerVarStateSync_c::vf20(BitStream* stream)
 }
 
 // 0x826AECE0
-void NetObjOwnerVarStateSync_c::vf21(BitStream* stream)
+void NetObjOwnerVarStateSync_c::ReadFields(BitStream* stream)
 {
     netObjKnown = BitStream_ReadBitsOrZero(stream, 1) != 0;
     NetObjID_ReadBits(&netObjId, party, stream);
@@ -709,7 +709,7 @@ void NetObjOwnerVarStateSync_c::vf21(BitStream* stream)
 }
 
 // 0x826AEDA0
-std::string NetObjOwnerVarStateSync_c::vf24(int32_t html)
+std::string NetObjOwnerVarStateSync_c::FormatMessageText(int32_t html)
 {
     const NetFieldBlockDesc* const descs = ObjectDescs(party, &netObjId);
     std::ostringstream text;
@@ -725,7 +725,7 @@ std::string NetObjOwnerVarStateSync_c::vf24(int32_t html)
 }
 
 // 0x826AF1A8. Waits while the object's own request is out or it was handed to a local machine.
-bool NetObjOwnerVarStateSync_c::vf27()
+bool NetObjOwnerVarStateSync_c::HandleForParty()
 {
     if (MultiplayerObject* const object = PartyNetObjects_Find(party->netObjects, &netObjId))
     {
@@ -737,7 +737,7 @@ bool NetObjOwnerVarStateSync_c::vf27()
 }
 
 // 0x826AEC08
-std::vector<NetFieldState*>* NetObjOwnerVarStateSync_c::vf32()
+std::vector<NetFieldState*>* NetObjOwnerVarStateSync_c::GetFieldStates()
 {
     return &syncVarsMsgs;
 }

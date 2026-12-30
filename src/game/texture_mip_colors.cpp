@@ -83,9 +83,9 @@ void TextureResource_FillWithMipColour(uint8_t* data, uint32_t format, uint32_t 
     const uint32_t red = color.red;
     const uint32_t green = color.green;
     const uint32_t blue = color.blue;
-    const auto high565 = static_cast<uint8_t>((red & 0xF8) | (green >> 5));
-    const auto low565 = static_cast<uint8_t>((((green >> 2) << 5) & 0xE0) | (blue >> 3));
-    const auto low555 = static_cast<uint8_t>((((green >> 3) << 5) & 0xE0) | (blue >> 3));
+    const auto colour565HighByte = static_cast<uint8_t>((red & 0xF8) | (green >> 5));
+    const auto colour565LowByte = static_cast<uint8_t>((((green >> 2) << 5) & 0xE0) | (blue >> 3));
+    const auto colour555LowByte = static_cast<uint8_t>((((green >> 3) << 5) & 0xE0) | (blue >> 3));
     switch (format)
     {
     case 0x18280086:
@@ -111,21 +111,21 @@ void TextureResource_FillWithMipColour(uint8_t* data, uint32_t format, uint32_t 
     case 0x28280043:
     case 0x28280143:
     {
-        const uint8_t texel[] = {static_cast<uint8_t>((((red & 0xF9) | (green >> 5)) >> 1) | 0x80), low555};
+        const uint8_t texel[] = {static_cast<uint8_t>((((red & 0xF9) | (green >> 5)) >> 1) | 0x80), colour555LowByte};
         FillBlocks(data, texel, sizeof(texel), columns, rows, rowPitch);
         break;
     }
     case 0x28280044:
     case 0x28280144:
     {
-        const uint8_t texel[] = {high565, low565};
+        const uint8_t texel[] = {colour565HighByte, colour565LowByte};
         FillBlocks(data, texel, sizeof(texel), columns, rows, rowPitch);
         break;
     }
     case 0x28280045:
     case 0x28280145:
     {
-        const uint8_t texel[] = {static_cast<uint8_t>((red & 0xFC) | (green >> 6)), low555};
+        const uint8_t texel[] = {static_cast<uint8_t>((red & 0xFC) | (green >> 6)), colour555LowByte};
         FillBlocks(data, texel, sizeof(texel), columns, rows, rowPitch);
         break;
     }
@@ -140,19 +140,19 @@ void TextureResource_FillWithMipColour(uint8_t* data, uint32_t format, uint32_t 
     }
     case 0x1A200152: // DXT1
     {
-        const uint8_t block[8] = {high565, low565};
+        const uint8_t block[8] = {colour565HighByte, colour565LowByte};
         FillBlocks(data, block, sizeof(block), columns, rows, rowPitch);
         break;
     }
     case 0x1A200153: // DXT2 and 3
     {
-        const uint8_t block[16] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, high565, low565};
+        const uint8_t block[16] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, colour565HighByte, colour565LowByte};
         FillBlocks(data, block, sizeof(block), columns, rows, rowPitch);
         break;
     }
     case 0x1A200154: // DXT4 and 5
     {
-        const uint8_t block[16] = {0xFF, 0xFF, 0, 0, 0, 0, 0, 0, high565, low565};
+        const uint8_t block[16] = {0xFF, 0xFF, 0, 0, 0, 0, 0, 0, colour565HighByte, colour565LowByte};
         FillBlocks(data, block, sizeof(block), columns, rows, rowPitch);
         break;
     }

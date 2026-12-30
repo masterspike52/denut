@@ -15,7 +15,7 @@ struct ChalScoreTime : UIScene
     ~ChalScoreTime() override;       // 0x825AEC88
     int32_t ProcessMessage(XuiMessage* message) override; // 0x825AEAA8
     int32_t OnInit(const void* data) override;            // 0x825AED10, data is a ChalScoreTimeParams
-    void* vf21() override;                                // 0x825AF730
+    void* SaveState() override;                                // 0x825AF730
 
     uint8_t unkB1[0xF];
     void* elements[48] = {}; // 0xC0-0x17C, its elements, named here by their Xbox offsets
@@ -24,7 +24,7 @@ struct ChalScoreTime : UIScene
     const TextureRecord* scoreIcon = nullptr;  // 0x188, from the params' scoreIcon
     void* scoreIconTexture;   // 0x18C, scoreIcon's XUI texture, "tex://scoreicon_<slot>"
     int32_t barShowsScore;    // 0x190, set when the bar follows the score; else it follows the time
-    int32_t unk194;           // 0x194, the params' unk28
+    int32_t lowerIsBetter;           // 0x194, the params' lowerIsBetter
     int32_t showsPosition;    // 0x198, set to show the score as a position
     int32_t tracksHealth;     // 0x19C, set to keep health up to date; with barShowsScore it draws the health icon
     uint8_t rowsHaveNoScores; // 0x1A0, picks the rows' second set of elements

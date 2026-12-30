@@ -60,12 +60,12 @@ constexpr int32_t kImpactSlots = 10;
 constexpr int32_t kScrapeSlots = 5;
 constexpr float kNoDuration = -1.0f; // flt_820FF2E8
 
-constexpr uint32_t kRecordFlag2 = 2;
+constexpr uint32_t kRecordFromForce = 2;
 constexpr uint32_t kRecordSliding = 4;
-constexpr uint32_t kRecordFlag8 = 8;
+constexpr uint32_t kRecordCharacter = 8;
 constexpr uint32_t kRecordBrokeOff = 0x40000;
-constexpr uint32_t kContactFlag800 = 0x800;
-constexpr uint32_t kContactFlag2000 = 0x2000;
+constexpr uint32_t kContactOtherPlaysEffects = 0x800;
+constexpr uint32_t kContactOtherAllowsEffects = 0x2000;
 
 Vec4 Add(const Vec4& a, const Vec4& b)
 {
@@ -107,7 +107,7 @@ const SurfaceEffect* SurfaceEffects(const GameWorld* world)
 // Whether the other body's surface may show an effect.
 int32_t OtherMayPlay(const CollisionContact* contact)
 {
-    return !(contact->flags & kContactFlag800) && (contact->flags & kContactFlag2000);
+    return !(contact->flags & kContactOtherPlaysEffects) && (contact->flags & kContactOtherAllowsEffects);
 }
 
 void PlaceEffect(Effect* effect, const Vec4& position, const Vec4& axis)
@@ -242,7 +242,7 @@ void CollisionEffects_StartImpacts(CollisionEffects* effects, Entity* entity, co
     int32_t next = 0;
     for (const CollisionContactRecord* record = begin; record < end; ++record)
     {
-        if ((record->flags & (kRecordSliding | kRecordFlag2 | kRecordFlag8)) || !(record->approachSpeed > limits->minImpactImpulse))
+        if ((record->flags & (kRecordSliding | kRecordFromForce | kRecordCharacter)) || !(record->approachSpeed > limits->minImpactImpulse))
             continue;
         const CollisionContact* const contact = ContactOf(info, record);
         if (effects->impacts)
@@ -320,7 +320,7 @@ void CollisionEffects_UpdateScrapes(CollisionEffects* effects, Entity* entity, c
 
     for (const CollisionContactRecord* record = held ? end : begin; record < end; ++record)
     {
-        if (!(record->flags & kRecordSliding) || (record->flags & kRecordFlag8))
+        if (!(record->flags & kRecordSliding) || (record->flags & kRecordCharacter))
             continue;
         const CollisionContact* const contact = ContactOf(info, record);
         const Vec4 slide = Sub(contact->velocity, contact->otherVelocity);
@@ -529,7 +529,7 @@ void CollisionSplashState_SpawnSplashes(CollisionSplashState* target, GameWorld*
         {
             if (Effect* const effect =
                     World_SpawnEffect(world, id, &point, kSplashDuration, nullptr, nullptr, nullptr, nullptr))
-                effect->instance->vf1(kForceParam, reinterpret_cast<uintptr_t>(&velocity));
+                effect->instance->SetParameter(kForceParam, reinterpret_cast<uintptr_t>(&velocity));
         }
         SetScriptFlag(0, 1);
     }

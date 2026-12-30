@@ -55,15 +55,15 @@ public:
     void DestroyLoader(AssetLoader* loader) override;                                     // 0x82297AD0
     void ReleaseFile(IoFile* file) override;                                              // 0x82297AD0
     void AddAsset(const AssetKey* key, IoFile* file, uintptr_t unk) override;             // 0x824E3AD0
-    void vf15(const AssetKey* key) override;                                              // 0x824E3AD0
+    void RemoveAsset(const AssetKey* key) override;                                              // 0x824E3AD0
     void AddIfMissing(const AssetKey* key, IoFile* file) override;                        // 0x824E3AD0
-    bool vf17() override;                                                                 // 0x826B9BC8
-    AssetFileReader* vf18(IoFile* file, void* unk, int32_t priority) override;            // 0x826B9BC8
-    void vf19(AssetFileReader* object) override;                                          // 0x824E3AD0
-    AssetDatabaseTask* vf20(const AssetKey* key, uintptr_t unk, uint32_t unk2, IoFile** outFile) override; // 0x826B9BC8
-    void vf21(AssetDatabaseTask* task) override;                                          // 0x824E3AD0
-    AssetDatabaseTask* vf22(const AssetKey* key, IoFile** file) override;                 // 0x826B9BC8
-    void vf23(AssetDatabaseTask* task) override;                                          // 0x824E3AD0
+    bool SupportsReaders() override;                                                                 // 0x826B9BC8
+    AssetFileReader* CreateReader(IoFile* file, void* unk, int32_t priority) override;            // 0x826B9BC8
+    void DestroyReader(AssetFileReader* object) override;                                          // 0x824E3AD0
+    AssetDatabaseTask* CreateAddTask(const AssetKey* key, uintptr_t unk, uint32_t unk2, IoFile** outFile) override; // 0x826B9BC8
+    void DestroyAddTask(AssetDatabaseTask* task) override;                                          // 0x824E3AD0
+    AssetDatabaseTask* CreateRemoveTask(const AssetKey* key, IoFile** file) override;                 // 0x826B9BC8
+    void DestroyRemoveTask(AssetDatabaseTask* task) override;                                          // 0x824E3AD0
     virtual bool DependsOn(const BundleDatabase* other);                                  // 0x82290FB8
 
     IoResult* openResult = nullptr;
@@ -154,15 +154,15 @@ public:
     void DestroyLoader(AssetLoader* loader) override;                                     // 0x82297AD0
     void ReleaseFile(IoFile* file) override;                                              // 0x82295590
     void AddAsset(const AssetKey* key, IoFile* file, uintptr_t unk) override;             // 0x824E3AD0
-    void vf15(const AssetKey* key) override;                                              // 0x824E3AD0
+    void RemoveAsset(const AssetKey* key) override;                                              // 0x824E3AD0
     void AddIfMissing(const AssetKey* key, IoFile* file) override;                        // 0x824E3AD0
-    bool vf17() override;                                                                 // 0x826B9BD0
-    AssetFileReader* vf18(IoFile* file, void* unk, int32_t priority) override;            // 0x822955C8
-    void vf19(AssetFileReader* object) override;                                          // 0x82295678
-    AssetDatabaseTask* vf20(const AssetKey* key, uintptr_t unk, uint32_t unk2, IoFile** outFile) override; // 0x826B9BC8
-    void vf21(AssetDatabaseTask* task) override;                                          // 0x824E3AD0
-    AssetDatabaseTask* vf22(const AssetKey* key, IoFile** file) override;                 // 0x826B9BC8
-    void vf23(AssetDatabaseTask* task) override;                                          // 0x824E3AD0
+    bool SupportsReaders() override;                                                                 // 0x826B9BD0
+    AssetFileReader* CreateReader(IoFile* file, void* unk, int32_t priority) override;            // 0x822955C8
+    void DestroyReader(AssetFileReader* object) override;                                          // 0x82295678
+    AssetDatabaseTask* CreateAddTask(const AssetKey* key, uintptr_t unk, uint32_t unk2, IoFile** outFile) override; // 0x826B9BC8
+    void DestroyAddTask(AssetDatabaseTask* task) override;                                          // 0x824E3AD0
+    AssetDatabaseTask* CreateRemoveTask(const AssetKey* key, IoFile** file) override;                 // 0x826B9BC8
+    void DestroyRemoveTask(AssetDatabaseTask* task) override;                                          // 0x824E3AD0
 
     bool IsLoaded() const; // inlined: the event is set once Poll has finished
 

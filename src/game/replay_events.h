@@ -29,7 +29,7 @@ struct KeyRecord
 struct QuadRecord
 {
     float corners[4][3];
-    float unk30[2];   // 0x30
+    float endDarkness[2];   // 0x30
     float stripStart; // 0x38, where along the strip it starts
     uint32_t id;      // 0x3C
     float lifetime;   // 0x40
@@ -47,7 +47,7 @@ struct ReplayObject;
 void Replay_BuildSpawnParams(AvatarParams* params, const AvatarParams* stored); // 0x8251C060
 bool AvatarParams_HasAllAssets(const AvatarParams* params);                       // 0x82524160
 void Entity_SetUsesRootMotion(Entity* entity, int32_t value);                  // 0x821EF490
-Entity* Replay_SpawnAvatar(LevelScript* script, const AvatarParams* stored);        // 0x8251A650, words 3 and 17
+Entity* Replay_SpawnAvatar(LevelScript* script, const AvatarParams* stored);        // 0x8251A650, words 2 and 17
 Entity* Replay_SpawnScoreboard(LevelScript* script, const AvatarParams* stored);          // 0x8251A590, word 18
 Entity* Replay_SpawnMrPatch(LevelScript* script, const AvatarParams* stored);          // 0x8251A4F8, word 22
 ReplayObject* Replay_ShowOrSpawnAvatar(LevelScript* script, uint32_t id, const AvatarParams* stored,
@@ -155,7 +155,7 @@ REPLAY_EVENT(ReplayEvent_AvatarSetAnimLayerSpeed);     // 0x8251D360
 REPLAY_EVENT(ReplayEvent_AvatarSetAnimLayerWrapMode);                       // 0x8251D2F0
 REPLAY_EVENT(ReplayEvent_AvatarSetAnimLayerDirection); // 0x8251D450
 REPLAY_EVENT(ReplayEvent_AvatarSetAnimLayerTime);                       // 0x8251D4F0
-REPLAY_EVENT(ReplayEvent_AvatarSetAnimSlotSpeed);      // 0x8251D560
+REPLAY_EVENT(ReplayEvent_AvatarSetAnimSlotDuration);      // 0x8251D560
 REPLAY_EVENT(ReplayEvent_AvatarSetAnimLayerPlayFade);                      // 0x8251D660
 REPLAY_EVENT(ReplayEvent_AvatarFadeOutAnimLayer);      // 0x8251D6D8
 REPLAY_EVENT(ReplayEvent_AvatarHoldAnimLayer);                      // 0x8251D750

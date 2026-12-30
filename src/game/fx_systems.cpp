@@ -405,14 +405,14 @@ void SetLaserShaderConstants(uint32_t viewport, float time)
 } // namespace
 
 // 0x821B2790
-void FxHeatHazeInstance::vf0(float time, uint32_t)
+void FxHeatHazeInstance::Draw(float time, uint32_t)
 {
     previousDrawTime = lastDrawTime;
     lastDrawTime = time;
 }
 
 // 0x82321760
-int32_t FxHeatHazeInstance::vf1(int32_t param, uintptr_t value)
+int32_t FxHeatHazeInstance::SetParameter(int32_t param, uintptr_t value)
 {
     const float bits = std::bit_cast<float>(static_cast<uint32_t>(value));
     switch (param)
@@ -424,7 +424,7 @@ int32_t FxHeatHazeInstance::vf1(int32_t param, uintptr_t value)
         length = bits;
         break;
     default:
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     }
     EffectInstance_RecordParameter(this, param, value, -1);
     return 1;
@@ -478,7 +478,7 @@ FxHeatHaze::~FxHeatHaze()
 // 0x82321A10, FxHeatHaze's deleting destructor: the body above, then Mem_Free.
 
 // 0x82321B70. The instance goes last on the list. The Xbox leaves isOnScreen unset until FxHeatHazeInstance_Cull.
-EffectInstance* FxHeatHaze::vf1(void*, Effect* effect, float time, const AssetId*, void*)
+EffectInstance* FxHeatHaze::CreateInstance(void*, Effect* effect, float time, const AssetId*, void*)
 {
     auto* const instance = new FxHeatHazeInstance;
     if (instance)
@@ -500,14 +500,14 @@ EffectInstance* FxHeatHaze::vf1(void*, Effect* effect, float time, const AssetId
 }
 
 // 0x821B16D0
-int32_t FxHeatHaze::vf5(uint32_t viewport)
+int32_t FxHeatHaze::HasAnythingToDraw(uint32_t viewport)
 {
     return firstNode && FxHeatHaze_CullInstances(this, viewport) ? 1 : 0;
 }
 
 // 0x821B1958. Draws the instances' intensity into intensityTarget, resolves it, then offsets the frame by it and the
 // perturbation texture in one pass over the screen, putting back the states it changed.
-void FxHeatHaze::vf8(float, uint32_t viewport)
+void FxHeatHaze::DrawLate(float, uint32_t viewport)
 {
     if (!firstNode || !FxHeatHaze_CullInstances(this, viewport))
         return;
@@ -536,18 +536,18 @@ void FxHeatHaze::vf8(float, uint32_t viewport)
     D3DDevice_Clear(g_device, 1, &rect, 1, 0, 0.0f, 0, false);
 
     device = g_device;
-    const uint32_t bits21 = (device->blendModes >> 21) & 7;
-    const uint32_t bits16 = (device->blendModes >> 16) & 0x1F;
-    const uint32_t bits24 = (device->blendModes >> 24) & 0x1F;
-    const uint32_t bit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t low2948 = device->rasterMode & 7;
+    const uint32_t savedBlendOpAlpha = (device->blendModes >> 21) & 7;
+    const uint32_t savedSrcBlendAlpha = (device->blendModes >> 16) & 0x1F;
+    const uint32_t savedDestBlendAlpha = (device->blendModes >> 24) & 0x1F;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedCullMode = device->rasterMode & 7;
     const uint32_t fetch0Low = (device->fetchConstants[0][0] >> 10) & 7;
     const uint32_t fetch0High = (device->fetchConstants[0][0] >> 13) & 7;
     const uint32_t fetch2Low = (device->fetchConstants[2][0] >> 10) & 7;
     const uint32_t fetch2High = (device->fetchConstants[2][0] >> 13) & 7;
-    const uint32_t bit31 = device->blendEnable >> 31;
-    const uint32_t saved2E6C = device->depthEnabled;
-    const uint32_t saved2E5C = device->colourWriteMask;
+    const uint32_t savedAlphaBlend = device->blendEnable >> 31;
+    const uint32_t savedDepthTest = device->depthEnabled;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
     SetCullMode(device, 0);
     SetDepthWrite(g_device, 0);
     D3DDevice_SetAlphaBlendEnable(g_device, 1);
@@ -577,10 +577,10 @@ void FxHeatHaze::vf8(float, uint32_t viewport)
     D3DDevice_SetViewport(g_device, &view);
     D3DResource_Release(target);
 
-    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
-    D3DDevice_SetBlendOpAlpha(g_device, bits21);
-    D3DDevice_SetSrcBlendAlpha(g_device, bits16);
-    D3DDevice_SetDestBlendAlpha(g_device, bits24);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedAlphaBlend);
+    D3DDevice_SetBlendOpAlpha(g_device, savedBlendOpAlpha);
+    D3DDevice_SetSrcBlendAlpha(g_device, savedSrcBlendAlpha);
+    D3DDevice_SetDestBlendAlpha(g_device, savedDestBlendAlpha);
     device = g_device;
     device->depthEnabled = 0;
     device->depthStencil &= ~2u;
@@ -595,10 +595,10 @@ void FxHeatHaze::vf8(float, uint32_t viewport)
     SetFetchBits(g_device, 2, 13, fetch2High);
     g_device->scissorTest = 0;
     D3DDevice_SetScissorRect(g_device, &g_device->scissorRect);
-    SetColourWriteEnable(g_device, saved2E5C);
-    SetDepthWrite(g_device, bit2934);
-    SetDepthTest(g_device, saved2E6C);
-    SetCullMode(g_device, low2948);
+    SetColourWriteEnable(g_device, savedColourWriteMask);
+    SetDepthWrite(g_device, savedDepthWrite);
+    SetDepthTest(g_device, savedDepthTest);
+    SetCullMode(g_device, savedCullMode);
     D3DDevice_SetTexture(g_device, 1, nullptr, SamplerBit(1));
 }
 
@@ -771,7 +771,7 @@ void FxHeatHaze_SetShaderConstants(uint32_t viewport, float time)
 }
 
 // 0x82323C90
-int32_t FxLaserInstance::vf1(int32_t param, uintptr_t value)
+int32_t FxLaserInstance::SetParameter(int32_t param, uintptr_t value)
 {
     const float bits = std::bit_cast<float>(static_cast<uint32_t>(value));
     switch (param)
@@ -784,7 +784,7 @@ int32_t FxLaserInstance::vf1(int32_t param, uintptr_t value)
         ownerEffect->isActive = 1;
         break;
     default:
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     }
     EffectInstance_RecordParameter(this, param, value, -1);
     return 0;
@@ -849,7 +849,7 @@ FxLaser::~FxLaser()
 // 0x82322098, FxLaser's deleting destructor: the body above, then Mem_Free.
 
 // 0x82322258. The instance goes first on the list.
-EffectInstance* FxLaser::vf1(void*, Effect* effect, float time, const AssetId*, void*)
+EffectInstance* FxLaser::CreateInstance(void*, Effect* effect, float time, const AssetId*, void*)
 {
     auto* const instance = new FxLaserInstance;
     if (instance)
@@ -874,14 +874,14 @@ EffectInstance* FxLaser::vf1(void*, Effect* effect, float time, const AssetId*, 
 }
 
 // 0x82322340
-void FxLaser::vf3(GameWorld*, float time)
+void FxLaser::Update(GameWorld*, float time)
 {
     for (Node* node = firstNode; node; node = node->next)
         FxLaserInstance_Update(static_cast<FxLaserInstance*>(node->instance), time);
 }
 
 // 0x82322390. Nothing with exactly one camera.
-int32_t FxLaser::vf5(uint32_t)
+int32_t FxLaser::HasAnythingToDraw(uint32_t)
 {
     int32_t cameras = 0;
     for (const Camera* camera : g_viewportCameras)
@@ -900,20 +900,20 @@ int32_t FxLaser::vf5(uint32_t)
 }
 
 // 0x82322418. Beams and pulses only, putting back the states it changed.
-void FxLaser::vf6(float time, uint32_t viewport)
+void FxLaser::DrawEarly(float time, uint32_t viewport)
 {
     if (!firstNode)
         return;
     D3DDevice* device = g_device;
-    const uint32_t bit31 = device->blendEnable >> 31;
-    const uint32_t bit30 = (device->blendEnable >> 30) & 1;
-    const uint32_t bits16 = (device->blendModes >> 16) & 0x1F;
-    const uint32_t bits21 = (device->blendModes >> 21) & 7;
-    const uint32_t bits24 = (device->blendModes >> 24) & 0x1F;
-    const uint32_t low2948 = device->rasterMode & 7;
-    const uint32_t bit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t bit293C = (device->alphaTest >> 3) & 1;
-    const uint32_t saved2E6C = device->depthEnabled;
+    const uint32_t savedAlphaBlend = device->blendEnable >> 31;
+    const uint32_t savedSeparateAlphaBlend = (device->blendEnable >> 30) & 1;
+    const uint32_t savedSrcBlendAlpha = (device->blendModes >> 16) & 0x1F;
+    const uint32_t savedBlendOpAlpha = (device->blendModes >> 21) & 7;
+    const uint32_t savedDestBlendAlpha = (device->blendModes >> 24) & 0x1F;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
+    const uint32_t savedDepthTest = device->depthEnabled;
     const uint32_t fetch0Low = (device->fetchConstants[0][0] >> 10) & 7;
     const uint32_t fetch0High = (device->fetchConstants[0][0] >> 13) & 7;
     SetLaserShaderConstants(viewport, time);
@@ -951,35 +951,35 @@ void FxLaser::vf6(float time, uint32_t viewport)
             FxLaserInstance_RenderPulses(static_cast<FxLaserInstance*>(node->instance));
     }
 
-    SetCullMode(g_device, low2948);
-    SetDepthTest(g_device, saved2E6C);
-    SetDepthWrite(g_device, bit2934);
-    SetAlphaTest(g_device, bit293C);
-    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
-    D3DDevice_SetSeparateAlphaBlendEnable(g_device, bit30);
-    D3DDevice_SetSrcBlendAlpha(g_device, bits16);
-    D3DDevice_SetDestBlendAlpha(g_device, bits24);
-    D3DDevice_SetBlendOpAlpha(g_device, bits21);
+    SetCullMode(g_device, savedCullMode);
+    SetDepthTest(g_device, savedDepthTest);
+    SetDepthWrite(g_device, savedDepthWrite);
+    SetAlphaTest(g_device, savedAlphaTest);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedAlphaBlend);
+    D3DDevice_SetSeparateAlphaBlendEnable(g_device, savedSeparateAlphaBlend);
+    D3DDevice_SetSrcBlendAlpha(g_device, savedSrcBlendAlpha);
+    D3DDevice_SetDestBlendAlpha(g_device, savedDestBlendAlpha);
+    D3DDevice_SetBlendOpAlpha(g_device, savedBlendOpAlpha);
     SetFetchBits(g_device, 0, 10, fetch0Low);
     SetFetchBits(g_device, 0, 13, fetch0High);
 }
 
 // 0x82322A98. The glows over PostProcess_GetViewportDepth's texture, then the beams and pulses, putting back the states it
 // changed.
-void FxLaser::vf8(float time, uint32_t viewport)
+void FxLaser::DrawLate(float time, uint32_t viewport)
 {
     if (!firstNode)
         return;
     D3DDevice* device = g_device;
-    const uint32_t bit31 = device->blendEnable >> 31;
+    const uint32_t savedAlphaBlend = device->blendEnable >> 31;
     const uint32_t bits0 = device->blendModes & 0x1F;
     const uint32_t bits8 = (device->blendModes >> 8) & 0x1F;
-    const uint32_t low2948 = device->rasterMode & 7;
-    const uint32_t bit2934 = (device->depthStencil >> 2) & 1;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
     const uint32_t bits2934Low = (device->depthStencil >> 8) & 7;
     const uint32_t bits2934High = (device->depthStencil >> 14) & 7;
-    const uint32_t bit293C = (device->alphaTest >> 3) & 1;
-    const uint32_t saved2E6C = device->depthEnabled;
+    const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
+    const uint32_t savedDepthTest = device->depthEnabled;
     const uint32_t byte0 = device->stencilMasks & 0xFF;
     const uint32_t byte8 = (device->stencilMasks >> 8) & 0xFF;
     const uint32_t byte16 = (device->stencilMasks >> 16) & 0xFF;
@@ -1026,11 +1026,11 @@ void FxLaser::vf8(float time, uint32_t viewport)
             FxLaserInstance_RenderPulses(static_cast<FxLaserInstance*>(node->instance));
     }
 
-    SetCullMode(g_device, low2948);
-    SetDepthTest(g_device, saved2E6C);
-    SetDepthWrite(g_device, bit2934);
-    SetAlphaTest(g_device, bit293C);
-    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
+    SetCullMode(g_device, savedCullMode);
+    SetDepthTest(g_device, savedDepthTest);
+    SetDepthWrite(g_device, savedDepthWrite);
+    SetAlphaTest(g_device, savedAlphaTest);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedAlphaBlend);
     D3DDevice_SetSrcBlend(g_device, bits0);
     D3DDevice_SetDestBlend(g_device, bits8);
     SetStencilFunctionOrPassOp(g_device, 8, bits2934Low);
@@ -1193,7 +1193,7 @@ void FxLaserInstance_RenderPulses(FxLaserInstance* instance)
 // 0x8232D640 is the deleting form of FxPropellerBlurInstance's defaulted destructor.
 
 // 0x822009A8
-int32_t FxPropellerBlurInstance::vf1(int32_t param, uintptr_t value)
+int32_t FxPropellerBlurInstance::SetParameter(int32_t param, uintptr_t value)
 {
     constexpr float kMaxBlur = 0.95f; // flt_820FF558
     const float bits = std::bit_cast<float>(static_cast<uint32_t>(value));
@@ -1212,7 +1212,7 @@ int32_t FxPropellerBlurInstance::vf1(int32_t param, uintptr_t value)
             radius = 0.0f;
         break;
     default:
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     }
     EffectInstance_RecordParameter(this, param, value, -1);
     return 0;
@@ -1237,7 +1237,7 @@ FxPropellerBlur::~FxPropellerBlur()
 // 0x8232D4B8, FxPropellerBlur's deleting destructor: the body above, then Mem_Free.
 
 // 0x8232D5B0. The instance goes first on the list.
-EffectInstance* FxPropellerBlur::vf1(void* asset, Effect* effect, float, const AssetId*, void*)
+EffectInstance* FxPropellerBlur::CreateInstance(void* asset, Effect* effect, float, const AssetId*, void*)
 {
     auto* const instance = new FxPropellerBlurInstance;
     if (instance)
@@ -1252,7 +1252,7 @@ EffectInstance* FxPropellerBlur::vf1(void* asset, Effect* effect, float, const A
 }
 
 // 0x82272648
-int32_t FxPropellerBlur::vf5(uint32_t)
+int32_t FxPropellerBlur::HasAnythingToDraw(uint32_t)
 {
     for (Node* node = firstNode; node; node = node->next)
     {
@@ -1264,17 +1264,17 @@ int32_t FxPropellerBlur::vf5(uint32_t)
 }
 
 // 0x821ED138. Draws each instance over the frame's texture, putting back the states it changed.
-void FxPropellerBlur::vf8(float, uint32_t viewport)
+void FxPropellerBlur::DrawLate(float, uint32_t viewport)
 {
     if (!firstNode)
         return;
     D3DDevice_SetShaderGPRAllocation(g_device, 0, 16, 112);
     D3DDevice* device = g_device;
-    const uint32_t bit31 = device->blendEnable >> 31;
-    const uint32_t low2948 = device->rasterMode & 7;
-    const uint32_t bit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t bit293C = (device->alphaTest >> 3) & 1;
-    const uint32_t saved2E6C = device->depthEnabled;
+    const uint32_t savedAlphaBlend = device->blendEnable >> 31;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
+    const uint32_t savedDepthTest = device->depthEnabled;
     const uint32_t fetch0Low = (device->fetchConstants[0][0] >> 10) & 7;
     const uint32_t fetch0High = (device->fetchConstants[0][0] >> 13) & 7;
     SetCullMode(device, 6);
@@ -1299,11 +1299,11 @@ void FxPropellerBlur::vf8(float, uint32_t viewport)
     for (Node* node = firstNode; node; node = node->next)
         FxPropellerBlurInstance_Render(static_cast<FxPropellerBlurInstance*>(node->instance), &view, &both);
 
-    SetCullMode(g_device, low2948);
-    SetDepthTest(g_device, saved2E6C);
-    SetDepthWrite(g_device, bit2934);
-    SetAlphaTest(g_device, bit293C);
-    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
+    SetCullMode(g_device, savedCullMode);
+    SetDepthTest(g_device, savedDepthTest);
+    SetDepthWrite(g_device, savedDepthWrite);
+    SetAlphaTest(g_device, savedAlphaTest);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedAlphaBlend);
     SetColourWriteEnable(g_device, 15);
     SetFetchBits(g_device, 0, 10, fetch0Low);
     SetFetchBits(g_device, 0, 13, fetch0High);
@@ -1462,10 +1462,10 @@ FxFuelInstance::FxFuelInstance(Effect* effect, float time)
 }
 
 // 0x822345D0
-int32_t FxFuelInstance::vf1(int32_t param, uintptr_t value)
+int32_t FxFuelInstance::SetParameter(int32_t param, uintptr_t value)
 {
     if (param != 11)
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     fillLevel = std::bit_cast<float>(static_cast<uint32_t>(value));
     EffectInstance_RecordParameter(this, 11, value, -1);
     return 0;
@@ -1502,7 +1502,7 @@ FxFuel::~FxFuel()
 // 0x8231E440, FxFuel's deleting destructor: the body above, then Mem_Free.
 
 // 0x8231E538. The instance goes first on the list.
-EffectInstance* FxFuel::vf1(void*, Effect* effect, float time, const AssetId*, void*)
+EffectInstance* FxFuel::CreateInstance(void*, Effect* effect, float time, const AssetId*, void*)
 {
     auto* const instance = new FxFuelInstance(effect, time);
     PushNode(firstNode, instance);
@@ -1510,19 +1510,19 @@ EffectInstance* FxFuel::vf1(void*, Effect* effect, float time, const AssetId*, v
 }
 
 // 0x821EF768. Draws each instance not marked to skip this viewport, putting back the states it changed.
-void FxFuel::vf8(float time, uint32_t viewport)
+void FxFuel::DrawLate(float time, uint32_t viewport)
 {
     if (!firstNode)
         return;
     D3DDevice* device = g_device;
-    const uint32_t low2948 = device->rasterMode & 7;
+    const uint32_t savedCullMode = device->rasterMode & 7;
     const uint32_t bits0 = device->blendModes & 0x1F;
     const uint32_t bits8 = (device->blendModes >> 8) & 0x1F;
-    const uint32_t bit31 = device->blendEnable >> 31;
-    const uint32_t saved2E6C = device->depthEnabled;
-    const uint32_t bit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t saved2E5C = device->colourWriteMask;
-    const uint32_t bit293C = (device->alphaTest >> 3) & 1;
+    const uint32_t savedAlphaBlend = device->blendEnable >> 31;
+    const uint32_t savedDepthTest = device->depthEnabled;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
+    const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
     SetDepthTest(device, 1);
     SetDepthWrite(g_device, 1);
     SetAlphaTest(g_device, 0);
@@ -1551,12 +1551,12 @@ void FxFuel::vf8(float time, uint32_t viewport)
             FxFuelInstance_Render(instance, viewport);
     }
 
-    SetCullMode(g_device, low2948);
-    SetDepthTest(g_device, saved2E6C);
-    SetDepthWrite(g_device, bit2934);
-    SetColourWriteEnable(g_device, saved2E5C);
-    SetAlphaTest(g_device, bit293C);
-    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
+    SetCullMode(g_device, savedCullMode);
+    SetDepthTest(g_device, savedDepthTest);
+    SetDepthWrite(g_device, savedDepthWrite);
+    SetColourWriteEnable(g_device, savedColourWriteMask);
+    SetAlphaTest(g_device, savedAlphaTest);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedAlphaBlend);
     D3DDevice_SetSrcBlend(g_device, bits0);
     D3DDevice_SetDestBlend(g_device, bits8);
 }
@@ -1649,7 +1649,7 @@ FxEMPInstance::FxEMPInstance(Effect* effect, float time)
 // 0x8231B1B0 is the deleting form of FxEMPInstance's defaulted destructor.
 
 // 0x8231B508
-int32_t FxEMPInstance::vf1(int32_t param, uintptr_t value)
+int32_t FxEMPInstance::SetParameter(int32_t param, uintptr_t value)
 {
     const float bits = std::bit_cast<float>(static_cast<uint32_t>(value));
     if (param == 7)
@@ -1664,7 +1664,7 @@ int32_t FxEMPInstance::vf1(int32_t param, uintptr_t value)
         return 0;
     }
     if (param != 10)
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     if (pulseDuration + pulseStartTime < lastDrawTime)
     {
         size = bits;
@@ -1700,7 +1700,7 @@ FxEMP::~FxEMP()
 // 0x8231AA00, FxEMP's deleting destructor: the body above, then Mem_Free.
 
 // 0x8231AB20. The instance goes first on the list.
-EffectInstance* FxEMP::vf1(void*, Effect* effect, float time, const AssetId*, void*)
+EffectInstance* FxEMP::CreateInstance(void*, Effect* effect, float time, const AssetId*, void*)
 {
     auto* const instance = new FxEMPInstance(effect, time);
     PushNode(firstNode, instance);
@@ -1708,7 +1708,7 @@ EffectInstance* FxEMP::vf1(void*, Effect* effect, float time, const AssetId*, vo
 }
 
 // 0x8231ABB0
-int32_t FxEMP::vf5(uint32_t)
+int32_t FxEMP::HasAnythingToDraw(uint32_t)
 {
     for (Node* node = firstNode; node; node = node->next)
     {
@@ -1719,18 +1719,18 @@ int32_t FxEMP::vf5(uint32_t)
 }
 
 // 0x8231AC00. Draws each instance over the frame's texture and the electricity, putting back the states it changed.
-void FxEMP::vf8(float time, uint32_t viewport)
+void FxEMP::DrawLate(float time, uint32_t viewport)
 {
     if (!firstNode)
         return;
     D3DDevice* device = g_device;
     const uint32_t bits0 = device->blendModes & 0x1F;
     const uint32_t bits8 = (device->blendModes >> 8) & 0x1F;
-    const uint32_t low2948 = device->rasterMode & 7;
-    const uint32_t bit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t bit293C = (device->alphaTest >> 3) & 1;
-    const uint32_t bit31 = device->blendEnable >> 31;
-    const uint32_t saved2E6C = device->depthEnabled;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
+    const uint32_t savedAlphaBlend = device->blendEnable >> 31;
+    const uint32_t savedDepthTest = device->depthEnabled;
     const uint32_t fetch1Low = (device->fetchConstants[1][0] >> 10) & 7;
     const uint32_t fetch1High = (device->fetchConstants[1][0] >> 13) & 7;
     SetCullMode(device, 0);
@@ -1770,11 +1770,11 @@ void FxEMP::vf8(float time, uint32_t viewport)
     for (Node* node = firstNode; node; node = node->next)
         FxEMPInstance_Render(static_cast<FxEMPInstance*>(node->instance), time, &view, backPixelShader, frontPixelShader);
 
-    SetCullMode(g_device, low2948);
-    SetDepthTest(g_device, saved2E6C);
-    SetDepthWrite(g_device, bit2934);
-    SetAlphaTest(g_device, bit293C);
-    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
+    SetCullMode(g_device, savedCullMode);
+    SetDepthTest(g_device, savedDepthTest);
+    SetDepthWrite(g_device, savedDepthWrite);
+    SetAlphaTest(g_device, savedAlphaTest);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedAlphaBlend);
     D3DDevice_SetSrcBlend(g_device, bits0);
     D3DDevice_SetDestBlend(g_device, bits8);
     D3DDevice_SetSeparateAlphaBlendEnable(g_device, 0);
@@ -1867,7 +1867,7 @@ FxGravityGunInstance::FxGravityGunInstance(Effect* effect, int32_t lit)
 }
 
 // 0x8232F2F8
-int32_t FxGravityGunInstance::vf1(int32_t param, uintptr_t value)
+int32_t FxGravityGunInstance::SetParameter(int32_t param, uintptr_t value)
 {
     if (param == 7)
     {
@@ -1880,7 +1880,7 @@ int32_t FxGravityGunInstance::vf1(int32_t param, uintptr_t value)
     }
     else
     {
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     }
     EffectInstance_RecordParameter(this, param, value, 0);
     return 0;
@@ -1917,7 +1917,7 @@ FxGravityGun::~FxGravityGun()
 // 0x8232E700, FxGravityGun's deleting destructor: the body above, then Mem_Free.
 
 // 0x8232E7D0. The instance goes first on the list.
-EffectInstance* FxGravityGun::vf1(void*, Effect* effect, float, const AssetId*, void*)
+EffectInstance* FxGravityGun::CreateInstance(void*, Effect* effect, float, const AssetId*, void*)
 {
     auto* const instance = new FxGravityGunInstance(effect, 0);
     PushNode(firstNode, instance);
@@ -1925,7 +1925,7 @@ EffectInstance* FxGravityGun::vf1(void*, Effect* effect, float, const AssetId*, 
 }
 
 // 0x82267990
-void FxGravityGun::vf3(GameWorld* world, float time)
+void FxGravityGun::Update(GameWorld* world, float time)
 {
     hasActiveInstance = 0;
     for (Node* node = firstNode; node; node = node->next)
@@ -1940,12 +1940,12 @@ void FxGravityGun::vf3(GameWorld* world, float time)
 
 // 0x8226B9C0. Leaves the states it sets but for rasterMode's low bits, colourWriteMask and bit 30. The Xbox passes
 // ViewportView_SetTransformConstants no slot of its own; the viewport, still in its r5, is taken.
-void FxGravityGun::vf8(float, uint32_t viewport)
+void FxGravityGun::DrawLate(float, uint32_t viewport)
 {
     if (!firstNode || !hasActiveInstance)
         return;
     D3DDevice* const device = g_device;
-    const uint32_t low2948 = device->rasterMode & 7;
+    const uint32_t savedCullMode = device->rasterMode & 7;
     SetCullMode(device, 0);
     D3DDevice_SetAlphaBlendEnable(g_device, 1);
     D3DDevice_SetSrcBlend(g_device, 6);
@@ -1960,7 +1960,7 @@ void FxGravityGun::vf8(float, uint32_t viewport)
     for (Node* node = firstNode; node; node = node->next)
         FxGravityGunInstance_Render(static_cast<FxGravityGunInstance*>(node->instance));
 
-    SetCullMode(g_device, low2948);
+    SetCullMode(g_device, savedCullMode);
     SetColourWriteEnable(g_device, 15);
     D3DDevice_SetSeparateAlphaBlendEnable(g_device, 0);
 }
@@ -2277,7 +2277,7 @@ FxWaterpump::~FxWaterpump()
 // 0x822FF690 is the deleting form of FxWaterpumpInstance's defaulted destructor.
 
 // 0x82331BF8. The instance goes first on the list.
-EffectInstance* FxWaterpump::vf1(void* asset, Effect* effect, float time, const AssetId*, void*)
+EffectInstance* FxWaterpump::CreateInstance(void* asset, Effect* effect, float time, const AssetId*, void*)
 {
     auto* const instance = new FxWaterpumpInstance;
     if (instance)
@@ -2331,7 +2331,7 @@ FxCAO::~FxCAO()
 // 0x822FF120, FxCAO's deleting destructor: the body above, then Mem_Free.
 
 // 0x822FF260. The instance goes first on the list.
-EffectInstance* FxCAO::vf1(void* asset, Effect* effect, float, const AssetId*, void*)
+EffectInstance* FxCAO::CreateInstance(void* asset, Effect* effect, float, const AssetId*, void*)
 {
     auto* const instance = new FxCAOInstance;
     if (instance)
@@ -2343,8 +2343,8 @@ EffectInstance* FxCAO::vf1(void* asset, Effect* effect, float, const AssetId*, v
     return instance;
 }
 
-// 0x822FF2E8. EffectRenderer::vf2, releasing the instance's own texture first.
-bool FxCAO::vf2(Effect* effect)
+// 0x822FF2E8. EffectRenderer::RemoveInstance, releasing the instance's own texture first.
+bool FxCAO::RemoveInstance(Effect* effect)
 {
     Node* previous = nullptr;
     Node* node = firstNode;
@@ -2373,16 +2373,16 @@ bool FxCAO::vf2(Effect* effect)
 }
 
 // 0x822FF3E0. Draws each instance with D3DDevice_SetDepthBias's value set, putting back the states it changed.
-void FxCAO::vf8(float, uint32_t viewport)
+void FxCAO::DrawLate(float, uint32_t viewport)
 {
     if (!firstNode)
         return;
     D3DDevice* device = g_device;
     const uint32_t bits0 = device->blendModes & 0x1F;
-    const uint32_t low2948 = device->rasterMode & 7;
+    const uint32_t savedCullMode = device->rasterMode & 7;
     const uint32_t bits8 = (device->blendModes >> 8) & 0x1F;
-    const uint32_t bit31 = device->blendEnable >> 31;
-    const uint32_t bit2934 = (device->depthStencil >> 2) & 1;
+    const uint32_t savedAlphaBlend = device->blendEnable >> 31;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
     D3DDevice_SetDepthBias(device, 0.00001f); // flt_82109B08
     SetCullMode(g_device, 0);
     D3DDevice_SetSrcBlend(g_device, 0);
@@ -2408,11 +2408,11 @@ void FxCAO::vf8(float, uint32_t viewport)
     }
 
     D3DDevice_SetDepthBias(g_device, 0.0f);
-    SetCullMode(g_device, low2948);
+    SetCullMode(g_device, savedCullMode);
     D3DDevice_SetSrcBlend(g_device, bits0);
     D3DDevice_SetDestBlend(g_device, bits8);
-    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
-    SetDepthWrite(g_device, bit2934);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedAlphaBlend);
+    SetDepthWrite(g_device, savedDepthWrite);
 }
 
 // 0x822FF6D8. The quad's corners are the origin less and plus placedXAxis by extentX, and placedAxis by extentZ.
@@ -2448,12 +2448,12 @@ void FxCAOInstance_Draw(FxCAOInstance* instance)
 // 0x821CAFA8
 void D3DDevice_SetDepthBias(D3DDevice* device, float value)
 {
-    const bool bit11 = device->slopeDepthBias != 0.0f || value != 0.0f;
-    device->rasterMode = (device->rasterMode & ~0x800u) | (bit11 ? 0x800u : 0u);
-    const bool bit12 = device->backSlopeDepthBias != 0.0f || value != 0.0f;
+    const bool hasFrontDepthBias = device->slopeDepthBias != 0.0f || value != 0.0f;
+    device->rasterMode = (device->rasterMode & ~0x800u) | (hasFrontDepthBias ? 0x800u : 0u);
+    const bool hasBackDepthBias = device->backSlopeDepthBias != 0.0f || value != 0.0f;
     device->depthBias = value;
     device->backDepthBias = value;
-    device->rasterMode = (device->rasterMode & ~0x1000u) | (bit12 ? 0x1000u : 0u);
+    device->rasterMode = (device->rasterMode & ~0x1000u) | (hasBackDepthBias ? 0x1000u : 0u);
     device->dirtyMiscStates |= (1ull << 44) | (1ull << 42);
     device->dirtyStates |= 0x40;
 }
@@ -2570,7 +2570,7 @@ EffectSortedNode* EffectRenderer_QuickSortInstances(EffectSortedNode* head, Effe
 // 0x8232CF30 is the deleting form of FxOrbInstance's defaulted destructor.
 
 // 0x8232D120
-int32_t FxOrbInstance::vf1(int32_t param, uintptr_t value)
+int32_t FxOrbInstance::SetParameter(int32_t param, uintptr_t value)
 {
     const float bits = std::bit_cast<float>(static_cast<uint32_t>(value));
     if (param == 7)
@@ -2596,7 +2596,7 @@ int32_t FxOrbInstance::vf1(int32_t param, uintptr_t value)
         EffectInstance_RecordParameter(this, 14, value, 16);
         return 0;
     }
-    return EffectInstance::vf1(param, value);
+    return EffectInstance::SetParameter(param, value);
 }
 
 // 0x8232C560
@@ -2631,7 +2631,7 @@ FxOrb::~FxOrb()
 // 0x8232C670, FxOrb's deleting destructor: the body above, then Mem_Free.
 
 // 0x8232C780. The instance goes first on the list; the Xbox leaves its node's z unset until the next sort.
-EffectInstance* FxOrb::vf1(void*, Effect* effect, float time, const AssetId*, void*)
+EffectInstance* FxOrb::CreateInstance(void*, Effect* effect, float time, const AssetId*, void*)
 {
     auto* const instance = new FxOrbInstance;
     if (instance)
@@ -2656,7 +2656,7 @@ EffectInstance* FxOrb::vf1(void*, Effect* effect, float time, const AssetId*, vo
 
 // 0x8232C950. Sorts, then draws each shown instance over the frame, putting back the states it changed. The Xbox
 // passes Bit30 the 1 left in r4 by the call before.
-void FxOrb::vf8(float time, uint32_t viewport)
+void FxOrb::DrawLate(float time, uint32_t viewport)
 {
     if (!firstNode)
         return;
@@ -2664,14 +2664,14 @@ void FxOrb::vf8(float time, uint32_t viewport)
     D3DDevice* device = g_device;
     const uint32_t bits0 = device->blendModes & 0x1F;
     const uint32_t bits8 = (device->blendModes >> 8) & 0x1F;
-    const uint32_t bits16 = (device->blendModes >> 16) & 0x1F;
-    const uint32_t bits24 = (device->blendModes >> 24) & 0x1F;
-    const uint32_t bit31 = device->blendEnable >> 31;
-    const uint32_t bit30 = (device->blendEnable >> 30) & 1;
-    const uint32_t low2948 = device->rasterMode & 7;
-    const uint32_t bit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t bit293C = (device->alphaTest >> 3) & 1;
-    const uint32_t saved2E6C = device->depthEnabled;
+    const uint32_t savedSrcBlendAlpha = (device->blendModes >> 16) & 0x1F;
+    const uint32_t savedDestBlendAlpha = (device->blendModes >> 24) & 0x1F;
+    const uint32_t savedAlphaBlend = device->blendEnable >> 31;
+    const uint32_t savedSeparateAlphaBlend = (device->blendEnable >> 30) & 1;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
+    const uint32_t savedDepthTest = device->depthEnabled;
     const uint32_t blend = D3DDevice_GetBlendFactor(device);
     const uint32_t fetch1Low = (device->fetchConstants[1][0] >> 10) & 7;
     const uint32_t fetch1High = (device->fetchConstants[1][0] >> 13) & 7;
@@ -2713,16 +2713,16 @@ void FxOrb::vf8(float time, uint32_t viewport)
             FxOrbInstance_Render(instance, &view, viewport, backPixelShader, frontPixelShader);
     }
 
-    SetCullMode(g_device, low2948);
-    SetDepthTest(g_device, saved2E6C);
-    SetDepthWrite(g_device, bit2934);
-    SetAlphaTest(g_device, bit293C);
-    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
-    D3DDevice_SetSeparateAlphaBlendEnable(g_device, bit30);
+    SetCullMode(g_device, savedCullMode);
+    SetDepthTest(g_device, savedDepthTest);
+    SetDepthWrite(g_device, savedDepthWrite);
+    SetAlphaTest(g_device, savedAlphaTest);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedAlphaBlend);
+    D3DDevice_SetSeparateAlphaBlendEnable(g_device, savedSeparateAlphaBlend);
     D3DDevice_SetSrcBlend(g_device, bits0);
     D3DDevice_SetDestBlend(g_device, bits8);
-    D3DDevice_SetSrcBlendAlpha(g_device, bits16);
-    D3DDevice_SetDestBlendAlpha(g_device, bits24);
+    D3DDevice_SetSrcBlendAlpha(g_device, savedSrcBlendAlpha);
+    D3DDevice_SetDestBlendAlpha(g_device, savedDestBlendAlpha);
     D3DDevice_SetBlendFactor(g_device, blend);
     SetFetchBits(g_device, 1, 10, fetch1Low);
     SetFetchBits(g_device, 1, 13, fetch1High);
@@ -2799,7 +2799,7 @@ FxElectricSpark::~FxElectricSpark()
 // 0x82319D70, FxElectricSpark's deleting destructor: the body above, then Mem_Free.
 
 // 0x82319E58. The instance goes first on the list.
-EffectInstance* FxElectricSpark::vf1(void*, Effect* effect, float time, const AssetId*, void*)
+EffectInstance* FxElectricSpark::CreateInstance(void*, Effect* effect, float time, const AssetId*, void*)
 {
     constexpr float kFirstFlash = 0.3f; // flt_821003F8
     auto* const instance = new FxElectricSparkInstance;
@@ -2817,7 +2817,7 @@ EffectInstance* FxElectricSpark::vf1(void*, Effect* effect, float time, const As
 }
 
 // 0x82319F60. Once per new time: updates the shown instances, and puts out the lights of the hidden ones.
-void FxElectricSpark::vf3(GameWorld*, float time)
+void FxElectricSpark::Update(GameWorld*, float time)
 {
     if (time == lastUpdateTime)
         return;
@@ -2838,12 +2838,12 @@ void FxElectricSpark::vf3(GameWorld*, float time)
 }
 
 // 0x8231A008. Only while something flashes; puts back rasterMode's low bits, and SetStateBits8 to 7.
-void FxElectricSpark::vf8(float, uint32_t viewport)
+void FxElectricSpark::DrawLate(float, uint32_t viewport)
 {
     if (!firstNode || !anyFlashing || !sparkTexture)
         return;
     D3DDevice* const device = g_device;
-    const uint32_t low2948 = device->rasterMode & 7;
+    const uint32_t savedCullMode = device->rasterMode & 7;
     SetCullMode(device, 0);
     D3DDevice_SetAlphaBlendEnable(g_device, 1);
     SetDepthTest(g_device, 1);
@@ -2860,7 +2860,7 @@ void FxElectricSpark::vf8(float, uint32_t viewport)
     for (Node* node = firstNode; node; node = node->next)
         FxElectricSpark_RenderInstance(static_cast<FxElectricSparkInstance*>(node->instance), viewport);
 
-    SetCullMode(g_device, low2948);
+    SetCullMode(g_device, savedCullMode);
     D3DDevice_SetDestBlend(g_device, 7);
 }
 
@@ -2980,7 +2980,7 @@ FxEnergyShieldInstance::FxEnergyShieldInstance(Effect* effect, float time)
 // 0x8231C018 is the deleting form of FxEnergyShieldInstance's defaulted destructor.
 
 // 0x8231C488
-int32_t FxEnergyShieldInstance::vf1(int32_t param, uintptr_t value)
+int32_t FxEnergyShieldInstance::SetParameter(int32_t param, uintptr_t value)
 {
     constexpr float kChargeScale = 0.25f; // flt_82108AAC
     constexpr float kChargeMax = 3.0f;    // flt_8210219C
@@ -3013,7 +3013,7 @@ int32_t FxEnergyShieldInstance::vf1(int32_t param, uintptr_t value)
         EffectInstance_RecordParameter(this, 17, 0, 0);
         return 0;
     default:
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     }
 }
 
@@ -3150,7 +3150,7 @@ FxEnergyShield::~FxEnergyShield()
 // 0x8231B6D8, FxEnergyShield's deleting destructor: the body above, then Mem_Free.
 
 // 0x8231B7F8. The instance goes first on the list; the Xbox leaves its node's z unset until the next sort.
-EffectInstance* FxEnergyShield::vf1(void*, Effect* effect, float time, const AssetId*, void*)
+EffectInstance* FxEnergyShield::CreateInstance(void*, Effect* effect, float time, const AssetId*, void*)
 {
     auto* const instance = new FxEnergyShieldInstance(effect, time);
     auto* const node = static_cast<EffectSortedNode*>(Mem_Alloc(sizeof(EffectSortedNode)));
@@ -3162,7 +3162,7 @@ EffectInstance* FxEnergyShield::vf1(void*, Effect* effect, float time, const Ass
 }
 
 // 0x8231B888
-void FxEnergyShield::vf3(GameWorld*, float time)
+void FxEnergyShield::Update(GameWorld*, float time)
 {
     for (EffectSortedNode* node = firstNode; node; node = node->next)
         FxEnergyShieldInstance_Update(static_cast<FxEnergyShieldInstance*>(node->instance), time);
@@ -3170,7 +3170,7 @@ void FxEnergyShield::vf3(GameWorld*, float time)
 
 // 0x8231B8C0. Sorts, then draws each instance over the frame with the shield texture on sampler 1; the Xbox passes
 // Bit30 the 1 left in r4 and leaves the blend value it sets.
-void FxEnergyShield::vf8(float time, uint32_t viewport)
+void FxEnergyShield::DrawLate(float time, uint32_t viewport)
 {
     if (!firstNode)
         return;
@@ -3178,15 +3178,15 @@ void FxEnergyShield::vf8(float time, uint32_t viewport)
     D3DDevice* device = g_device;
     const uint32_t bits0 = device->blendModes & 0x1F;
     const uint32_t bits8 = (device->blendModes >> 8) & 0x1F;
-    const uint32_t bits16 = (device->blendModes >> 16) & 0x1F;
-    const uint32_t bits21 = (device->blendModes >> 21) & 7;
-    const uint32_t bits24 = (device->blendModes >> 24) & 0x1F;
-    const uint32_t bit31 = device->blendEnable >> 31;
-    const uint32_t bit30 = (device->blendEnable >> 30) & 1;
-    const uint32_t low2948 = device->rasterMode & 7;
-    const uint32_t bit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t bit293C = (device->alphaTest >> 3) & 1;
-    const uint32_t saved2E6C = device->depthEnabled;
+    const uint32_t savedSrcBlendAlpha = (device->blendModes >> 16) & 0x1F;
+    const uint32_t savedBlendOpAlpha = (device->blendModes >> 21) & 7;
+    const uint32_t savedDestBlendAlpha = (device->blendModes >> 24) & 0x1F;
+    const uint32_t savedAlphaBlend = device->blendEnable >> 31;
+    const uint32_t savedSeparateAlphaBlend = (device->blendEnable >> 30) & 1;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
+    const uint32_t savedDepthTest = device->depthEnabled;
     const uint32_t fetch1Low = (device->fetchConstants[1][0] >> 10) & 7;
     const uint32_t fetch1High = (device->fetchConstants[1][0] >> 13) & 7;
     SetCullMode(device, 0);
@@ -3226,26 +3226,26 @@ void FxEnergyShield::vf8(float time, uint32_t viewport)
     for (EffectSortedNode* node = firstNode; node; node = node->next)
         FxEnergyShieldInstance_Render(static_cast<FxEnergyShieldInstance*>(node->instance), time, &view, backPixelShader, frontPixelShader);
 
-    SetCullMode(g_device, low2948);
-    SetDepthTest(g_device, saved2E6C);
-    SetDepthWrite(g_device, bit2934);
-    SetAlphaTest(g_device, bit293C);
-    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
-    D3DDevice_SetSeparateAlphaBlendEnable(g_device, bit30);
+    SetCullMode(g_device, savedCullMode);
+    SetDepthTest(g_device, savedDepthTest);
+    SetDepthWrite(g_device, savedDepthWrite);
+    SetAlphaTest(g_device, savedAlphaTest);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedAlphaBlend);
+    D3DDevice_SetSeparateAlphaBlendEnable(g_device, savedSeparateAlphaBlend);
     D3DDevice_SetSrcBlend(g_device, bits0);
     D3DDevice_SetDestBlend(g_device, bits8);
-    D3DDevice_SetSrcBlendAlpha(g_device, bits16);
-    D3DDevice_SetDestBlendAlpha(g_device, bits24);
-    D3DDevice_SetBlendOpAlpha(g_device, bits21);
+    D3DDevice_SetSrcBlendAlpha(g_device, savedSrcBlendAlpha);
+    D3DDevice_SetDestBlendAlpha(g_device, savedDestBlendAlpha);
+    D3DDevice_SetBlendOpAlpha(g_device, savedBlendOpAlpha);
     SetFetchBits(g_device, 1, 10, fetch1Low);
     SetFetchBits(g_device, 1, 13, fetch1High);
 }
 
 // 0x8232E430
-int32_t FxSmokeSphereInstance::vf1(int32_t param, uintptr_t value)
+int32_t FxSmokeSphereInstance::SetParameter(int32_t param, uintptr_t value)
 {
     if (param != 5)
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     ownerEffect->isActive = 1;
     startTime = std::bit_cast<float>(static_cast<uint32_t>(value));
     EffectInstance_RecordParameter(this, 5, value, -1);
@@ -3350,7 +3350,7 @@ FxSmokeSphere::~FxSmokeSphere()
 // 0x8232DB48, FxSmokeSphere's deleting destructor: the body above, then Mem_Free.
 
 // 0x8232DC40. The instance goes first on the list.
-EffectInstance* FxSmokeSphere::vf1(void*, Effect* effect, float time, const AssetId*, void*)
+EffectInstance* FxSmokeSphere::CreateInstance(void*, Effect* effect, float time, const AssetId*, void*)
 {
     auto* const instance = new FxSmokeSphereInstance;
     if (instance)
@@ -3364,7 +3364,7 @@ EffectInstance* FxSmokeSphere::vf1(void*, Effect* effect, float time, const Asse
 }
 
 // 0x8232DCE0
-void FxSmokeSphere::vf3(GameWorld*, float time)
+void FxSmokeSphere::Update(GameWorld*, float time)
 {
     for (Node* node = firstNode; node; node = node->next)
         if (node->instance)
@@ -3373,7 +3373,7 @@ void FxSmokeSphere::vf3(GameWorld*, float time)
 
 // 0x8232DD38. Adds up how deep the camera is in each instance's puffs, each instance's share kept under 0.9, and
 // past 0.01 draws that over the screen; the Xbox takes each distance from the reciprocal square root estimate.
-void FxSmokeSphere::vf8(float, uint32_t viewport)
+void FxSmokeSphere::DrawLate(float, uint32_t viewport)
 {
     constexpr float kInstanceMax = 0.9f; // flt_820FF150
     constexpr float kThreshold = 0.01f;  // flt_821051C0
@@ -3411,12 +3411,12 @@ void FxSmokeSphere::vf8(float, uint32_t viewport)
         return;
 
     D3DDevice* device = g_device;
-    const uint32_t low2948 = device->rasterMode & 7;
-    const uint32_t bit2934 = (device->depthStencil >> 2) & 1;
-    const uint32_t bit293C = (device->alphaTest >> 3) & 1;
-    const uint32_t saved2E6C = device->depthEnabled;
-    const uint32_t saved2E5C = device->colourWriteMask;
-    const uint32_t bit31 = device->blendEnable >> 31;
+    const uint32_t savedCullMode = device->rasterMode & 7;
+    const uint32_t savedDepthWrite = (device->depthStencil >> 2) & 1;
+    const uint32_t savedAlphaTest = (device->alphaTest >> 3) & 1;
+    const uint32_t savedDepthTest = device->depthEnabled;
+    const uint32_t savedColourWriteMask = device->colourWriteMask;
+    const uint32_t savedAlphaBlend = device->blendEnable >> 31;
     const uint32_t bits0 = device->blendModes & 0x1F;
     const uint32_t bits8 = (device->blendModes >> 8) & 0x1F;
     SetCullMode(device, 0);
@@ -3440,12 +3440,12 @@ void FxSmokeSphere::vf8(float, uint32_t viewport)
     device->dirtyPixelConstants |= 0x8000;
     D3DDevice_DrawVerticesUP(g_device, kRectList, 3, kSmokeSphereVertices, sizeof(kSmokeSphereVertices[0]));
 
-    SetCullMode(g_device, low2948);
-    SetDepthTest(g_device, saved2E6C);
-    SetDepthWrite(g_device, bit2934);
-    SetColourWriteEnable(g_device, saved2E5C);
-    SetAlphaTest(g_device, bit293C);
-    D3DDevice_SetAlphaBlendEnable(g_device, bit31);
+    SetCullMode(g_device, savedCullMode);
+    SetDepthTest(g_device, savedDepthTest);
+    SetDepthWrite(g_device, savedDepthWrite);
+    SetColourWriteEnable(g_device, savedColourWriteMask);
+    SetAlphaTest(g_device, savedAlphaTest);
+    D3DDevice_SetAlphaBlendEnable(g_device, savedAlphaBlend);
     D3DDevice_SetSrcBlend(g_device, bits0);
     D3DDevice_SetDestBlend(g_device, bits8);
 }
@@ -3453,11 +3453,11 @@ void FxSmokeSphere::vf8(float, uint32_t viewport)
 // 0x8231E2F0 is the deleting form of FxFootPrintInstance's defaulted destructor.
 
 // 0x8231E340
-int32_t FxFootPrintInstance::vf1(int32_t param, uintptr_t value)
+int32_t FxFootPrintInstance::SetParameter(int32_t param, uintptr_t value)
 {
     constexpr int32_t kStep = 21;
     if (param != kStep)
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     isPrintDue = 1;
     return 0;
 }
@@ -3494,7 +3494,7 @@ FxFootPrint::~FxFootPrint()
 }
 
 // 0x8231E258
-EffectInstance* FxFootPrint::vf1(void*, Effect* effect, float, const AssetId*, void*)
+EffectInstance* FxFootPrint::CreateInstance(void*, Effect* effect, float, const AssetId*, void*)
 {
     auto* const instance = new FxFootPrintInstance;
     if (instance)
@@ -3508,7 +3508,7 @@ EffectInstance* FxFootPrint::vf1(void*, Effect* effect, float, const AssetId*, v
 }
 
 // 0x821BF4B0
-void FxFootPrint::vf4(float, float, GameWorld* world)
+void FxFootPrint::StepAfterPhysics(float, float, GameWorld* world)
 {
     for (Node* node = firstNode; node; node = node->next)
         FxFootPrintInstance_PlaceDuePrint(static_cast<FxFootPrintInstance*>(node->instance), world);
@@ -3587,10 +3587,10 @@ FxElectricBoltInstance::FxElectricBoltInstance(Effect* effect, GameWorld* world)
 }
 
 // 0x82319D48
-int32_t FxElectricBoltInstance::vf1(int32_t param, uintptr_t value)
+int32_t FxElectricBoltInstance::SetParameter(int32_t param, uintptr_t value)
 {
     if (param != 0)
-        return EffectInstance::vf1(param, value);
+        return EffectInstance::SetParameter(param, value);
     isShown = value != 0;
     return 1;
 }
@@ -3655,7 +3655,7 @@ FxElectricBoltInstance* FxElectricBolt_AddInstance(FxElectricBolt* system, Effec
 }
 
 // 0x821B7D08. Once per new time.
-void FxElectricBolt::vf3(GameWorld*, float time)
+void FxElectricBolt::Update(GameWorld*, float time)
 {
     if (time == lastUpdateTime)
         return;
@@ -3667,12 +3667,12 @@ void FxElectricBolt::vf3(GameWorld*, float time)
 }
 
 // 0x8223BF50. Only while an end arcs; puts back rasterMode's low bits and bit 30, leaving the rest.
-void FxElectricBolt::vf8(float, uint32_t viewport)
+void FxElectricBolt::DrawLate(float, uint32_t viewport)
 {
     if (!firstNode || !anyArcing || !boltTexture)
         return;
     D3DDevice* const device = g_device;
-    const uint32_t low2948 = device->rasterMode & 7;
+    const uint32_t savedCullMode = device->rasterMode & 7;
     SetCullMode(device, 0);
     D3DDevice_SetAlphaBlendEnable(g_device, 1);
     SetDepthTest(g_device, 1);
@@ -3700,7 +3700,7 @@ void FxElectricBolt::vf8(float, uint32_t viewport)
             FxElectricBoltInstance_Render(instance, glowTexture, boltTexture);
     }
 
-    SetCullMode(g_device, low2948);
+    SetCullMode(g_device, savedCullMode);
     D3DDevice_SetSeparateAlphaBlendEnable(g_device, 0);
 }
 
@@ -3879,8 +3879,8 @@ System* EffectSystemFor(EffectManager* manager, size_t slot, Effect* effect, Arg
 }
 } // namespace
 
-// 0x82318C88. The Xbox also drops a system pointer under 0x40000000 as bad, gives each vf1 r6 as it was, and past
-// type 17 reads instanceBlock unset; a failed effect's asset is neither released nor kept.
+// 0x82318C88. The Xbox also drops a system pointer under 0x40000000 as bad, gives each CreateInstance r6 as it was,
+// and past type 17 reads instanceBlock unset; a failed effect's asset is neither released nor kept.
 Effect* EffectManager_CreateEffectOfType(EffectManager* manager, uint32_t type, void* asset, void* params, bool heldByModel,
                                          bool heldBySpawner, int32_t flags, float time, void* modelInstance,
                                          const ModelEffectDesc* modelEntry)
@@ -3910,25 +3910,25 @@ Effect* EffectManager_CreateEffectOfType(EffectManager* manager, uint32_t type, 
         break;
     }
     case 1: // "heathaze"
-        instance = EffectSystemFor<FxHeatHaze>(manager, 5, effect)->vf1(nullptr, effect, time, nullptr, nullptr);
+        instance = EffectSystemFor<FxHeatHaze>(manager, 5, effect)->CreateInstance(nullptr, effect, time, nullptr, nullptr);
         list = &manager->secondPassEffects;
         break;
     case 2: // "laserbeam"
-        instance = EffectSystemFor<FxLaser>(manager, 6, effect)->vf1(nullptr, effect, time, nullptr, nullptr);
+        instance = EffectSystemFor<FxLaser>(manager, 6, effect)->CreateInstance(nullptr, effect, time, nullptr, nullptr);
         list = &manager->secondPassEffects;
         break;
     case 3: // "propellerblur"
     case 4: // "propellerblurreversed"
         instance = EffectSystemFor<FxPropellerBlur>(manager, 7, effect)
-                       ->vf1(type == 4 ? set : nullptr, effect, time, nullptr, nullptr);
+                       ->CreateInstance(type == 4 ? set : nullptr, effect, time, nullptr, nullptr);
         list = &manager->secondPassEffects;
         break;
     case 5: // "fuel"
-        instance = EffectSystemFor<FxFuel>(manager, 8, effect)->vf1(nullptr, effect, time, nullptr, nullptr);
+        instance = EffectSystemFor<FxFuel>(manager, 8, effect)->CreateInstance(nullptr, effect, time, nullptr, nullptr);
         list = &manager->firstPassEffects;
         break;
     case 6: // "emp"
-        instance = EffectSystemFor<FxEMP>(manager, 9, effect)->vf1(nullptr, effect, time, nullptr, nullptr);
+        instance = EffectSystemFor<FxEMP>(manager, 9, effect)->CreateInstance(nullptr, effect, time, nullptr, nullptr);
         list = &manager->secondPassEffects;
         break;
     case 7: // "swordtrail"
@@ -3945,32 +3945,32 @@ Effect* EffectManager_CreateEffectOfType(EffectManager* manager, uint32_t type, 
     case 9:  // "addwater"
     case 10: // "removewater"
         instance = EffectSystemFor<FxWaterpump>(manager, 11, effect)
-                       ->vf1(type == 9 ? set : nullptr, effect, time, nullptr, nullptr);
+                       ->CreateInstance(type == 9 ? set : nullptr, effect, time, nullptr, nullptr);
         list = &manager->secondPassEffects;
         break;
     case 11: // "orb"
-        instance = EffectSystemFor<FxOrb>(manager, 12, effect)->vf1(nullptr, effect, time, nullptr, nullptr);
+        instance = EffectSystemFor<FxOrb>(manager, 12, effect)->CreateInstance(nullptr, effect, time, nullptr, nullptr);
         list = &manager->secondPassEffects;
         break;
     case 12: // "electricspark"
-        instance = EffectSystemFor<FxElectricSpark>(manager, 13, effect)->vf1(nullptr, effect, time, nullptr, nullptr);
+        instance = EffectSystemFor<FxElectricSpark>(manager, 13, effect)->CreateInstance(nullptr, effect, time, nullptr, nullptr);
         list = &manager->firstPassEffects;
         break;
     case 13: // "footprint"
         instance = EffectSystemFor<FxFootPrint>(manager, 14, effect, manager->world)
-                       ->vf1(nullptr, effect, time, nullptr, nullptr);
+                       ->CreateInstance(nullptr, effect, time, nullptr, nullptr);
         list = &manager->secondPassEffects;
         break;
     case 14: // "cao"
-        instance = EffectSystemFor<FxCAO>(manager, 15, effect)->vf1(asset, effect, time, nullptr, nullptr);
+        instance = EffectSystemFor<FxCAO>(manager, 15, effect)->CreateInstance(asset, effect, time, nullptr, nullptr);
         list = &manager->secondPassEffects;
         break;
     case 15: // "energyshield"
-        instance = EffectSystemFor<FxEnergyShield>(manager, 17, effect)->vf1(nullptr, effect, time, nullptr, nullptr);
+        instance = EffectSystemFor<FxEnergyShield>(manager, 17, effect)->CreateInstance(nullptr, effect, time, nullptr, nullptr);
         list = &manager->firstPassEffects;
         break;
     case 16: // "smokesphere"
-        instance = EffectSystemFor<FxSmokeSphere>(manager, 18, effect)->vf1(nullptr, effect, time, nullptr, nullptr);
+        instance = EffectSystemFor<FxSmokeSphere>(manager, 18, effect)->CreateInstance(nullptr, effect, time, nullptr, nullptr);
         list = &manager->secondPassEffects;
         break;
     case 17: // "electricbolt", reading modelEntry unchecked as the Xbox does

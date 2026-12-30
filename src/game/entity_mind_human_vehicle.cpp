@@ -131,7 +131,7 @@ Navigation* NewNavigation(Entity* entity)
     navigation->holder = holder;
     navigation->findQueryIndex = -1;
     navigation->stepQueryIndex = -1;
-    navigation->unk14 = 1.0f;
+    navigation->agentRetryDelay = 1.0f;
     return navigation;
 }
 

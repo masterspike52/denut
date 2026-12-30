@@ -55,7 +55,7 @@ constexpr uint32_t kPictureFormat = 0x18280186;
 constexpr uint32_t kPictureBytes = kPictureSize * kPictureSize * 4;
 
 constexpr int32_t kWorldObjectBucket = 32;
-constexpr uint32_t kEntityFlag40000 = 0x40000; // of drawFlags
+constexpr uint32_t kPosedFlag = 0x40000; // of drawFlags
 
 EntityAvatarLOGsPalaceState& Palace(Entity* entity)
 {
@@ -333,7 +333,7 @@ void EntityAvatarShowDownTownLOGsPalace_HandleMessage(Object* object, void* mess
             EntityAvatarShowDownTownLOGsPalace_SpawnStageObject(entity);
         break;
     case kObjMsgBanjoShowdownTownCraneGlobeIsOnMagnet:
-        own.unk23 = 1;
+        own.isGlobeOnMagnet = 1;
         break;
     default:
         break;
@@ -443,7 +443,7 @@ void EntityAvatarShowDownTownLOGsPalace_UpdateIndicators(Entity* entity, GameWor
             for (auto* entry = InlineArray_Begin<WorldObjectEntry>(world->objects); entry < end; ++entry)
             {
                 if (entry->type >= kFirstDockType && entry->type <= kLastDockType)
-                    entry->object->vf3(&message);
+                    entry->object->HandleMessage(&message);
             }
             if (message.dock)
             {
@@ -530,7 +530,7 @@ PalaceLogPortrait::PalaceLogPortrait(GameWorld* world, Entity* entity, D3DTextur
 PalaceLogPortrait::~PalaceLogPortrait() = default;
 
 // 0x821C2658
-int32_t PalaceLogPortrait::vf1(float, int32_t index)
+int32_t PalaceLogPortrait::Update(float, int32_t index)
 {
     Values& values = slotValues[index];
     Entity* log = nullptr;
@@ -549,7 +549,7 @@ int32_t PalaceLogPortrait::vf1(float, int32_t index)
         return isDone;
     }
 
-    log->drawFlags |= kEntityFlag40000;
+    log->drawFlags |= kPosedFlag;
     values.entryCount = log->world && ModelDrawEntry_FillFromEntity(&values.modelEntry, log, 0.0f) ? 1 : 0;
     if (values.entryCount > 0)
     {
@@ -563,7 +563,7 @@ int32_t PalaceLogPortrait::vf1(float, int32_t index)
 }
 
 // 0x823044A0
-void PalaceLogPortrait::vf2(const RenderFrameMessage* message, int32_t slot)
+void PalaceLogPortrait::PrepareDraw(const RenderFrameMessage* message, int32_t slot)
 {
     Values& values = slotValues[slot];
     if (values.entryCount <= 0)
@@ -581,7 +581,7 @@ void PalaceLogPortrait::vf2(const RenderFrameMessage* message, int32_t slot)
 }
 
 // 0x82304578
-void PalaceLogPortrait::vf6(void* message)
+void PalaceLogPortrait::HandleMessage(void* message)
 {
     const auto* const base = static_cast<const WorldMessage*>(message);
     if (base->type != kObjMsgSceneAvatarRemoved || !palace ||

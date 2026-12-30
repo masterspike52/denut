@@ -133,7 +133,7 @@ void PlayerSights_UpdateNameTags()
                 state = kVoiceNone;
             else if (!NetObj_IsLocal(player) && NetPlayer_IsMuted(player, nullptr))
                 state = kVoiceMuted;
-            else if (!static_cast<uint8_t>(PlayerFields(player)->hasHeadset()->vf14()))
+            else if (!static_cast<uint8_t>(PlayerFields(player)->hasHeadset()->GetLocalValue()))
                 state = kVoiceNone;
             else
                 state = NetPlayer_IsHeardTalking(player) ? kVoiceTalking : kVoiceQuiet;

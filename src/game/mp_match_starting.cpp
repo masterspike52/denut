@@ -152,7 +152,7 @@ int32_t MultiPlayerMenu_MatchStarting_c::OnInit(const void* data)
 }
 
 // 0x82569BD0. Going unanswered takes the closing callback; the game info goes with it.
-void MultiPlayerMenu_MatchStarting_c::vf5()
+void MultiPlayerMenu_MatchStarting_c::OnDestroy()
 {
     RunCloseCallback(this);
     App_CloseScene(app, &gameInfoScene, 1);
@@ -161,8 +161,8 @@ void MultiPlayerMenu_MatchStarting_c::vf5()
 }
 
 // 0x82569C80. Counts down while a client of a connected party whose search is done; at zero, or once that stops
-// holding, the closing callback runs and the box closes. At zero a Live ranked team match also rejoins the session.
-void MultiPlayerMenu_MatchStarting_c::vf6(float)
+// holding, the closing callback runs and the box closes. At zero a Live private series also rejoins the party.
+void MultiPlayerMenu_MatchStarting_c::Update(float)
 {
     if (isAnswered)
         return;
@@ -180,7 +180,7 @@ void MultiPlayerMenu_MatchStarting_c::vf6(float)
         XuiTextElement_SetText(countdownText, u"0");
         RunCloseCallback(this);
         if (party->state == kConnected && party->mode == kLiveMode && MultiplayerSession_HasHost(party) &&
-            !IsHost(party) && static_cast<uint8_t>(PartyFields(party)->matchType.vf14()) == 3)
+            !IsHost(party) && static_cast<uint8_t>(PartyFields(party)->matchType.GetLocalValue()) == 3)
             UIManager_RejoinParty(UIManager_Get());
     }
     else
@@ -191,7 +191,7 @@ void MultiPlayerMenu_MatchStarting_c::vf6(float)
 }
 
 // 0x82569F38. A and B run their callback, which stays set, and close the box.
-int32_t MultiPlayerMenu_MatchStarting_c::vf12(void*, int32_t key, uint8_t user)
+int32_t MultiPlayerMenu_MatchStarting_c::OnPress(void*, int32_t key, uint8_t user)
 {
     if (isAnswered)
         return 1;
@@ -214,7 +214,7 @@ int32_t MultiPlayerMenu_MatchStarting_c::vf12(void*, int32_t key, uint8_t user)
 }
 
 // 0x8256A058
-void MultiPlayerMenu_MatchStarting_c::OnPackageGone(uintptr_t)
+void MultiPlayerMenu_MatchStarting_c::OnWorldReturned(uintptr_t)
 {
     RunCloseCallback(this);
     Finish(this);

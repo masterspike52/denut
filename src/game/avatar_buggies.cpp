@@ -387,7 +387,7 @@ int32_t EntityAvatarBuggyPlane_Init(Object* object, const ObjCreateParams* creat
 {
     constexpr size_t kYawBone = 0x4F;
     constexpr size_t kPitchBone = 0x50;
-    constexpr size_t kPitchBone2 = 0x51;
+    constexpr size_t kSecondPitchBone = 0x51;
     auto* const self = As<AvatarBuggyPlane>(object);
     const auto* const params = static_cast<const AvatarBuggyPlaneParams*>(createParams);
     std::memcpy(g_planeParams, self->flightActionParams, sizeof(g_planeParams));
@@ -404,14 +404,14 @@ int32_t EntityAvatarBuggyPlane_Init(Object* object, const ObjCreateParams* creat
     self->pitchBoneAngle = 0.0f;
     self->pitchBone = BoneOfRole(self, kPitchBone);
     self->secondPitchBoneAngle = 0.0f;
-    self->secondPitchBone = BoneOfRole(self, kPitchBone2);
+    self->secondPitchBone = BoneOfRole(self, kSecondPitchBone);
     return 1;
 }
 
 // 0x823FDEA0. The lower of two planes that touch loses control.
 void EntityAvatarBuggyPlane_Step(Entity* entity, GameWorld* world)
 {
-    constexpr uint32_t kContactFlag10 = 0x10;
+    constexpr uint32_t kContactProjectile = 0x10;
     constexpr float kMostYaw = -0.39269909f;
     constexpr float kMostPitch = -0.52359879f;
     auto* const self = static_cast<AvatarBuggyPlane*>(entity);
@@ -423,7 +423,7 @@ void EntityAvatarBuggyPlane_Step(Entity* entity, GameWorld* world)
         if ((other->type == kPlaneType || (parent && parent != self && parent->type == kPlaneType)) &&
             self->position.y < other->position.y && self->outOfControlTime <= 0.0f)
             self->outOfControlTime += self->knockTime;
-        if (contact->flags & kContactFlag10)
+        if (contact->flags & kContactProjectile)
             self->outOfControlTime += self->knockTime;
     }
 
@@ -537,7 +537,7 @@ void EntityAvatarBuggyPolice_GetSize(ObjectSizes* sizes)
 // 0x823FE518
 int32_t EntityAvatarBuggyPolice_Init(Object* object, const ObjCreateParams* createParams)
 {
-    constexpr uint32_t kFlag400000 = 0x400000;
+    constexpr uint32_t kDrawnWhenTiny = 0x400000;
     auto* const self = As<AvatarBuggyPolice>(object);
     const auto* const params = static_cast<const AvatarBuggyPoliceParams*>(createParams);
     self->hoverNearDistance = params->hoverAndCrimeSettings[0];
@@ -550,7 +550,7 @@ int32_t EntityAvatarBuggyPolice_Init(Object* object, const ObjCreateParams* crea
     self->engineSoundRecord = params->engineSoundRecord;
     std::memcpy(g_policeParams, self->flightActionParams, sizeof(g_policeParams));
     self->buggyKind = kBuggyPolice;
-    self->drawFlags |= kFlag400000;
+    self->drawFlags |= kDrawnWhenTiny;
     self->breaksUpWhenStuck = 1;
     return 1;
 }
@@ -699,10 +699,10 @@ void EntityAvatarBuggyPolice_CheckContacts(AvatarBuggyPolice* self)
 int32_t EntityAvatarBuggyPolice_CheckVehicleContact(AvatarBuggyPolice* self,
                                                                   const CollisionContact* contact)
 {
-    constexpr int32_t kStrategy1004 = 1004;
+    constexpr int32_t kStrategyApproach = 1004;
     auto* const vehicle = static_cast<Entity*>(contact->otherEntity);
     Entity* const driver = self->driver;
-    if (contact->otherBody && driver && driver->strategy->currentStrategy == kStrategy1004)
+    if (contact->otherBody && driver && driver->strategy->currentStrategy == kStrategyApproach)
     {
         const float most = static_cast<float>(static_cast<int32_t>(self->ramStrength));
         const float strength = Math_Remap(Vec4_Length3(self->velocity), 0.0f, self->topSpeed, 0.0f, most);
@@ -731,8 +731,8 @@ int32_t EntityAvatarBuggyPolice_CheckVehicleContact(AvatarBuggyPolice* self,
 // 0x82542458
 int32_t Entity_ReportCrime(int32_t id, Entity* entity, Entity* victim, Entity* officer, TargetBox* box)
 {
-    constexpr int32_t kLawNone = 1748;
-    if (id == kLawNone)
+    constexpr int32_t kLawSpeeding = 1748;
+    if (id == kLawSpeeding)
         return 0;
     WorldMessageLawBroken message{};
     WorldMessage_Init(&message, kObjMsgBanjoShowdownTownLawBroken);

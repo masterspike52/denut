@@ -38,10 +38,10 @@ void PresentFrontBuffer()
 {
     D3DDevice_Resolve(g_device, 0, nullptr, g_frontBuffers[g_frontBufferIndex], nullptr, 0, 0, nullptr, 1.0f,
                       0, nullptr);
-    Display_SetShaderGprPreset(0);
+    Display_SetPresentPreset(0);
     D3DDevice_SynchronizeToPresentationInterval(g_device, 0);
     D3DDevice_Swap(g_device, g_frontBuffers[g_frontBufferIndex], nullptr);
-    Display_SetShaderGprPreset(7);
+    Display_SetPresentPreset(7);
 }
 } // namespace
 

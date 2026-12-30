@@ -375,11 +375,11 @@ int32_t Replays_CreateInstance(void* object, void** instance)
 int32_t Replays::ProcessMessage(XuiMessage* message)
 {
     constexpr uint32_t kMessageNotify = 14;
-    constexpr int32_t kNotify4 = 4;
+    constexpr int32_t kNotifyFocusMoved = 4;
     if (message->id == kMessageNotify)
     {
         const auto* const notify = static_cast<const XuiNotifyData*>(message->payload);
-        if (notify->kind == kNotify4)
+        if (notify->kind == kNotifyFocusMoved)
             return Replays_OnSelectionChanged(this, notify->source, static_cast<const int32_t*>(notify->payload));
     }
     return UIScene::ProcessMessage(message);
@@ -455,7 +455,7 @@ Replays::~Replays()
 // 0x825994A8, the deleting destructor: the body above, then Mem_Free
 
 // 0x82599768
-void Replays::vf5()
+void Replays::OnDestroy()
 {
     friendsList->locText = nullptr;
     friendsList->uploadList = nullptr;
@@ -526,7 +526,7 @@ int32_t Replays::OnInit(const void* data)
 }
 
 // 0x82599B68. Refreshes the labels, follows the friends' list's work and polls the profanity check.
-void Replays::vf6(float)
+void Replays::Update(float)
 {
     Replays_Album_Update(replayAlbum);
     Replays_Friends* const friends = friendsList;
@@ -587,7 +587,7 @@ void Replays::vf6(float)
                 XuiElementSetShow(rBumperIcon, 1);
                 refreshFriendsLabels = 0;
             }
-            else if (friends->vf12() == 0)
+            else if (friends->GetItemCount() == 0)
             {
                 Replays_SetButtonPrompts(this, "", "back", "", nullptr);
                 Replays_SetLocTextLabel(this, &subtitleText, u"noreplaysfound");
@@ -676,7 +676,7 @@ void Replays::OnTransitionIn()
 }
 
 // 0x8259A0E8
-void Replays::vf9()
+void Replays::OnTransitionedOut()
 {
     if (holdsUiPause)
     {
@@ -686,7 +686,7 @@ void Replays::vf9()
 }
 
 // 0x8259A140. Presses wait for the album's loads.
-int32_t Replays::vf13(void* source, int32_t, uint8_t user)
+int32_t Replays::OnPressing(void* source, int32_t, uint8_t user)
 {
     if (replayAlbum->loadsInFlight.load() > 0)
         return 1;
@@ -813,7 +813,7 @@ void Replays_SetState(Replays* scene, int32_t state, int32_t slotSelectMode)
         if (!keep)
             Replays_Album_Refresh(album);
         Replays_SetLocTextLabel(scene, &scene->titleText, u"myreplays");
-        if (album->vf12() > 0)
+        if (album->GetItemCount() > 0)
             XuiSend_XM_CONTROL_SET_ENABLE(scene->replayAlbumElement, 1);
         XuiElementSetShow(scene->replayAlbumElement, 1);
         XuiElement_FocusForUser(scene->replayAlbumElement, scene->userIndex);
@@ -828,7 +828,7 @@ void Replays_SetState(Replays* scene, int32_t state, int32_t slotSelectMode)
         Replays_Upload_Refresh(upload);
         Replays_SetLocTextLabel(scene, &scene->titleText, u"uploadreplay");
         Replays_SetLocTextLabel(scene, &scene->subtitleText, u"");
-        if (upload->vf12() > 0)
+        if (upload->GetItemCount() > 0)
             XuiSend_XM_CONTROL_SET_ENABLE(scene->replayUploadElement, 1);
         XuiElementSetShow(scene->replayUploadElement, 1);
         XuiElement_FocusForUser(scene->replayUploadElement, scene->userIndex);
@@ -896,7 +896,7 @@ void Replays_SetState(Replays* scene, int32_t state, int32_t slotSelectMode)
         Profile* const owner = UserProfile(static_cast<uint8_t>(friends->userIndex));
         friends->deletingItem = XuiList_GetCurrentItem(friends->object);
         ReplayShare* const share = friends->share;
-        const uint32_t task = share->vf3(static_cast<uint32_t>(CurrentFriendsItem(friends)->entry));
+        const uint32_t task = share->GetEntryTask(static_cast<uint32_t>(CurrentFriendsItem(friends)->entry));
         ContentDeleteRequest_DeleteEntry(static_cast<ReplayDeleteRequest*>(share), owner, task, Replays_Friends_OnDeleteDone, friends);
         break;
     }
@@ -1141,7 +1141,7 @@ int32_t Replays_HandleMyReplaysPress(Replays* scene, void* source)
         return 1;
     }
     Replays_Album* const album = scene->replayAlbum;
-    if (album->vf12() <= 0)
+    if (album->GetItemCount() <= 0)
         return 0;
     const ReplayAlbumItem* const data = CurrentAlbumItem(album);
     const bool made = data && data->thumbnailMade;
@@ -1253,7 +1253,7 @@ int32_t Replays_HandleFriendsReplaysPress(Replays* scene, void* source)
         return 1;
     }
     const ReplayFriendsItem* data = nullptr;
-    if (friends->vf12() > 0 && friends->downloadingItem < 0 && friends->pageListed)
+    if (friends->GetItemCount() > 0 && friends->downloadingItem < 0 && friends->pageListed)
         data = CurrentFriendsItem(friends);
     if (!data || !data->thumbnailMade)
     {
@@ -1524,7 +1524,7 @@ int32_t Replays_OnOutboxSlotPicked(void* context, int32_t button, int32_t index,
     {
         XuiElementSetShow(scene->object, 1);
         ReplayAlbum* const outbox = ReplayAlbum_Get();
-        const uint32_t task = static_cast<ContentListing*>(outbox)->vf3(static_cast<uint32_t>(index));
+        const uint32_t task = static_cast<ContentListing*>(outbox)->GetEntryTask(static_cast<uint32_t>(index));
         if (!ContentDeleteRequest_DeleteEntry(static_cast<ReplayDeleteRequest*>(outbox), player, task, Replays_OnOutboxSlotEmptied,
                            scene))
             Replays_SetState(scene, kStateUploadFailed, 0);
@@ -1869,7 +1869,7 @@ int32_t Replays_Album_ScrollPage(Replays_Album* list, int32_t index)
 }
 
 // 0x8259D560. Slots past the saved replays name no entry.
-int32_t Replays_Album::vf10(int32_t index, GameListItem* item)
+int32_t Replays_Album::FillItem(int32_t index, GameListItem* item)
 {
     auto* const data = new ReplayAlbumItem();
     *static_cast<ReplayAlbumItem**>(Array_Push(&items)) = data;
@@ -1887,8 +1887,8 @@ int32_t Replays_Album::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_28 itself here.
-int32_t Replays_Album::vf12()
+// 0x8259F048, shared
+int32_t Replays_Album::GetItemCount()
 {
     return itemCount;
 }
@@ -1982,7 +1982,7 @@ void Replays_Album_LoadItem(Replays_Album* list, GameListItem* item)
                              &data->date, nullptr, nullptr);
     data->infoLoadState = kLoadRunning;
     ++list->loadsInFlight;
-    if (!list->album->vf2(entry, ReplayAlbumItem_OnInfoLoaded, data))
+    if (!list->album->LoadEntryAsync(entry, ReplayAlbumItem_OnInfoLoaded, data))
         data->infoLoadState = kLoadFailed;
     data->thumbnailLoadState = kLoadRunning;
     ++list->loadsInFlight;
@@ -2228,7 +2228,7 @@ void Replays_Friends_OnQueryDone(bool ok, void* context, int32_t)
         list->itemCount = list->listedCount;
         if (list->itemCount > 0)
             XuiClassList_InsertItemsAtTop(list, list->itemCount);
-        if (list->vf12() > 0)
+        if (list->GetItemCount() > 0)
             XuiSend_XM_CONTROL_SET_ENABLE(list->object, 1);
         XuiElementSetShow(list->object, 1);
         XuiList_SetCurrentItem(list->object, 0);
@@ -2237,7 +2237,7 @@ void Replays_Friends_OnQueryDone(bool ok, void* context, int32_t)
     }
     list->totalCount = share->isListing ? 0 : static_cast<int32_t>(share->ContentListing::totalEntries);
     for (int32_t i = list->pageStart; i < list->pageStart + kFriendsPageSize; ++i)
-        list->vf10(i, list->Item(i));
+        list->FillItem(i, list->Item(i));
 }
 
 // 0x8259E2D8. The page is 3 items; it moves only once its items are in, then asks for the new page.
@@ -2327,7 +2327,7 @@ void Replays_Friends_RefreshItemText(Replays_Friends* list)
 }
 
 // 0x8259E778. Only the listed page's items name an entry; an item keeps its data, dropping its pictures.
-int32_t Replays_Friends::vf10(int32_t index, GameListItem* item)
+int32_t Replays_Friends::FillItem(int32_t index, GameListItem* item)
 {
     ReplayFriendsItem* data = FriendsData(item);
     if (data)
@@ -2355,8 +2355,8 @@ int32_t Replays_Friends::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_28 itself here.
-int32_t Replays_Friends::vf12()
+// 0x8259F048, shared
+int32_t Replays_Friends::GetItemCount()
 {
     return itemCount;
 }
@@ -2371,7 +2371,7 @@ bool Replays_Friends_IsSelectedDownloaded(Replays_Friends* list)
     if (!data || data->entry < 0)
         return false;
     uint32_t info[8] = {};
-    const uint32_t task = list->share->vf3(static_cast<uint32_t>(data->entry));
+    const uint32_t task = list->share->GetEntryTask(static_cast<uint32_t>(data->entry));
     return ContentManager_GetDownloadInfo(task, info) >= 0 && info[2] == kTransferDone;
 }
 
@@ -2592,7 +2592,7 @@ int32_t Replays_Upload_Refresh(Replays_Upload* list)
 }
 
 // 0x8259EFE8
-int32_t Replays_Upload::vf10(int32_t index, GameListItem* item)
+int32_t Replays_Upload::FillItem(int32_t index, GameListItem* item)
 {
     char16_t text[kTextSize];
     WString_Printf(text, kTextSize, u"%hs", friendNames[index]);
@@ -2600,8 +2600,8 @@ int32_t Replays_Upload::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_28 itself here.
-int32_t Replays_Upload::vf12()
+// 0x8259F048, shared
+int32_t Replays_Upload::GetItemCount()
 {
     return itemCount;
 }

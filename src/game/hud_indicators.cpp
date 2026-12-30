@@ -50,7 +50,7 @@ struct IndicatorOverrideMessage : WorldMessage
 
 void Send(Object* object, void* message)
 {
-    reinterpret_cast<WorldEntityObject*>(object)->vf3(message);
+    reinterpret_cast<WorldEntityObject*>(object)->HandleMessage(message);
 }
 
 MapIcon* CreateIcon(Profile* player, HudIndicatorEntry* entry)
@@ -796,10 +796,10 @@ int32_t XuiTextureCache_AddTextureRecord(const TextureRecord* texture, const cha
     XuiTextureInfo info{};
     info.width = TextureRecord_GetWidth(texture);
     info.height = TextureRecord_GetHeight(texture);
-    info.unk0C = 1;
-    info.unk08 = 24;
-    info.unk18 = 3;
-    info.unk10 = 0;
+    info.levelCount = 1;
+    info.depth = 24;
+    info.resourceType = 3;
+    info.usage = 0;
     uint32_t format = 0;
     TextureRecord_GetFormat(texture, &format);
     info.format = format;
@@ -1054,7 +1054,7 @@ int32_t MapScene::OnInit(const void*)
 
 // 0x821E05B8. Hides the scene for each reason that holds, turns the map and its arrows with the player or the
 // Spec-O-Spy their ride has active, places the icons and, on a ride, swings the speedo.
-void MapScene::vf6(float)
+void MapScene::Update(float)
 {
     GameWorld* const world = app->activeWorld;
     if (usesHideReasons)
@@ -1163,11 +1163,11 @@ void MapScene::vf6(float)
             SpeedoDial_PlayTransition(this, timeline->namedFrames[timeline->reachedFrame].name);
     }
     if (!hideCount)
-        g_uiWorld->unk40 = 1;
+        g_uiWorld->isMapShown = 1;
 }
 
 // 0x825C89E0
-void* MapScene::vf21()
+void* MapScene::SaveState()
 {
     auto* const state = static_cast<MapState*>(Mem_Alloc(sizeof(MapState)));
     state->sceneIndex = sceneIndex;

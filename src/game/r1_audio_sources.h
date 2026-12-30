@@ -32,7 +32,7 @@ public:
 
 void AudioCueMarker_CountDown(AudioCueMarker_c* marker); // 0x82B69F80
 
-// The variable filter state a cue keeps while it has no volume voice: what AudioSubmixVoice_c::vf22 copies.
+// The variable filter state a cue keeps while it has no volume voice: what AudioSubmixVoice_c::GetFilterState copies.
 struct AudioFilterState
 {
     uint8_t isFading = 0;     // 0x00, fading
@@ -209,7 +209,8 @@ void R1_Audio_AudioSubmixVoiceManager_c_SetSubmixVoiceVolume(AudioSubmixVoiceMan
                                                              float volume); // 0x82232ED0
 void R1_Audio_AudioSubmixVoiceManager_c_SetSubmixVoiceReverbVolume(AudioSubmixVoiceManager_c* manager, int32_t voice,
                                                                    float volume); // 0x82263D98
-void AudioSubmixVoiceManager_UpdateSubmixVoice(AudioSubmixVoiceManager_c* manager, int32_t voice); // 0x82263B80, the voice's vf2(0)
+// The voice's Update(0).
+void AudioSubmixVoiceManager_UpdateSubmixVoice(AudioSubmixVoiceManager_c* manager, int32_t voice); // 0x82263B80
 void R1_Audio_AudioSubmixVoiceManager_c_SetVariableFilterEnabled(AudioSubmixVoiceManager_c* manager, int32_t voice,
                                                                  bool enable); // 0x82263768
 void R1_Audio_AudioSubmixVoiceManager_c_SetVariableFilter(AudioSubmixVoiceManager_c* manager, int32_t voice,
@@ -252,38 +253,38 @@ public:
     virtual ~AudioSoundSource_c(); // 0x82B5EA50, slot 0: the deleting destructor (body 0x821BF870)
     static void operator delete(void* block) { AudioSpecialEffect_dtor(block); }
 
-    virtual void vf1(int32_t listener);  // 0x82B5DC88, a new listener reconnects every cue
+    virtual void SetListener(int32_t listener);  // 0x82B5DC88, a new listener reconnects every cue
     virtual float GetDistance() = 0;     // slot 2
     virtual bool CheckSoundCulling() = 0; // slot 3
-    virtual const float* vf4() = 0;      // the position, null for none
-    virtual void vf5() = 0;              // the update
-    virtual bool vf6() = 0;
-    virtual bool vf7();                  // 0x82223C60, it has cues or loud sources
+    virtual const float* GetPosition() = 0;      // the position, null for none
+    virtual void Update() = 0;              // the update
+    virtual bool Is3d() = 0;
+    virtual bool HasSounds();                  // 0x82223C60, it has cues or loud sources
     virtual void* PrepareSound(uint32_t cue, uint16_t flags, float delay, int32_t angle, bool* created) = 0; // slot 8
-    virtual void vf9(const float* position, uint32_t flags, AudioPath_c* path, int32_t chain, int32_t chain2) = 0;
+    virtual void Init(const float* position, uint32_t flags, AudioPath_c* path, int32_t chain, int32_t chain2) = 0;
     virtual void SetPosition(const float* position) = 0; // slot 10
     virtual void SetCone(float innerAngle, float innerVolume, float innerReverb, float innerLpf, float outerAngle,
                          float outerVolume, float outerReverb, float outerLpf) = 0; // slot 11
-    virtual void vf12(const float* front) = 0;
-    virtual void vf13(const float* top) = 0;
-    virtual void vf14(const float* velocity) = 0;
-    virtual const X3DAudioCone* vf15() = 0;
-    virtual const float* vf16() = 0; // the front
-    virtual const float* vf17() = 0; // the top
-    virtual const float* vf18() = 0; // the velocity
-    virtual void vf19(Entity*, int32_t) {}                // 0x824E3AD0, does nothing
-    virtual void vf20(Entity**, int32_t*) {}              // 0x824E3AD0, does nothing
-    virtual bool vf21(const Entity*) { return false; }    // returns 0
+    virtual void SetFront(const float* front) = 0;
+    virtual void SetTop(const float* top) = 0;
+    virtual void SetVelocity(const float* velocity) = 0;
+    virtual const X3DAudioCone* GetCone() = 0;
+    virtual const float* GetFront() = 0; // the front
+    virtual const float* GetTop() = 0; // the top
+    virtual const float* GetVelocity() = 0; // the velocity
+    virtual void SetEntity(Entity*, int32_t) {}                // 0x824E3AD0, does nothing
+    virtual void GetEntity(Entity**, int32_t*) {}              // 0x824E3AD0, does nothing
+    virtual bool IsFollowingEntity(const Entity*) { return false; }    // returns 0
     virtual void DebugDrawCone(float length) = 0;          // slot 22
     virtual void DebugPrintCues(bool text, bool draw) = 0; // slot 23
     virtual void PrintCues();                              // 0x82B5CB98
-    virtual void vf25(uint32_t flags) = 0;
+    virtual void SetFlags(uint32_t flags) = 0;
     virtual void SetPath(AudioPath_c* path) = 0;           // slot 26
-    virtual bool vf27(AudioSoundSource_c* other) = 0;
-    virtual bool vf28(AudioSoundSource_c* other) = 0;      // farther than the other
+    virtual bool IsCloserThan(AudioSoundSource_c* other) = 0;
+    virtual bool IsFartherThan(AudioSoundSource_c* other) = 0;      // farther than the other
     virtual bool vf29() = 0;
     virtual void AttachCue(void* handle, AudioCueInstance_c* cue) = 0; // slot 30
-    virtual void vf31(int32_t) {}                          // 0x824E3AD0, does nothing
+    virtual void ForgetCluster(int32_t) {}                          // 0x824E3AD0, does nothing
     virtual void PauseSound(void* handle, bool pause);     // 0x82B5DF48
     virtual bool IsSoundPaused(void* handle);              // 0x82B5DFC8
     virtual bool StopSound(void* handle, bool immediate);  // 0x82B5DDD0
@@ -291,7 +292,7 @@ public:
     virtual uint32_t GetSoundPriority(void* handle);       // 0x82B5E0D8
     virtual void* CreateSound(uint32_t cue, uint16_t flags, float delay, int32_t angle, bool distance,
                               bool* created);              // 0x82B5ED40, kNoSound when it fails
-    virtual float vf38() { return 0.0f; }                  // 0x82B6A3D0
+    virtual float GetDopplerPitch() { return 0.0f; }                  // 0x82B6A3D0
 
     AudioSystem_c* audioSystem;                       // 0x04
     AudioWorkspace_c* workspace;                      // 0x08
@@ -314,7 +315,7 @@ public:
     float reverbLevel = -1.0f;                        // 0x160, the reverb level
     uint32_t connectionModel;                         // 0x164, the connection model
     float metresPerUnit;                              // 0x168, the system's
-    float unk16C;                                     // 0x16C, the system's unk180
+    float speedOfSound;                                     // 0x16C, the system's
     uint8_t unk170 = 0;                               // 0x170
     float unk174 = 0.0f;                              // 0x174
     float loudnessRadius = 0.0f;                      // 0x178, the loudness radius
@@ -380,36 +381,36 @@ public:
 
     float GetDistance() override;                          // 0x82223C98
     bool CheckSoundCulling() override;                     // 0x822229A0
-    const float* vf4() override { return sourcePosition; } // 0x82223C88 (Object_GetPtr190)
-    void vf5() override;                                   // 0x82222668
-    bool vf6() override { return true; }
+    const float* GetPosition() override { return sourcePosition; } // 0x82223C88 (Object_GetPtr190)
+    void Update() override;                                   // 0x82222668
+    bool Is3d() override { return true; }
     void* PrepareSound(uint32_t cue, uint16_t flags, float delay, int32_t angle, bool* created) override; // 0x82B693F0
-    void vf9(const float* position, uint32_t flags, AudioPath_c* path, int32_t chain, int32_t chain2) override; // 0x82B68E48
+    void Init(const float* position, uint32_t flags, AudioPath_c* path, int32_t chain, int32_t chain2) override; // 0x82B68E48
     void SetPosition(const float* position) override;   // 0x82223A48
     void SetCone(float innerAngle, float innerVolume, float innerReverb, float innerLpf, float outerAngle,
                  float outerVolume, float outerReverb, float outerLpf) override; // 0x82B68EA0
-    void vf12(const float* front) override;             // 0x821C2208
-    void vf13(const float* top) override;               // 0x82B68F18
-    void vf14(const float* velocity) override;          // 0x82B68F28
-    const X3DAudioCone* vf15() override { return &cone; } // 0x82B69250
-    const float* vf16() override { return sourceFront; }    // 0x82B69258
-    const float* vf17() override { return sourceTop; }      // 0x82B69260
-    const float* vf18() override { return sourceVelocity; } // 0x82B69268
-    void vf19(Entity* entity, int32_t index) override;        // 0x82B69270
-    void vf20(Entity** entity, int32_t* index) override;      // 0x82B69280
-    bool vf21(const Entity* entity) override { return followedEntity == entity; } // 0x82B692A8
+    void SetFront(const float* front) override;             // 0x821C2208
+    void SetTop(const float* top) override;               // 0x82B68F18
+    void SetVelocity(const float* velocity) override;          // 0x82B68F28
+    const X3DAudioCone* GetCone() override { return &cone; } // 0x82B69250
+    const float* GetFront() override { return sourceFront; }    // 0x82B69258
+    const float* GetTop() override { return sourceTop; }      // 0x82B69260
+    const float* GetVelocity() override { return sourceVelocity; } // 0x82B69268
+    void SetEntity(Entity* entity, int32_t index) override;        // 0x82B69270
+    void GetEntity(Entity** entity, int32_t* index) override;      // 0x82B69280
+    bool IsFollowingEntity(const Entity* entity) override { return followedEntity == entity; } // 0x82B692A8
     void DebugDrawCone(float length) override;                // 0x82B69038
     void DebugPrintCues(bool text, bool draw) override;       // 0x82B698F0
-    void vf25(uint32_t flags) override;                       // 0x82B68F78
+    void SetFlags(uint32_t flags) override;                       // 0x82B68F78
     void SetPath(AudioPath_c*) override {}                    // 0x824E3AD0, does nothing
-    bool vf27(AudioSoundSource_c* other) override { return GetDistance() < other->GetDistance(); } // 0x82B69170
-    bool vf28(AudioSoundSource_c* other) override { return GetDistance() > other->GetDistance(); } // 0x82B691E0
+    bool IsCloserThan(AudioSoundSource_c* other) override { return GetDistance() < other->GetDistance(); } // 0x82B69170
+    bool IsFartherThan(AudioSoundSource_c* other) override { return GetDistance() > other->GetDistance(); } // 0x82B691E0
     bool vf29() override { return false; }
     void AttachCue(void* handle, AudioCueInstance_c* cue) override; // 0x82B69E78
-    void vf31(int32_t cluster) override;                   // 0x821ED090
+    void ForgetCluster(int32_t cluster) override;                   // 0x821ED090
     bool StopSound(void* handle, bool immediate) override; // 0x82B69550
     void StopAllSounds(bool immediate) override;           // 0x82B68E38
-    float vf38() override { return dopplerPitch; }         // 0x822288A8 (Object_GetFloat204)
+    float GetDopplerPitch() override { return dopplerPitch; }         // 0x822288A8 (Object_GetFloat204)
 
     float listenerPosition[3] = {};   // 0x180, the closest listener's position
     uint8_t cullsSounds = 1;          // 0x18C, culling on
@@ -427,11 +428,11 @@ public:
     int32_t soundPoint = -1;          // 0x1FC, its bone
     uint8_t hasMoved = 1;             // 0x200, moved since the last update
     float dopplerPitch = 0.0f;        // 0x204, the doppler pitch in semitones
-    int32_t unk208 = 0;               // 0x208
+    int32_t lastFilterIsFading = 0;               // 0x208
     float lastFilterLevel = 0.0f;     // 0x20C, the last filter level
-    int32_t unk210 = 0;               // 0x210
-    int32_t unk214 = 0;               // 0x214
-    int32_t unk218 = 0;               // 0x218
+    int32_t lastFilterFadeTime = 0;               // 0x210
+    int32_t lastFilterFadeChange = 0;               // 0x214
+    int32_t lastFilterFadeStart = 0;               // 0x218
 };
 
 void R1_Audio_AudioSoundSource3DPoint_c_UpdateMaxDistance(AudioSoundSource3DPoint_c* source); // 0x82B69318
@@ -456,9 +457,9 @@ public:
     explicit AudioSoundSource3DLine_c(AudioWorkspace_c* workspace); // 0x82B68B28
     ~AudioSoundSource3DLine_c() override; // 0x82B68CE0, slot 0: the deleting destructor (body 0x82B68B90)
 
-    void vf1(int32_t) override {}         // 0x824E3AD0, does nothing
-    void vf5() override;                  // 0x82226220
-    void vf9(const float* position, uint32_t flags, AudioPath_c* path, int32_t chain, int32_t chain2) override; // 0x82B68BD8
+    void SetListener(int32_t) override {}         // 0x824E3AD0, does nothing
+    void Update() override;                  // 0x82226220
+    void Init(const float* position, uint32_t flags, AudioPath_c* path, int32_t chain, int32_t chain2) override; // 0x82B68BD8
     void SetPath(AudioPath_c* path) override; // 0x82B68C30
 
     AudioPath_c* audioPath = nullptr; // 0x21C, the path
@@ -472,25 +473,25 @@ public:
 
     float GetDistance() override { return 0.0f; }               // 0x82B6A3D0
     bool CheckSoundCulling() override { return false; }
-    const float* vf4() override { return nullptr; }
-    void vf5() override { AudioSoundSource_UpdateSpeakerSource(this); }            // 0x821ED9F0
-    bool vf6() override { return false; }
-    void vf9(const float* position, uint32_t flags, AudioPath_c* path, int32_t chain, int32_t chain2) override; // 0x82B68620
+    const float* GetPosition() override { return nullptr; }
+    void Update() override { AudioSoundSource_UpdateSpeakerSource(this); }            // 0x821ED9F0
+    bool Is3d() override { return false; }
+    void Init(const float* position, uint32_t flags, AudioPath_c* path, int32_t chain, int32_t chain2) override; // 0x82B68620
     void SetPosition(const float*) override {}
     void SetCone(float, float, float, float, float, float, float, float) override {}
-    void vf12(const float*) override {}
-    void vf13(const float*) override {}
-    void vf14(const float*) override {}
-    const X3DAudioCone* vf15() override { return nullptr; }
-    const float* vf16() override { return nullptr; }
-    const float* vf17() override { return nullptr; }
-    const float* vf18() override { return nullptr; }
+    void SetFront(const float*) override {}
+    void SetTop(const float*) override {}
+    void SetVelocity(const float*) override {}
+    const X3DAudioCone* GetCone() override { return nullptr; }
+    const float* GetFront() override { return nullptr; }
+    const float* GetTop() override { return nullptr; }
+    const float* GetVelocity() override { return nullptr; }
     void DebugDrawCone(float) override {}
     void DebugPrintCues(bool, bool) override {}
-    void vf25(uint32_t flags) override { allowsDestroyAll = (flags & 8) == 0; } // 0x82B68660
+    void SetFlags(uint32_t flags) override { allowsDestroyAll = (flags & 8) == 0; } // 0x82B68660
     void SetPath(AudioPath_c*) override {}
-    bool vf27(AudioSoundSource_c*) override { return false; }
-    bool vf28(AudioSoundSource_c*) override { return false; }
+    bool IsCloserThan(AudioSoundSource_c*) override { return false; }
+    bool IsFartherThan(AudioSoundSource_c*) override { return false; }
     bool vf29() override { return false; }
     void AttachCue(void* handle, AudioCueInstance_c* cue) override; // 0x82B68930
 };
@@ -549,11 +550,11 @@ public:
     explicit AudioSoundSourceManager_c(AudioWorkspace_c* workspace); // 0x82B58318
     static void operator delete(void* block) { AudioSpecialEffect_dtor(block); }
 
-    virtual int32_t vf0() { return centreSource; }   // 0x82B53560, the centre source
-    virtual int32_t vf1() { return lfeSource; }      // 0x82B53568, the LFE source
-    virtual int32_t vf2() { return stereoSource; }   // 0x82B53570, the 2 channel source
-    virtual int32_t vf3() { return quadSource; }     // 0x82B53578, the 4 channel source
-    virtual int32_t vf4() { return surroundSource; } // 0x82B53580, the 6 channel source
+    virtual int32_t GetCentreSource() { return centreSource; }   // 0x82B53560, the centre source
+    virtual int32_t GetLfeSource() { return lfeSource; }      // 0x82B53568, the LFE source
+    virtual int32_t GetStereoSource() { return stereoSource; }   // 0x82B53570, the 2 channel source
+    virtual int32_t GetQuadSource() { return quadSource; }     // 0x82B53578, the 4 channel source
+    virtual int32_t GetSurroundSource() { return surroundSource; } // 0x82B53580, the 6 channel source
     virtual int32_t CreateSoundSource(int32_t type);                    // 0x82B57648
     virtual bool DestroySoundSource(int32_t source);                    // 0x82B58548
     virtual void DestroyAllSoundSources();                              // 0x82B57790
@@ -564,29 +565,29 @@ public:
     virtual void SetSoundSourceCone(int32_t source, float innerAngle, float innerVolume, float innerReverb,
                                     float innerLpf, float outerAngle, float outerVolume, float outerReverb,
                                     float outerLpf); // 0x82B55DF8
-    virtual void vf13(int32_t source, const float* position, uint32_t flags, int32_t path, int32_t chain,
+    virtual void InitSoundSource(int32_t source, const float* position, uint32_t flags, int32_t path, int32_t chain,
                       int32_t chain2); // 0x82B55BE8
-    virtual void vf14(int32_t source, Entity* entity, int32_t index);   // 0x82B55C68
-    virtual void vf15(int32_t source, Entity** entity, int32_t* index); // 0x82B55CC0
-    virtual void vf16(const Entity* entity);                            // 0x82B54A08
+    virtual void SetSoundSourceEntity(int32_t source, Entity* entity, int32_t index);   // 0x82B55C68
+    virtual void GetSoundSourceEntity(int32_t source, Entity** entity, int32_t* index); // 0x82B55CC0
+    virtual void StopEntitySounds(const Entity* entity);                            // 0x82B54A08
     virtual void PauseAll(bool pause);                                  // 0x82B55260
     virtual void SetSoundSourceVolume(int32_t source, float volume);    // 0x82B553E8
     virtual float GetSoundSourceVolume(int32_t source);                 // 0x82B55460
-    virtual void* vf20(int32_t source, uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B53378, plays
+    virtual void* PlaySoundOnSource(int32_t source, uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B53378, plays
     virtual void* PrepareSound(int32_t source, uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B585A0
-    virtual void vf22(uint32_t cue, const float* position, int32_t chain, int32_t chain2, uint32_t sourceFlags,
+    virtual void PlayOneShotSound(uint32_t cue, const float* position, int32_t chain, int32_t chain2, uint32_t sourceFlags,
                       uint16_t flags, float delay, int32_t angle); // 0x82B587A0, a one-shot 3d sound
-    virtual void* vf23(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B566D0
-    virtual void* vf24(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B53620
-    virtual void* vf25(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B566D8
-    virtual void* vf26(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B53628
-    virtual void* vf27(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B566E0
-    virtual void* vf28(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B53630
+    virtual void* PlaySoundMulti(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B566D0
+    virtual void* PrepareSoundMulti(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B53620
+    virtual void* PlaySoundCentreChannel(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B566D8
+    virtual void* PrepareSoundCentreChannel(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B53628
+    virtual void* PlaySoundLfeChannel(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B566E0
+    virtual void* PrepareSoundLfeChannel(uint32_t cue, uint16_t flags, float delay, int32_t angle); // 0x82B53630
     virtual void PlaySoundCentreChannelSpecial(uint32_t cue, uint16_t flags, float delay, int32_t angle,
                                                const float* position, int32_t* source, void** handle); // 0x82B543D8
     virtual void PlayPreparedSound(int32_t source, void** handle);                // 0x82B55EA8
-    virtual void vf31(bool immediate);                                            // 0x82B54CA0
-    virtual bool vf32(int32_t source, void* handle, bool immediate);              // 0x82B55EF8, stops it
+    virtual void StopAllSounds(bool immediate);                                            // 0x82B54CA0
+    virtual bool StopSound(int32_t source, void* handle, bool immediate);              // 0x82B55EF8, stops it
     virtual void PauseSound(int32_t source, void* handle, bool pause);            // 0x82B55F68
     virtual void* FindSoundByID(int32_t source, uint32_t cue);                    // 0x82B54F90
     virtual int32_t GetSoundInstancesNum(const std::vector<int32_t>* sources, uint32_t cue, int32_t listener,
@@ -596,18 +597,18 @@ public:
     virtual float GetSoundVolume(int32_t source, void* handle);                   // 0x82B55358
     virtual void SetSliderValue(int32_t source, void* handle, const char* name, float value); // 0x822231D0
     virtual float GetSliderValue(int32_t source, void* handle, const char* name); // 0x82B55540
-    virtual int32_t vf41(uint32_t cue);                                           // 0x82B55750, its sounds
+    virtual int32_t GetCueSoundCount(uint32_t cue);                                           // 0x82B55750, its sounds
     virtual void GetSoundName(int32_t source, void* handle, std::string* out);    // 0x82B557F0
     virtual float GetSoundDuration(int32_t source, void* handle);                 // 0x82B555B8
-    virtual void vf44(int32_t source, void* handle, AudioCueCallback callback, void* context); // 0x82B558B0
-    virtual void vf45(int32_t source, void* handle, AudioCueCallback callback, void* context); // 0x82B55900
-    virtual void vf46(int32_t source, void* handle, AudioCueMarkerCallback callback, void* context); // 0x82B55950
+    virtual void SetOnStopped(int32_t source, void* handle, AudioCueCallback callback, void* context); // 0x82B558B0
+    virtual void SetOnPrepared(int32_t source, void* handle, AudioCueCallback callback, void* context); // 0x82B55900
+    virtual void SetOnMarker(int32_t source, void* handle, AudioCueMarkerCallback callback, void* context); // 0x82B55950
     virtual void UnregisterAllListeners();                                        // 0x82B57AE0
     virtual int32_t GetListenerSoundSource(int32_t listener);                     // 0x82B546A0
     virtual void TransferSound(void* handle, int32_t source, int32_t target);     // 0x82B55660
     virtual void AddPriority(int32_t priority);                                   // 0x82B57BD8
-    virtual int32_t vf51(int32_t source, void* handle);                           // 0x8222D5D8, the cue's state
-    virtual void vf52(int32_t cluster);                                           // 0x821F0A80
+    virtual int32_t GetSoundState(int32_t source, void* handle);                           // 0x8222D5D8, the cue's state
+    virtual void ForgetCluster(int32_t cluster);                                           // 0x821F0A80
     virtual ~AudioSoundSourceManager_c(); // 0x82B584F8, slot 53: the deleting destructor (body 0x82B57478)
 
     AudioSystem_c* system;                                               // 0x04

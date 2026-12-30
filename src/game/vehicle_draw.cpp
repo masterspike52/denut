@@ -25,7 +25,7 @@ namespace
 {
 constexpr int kModelBoundsSlot = 5; // chunk 5: its radius at 0x10
 constexpr uint32_t kInstanced = 0x8000000; // a draw list flag: the model takes more than one matrix a draw
-constexpr uint32_t kGraphFlag4000000 = 0x4000000; // a RenderGraphInstance::flags bit
+constexpr uint32_t kGraphOffCursorLayer = 0x4000000; // a RenderGraphInstance::flags bit
 
 // How much larger the garage's pulse makes what it draws.
 float PulseScale(const PitStopGarage* garage)
@@ -130,7 +130,7 @@ void vehicleBlock_GetDamageTint(VehicleBlock* block, Entity* vehicle, LevelScrip
         if (current && current->replayWasOnline)
         {
             const ReplayObject* const object = ReplayObjects_FindByKey(replay, vehicle);
-            if (object && !object->kind4.wasSpawned)
+            if (object && !object->vehicle.isWhole)
             {
                 SetTint(tint, kDark, kDark);
                 return;
@@ -168,7 +168,7 @@ void Vehicle_FillBlockDraw(GameWorld* world, Entity* vehicle, VehicleBlock* bloc
                                                Profile* const* players, VehicleEditor* const* editors,
                                                LevelScript* script, VehicleBlockEntry* out)
 {
-    const PitStopGarage* const garage = world->level->challenges;
+    const PitStopGarage* const garage = world->level->garage;
     const int32_t faded[2] = {vehicle->isFadedFirst, vehicle->isFadedSecond};
     const float fadedOpacity[2] = {vehicle->firstChameleonOpacity, vehicle->secondChameleonOpacity};
     ModelInstance* const model = block->model;
@@ -206,9 +206,9 @@ void Vehicle_FillBlockDraw(GameWorld* world, Entity* vehicle, VehicleBlock* bloc
         }
 
         if ((block->drawFlags & 0x20) && owner->editorCount > 0)
-            graph->flags |= kGraphFlag4000000;
+            graph->flags |= kGraphOffCursorLayer;
         else
-            graph->flags &= ~kGraphFlag4000000;
+            graph->flags &= ~kGraphOffCursorLayer;
 
         uint32_t flags = 0x481000;
         if (block->drawFlags & 8)
@@ -252,7 +252,7 @@ void Vehicle_FillBlockDraw(GameWorld* world, Entity* vehicle, VehicleBlock* bloc
         const auto* const avatar = static_cast<const Entity*>(avatars[viewport]);
         if (avatar && avatar->ride == vehicle)
             flags |= 0x8000;
-        if (graph->flags & kGraphFlag4000000)
+        if (graph->flags & kGraphOffCursorLayer)
             flags |= 0x2000000;
         if (graph->overlayAmount != 0.0f)
             flags |= 0x1000000;
@@ -322,7 +322,7 @@ void Vehicle_DrawEditorCursor(Entity* vehicle, WorldDrawList* list, int32_t slot
     entry->model = editor->cursorModel;
     Vec4 position;
     VehicleEditor_GetCursorPosition(editor, &position);
-    const PitStopGarage* const garage = vehicle->world->level->challenges;
+    const PitStopGarage* const garage = vehicle->world->level->garage;
     const float scale = garage ? PulseScale(garage) : 1.0f;
     Matrix44 matrix =
         Matrix44_Multiply(Matrix44_Scaling(scale, scale, scale), Matrix44_RotationQuaternion(vehicle->rotation));
@@ -410,7 +410,7 @@ WorldDrawEntry* Vehicle_AddToDrawList(Entity* vehicle, void* const* avatars,
             draw->color[i] = entry->tint[i];
         for (int i = 0; i < 3; ++i)
             draw->tint[i] = entry->colour[i];
-        draw->unk4C = entry->colour[3];
+        draw->tintAlpha = entry->colour[3];
         draw->flags[0] = entry->drawFlags[0];
         draw->flags[1] = entry->drawFlags[1];
     }

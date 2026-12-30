@@ -125,7 +125,7 @@ int32_t EntityPropsBanjolandSecurityCamera_Init(Object* object, const ObjCreateP
     own.boltHeadWaitTime = params->boltHeadWaitTime;
     own.placedAsset = params->placedAsset;
     Entity_GetOrCreateAnimSlots(entity, 1);
-    own.unk150 = params->unk2D8;
+    own.unk150 = params->buttonTexture;
     own.unk158 = params->unk2DC;
     own.unk154 = Asset_Get(&own.unk150, 0);
     return 1;

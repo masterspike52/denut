@@ -18,6 +18,7 @@
 #include "game/vehicle_block_grid.h"
 #include "game/vehicle_block_math.h"
 #include "game/vehicle_block_messages.h"
+#include "game/vehicle_block_net_object.h"
 #include "game/vehicle_core.h"
 #include "game/vehicle_messages.h"
 #include "game/vehicle_spawn.h"
@@ -119,8 +120,8 @@ void vehicleBlockSeat_InitClass(VehicleBlockTable* table)
     table->detachFromVehicle = vehicleBlockSeat_DetachFromVehicle;
     table->update = vehicleBlockSeat_Update;
     table->secondUpdate = vehicleBlockSeat_SecondUpdate;
-    table->onMerged = vehicleBlockSeat_OnDriverEntered;
-    table->onSplit = vehicleBlockSeat_OnDriverLeft;
+    table->onDriverEntered = vehicleBlockSeat_OnDriverEntered;
+    table->onDriverLeft = vehicleBlockSeat_OnDriverLeft;
     table->addShapes = vehicleBlockSeat_AddShapes;
     table->removePhysics = vehicleBlock_RemovePhysics;
     table->addToPhysicsLists = vehicleBlockSeat_AddToPhysicsLists;
@@ -151,7 +152,7 @@ int32_t vehicleBlockSeat_Init(Object* object, const ObjCreateParams* created)
         self->secondPoint = nullptr;
         self->thirdPoint = nullptr;
     }
-    if (params->unk3D0)
+    if (params->keepsRiderFromDrowning)
         self->flags |= kFlag;
     self->soundSlot = kNoSlot;
     self->ejectSoundSlot = kNoSlot;
@@ -181,7 +182,7 @@ void vehicleBlockSeat_HandleMessage(Object* object, void* message)
     case kBlockMsgEject:
         if (!self->ejectSoundPlays)
         {
-            self->timeLeft = static_cast<const VehicleMessageFloat*>(message)->unk04;
+            self->timeLeft = static_cast<const VehicleMessageFloat*>(message)->seconds;
             self->isEjecting = 1;
         }
         break;
@@ -387,7 +388,7 @@ void vehicleBlockEjectorSeat_InitClass(VehicleBlockTable* table)
     table->detachFromVehicle = vehicleBlockEjectorSeat_DetachFromVehicle;
     table->update = vehicleBlockEjectorSeat_Update;
     table->refill = vehicleBlockEjectorSeat_Refill;
-    table->onMerged = vehicleBlock_OnDriverEntered;
+    table->onDriverEntered = vehicleBlock_OnDriverEntered;
     table->fire = vehicleBlockEjectorSeat_Fire;
     table->stopFire = vehicleBlockEjectorSeat_StopFire;
     table->canFire = vehicleBlockEjectorSeat_CanFire;
@@ -479,7 +480,7 @@ void vehicleBlockEjectorSeat_Update(VehicleBlock* block, Entity* vehicle, float 
             if (self->waitLeft <= 0.0f && vehicle_core::IsLocal(vehicle))
             {
                 if (self->netObject)
-                    self->netObject->vf24();
+                    static_cast<VehicleBlockNetObject*>(self->netObject)->SignalFire();
                 vehicle->isEjectorWaiting = 0;
                 self->waitLeft = 0.0f;
                 vehicleBlockEjectorSeat_Eject(vehicle, self);
@@ -573,7 +574,7 @@ void vehicleBlockEjectorSeat_Eject(Entity* vehicle, VehicleBlockEjectorSeat* blo
     {
         VehicleMessageFloat message{};
         message.type = kBlockMsgEject;
-        message.unk04 = kAtOnce;
+        message.seconds = kAtOnce;
         entry->block->objectClass->handleMessage(entry->block, &message);
     }
     if (block->ejectSoundHandle)

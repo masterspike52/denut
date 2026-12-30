@@ -252,7 +252,7 @@ void StepOpen(Entity* entity)
 // The digit's entry in the draw list, or null once it's full.
 WorldDrawEntry* DrawDigit(const EntityAvatarPortalState::Digit& digit, WorldDrawList* list)
 {
-    constexpr uint32_t kDrawFlag = 0x400000;
+    constexpr uint32_t kDrawnWhenTiny = 0x400000;
     WorldDrawEntry* const entry = WorldDrawList_AddEntry(list);
     if (!entry)
         return nullptr;
@@ -262,7 +262,7 @@ WorldDrawEntry* DrawDigit(const EntityAvatarPortalState::Digit& digit, WorldDraw
     entry->radius = digit.modelRadius * kDigitScale;
     entry->center = digit.transform.r[3];
     for (uint32_t& flags : entry->flags)
-        flags |= kDrawFlag;
+        flags |= kDrawnWhenTiny;
     return entry;
 }
 
@@ -338,16 +338,16 @@ int32_t EntityAvatarPortal_Init(Object* object, const ObjCreateParams* params)
     constexpr uint32_t kAchievement = 57;
     Entity* const entity = AsEntity(object);
     EntityAvatarPortalState& own = Fields(entity);
-    const auto& own1C0 = *static_cast<const EntityAvatarPortalParams*>(params);
+    const auto& ownParams = *static_cast<const EntityAvatarPortalParams*>(params);
     const auto* const world = reinterpret_cast<const GameWorld*>(Caff_Pointer(params->worldAddress));
     entity->gridEntry.skipsAutoUpdate = 1;
-    std::copy(std::begin(own1C0.phantomSize), std::end(own1C0.phantomSize), own.phantomSize);
-    own.isFrontOnly = static_cast<uint8_t>(own1C0.isFrontOnly);
-    own.indicatorType = HudIndicators_FindTypeByName(own1C0.indicatorName);
+    std::copy(std::begin(ownParams.phantomSize), std::end(ownParams.phantomSize), own.phantomSize);
+    own.isFrontOnly = static_cast<uint8_t>(ownParams.isFrontOnly);
+    own.indicatorType = HudIndicators_FindTypeByName(ownParams.indicatorName);
     own.levelInfoScene = kNoScene;
-    own.digitHeight = own1C0.digitHeight;
+    own.digitHeight = ownParams.digitHeight;
     own.awaitsDialog = 0;
-    own.gameFlag = GameFlagByName(own1C0.gameFlagName);
+    own.gameFlag = GameFlagByName(ownParams.gameFlagName);
 
     // Being in an act's level counts as having got to it.
     int32_t index = 0;
@@ -359,15 +359,15 @@ int32_t EntityAvatarPortal_Init(Object* object, const ObjCreateParams* params)
             Player_AwardAchievement(g_session.players[0], kAchievement);
     }
     if (own.gameFlag)
-        EntityAvatarPortal_SetUpDestination(entity, &own1C0);
+        EntityAvatarPortal_SetUpDestination(entity, &ownParams);
 
-    own.level = own1C0.level;
+    own.level = ownParams.level;
     if (Movie_SameAsset(&g_dlcTestTrackLevelId, &own.level) && WorldChallenges_FindActOfLevel(&own.level, &index, &act) &&
         HasOpenChallenges(ActOf(index, act)))
         own.indicatorType = kIndicatorDlc;
-    own.openingCutscene = own1C0.openingCutscene;
-    own.fullContainerDialog = own1C0.fullContainerDialog;
-    own.openedDialog = own1C0.openedDialog;
+    own.openingCutscene = ownParams.openingCutscene;
+    own.fullContainerDialog = ownParams.fullContainerDialog;
+    own.openedDialog = ownParams.openedDialog;
     if (own.requiredJiggies)
     {
         own.digits[0].digit = static_cast<int32_t>(own.requiredJiggies / 10);
@@ -381,7 +381,7 @@ int32_t EntityAvatarPortal_Init(Object* object, const ObjCreateParams* params)
                 digit.modelRadius = ModelRadius(digit.model);
         }
     }
-    std::copy(std::begin(own1C0.openingAndActCues), std::end(own1C0.openingAndActCues), own.openingAndActCues);
+    std::copy(std::begin(ownParams.openingAndActCues), std::end(ownParams.openingAndActCues), own.openingAndActCues);
 
     own.state = kClosed;
     if (!own.gameFlag)

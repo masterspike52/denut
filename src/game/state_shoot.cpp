@@ -138,7 +138,7 @@ void entityStateShoot_SetPhase(EntityStateShoot* self, uint32_t phase)
         for (auto** it = InlineArray_Begin<AvatarProjectile*>(self->projectiles);
              it < InlineArray_End<AvatarProjectile*>(self->projectiles); ++it)
         {
-            if ((*it)->state != kProjectileState0)
+            if ((*it)->state != kProjectileStateIdle)
                 continue;
             ready = *it;
             InlineArray_RemoveUnordered(&self->projectiles, it);

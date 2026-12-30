@@ -43,7 +43,7 @@ public:
     AssetState* state = nullptr;
 };
 
-// vtable 0x82167054; 52 bytes in the game. Runs a database's vf20 task, then records the key in it.
+// vtable 0x82167054; 52 bytes in the game. Runs a database's CreateAddTask task, then records the key in it.
 class AddAssetRequest : public FileRequest
 {
 public:
@@ -64,7 +64,7 @@ public:
     AssetDatabaseTask* task = nullptr;
 };
 
-// vtable 0x82167064; 44 bytes in the game. Runs a database's vf22 task, then passes the key to its vf15.
+// vtable 0x82167064; 44 bytes in the game. Runs a database's CreateRemoveTask task, then passes the key to RemoveAsset.
 class RemoveAssetRequest : public FileRequest
 {
 public:
@@ -79,7 +79,7 @@ public:
     uint8_t databaseId = 0;
     int32_t priority = 2;
     AssetDatabase* database = nullptr;
-    IoFile* file = nullptr; // 0x24, vf22 can fill it in
+    IoFile* file = nullptr; // 0x24, CreateRemoveTask can fill it in
     AssetDatabaseTask* task = nullptr;
 };
 
@@ -103,7 +103,7 @@ public:
     ResolvedCallback resolved = nullptr;
 };
 
-// Called with the vf20 request's unk; true when it filled in data and size.
+// Called with AddAssetRequest's fetchContext; true when it filled in data and size.
 using AssetDataFetch = bool (*)(uintptr_t unk, void** data, uint32_t* size);
 
 // 320 bytes in the game, zeroed. The userData of Asset_Request and the bundle requests.
@@ -116,7 +116,7 @@ struct AssetRequestData
     IoCallback callback; // run with callbackData once the load is done
     void* callbackData;
     void* event;          // set by AssetBundle_OnLoaded
-    AssetDataFetch fetch; // 0x1C, gives the DLC database's vf20 task the asset's data
+    AssetDataFetch fetch; // 0x1C, gives DlcAddTask the asset's data
     uint8_t unk20[0x12C - 0x20];
     uint32_t* thumbnailSize; // 0x12C, in and out
     uint8_t slot;            // 0x130, the bundle slot AssetBundle_Load is mounting

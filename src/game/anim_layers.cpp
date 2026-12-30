@@ -533,7 +533,7 @@ void AnimSlot::Advance(float dt)
 }
 
 // 0x822832E8
-void AnimSlot::vf6(AnimNode* node)
+void AnimSlot::Play(AnimNode* node)
 {
     const bool lock = eventAnimation && TurnsRoot(eventAnimation);
     ReleaseEvents(this);
@@ -550,7 +550,7 @@ void AnimSlot::vf6(AnimNode* node)
 }
 
 // 0x822833F8
-void AnimSlot::vf7(AnimNode* node)
+void AnimSlot::PlayBorrowed(AnimNode* node)
 {
     const bool lock = eventAnimation && TurnsRoot(eventAnimation);
     ReleaseEvents(this);
@@ -567,7 +567,7 @@ void AnimSlot::vf7(AnimNode* node)
 }
 
 // 0x82283508
-void AnimSlot::vf8(AnimNode* node)
+void AnimSlot::PlayUnowned(AnimNode* node)
 {
     const bool lock = eventAnimation && TurnsRoot(eventAnimation);
     ReleaseEvents(this);
@@ -946,7 +946,7 @@ void Entity_SendAnimEvent(const AnimMixEvent* event, int32_t index, float time, 
     message.index = index;
     message.event = event;
     message.phase = phase;
-    static_cast<WorldActorObject*>(context)->vf3(&message);
+    static_cast<WorldActorObject*>(context)->HandleMessage(&message);
 }
 
 // 0x8229B760
@@ -957,7 +957,7 @@ void Entity_SendAnimEventKilled(const AnimMixEvent* event, int32_t index, float 
     message.time = time;
     message.index = index;
     message.event = event;
-    static_cast<WorldActorObject*>(context)->vf3(&message);
+    static_cast<WorldActorObject*>(context)->HandleMessage(&message);
 }
 
 namespace

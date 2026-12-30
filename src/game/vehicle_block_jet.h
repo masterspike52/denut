@@ -30,7 +30,7 @@ struct VehicleBlockJetEngineParams : VehicleBlockParams
     float unk43C;             // 0x43C, its unk730
     int32_t unk440;           // 0x440, its unk714 in degrees
     float propellerBlur;      // 0x444, the block's
-    uint8_t wingEntry[0x4C];  // 0x448, a VehicleWingEntry as the Xbox lays it out
+    uint8_t thrusterEntry[0x4C];  // 0x448, a VehicleThrusterEntry as the Xbox lays it out
     BlockSoundRecord startSound;     // 0x494, its sounds: starting
     BlockSoundRecord stopSound;      // 0x4D4, stopping
     BlockSoundRecord runningSound;   // 0x514, running
@@ -73,7 +73,7 @@ struct VehicleBlockJetEngine : VehicleBlock
     float currentThrust;                      // 0x550, the thrust it gives
     float thrustShare;                        // 0x554, how much of all it has that is, below 0 backwards
     float driverThrustShare;                  // 0x558, a flying vehicle's driver sets how hard it lifts
-    Vec4 unk560;                              // 0x560, zero
+    Vec4 forceOffset;                              // 0x560, zero
     Vec4 localDirection;                      // 0x570, the way it pushes in its own space, z
     Vec4 worldPosition;                       // 0x580, where it is
     Vec4 worldDirection;                      // 0x590, the way it pushes in the world
@@ -137,7 +137,7 @@ struct VehicleBlockJetEngine : VehicleBlock
     int32_t stallEffectsRun;                  // 0x770, set while its "stall" effects run
     int32_t showsPushDirection;               // 0x774, set, a model value shows the way it pushes
     int32_t isEdited;                         // 0x778, set while it's edited
-    VehicleWingEntry wingEntry;               // 0x77C, its thrustShare its part of driveSummary.thrustShareSum, or 0
+    VehicleThrusterEntry thrusterEntry;               // 0x77C, its thrustShare its part of driveSummary.thrustShareSum, or 0
     Effect* heatHazes[5];                     // 0x7C8, "heatHazeLocator"; all six end at a null
     Effect* flares[5];                        // 0x7DC, "Flare"
     Effect* rearSmokes[5];                    // 0x7F0, "rearSmoke"
@@ -171,9 +171,9 @@ void vehicleBlockJetEngine_HandleMessage(Object* object, void* message);        
 int32_t vehicleBlockJetEngine_AttachToVehicle(VehicleBlock* block, Entity* vehicle, uint32_t position, int32_t rotation,
                                     uint32_t* shift, uint32_t flags);               // 0x82610E00
 void vehicleBlockJetEngine_DetachFromVehicle(VehicleBlock* block, Entity* vehicle, GameWorld* world);  // 0x82611160
-void vehicleBlockJetEngine_Update(VehicleBlock* block, Entity* vehicle, float dt);         // 0x8222E850, slot 7
+void vehicleBlockJetEngine_Update(VehicleBlock* block, Entity* vehicle, float dt);         // 0x8222E850
 void vehicleBlockJetEngine_SecondUpdate(VehicleBlock* block, Entity* vehicle,
-                                              float dt);                            // 0x8223FF30, slot 8
+                                              float dt);                            // 0x8223FF30
 void vehicleBlockJetEngine_EnterWorld(VehicleBlock* block, Entity* vehicle, GameWorld* world);  // 0x826112E0
 void vehicleBlockJetEngine_LeaveWorld(VehicleBlock* block, Entity* vehicle, GameWorld* world); // 0x82611458
 void vehicleBlockJetEngine_AddShapes(VehicleBlock* block, Entity* vehicle); // 0x82611600

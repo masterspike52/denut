@@ -268,7 +268,7 @@ int32_t MultiPlayerPostGameResults::OnInit(const void* data)
 }
 
 // 0x82585A80, MultiPlayerPostGameResults_CloseSubScenes. Forgets itself as the results scene and closes its boxes.
-void MultiPlayerPostGameResults::vf5()
+void MultiPlayerPostGameResults::OnDestroy()
 {
     MultiplayerResultsState* const prompts = MultiplayerResults_Get();
     if (sceneId == prompts->sceneId)
@@ -279,7 +279,7 @@ void MultiPlayerPostGameResults::vf5()
 
 // 0x825862E0. Shows or hides the elements elementsShown lists, then leaves once back is pressed, the party's search
 // wants it or, while info's leavesAutomatically is set, 5 seconds after it opened.
-void MultiPlayerPostGameResults::vf6(float)
+void MultiPlayerPostGameResults::Update(float)
 {
     for (const auto& [field, show] : elementsShown)
     {
@@ -396,7 +396,7 @@ void MultiPlayerPostGameResults_UpdatePartyUp(MultiPlayerPostGameResults* scene)
 
 // 0x825869D0. Back asks to leave; party up hides both buttons and starts it; save replay saves the game's replay
 // under its challenge's names, or says the album is full.
-int32_t MultiPlayerPostGameResults::vf12(void* source, int32_t, uint8_t user)
+int32_t MultiPlayerPostGameResults::OnPress(void* source, int32_t, uint8_t user)
 {
     if (source == backButton)
     {
@@ -493,7 +493,7 @@ void MultiPlayerPostGameResults_ShowSeriesResults(MultiPlayerPostGameResults* sc
 void MultiPlayerPostGameResults_ShowGameResults(MultiPlayerPostGameResults* scene, const MatchResults* results)
 {
     scene->showsSeries = 0;
-    if (results->gameKind == 1)
+    if (results->sidePlaceRule == 1)
     {
         // Each side's score and its top four scorers.
         for (int32_t i = 0; i < kSides; ++i)
@@ -535,7 +535,7 @@ void MultiPlayerPostGameResults_ShowGameResults(MultiPlayerPostGameResults* scen
             scene->elementsShown[&scene->teamFigures[i]] = false;
         }
     }
-    if (results->gameKind != 0)
+    if (results->sidePlaceRule != 0)
     {
         for (int32_t row = 0; row < kRows; ++row)
             HideRow(scene, row);

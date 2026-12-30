@@ -101,7 +101,7 @@ int32_t ChallengeSelect_ListChallenges_CreateInstance(void* object, void** insta
 }
 
 // 0x8255E728
-void ChallengeSelect::vf5()
+void ChallengeSelect::OnDestroy()
 {
     if (locText.data)
     {
@@ -144,7 +144,7 @@ void ChallengeSelect::OnTransitionIn()
 }
 
 // 0x8255E910. Lets the worlds go on once it's gone.
-void ChallengeSelect::vf9()
+void ChallengeSelect::OnTransitionedOut()
 {
     if (g_uiPauseHolds > 0 && --g_uiPauseHolds == 0)
         Worlds_Resume();
@@ -152,7 +152,7 @@ void ChallengeSelect::vf9()
 
 // 0x8255E938. Back goes back; the list starts its challenge, from the first player's avatar when its scene is
 // the frontend world's, else by loading it.
-int32_t ChallengeSelect::vf13(void* source, int32_t, uint8_t)
+int32_t ChallengeSelect::OnPressing(void* source, int32_t, uint8_t)
 {
     if (source == backButton)
     {
@@ -216,7 +216,7 @@ int32_t ChallengeSelect_ListChallenges::HandleMessage(XuiMessage* message)
 }
 
 // 0x8255EB30. "World : challenge" from the challenge's type 1 record, or nothing when either is missing.
-int32_t ChallengeSelect_ListChallenges::vf10(int32_t index, GameListItem* item)
+int32_t ChallengeSelect_ListChallenges::FillItem(int32_t index, GameListItem* item)
 {
     auto text = std::make_unique<char16_t[]>(kCaptionSize);
     const auto* const entries = static_cast<const ChallengeAutobeginEntry*>(autobeginList);
@@ -235,8 +235,8 @@ int32_t ChallengeSelect_ListChallenges::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t ChallengeSelect_ListChallenges::vf12()
+// 0x82CC58A8, shared
+int32_t ChallengeSelect_ListChallenges::GetItemCount()
 {
     return itemCount;
 }

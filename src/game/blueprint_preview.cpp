@@ -50,7 +50,7 @@ constexpr uint32_t kOffsetSetup = 0x98;  // the kBlockModelSetups entry
 constexpr uint32_t kOffsetModel = 0x124; // the model's id
 constexpr uint32_t kOffsetCells = 0x12C; // the id of the asset with the cells and parts
 constexpr uint32_t kOffsetParts = 0x3D8; // eight values for parts 0 to 7
-constexpr uint32_t kOffsetPart1 = 0x3DC;
+constexpr uint32_t kOffsetHasSwitch = 0x3DC;
 constexpr uint32_t kOffsetDrop = 0x400;  // a float
 
 constexpr uint32_t kColourFormat = 0x18280186;
@@ -229,7 +229,7 @@ void BlockModel_SetUpWheel(const ObjCreateParams* params, ModelInstance* instanc
 // 0x8222DA48
 void BlockModel_SetUpJetEngine(const ObjCreateParams* params, ModelInstance* instance, int32_t, float*, Vec4*)
 {
-    if (ParamWord(params, kOffsetPart1))
+    if (ParamWord(params, kOffsetHasSwitch))
         ModelObjectValues_Set(&instance->objectValues, 1, 1);
 }
 
@@ -379,7 +379,7 @@ BlueprintPreview::~BlueprintPreview()
 }
 
 // 0x82497570
-int32_t BlueprintPreview::vf1(float frameTime, int32_t)
+int32_t BlueprintPreview::Update(float frameTime, int32_t)
 {
     upTime += frameTime;
     return isRetired;
@@ -695,7 +695,7 @@ void BlueprintPreview_DrawBlocks(BlueprintPreview* preview, int32_t mode, const 
     message.viewport = 0;
     message.color = Vec4{kVecOne.x, kVecOne.y, kVecOne.z, kVecOne.w};
     message.skipsAttachments = 0;
-    message.unk24 = 0.0f;
+    message.tintPulse = 0.0f;
     message.drawFlags = 3;
     device->stencilEnabled = 1;
     device->depthStencil = (device->depthStencil & ~1u) | (device->depthStencilSurface ? 1u : 0u);

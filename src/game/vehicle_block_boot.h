@@ -115,11 +115,11 @@ void vehicleBlockBootInABox_DetachFromVehicle(VehicleBlock* block, Entity* vehic
                                               GameWorld* world);                    // 0x82604840
 void vehicleBlockBootInABox_Update(VehicleBlock* block, Entity* vehicle, float dt); // 0x82604920
 void vehicleBlockBootInABox_EnterWorld(VehicleBlock* block, Entity* vehicle,
-                                                        GameWorld* world); // 0x82604FB8, slot 9
+                                                        GameWorld* world); // 0x82604FB8
 void vehicleBlockBootInABox_SecondUpdate(VehicleBlock* block, Entity* vehicle,
-                                                        float dt); // 0x82605310, slot 8
+                                                        float dt); // 0x82605310
 void vehicleBlockBootInABox_LeaveWorld(VehicleBlock* block, Entity* vehicle,
-                                                        GameWorld* world); // 0x826056A0, slot 10
+                                                        GameWorld* world); // 0x826056A0
 void vehicleBlockBootInABox_Fire(VehicleBlock* block, Entity* vehicle,
-                                                        int32_t index); // 0x82605740, slot 18
+                                                        int32_t index); // 0x82605740
 void vehicleBlockBootInABox_StopSounds(VehicleBlock* block); // 0x826058B8, stops its sounds

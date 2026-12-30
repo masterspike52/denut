@@ -369,7 +369,7 @@ int32_t Vehicle_Init(Object* object, const ObjCreateParams* createParams)
 
     EntityAvatarVehicleState& cars = vehicle->vehicleParts;
     cars.gripScale = 1.0f;
-    cars.unk110 = 0.0f;
+    cars.flyingGripLoss = 0.0f;
     cars.suspensionShare = 1.0f;
     std::fill(std::begin(cars.cars), std::end(cars.cars), nullptr);
     cars.carCount = 0;
@@ -469,14 +469,14 @@ int32_t Vehicle_Init(Object* object, const ObjCreateParams* createParams)
     std::fill(std::begin(vehicle->buttonEntries), std::end(vehicle->buttonEntries), 0u);
     std::fill(std::begin(vehicle->buttonAssets), std::end(vehicle->buttonAssets), AssetId{0});
     vehicle->blockReadiness = new std::unordered_map<uint32_t, int32_t>;
-    vehicle->unk1484 = 0;
+    vehicle->canShowIndicators = 0;
     vehicle->showsIndicator[0] = 0;
     vehicle->showsIndicator[1] = 0;
     vehicle->countScalePower = 0;
     vehicle->usesCountScale = 0;
     vehicle->missingBlocksFrames = -1;
     InlineArray_Init(&vehicle->missingBlocks, sizeof(VehicleMissingBlock), 4, 0);
-    vehicle->unk155C = -1.0f;
+    vehicle->probeVolumeShareOverride = -1.0f;
     vehicle->specospyAction = nullptr;
     vehicle->wantsSpecospyAction = 0;
     vehicle->wantsBuoyancyListener = 0;
@@ -485,7 +485,7 @@ int32_t Vehicle_Init(Object* object, const ObjCreateParams* createParams)
     vehicle->buoyancyListener = nullptr;
     vehicle->isBodyKeyframed = 0;
     vehicle->wasBodyKeyframed = 0;
-    vehicle->unk157C = 0;
+    vehicle->ignoresWaterPush = 0;
     InlineArray_Init(&vehicle->attachedList, sizeof(Entity*), 0, 0);
     InlineArray_Init(&vehicle->connectedVehicles, sizeof(Entity*), 0, 0);
     InlineArray_Init(&vehicle->ropes, sizeof(Entity*), 0, 0);
@@ -693,7 +693,7 @@ void Vehicle_HandleMessage(Object* object, void* message)
     case kObjMsgAvatarFlip:
     {
         auto* const flip = static_cast<WorldMessageFlip*>(message);
-        if (Vehicle_StartFlip(vehicle, flip->unk0C, flip->unk08, flip->unk10, flip->flipperPosition,
+        if (Vehicle_StartFlip(vehicle, flip->flipsUpright, flip->isForced, flip->ignoresUpVector, flip->flipperPosition,
                                                       flip->rotation))
             ++flip->wasFlipped;
         return;
@@ -772,7 +772,7 @@ void Vehicle_HandleMessage(Object* object, void* message)
     }
     case kObjMsgAvatarPlayCustomAnim:
     {
-        const uint32_t* const words = static_cast<const WorldMessageCustomAnim*>(message)->unk04;
+        const uint32_t* const words = static_cast<const WorldMessageCustomAnim*>(message)->blockAnimIds;
         if (!Movie_SameAsset(&words[0], &vehicle->spawnBlueprintId))
             break;
         VehicleBlockEntry* const end = vehicle->blocksEnd;
@@ -829,7 +829,7 @@ void Vehicle_HandleMessage(Object* object, void* message)
         OnSerialise(vehicle, static_cast<const WorldMessageSerialise*>(message)->task);
         break;
     case kVehicleMsgSceneReplayCreateFunctional:
-        static_cast<VehicleMessageInt*>(message)->unk04 = 4;
+        static_cast<VehicleMessageInt*>(message)->value = 4;
         return;
     case kObjMsgAvatarMultiPlayerGetControllingPlayerID:
         if (vehicle->ownerPlayer)
@@ -918,7 +918,7 @@ void Vehicle_HandleMessage(Object* object, void* message)
     }
     case kVehicleMsgHitByFire:
         if (vehicle->vehicleFlags & 2)
-            vehicle->freezeTimeLeft -= static_cast<const VehicleMessageFloat*>(message)->unk04;
+            vehicle->freezeTimeLeft -= static_cast<const VehicleMessageFloat*>(message)->seconds;
         break;
     case kVehicleMsgGetClosestMatePoint:
     {
@@ -1003,7 +1003,7 @@ void Vehicle_HandleMessage(Object* object, void* message)
     }
     case kVehicleMsgIsCarried:
     {
-        const int32_t carried = static_cast<const VehicleMessageInt*>(message)->unk04;
+        const int32_t carried = static_cast<const VehicleMessageInt*>(message)->value;
         VehicleBlockEntry* const end = vehicle->blocksEnd;
         for (VehicleBlockEntry* entry = vehicle->blocks; entry < end; ++entry)
         {
@@ -1032,7 +1032,7 @@ void Vehicle_HandleMessage(Object* object, void* message)
         break;
     case kObjMsgBanjoChallengeCanCheckObjectsDistance:
     {
-        static_cast<VehicleMessageInt*>(message)->unk04 = DriverSeat(vehicle) != nullptr;
+        static_cast<VehicleMessageInt*>(message)->value = DriverSeat(vehicle) != nullptr;
         return;
     }
     case kVehicleMsgCanBeBung:
@@ -1128,7 +1128,7 @@ void Vehicle_EnterWorld(Entity* vehicle, const WorldMessageWorld* message)
     Vehicle_SeatWaitingRiders(vehicle);
 }
 
-// 0x825EF118. Spawns what each point's unk4C names, shown only while the point is free.
+// 0x825EF118. Spawns each point's queuedEffect, shown only while the point is free.
 void Vehicle_SpawnQueuedBlockEffects(Entity* vehicle)
 {
     EffectManager* const effects = vehicle->world->effectManager;
@@ -1139,7 +1139,7 @@ void Vehicle_SpawnQueuedBlockEffects(Entity* vehicle)
         VehicleBlockPoint* const pointsEnd = entry->block->pointsEnd;
         for (VehicleBlockPoint* point = entry->block->points; point < pointsEnd; ++point)
         {
-            if (!point->unk4C || point->effect)
+            if (!point->queuedEffect || point->effect)
                 continue;
             Vec4 position;
             Vehicle_LocalToWorld(vehicle, &point->position, &position);
@@ -1153,10 +1153,10 @@ void Vehicle_SpawnQueuedBlockEffects(Entity* vehicle)
             params.placedAxis = Quat_Rotate(vehicle->rotation, point->facing);
             params.boneIndex = 0xFFFFFFFF;
             params.boneBuffers = 0;
-            point->effect = Effect_Spawn(effects, static_cast<const AssetId*>(point->unk4C), &params, false, 0, nullptr,
+            point->effect = Effect_Spawn(effects, static_cast<const AssetId*>(point->queuedEffect), &params, false, 0, nullptr,
                                         time, -1.0f, nullptr, nullptr);
-            Mem_Free(point->unk4C);
-            point->unk4C = nullptr;
+            Mem_Free(point->queuedEffect);
+            point->queuedEffect = nullptr;
             if (!point->joinedBlock)
                 Effect_Activate(point->effect);
         }
@@ -1191,7 +1191,7 @@ void Vehicle_MoveLooseBlocksToLevel(Entity* vehicle, GameWorld* world)
         auto* const entry = static_cast<LooseBlockEntry*>(InlineArray_Push(left));
         entry->gameRef = bits;
         entry->block = block;
-        entry->unk00 = block->looseId;
+        entry->looseId = block->looseId;
         block->looseId = 0;
     }
     Mem_Free(list);
@@ -1277,7 +1277,7 @@ void Vehicle_LeaveWorld(Entity* vehicle, GameWorld* world)
     for (VehicleController* part : vehicle->controllers)
     {
         if (part)
-            part->vf4();
+            part->OnLeaveWorld();
     }
     Vehicle_ReleasePhysics(vehicle, world);
     CollisionSounds_Reset(&vehicle->collisionInfo.sounds);

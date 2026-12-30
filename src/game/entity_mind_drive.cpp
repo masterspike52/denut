@@ -689,7 +689,7 @@ int32_t MindSteer_OvertakeOnPath(WorldPath* path, WorldPathFollower* block, Mind
         return 0;
 
     const float otherSpeed = actor_state::Length3(ridden->velocity) * kMilesPerHour;
-    float top = std::max(vehicle->driveSummary.topSpeed, vehicle->driveSummary.wingTopSpeed);
+    float top = std::max(vehicle->driveSummary.topSpeed, vehicle->driveSummary.thrusterTopSpeed);
     if (limit != 0.0f)
         top = std::min(limit, top);
     top = std::min(top, drive->turnSpeedLimit);
@@ -844,9 +844,9 @@ int32_t entityMindHuman_AvoidObstacles(ActorMind* mind, WorldPath* path, WorldPa
     const Vec4 across = Vec3_Normalize(Vec3_Cross(toAhead, kUp));
     const float beside = Dot3(Vec3_Normalize(Sub(best->base, from)), across) > 0.0f ? -1.0f : 1.0f;
     Vec4 point = AddScaled(best->base, across, beside * (best->radius + radius));
-    point.y = segment->vf4(0.5f);
+    point.y = segment->GetHeightAt(0.5f);
     WorldPathSegment* on = WorldPath_FindSegmentAt(path, segment, point);
-    if (!on || !on->vf3(point, 4.0f))
+    if (!on || !on->ContainsPoint(point, 4.0f))
     {
         // There's no room on that side: the one with more, all the obstacles merged.
         MindSteer_MergeObstacles(steer, &list, best, 0);
@@ -855,9 +855,9 @@ int32_t entityMindHuman_AvoidObstacles(ActorMind* mind, WorldPath* path, WorldPa
                            Dot3(best->base, under->otherSideNormal) - under->otherSideDistance;
         const float side = Dot3(across, first ? under->otherSideNormal : under->sideNormal) > 0.0f ? 1.0f : -1.0f;
         point = AddScaled(best->base, across, side * (best->radius + radius));
-        point.y = under->vf4(0.5f);
+        point.y = under->GetHeightAt(0.5f);
         on = WorldPath_FindSegmentAt(path, block->segment, point);
-        if (!on || !on->vf3(point, 4.0f))
+        if (!on || !on->ContainsPoint(point, 4.0f))
         {
             if (steer->speed > 50.0f && std::fabs(drive->movingYawError) < 0.08726646f &&
                 bestDistance < best->radius * best->radius)
@@ -933,7 +933,7 @@ int32_t WorldPathSegment_KeepInside(const WorldPathSegment* segment, Vec4* point
         side = 1.0f;
     else
         return 0;
-    const float t = segment->vf2(*point);
+    const float t = segment->GetFractionAt(*point);
     const WorldPathPoint* const a = segment->startPoint;
     const WorldPathPoint* const b = segment->endPoint;
     const Vec4 base = AddScaled(a->position, segment->direction, segment->length * t);
@@ -946,7 +946,7 @@ int32_t WorldPathSegment_KeepInside(const WorldPathSegment* segment, Vec4* point
 bool MindSteer_IsBetterAim(const MindSteer* steer, const WorldPathSegment* segment, const Vec4& toAim,
                                      const Vec4& position, const Vec4& around, const Vec4& aim)
 {
-    if (Dot3(toAim, toAim) < 16.0f || (segment && segment->vf2(position) > segment->vf2(aim)))
+    if (Dot3(toAim, toAim) < 16.0f || (segment && segment->GetFractionAt(position) > segment->GetFractionAt(aim)))
         return false;
     const Vec4 side = Vec3_Normalize(Vec3_Cross(Vec3_Normalize(Sub(around, position)), kUp));
     const float now = Dot3(side, Vec3_Normalize(Flat(steer->toAimPoint)));
@@ -962,7 +962,7 @@ WorldPathSegment* WorldPath_FindSegmentAt(const WorldPath* path, WorldPathSegmen
         return WorldPath_FindSegmentNear(path, segment, 7, position);
     for (WorldPathSegment** entry = InlineArray_Begin<WorldPathSegment*>(path->segments);
          entry != InlineArray_End<WorldPathSegment*>(path->segments); ++entry)
-        if ((*entry)->vf3(position, 0.0f))
+        if ((*entry)->ContainsPoint(position, 0.0f))
             return *entry;
     return nullptr;
 }
@@ -1088,7 +1088,7 @@ void MindDrive_SteerBuggy(MindDrive* drive, const MindSteer* steer, WorldPad* pa
     // Takes the buggy's frame even without one, which only 82539640 gives it.
     const Vec4 forward = AddScaled(Vec4{}, buggy->transform.r[2], 1.0f / (buggy->modelScale * buggy->scaleZ));
     Vec4 direction = Vector3_RotateAboutY(forward, -steer->yawError);
-    const float pitch = -direction.y;
+    const float pitch = -turn[1];
     direction = Vec3_Normalize(Flat(direction));
     float x = direction.z * speed;
     float y = direction.x * speed;

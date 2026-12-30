@@ -72,7 +72,7 @@ int32_t MultiPlayerCoopResults_List_CreateInstance(void* object, void** instance
 MultiPlayerCoopResults::~MultiPlayerCoopResults() = default;
 
 // 0x82567120
-void MultiPlayerCoopResults::vf5()
+void MultiPlayerCoopResults::OnDestroy()
 {
     if (g_coopResultsButtonBar != kNoScene)
     {
@@ -119,7 +119,7 @@ int32_t MultiPlayerCoopResults::OnInit(const void*)
 }
 
 // 0x825673A0. A closes it and its child while the script isn't paused.
-int32_t MultiPlayerCoopResults::vf13(void* source, int32_t, uint8_t)
+int32_t MultiPlayerCoopResults::OnPressing(void* source, int32_t, uint8_t)
 {
     if (!ScriptPaused() && source == aButton)
     {
@@ -139,7 +139,7 @@ int32_t MultiPlayerCoopResults_List::HandleMessage(XuiMessage* message)
 }
 
 // 0x825674B0. Placeholder rows: "1", "Team 1", "100" and "2", "Team 2", "50".
-int32_t MultiPlayerCoopResults_List::vf10(int32_t index, GameListItem* item)
+int32_t MultiPlayerCoopResults_List::FillItem(int32_t index, GameListItem* item)
 {
     const int32_t team = index ? 1 : 0;
     const int32_t score = index ? 50 : 100;
@@ -152,8 +152,8 @@ int32_t MultiPlayerCoopResults_List::vf10(int32_t index, GameListItem* item)
     return 1;
 }
 
-// The vtable holds Get32_1C_82CC58A8 itself here.
-int32_t MultiPlayerCoopResults_List::vf12()
+// 0x82CC58A8, shared
+int32_t MultiPlayerCoopResults_List::GetItemCount()
 {
     return itemCount;
 }

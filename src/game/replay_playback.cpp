@@ -287,8 +287,8 @@ void ScriptHandleKind_UpdateReplayObject(const uint32_t* kind, LevelScript* scri
     }
 }
 
-// 0x8251B5E8, every kind's vf10 but words 0, 4, 13 and 21 (0x824E3AD0): runs vf22 (ReplayObject_ApplyKeys) when vf20
-// passes, and only words 5 and 23 have it return 1 (0x826B9BD0; the rest 0x826B9BC8).
+// 0x8251B5E8, every kind's but words 0, 4, 13 and 21 (0x824E3AD0): runs ReplayObject_ApplyKeys when a test of the
+// kind's passes, and only words 5 and 23 have that return 1 (0x826B9BD0; the rest 0x826B9BC8).
 void ScriptHandleKind_UpdateReplayBody(const uint32_t* kind, LevelScript* script, ReplayObject* object)
 {
     switch (KindWord(kind))
@@ -344,7 +344,7 @@ bool ScriptHandleKind_ApplyTransform(const uint32_t* kind, LevelScript* script, 
     }
 }
 
-// 0x8251B640. The kind's vf20 is 0 for all but words 5 and 23 (0x826B9BD0), which skip vf22.
+// 0x8251B640. The same test is 0 for all but words 5 and 23 (0x826B9BD0), which skip ReplayObject_ApplyKeys.
 void ReplayObject_UpdateUnlessBody(const uint32_t* kind, LevelScript* script, ReplayObject* object)
 {
     const ptrdiff_t word = KindWord(kind);
@@ -383,17 +383,17 @@ void ReplayObject_UpdateScreenBlur(LevelScript* script, ReplayObject* object)
         return;
     auto* const target = static_cast<ScreenBlurEffect*>(object->key);
     const float time = script->replayTime;
-    const float third = ReplayCurve_Sample(object->kind21.curves[2], time);
-    const float second = ReplayCurve_Sample(object->kind21.curves[1], time);
-    const float first = ReplayCurve_Sample(object->kind21.curves[0], time);
+    const float third = ReplayCurve_Sample(object->screenBlur.curves[2], time);
+    const float second = ReplayCurve_Sample(object->screenBlur.curves[1], time);
+    const float first = ReplayCurve_Sample(object->screenBlur.curves[0], time);
     target->fade = first;
     target->scale = second;
     target->secondFade = third;
     target->holdsValues = 1;
 }
 
-// 0x8251B708. Samples the keys at the replay's time and hands a moved or turned result to the kind's vf21; words 4, 7,
-// 8, 9 and 16 get it every time. What vf21 takes is kept in lastPosition and lastRotation.
+// 0x8251B708. Samples the keys at the replay's time and hands a moved or turned result to the kind's ApplyTransform;
+// words 4, 7, 8, 9 and 16 get it every time. What that takes is kept in lastPosition and lastRotation.
 bool ReplayObject_ApplyKeys(const uint32_t* kind, LevelScript* script, ReplayObject* object)
 {
     Vec4 unk = {};
@@ -505,13 +505,13 @@ bool ReplayObject_PoseBlockBone(const uint32_t*, LevelScript*, ReplayObject* obj
 {
     if (!object)
         return false;
-    VehicleBlock* const block = object->kind8.block;
+    VehicleBlock* const block = object->blockBone.block;
     Entity* const vehicle = block->vehicle;
     if (!vehicle || !vehicle->world)
         return false;
     ModelInstance* const instance = block->model;
     auto* const bones = static_cast<EntityBones*>(instance->boneSlots[vehicle->world->frameIndex]);
-    const SkeletonBone* const bone = ModelInstance_GetSkeletonBone(reinterpret_cast<void**>(instance), object->kind8.bone);
+    const SkeletonBone* const bone = ModelInstance_GetSkeletonBone(reinterpret_cast<void**>(instance), object->blockBone.bone);
 
     Matrix44 frame = g_identityMatrix;
     if (bone)
@@ -522,7 +522,7 @@ bool ReplayObject_PoseBlockBone(const uint32_t*, LevelScript*, ReplayObject* obj
         frame = Matrix44_Multiply(TranslationMatrix(bone->position[0], bone->position[1], bone->position[2]), parent);
     }
     Matrix44 m;
-    if (object->kind8.givesScale)
+    if (object->blockBone.givesScale)
         m = Matrix44_Multiply(Matrix44_Multiply(Matrix44_Scaling(position->x, position->y, position->z),
                                                 Matrix44_RotationQuaternion(*rotation)),
                               frame);
@@ -530,7 +530,7 @@ bool ReplayObject_PoseBlockBone(const uint32_t*, LevelScript*, ReplayObject* obj
         m = Matrix44_Multiply(RotationTranslation(*rotation, *position), frame);
     if (bone)
         m = AboutBone(bone, m);
-    EntityBones_SetMatrix(bones, object->kind8.bone, m);
+    EntityBones_SetMatrix(bones, object->blockBone.bone, m);
     return true;
 }
 
@@ -550,21 +550,21 @@ bool ReplayObject_PoseEntityBone(const uint32_t*, LevelScript* script, ReplayObj
     constexpr float kKeyed = 0.001f;
     if (!object)
         return false;
-    Entity* const entity = object->kind11.entity;
+    Entity* const entity = object->entityBone.entity;
     if (!entity || !entity->world)
         return false;
     auto* const instance = reinterpret_cast<ModelInstance*>(entity->model);
     auto* const bones = static_cast<EntityBones*>(instance->boneSlots[script->world->frameIndex]);
-    const SkeletonBone* const bone = ModelInstance_GetSkeletonBone(entity->model, object->kind11.bone);
+    const SkeletonBone* const bone = ModelInstance_GetSkeletonBone(entity->model, object->entityBone.bone);
 
     const Matrix44 frame =
         bone ? TranslationMatrix(bone->position[0], bone->position[1], bone->position[2]) : g_identityMatrix;
-    const float scale = object->kind11.scale;
+    const float scale = object->entityBone.scale;
     Matrix44 m = scale > kKeyed ? Matrix44_Multiply(RotationTranslation(*rotation, *position), frame)
                                 : Matrix44_Scaling(scale, scale, scale);
     if (bone)
         m = AboutBone(bone, m);
-    EntityBones_SetMatrix(bones, object->kind11.bone, m);
+    EntityBones_SetMatrix(bones, object->entityBone.bone, m);
     return true;
 }
 
@@ -584,7 +584,7 @@ bool ReplayObject_PlaceSpawnedObject(const uint32_t*, LevelScript*, ReplayObject
     auto* const entity = static_cast<Entity*>(object->key);
     if (!entity || Entity_GetParentKind(entity) == 2)
         return false;
-    const Vec4 turn = object->kind15.spins ? Quat_Multiply(*rotation, g_replaySpinRotation) : *rotation;
+    const Vec4 turn = object->objectPart.spins ? Quat_Multiply(*rotation, g_replaySpinRotation) : *rotation;
     Entity_SetPositionAndRotation(entity, *position, turn);
     entity->bodyFlags |= 4;
     return false;
@@ -600,9 +600,9 @@ bool ReplayObject_PoseMovingPartBone(const uint32_t*, LevelScript* script, Repla
     // With no slot the Xbox reads the null world's 0x50.
     GameWorld* const world = g_currentWorldSlot ? g_currentWorldSlot->world : nullptr;
     const Matrix44 m = RotationTranslation(*rotation, *position);
-    EntityBones_SetMatrix(static_cast<EntityBones*>(object->kind16.boneSlots[world->frameIndex]), object->kind16.bone, m);
+    EntityBones_SetMatrix(static_cast<EntityBones*>(object->movingPartBone.boneSlots[world->frameIndex]), object->movingPartBone.bone, m);
 
-    ModelInstanceAttachment* const attachment = object->kind16.attachment;
+    ModelInstanceAttachment* const attachment = object->movingPartBone.attachment;
     if (!attachment)
         return true;
     const Matrix44 placed = Matrix44_Multiply(m, *attachment->firstFrame);
@@ -647,20 +647,20 @@ bool ReplayObject_PlaceMovingPart(const uint32_t*, LevelScript*, ReplayObject* o
     constexpr uint8_t kMotionFixed = 7;
     if (!object)
         return false;
-    if (!object->kind7.part)
+    if (!object->movingPart.part)
     {
         // Like the Xbox, the last match wins.
-        Entity* const entity = object->kind7.entity;
+        Entity* const entity = object->movingPart.entity;
         for (MovingPart* entry = entity->movingParts; entry < entity->movingPartsEnd; ++entry)
         {
-            if (entry->boneSets != object->kind7.boneSlots || entry->bone != object->kind7.bone)
+            if (entry->boneSets != object->movingPart.boneSlots || entry->bone != object->movingPart.bone)
                 continue;
-            object->kind7.part = entry;
-            if (object->kind7.skipsPlacement)
+            object->movingPart.part = entry;
+            if (object->movingPart.skipsPlacement)
                 entry->isReplayed = 1;
         }
     }
-    const MovingPart* const entry = object->kind7.part;
+    const MovingPart* const entry = object->movingPart.part;
     if (!entry)
         return false;
     HavokRigidBody* const body = entry->body;
@@ -671,7 +671,7 @@ bool ReplayObject_PlaceMovingPart(const uint32_t*, LevelScript*, ReplayObject* o
         hkpRigidBody_SetMotionType(body, kMotionKeyframed, 1, 0);
 
     Vec4 place = *position;
-    if (object->kind7.offsetsByBody)
+    if (object->movingPart.offsetsByBody)
     {
         const Vec4 offset = Quat_Rotate(*rotation, HavokRigidBody_CenterOfMassLocal(body));
         place = Vec4{place.x - offset.x, place.y - offset.y, place.z - offset.z, place.w - offset.w};
@@ -690,17 +690,17 @@ bool ReplayObject_PlaceRagdollBody(const uint32_t*, LevelScript* script, ReplayO
     constexpr float kShortestStep = 1.0f / 30.0f; // flt_82109E44
     if (!object)
         return false;
-    const EntityRagdoll* const list = object->kind23.entity->ragdoll;
-    if (object->kind23.bodyIndex < 0 && list)
+    const EntityRagdoll* const list = object->ragdollBody.entity->ragdoll;
+    if (object->ragdollBody.bodyIndex < 0 && list)
     {
         const uint32_t* const map = list->ragdoll->replayNumbers;
-        const uint32_t value = object->kind23.bodyBone;
-        object->kind23.bodyIndex = static_cast<int32_t>(map ? map[value] : value);
+        const uint32_t value = object->ragdollBody.bodyBone;
+        object->ragdollBody.bodyIndex = static_cast<int32_t>(map ? map[value] : value);
     }
-    if (object->kind23.bodyIndex < 0 || !list)
+    if (object->ragdollBody.bodyIndex < 0 || !list)
         return false;
 
-    void* const body = list->bodies[object->kind23.bodyIndex].rigidBody;
+    void* const body = list->bodies[object->ragdollBody.bodyIndex].rigidBody;
     const uint8_t motion = HavokEntity_MotionType(body);
     if (motion == kMotionFixed)
         return true;
@@ -710,7 +710,7 @@ bool ReplayObject_PlaceRagdollBody(const uint32_t*, LevelScript* script, ReplayO
     return true;
 }
 
-// 0x82523330. Shows the replay's time and scores on the first player's pause holder scene: one score from ownRow, or
+// 0x82523330. Shows the replay's time and scores on the first player's score and time scene: one score from ownRow, or
 // two rows from shownCurves's curves (showsSides set) or shownRows's scores, shown only while menuState is 1.
 void Replay_UpdateScoreDisplay(LevelScript* script)
 {
@@ -794,7 +794,7 @@ void Replay_UpdateObjects(LevelScript* script)
     for (ReplayObject* object = ReplayObjects_FirstOfType(script, &sounds, kSoundKind); object;
          object = ReplayObjects_NextOfType(script, &sounds))
     {
-        auto& sound = object->kind12;
+        auto& sound = object->sound;
         sound.lifeLeft -= ScriptTimeStep(script);
         if (!AudioEmitter_IsHandlePlaying(object->key) || sound.lifeLeft < 0.0f)
         {

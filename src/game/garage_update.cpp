@@ -459,7 +459,7 @@ PitStopGarage* Garage_Create(const ChallengesParams* params, const VehicleEditor
     }
     Asset_Release(paintSets);
 
-    garage->packedSize = PackedGridPos_Make(params->unk24[0], params->unk24[1], params->unk24[2]);
+    garage->packedSize = PackedGridPos_Make(params->garageSize[0], params->garageSize[1], params->garageSize[2]);
     garage->blockSpawnEffect = params->blockSpawnEffect;
     garage->takeBackEffect = params->takeBackEffect;
     garage->showsBlockGoal = params->showsBlockGoal;
@@ -480,7 +480,7 @@ PitStopGarage* Garage_Create(const ChallengesParams* params, const VehicleEditor
         GaragePlayerSlot& slot = garage->slots[i];
         char name[128];
         String_Printf(name, sizeof(name), "garage_player_%d", i);
-        Camera_Init(&slot.camera, name, kCameraFlag1);
+        Camera_Init(&slot.camera, name, kCameraFlagUsesAngles);
         if (Profile* const player = Session_GetLocalPlayerInSlot(i, false))
             Slot(garage, player).wasThereAtStart = 1;
         slot.nextFlashTime = 0.0f;
@@ -492,8 +492,8 @@ PitStopGarage* Garage_Create(const ChallengesParams* params, const VehicleEditor
         slot.tutorialCursor = 0;
         slot.hasTutorialCursor = 0;
         slot.isLeaving = 0;
-        slot.isLeavingToMultiplayer = 0;
-        slot.isLeavingToTestTrack = 0;
+        slot.isLeavingForTestDriveOrMultiplayer = 0;
+        slot.isLeavingIntoDlcTestTrack = 0;
         slot.placesBenchVehicle = 0;
         slot.blockGroupsAreStale = 0;
         slot.blockGroupCount = 0;
@@ -664,13 +664,13 @@ void Garage_Step(PitStopGarage* garage, GameWorld* world)
                 continue;
             Garage_FinishEntering(garage, player);
         }
-        if (slot.isLeaving || slot.isLeavingToMultiplayer || slot.isLeavingToTestTrack)
+        if (slot.isLeaving || slot.isLeavingForTestDriveOrMultiplayer || slot.isLeavingIntoDlcTestTrack)
         {
             if (!Game_IsLoading())
                 continue;
-            if (slot.isLeavingToMultiplayer)
+            if (slot.isLeavingForTestDriveOrMultiplayer)
                 Garage_FinishLeaveForTestDriveOrMultiplayer(garage, player);
-            else if (slot.isLeavingToTestTrack)
+            else if (slot.isLeavingIntoDlcTestTrack)
                 Garage_FinishLeaveIntoDlcTestTrack(garage, player);
             else
                 Garage_FinishLeaveToLevel(garage, player);
@@ -721,7 +721,7 @@ void Garage_StepAfterPhysics(PitStopGarage* garage, GameWorld* world)
     for (uint32_t i = 0; i < 2; ++i)
     {
         GaragePlayerSlot& slot = garage->slots[i];
-        if (slot.mode && !slot.isEntering && !slot.isLeaving && !slot.isLeavingToMultiplayer && !slot.isLeavingToTestTrack)
+        if (slot.mode && !slot.isEntering && !slot.isLeaving && !slot.isLeavingForTestDriveOrMultiplayer && !slot.isLeavingIntoDlcTestTrack)
         {
             Profile* const player = Session_GetLocalPlayerInSlot(i, false);
             if (!slot.packedSize)
@@ -831,8 +831,8 @@ void Garage_OnEntityRemoved(PitStopGarage* garage, Profile* player, Entity* enti
         }
         slot.isEntering = 0;
         slot.isLeaving = 0;
-        slot.isLeavingToMultiplayer = 0;
-        slot.isLeavingToTestTrack = 0;
+        slot.isLeavingForTestDriveOrMultiplayer = 0;
+        slot.isLeavingIntoDlcTestTrack = 0;
         slot.placesBenchVehicle = 0;
         if (inside)
             Garage_Exit(garage, player);
@@ -1173,7 +1173,7 @@ bool GaragePartsDisplay_IsMoving(Profile* player)
     const auto* const scene = static_cast<const GaragePartsDisplay*>(IngameView_GetGarageScene(Owner(), player));
     if (!scene)
         return false;
-    return scene->mainState == 1 || scene->mainState == 3 || scene->pageState == 1 || scene->pageState == 3;
+    return scene->mainState == 1 || scene->mainState == 3 || scene->pageHideState == 1 || scene->pageHideState == 3;
 }
 
 namespace
@@ -1201,7 +1201,7 @@ bool Vehicle_AreBlockGroupsJoined(Entity* vehicle)
             continue;
         VehicleMessageConnectedVehicle message{};
         WorldMessage_Init(&message, kVehicleMsgGetConnectedVehicle);
-        reinterpret_cast<WorldActorObject*>(entry->block)->vf3(&message);
+        reinterpret_cast<WorldActorObject*>(entry->block)->HandleMessage(&message);
         if (message.vehicle == vehicle && message.block)
             *static_cast<GroupPair*>(InlineArray_Push(&pairs)) = {entry->block->group, message.block->group};
     }
@@ -1273,10 +1273,10 @@ void Cutscene_PlaceAt(Cutscene* cutscene, const Vec4* position)
     cutscene->cameraOrigin = *position;
     const float time = (cutscene->isCameraCut ? cutscene->cameraCutTime : cutscene->time) / cutscene->length;
     Cutscene_UpdateActors(cutscene, cutscene->player->world, time);
-    if (cutscene->avatar)
+    if (cutscene->scenery)
     {
-        Entity_SetScaleVector(cutscene->avatar, &cutscene->cameraScale, 0);
-        Avatar_SetAnimLayerTime(cutscene->avatar, 0, time);
+        Entity_SetScaleVector(cutscene->scenery, &cutscene->cameraScale, 0);
+        Avatar_SetAnimLayerTime(cutscene->scenery, 0, time);
     }
 }
 
@@ -1295,7 +1295,7 @@ void UIManager_DeleteLocalVehicleObjects(UIManager* manager)
             MultiplayerObject* const object = it->second;
             ++it;
             if (object)
-                object->vf0(1);
+                object->Destroy(1);
         }
     }
 }

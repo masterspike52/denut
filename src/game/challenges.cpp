@@ -142,34 +142,34 @@ uint32_t Player_SlotFromController(Profile* profile)
 }
 
 // 0x824ED228. True when either value in the profile's slot is set.
-bool Garage_IncludesPlayer(PitStopGarage* challenges, Profile* profile)
+bool Garage_IncludesPlayer(PitStopGarage* garage, Profile* profile)
 {
-    const GaragePlayerSlot& slot = challenges->slots[Player_SlotFromController(profile)];
+    const GaragePlayerSlot& slot = garage->slots[Player_SlotFromController(profile)];
     return slot.isEntering != 0 || slot.mode != 0;
 }
 
 // 0x824ED278
-bool Garage_BeginEntering(PitStopGarage* challenges, Entity* entity, Profile* player, int32_t transition)
+bool Garage_BeginEntering(PitStopGarage* garage, Entity* entity, Profile* player, int32_t transition)
 {
     constexpr uint32_t kAllGroups = 0xFFFF;
-    GaragePlayerSlot& slot = challenges->slots[Player_SlotFromController(player)];
+    GaragePlayerSlot& slot = garage->slots[Player_SlotFromController(player)];
     slot.entity = entity;
-    challenges->enteringPlayerSlot = Player_SlotFromController(player);
-    challenges->visitDialogId = -1;
+    garage->enteringPlayerSlot = Player_SlotFromController(player);
+    garage->visitDialogId = -1;
     slot.takenPosition = entity->position;
     Entity_GetWorldAngles(entity, slot.takenAngles);
     slot.entityPosition = slot.takenPosition;
     slot.entityAngles[0] = slot.takenAngles[0];
     slot.entityAngles[1] = slot.takenAngles[1];
     slot.entityAngles[2] = slot.takenAngles[2];
-    EntityGroupPauses_HoldOrRelease(&challenges->world->holds, kAllGroups, 0);
+    EntityGroupPauses_HoldOrRelease(&garage->world->holds, kAllGroups, 0);
     if (transition)
     {
-        challenges->holdsTransition = 1;
+        garage->holdsTransition = 1;
         Transitions_Begin(0, 0);
     }
     slot.isEntering = 1;
-    challenges->leavesVehicleBehind = 0;
+    garage->leavesVehicleBehind = 0;
     return true;
 }
 
@@ -525,7 +525,7 @@ bool Garage_Exit(PitStopGarage* garage, Profile* player)
 bool Garage_LeaveIntoDlcTestTrack(PitStopGarage* garage, Profile* player)
 {
     GaragePlayerSlot& slot = Slot(garage, player);
-    if (!slot.isLeavingToMultiplayer)
+    if (!slot.isLeavingForTestDriveOrMultiplayer)
     {
         VehicleEditor_PlayCue(slot.editor, 26, nullptr);
         if (Slot(garage, player).tutorialAsset)
@@ -535,7 +535,7 @@ bool Garage_LeaveIntoDlcTestTrack(PitStopGarage* garage, Profile* player)
         IngameView_HideGarageModeDisplay(player);
         IngameView_HidePreviewer(player);
         Dialog_ClearAll(Level(garage)->dialogQueue);
-        slot.isLeavingToTestTrack = 1;
+        slot.isLeavingIntoDlcTestTrack = 1;
         garage->holdsTransition = 1;
         Transitions_Begin(0, 0);
     }
@@ -546,7 +546,7 @@ bool Garage_LeaveIntoDlcTestTrack(PitStopGarage* garage, Profile* player)
 bool Garage_LeaveForTestDriveOrMultiplayer(PitStopGarage* garage, Profile* player)
 {
     GaragePlayerSlot& slot = Slot(garage, player);
-    if (!slot.isLeavingToMultiplayer)
+    if (!slot.isLeavingForTestDriveOrMultiplayer)
     {
         VehicleEditor_PlayCue(slot.editor, 26, nullptr);
         if (Slot(garage, player).tutorialAsset)
@@ -556,7 +556,7 @@ bool Garage_LeaveForTestDriveOrMultiplayer(PitStopGarage* garage, Profile* playe
         IngameView_HideGarageModeDisplay(player);
         IngameView_HidePreviewer(player);
         Dialog_ClearAll(Level(garage)->dialogQueue);
-        slot.isLeavingToMultiplayer = 1;
+        slot.isLeavingForTestDriveOrMultiplayer = 1;
         garage->holdsTransition = 1;
         Transitions_Begin(0, 0);
     }
@@ -998,7 +998,7 @@ void Garage_EnterPlaceBlockMode(PitStopGarage* garage, Profile* player, int32_t 
         FullButtonMenu_SetXLabel(player, "modifymode");
         FullButtonMenu_SetBackLabel(player, "exit_garage");
     }
-    slot.unk22C = 0;
+    slot.isPlacingDone = 0;
     slot.awaitsSpawnedVehicle = 1;
     slot.modeTakesInput = 1;
     if (!previous)

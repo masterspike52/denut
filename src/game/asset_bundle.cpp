@@ -258,7 +258,7 @@ const char* LocalizedBundlePattern(int32_t language)
 void UseHavokMemory(HavokMemory* memory)
 {
     hkMemory_replaceInstance(memory);
-    t_havokThreadMemory->vf3();
+    t_havokThreadMemory->ReleaseCachedMemory();
     t_havokThreadMemory->sharedMemory = memory;
     t_threadContext.pendingReplies = 10; // the reply senders' slots: 5 + 4 + 1
     Havok_SetWorkerMemory(memory);

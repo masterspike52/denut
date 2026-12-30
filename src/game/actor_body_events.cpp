@@ -35,10 +35,10 @@ constexpr uint32_t kSpawnPosition = 1; // ParticleSpawnParams::flags's flags
 constexpr uint32_t kSpawnAngles = 4;
 constexpr uint32_t kSpawnAttach = 8;
 constexpr uint32_t kSpawnScale = 0x40;
-constexpr uint32_t kEmitterFlag8 = 8; // ParticleEmitter::flags
+constexpr uint32_t kEmitterFlagEndWhenDone = 8; // ParticleEmitter::flags
 constexpr uint16_t kParticleNode = 5;
 constexpr int16_t kFootBone = 18; // the right one's; the left one's is next
-constexpr int32_t kEffectParam21 = 21;
+constexpr int32_t kFootPrintStepParam = 21;
 constexpr float kDegrees = 0.017453292f;
 
 // The callouts for each surface, by SurfaceType_GetName's order.
@@ -264,7 +264,7 @@ void actorBody_SpawnEventParticles(ActorBody* body, const StateAnimationEventMes
     if (static_cast<int16_t>(handle) == -1)
         return;
     ParticleEmitter* const emitter = world->particles.tables[(handle >> 8) & 0xFF]->entries[handle & 0xFF];
-    emitter->flags |= kEmitterFlag8;
+    emitter->flags |= kEmitterFlagEndWhenDone;
     if (event->endTime != 0.0f)
         emitter->timeLeft = (event->endTime - event->startTime) * Actor_GetAnimSlotDuration(entity, message->index);
 }
@@ -337,7 +337,7 @@ void actorBody_PlayFootstepFx(ActorBody* body, const AnimMixEvent* event)
     if (!model || !entity->world->effectManager)
         return;
     if (const Effect* const print = LocatorList_FindByName(&model->effects, right ? "RightFootPrint" : "LeftFootPrint"))
-        print->instance->vf1(kEffectParam21, 0);
+        print->instance->SetParameter(kFootPrintStepParam, 0);
 }
 
 // 0x82279300
